@@ -1,6 +1,6 @@
 import { storeImageBytes } from "@/features/files/server-upload";
 import { IMAGE_REFUSALS, MAX_IMAGE_BYTES } from "@/features/tickets/attachments";
-import { ORDERS_MODULE } from "@/lib/portal/config";
+import { ORDERS_MODULE, PRODUCTS_STOCKS_MODULE } from "@/lib/portal/config";
 import { canWork, READ_ONLY_REASON } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
 
@@ -13,7 +13,7 @@ const answer = (body: { ok: true; reference: string } | { ok: false; reason: str
  * Staff and Managers only, like the publish; the image is shown to nobody until they publish it.
  */
 export async function POST(request: Request) {
-  const staff = await requireModule(ORDERS_MODULE);
+  const staff = await requireModule(PRODUCTS_STOCKS_MODULE);
   if (!canWork(staff)) return answer({ ok: false, reason: READ_ONLY_REASON }, 403);
   // Refuse an oversized body before reading it; the form adds a little to the image itself.
   const declared = Number(request.headers.get("content-length") ?? 0);

@@ -37,8 +37,8 @@ afterEach(() => {
 });
 
 /** Signs Ada in through the full handoff and returns her opaque session handle. */
-async function signInAda(modules?: string[]) {
-  portal.addStaff("ada", ada, modules);
+async function signInAda(modules?: string[], role = ada.role) {
+  portal.addStaff("ada", { ...ada, role }, modules);
   portal.signIn("ada");
   const verifier = "v".repeat(43);
   const callback = "http://localhost:3000/api/portal/callback";
@@ -154,24 +154,36 @@ describe("which pages a Staff member may open", () => {
   });
 });
 
-describe("access to the Feedback page", () => {
-  it("is allowed with the Feedback Module", async () => {
-    expect((await accessFor(await signInAda([FEEDBACK])).check(FEEDBACK)).decision).toBe("allowed");
+describe("the Manager-only areas: Feedback, Senior/PWD ID checks and Ticket reports", () => {
+  const MANAGER = "CREOMS Manager";
+  const MANAGEMENT = "Management";
+
+  it("open for a Manager-level Role holding the Module each lives in", async () => {
+    expect((await accessFor(await signInAda(["Dashboard"], MANAGER)).check(FEEDBACK)).decision).toBe("allowed");
+    expect((await accessFor(await signInAda([MANAGEMENT], MANAGER)).check("Senior/PWD")).decision).toBe("allowed");
+    expect((await accessFor(await signInAda([TICKETS], MANAGER)).check("Reports")).decision).toBe("allowed");
   });
 
-  it("is denied with only the Tickets Module", async () => {
-    expect((await accessFor(await signInAda([TICKETS])).check(FEEDBACK)).decision).toBe("denied");
+  it("are denied to Staff holding that Module, and to a Manager without it", async () => {
+    expect((await accessFor(await signInAda(["Dashboard"], "Staff/Employee")).check(FEEDBACK)).decision).toBe("denied");
+    expect((await accessFor(await signInAda([TICKETS], "Staff/Employee")).check("Reports")).decision).toBe("denied");
+    expect((await accessFor(await signInAda([TICKETS], MANAGER)).check(FEEDBACK)).decision).toBe("denied");
   });
 
-  it("is denied with only the Feedback Module for the Tickets pages", async () => {
-    expect((await accessFor(await signInAda([FEEDBACK])).check(TICKETS)).decision).toBe("denied");
+  it("ignore a stale Feedback grant from the Portal", async () => {
+    expect((await accessFor(await signInAda([FEEDBACK], MANAGER)).check(FEEDBACK)).decision).toBe("denied");
   });
 
-  it("lists /feedback only when its Module is granted", async () => {
-    expect(await accessFor(await signInAda([FEEDBACK])).overview()).toMatchObject({ pages: ["/feedback"] });
-    expect(await accessFor(await signInAda([TICKETS])).overview()).toMatchObject({
-      pages: ["/tickets", "/conversations"],
+  it("list Approvals and Commerce Settings only for a Manager-level Role with Management", async () => {
+    expect(await accessFor(await signInAda([MANAGEMENT], MANAGER)).overview()).toMatchObject({
+      pages: ["/customer-profiles/senior-pwd", "/approvals", "/management/commerce-settings"],
     });
+    expect((await accessFor(await signInAda([MANAGEMENT], "Staff/Employee")).overview()).decision).toBe("denied");
+  });
+
+  it("list /feedback for a Manager-level Role with Overview, never for Staff", async () => {
+    expect(await accessFor(await signInAda(["Dashboard"], MANAGER)).overview()).toMatchObject({ pages: ["/dashboard", "/feedback"] });
+    expect(await accessFor(await signInAda(["Dashboard"], "Staff/Employee")).overview()).toMatchObject({ pages: ["/dashboard"] });
   });
 });
 
@@ -181,7 +193,7 @@ describe("a stale Marketing grant from the Portal", () => {
   });
 
   it("is ignored next to real grants", async () => {
-    expect(await accessFor(await signInAda([MARKETING, FEEDBACK])).overview()).toMatchObject({ pages: ["/feedback"] });
+    expect(await accessFor(await signInAda([MARKETING, TICKETS])).overview()).toMatchObject({ pages: ["/tickets", "/conversations"] });
   });
 });
 
@@ -191,7 +203,8 @@ describe("access to the Orders, Payments and Fulfilment pages", () => {
   const FULFILMENT = "Fulfilment";
 
   it("gives each Module its own page", async () => {
-    expect(await accessFor(await signInAda([ORDERS])).overview()).toMatchObject({ pages: ["/orders", "/orders/stock"] });
+    expect(await accessFor(await signInAda([ORDERS])).overview()).toMatchObject({ pages: ["/orders"] });
+    expect(await accessFor(await signInAda(["Products & Stocks"])).overview()).toMatchObject({ pages: ["/orders/stock"] });
     expect(await accessFor(await signInAda([PAYMENTS])).overview()).toMatchObject({ pages: ["/payments"] });
     expect(await accessFor(await signInAda([FULFILMENT])).overview()).toMatchObject({ pages: ["/fulfilment"] });
   });

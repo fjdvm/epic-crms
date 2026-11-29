@@ -10,8 +10,8 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 /**
  * Figma "Manager · Approvals". Everything that waits for a person's decision, grouped by type: ID checks, Refunds,
- * Payments, Cancellations, Write-offs, Returns. Staff see the ID checks and the requests they raised; a Manager sees
- * all and decides; CEO, VP and Admin decide as Managers.
+ * Payments, Cancellations, Write-offs, Returns. Part of the Management Module: Manager-level Roles (CEO, VP and Admin
+ * included) see all and decide. Staff never open it; they see "Request approval" on the screen where they work.
  */
 export default async function ApprovalsPage({ searchParams }: { searchParams: SearchParams }) {
   const { type } = await searchParams;

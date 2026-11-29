@@ -43,7 +43,7 @@ beforeEach(async () => {
   await db.sql`insert into customers (id, full_name, email) values ('c1','Maria','maria@example.com')`;
     portal = new FakePortal(); storefront = new FakeStorefront(db.sql, undefined, storage); storage.reset(); notices.length = 0; oldDirectory = false; audit.mockClear();
   for (const [id, role] of Object.entries({ ana: "Staff/Employee", mario: "CRMS Manager", ada: "Auditor", owner: "CEO" })) {
-    portal.addStaff(id, { id, username: id, name: `${id} Person`, email: `${id}@example.com`, role }, ["Orders", "Senior/PWD"]);
+    portal.addStaff(id, { id, username: id, name: `${id} Person`, email: `${id}@example.com`, role }, ["Orders", "Management"]);
   }
   vi.stubEnv("PORTAL_URL", FAKE_PORTAL_URL); vi.stubEnv("PORTAL_SYSTEM_SECRET", FAKE_SECRET);
   vi.stubEnv("CREOMS_DEV_BYPASS", "false"); vi.stubEnv("CREOMS_STOREFRONT_URL", FAKE_STOREFRONT_URL);
@@ -181,21 +181,19 @@ it("shows the photo only while it waits for review", async () => {
   expect(await loadVerificationPhoto(id)).toMatchObject({ ok: false });
 });
 
-it("audits opening the photo, once per Staff member per ten minutes, never with the number", async () => {
+it("audits opening the photo, once per Manager per ten minutes, never with the number", async () => {
   const { id } = await upload();
-  await signIn("ana");
+  await signIn("mario");
   await loadVerificationPhoto(id);
   await loadVerificationPhoto(id);
   const viewed = audit.mock.calls.map(([e]) => e).filter(e => e.action === "pwd.photo_viewed");
   expect(viewed).toHaveLength(2);
-  expect(viewed[0]).toMatchObject({ module: "Senior/PWD", outcome: "success", actor: { display_name: "ana Person" }, target: { type: "customer", id: "c1" } });
+  expect(viewed[0]).toMatchObject({ module: "Senior/PWD", outcome: "success", actor: { display_name: "mario Person" }, target: { type: "customer", id: "c1" } });
   // Both openings carry one identity, so the audit trail keeps a single event.
   expect(viewed[1].operationId).toBe(viewed[0].operationId);
   expect(everything()).not.toContain(NUMBER);
   audit.mockClear();
-  await signIn("mario");
   await approveVerification(id, future(30));
-  await signIn("ana");
   await loadVerificationPhoto(id); // refused: the photo is gone, and a refusal is not a view
   expect(audit.mock.calls.filter(([e]) => e.action === "pwd.photo_viewed")).toHaveLength(0);
 });
@@ -203,7 +201,7 @@ it("audits opening the photo, once per Staff member per ten minutes, never with 
 it("loads one verification with a masked email and the order it holds, and says when it is missing", async () => {
   const { id } = await upload();
   await db.sql`insert into orders (customer_id, senior_pwd_verification_id) values ('c1', ${id})`;
-  await signIn("ana");
+  await signIn("mario");
   const detail = await loadVerificationDetail(id);
   expect(detail).toMatchObject({ ok: true, verification: { id, customerName: "Maria", customerEmailHint: "maria@...", orderId: 1, status: "pending" } });
   expect(JSON.stringify(detail)).not.toContain("maria@example.com");
@@ -220,13 +218,12 @@ it("lapses on the expiry date and the Customer verifies again", async () => {
   expect(await loadVerifications()).toMatchObject({ list: { decided: [{ id, status: "expired" }] } });
 });
 
-it("lets only a Manager override a decline or revoke an approval, with a reason; Staff are told to ask", async () => {
+it("lets only a Manager override a decline or revoke an approval, with a reason; Staff are refused", async () => {
   const declined = await upload();
   await signIn("mario");
   await declineVerification(declined.id, "Blurry");
   await signIn("ana");
-  const ask = "Only a Manager decides a Senior/PWD ID check. Request approval from a CREOMS Manager.";
-  expect(await overrideVerification(declined.id, future(60), "Clear copy shown at the counter")).toEqual({ ok: false, reason: ask });
+  await expect(overrideVerification(declined.id, future(60), "Clear copy shown at the counter")).rejects.toThrow("NEXT_REDIRECT");
 
   await signIn("mario");
   expect(await overrideVerification(declined.id, future(60), " ")).toMatchObject({ ok: false, reason: "Enter a reason for the override." });
@@ -235,7 +232,7 @@ it("lets only a Manager override a decline or revoke an approval, with a reason;
     metadata: expect.objectContaining({ override: true, reason: "Clear copy shown at the counter" }) })]);
 
   await signIn("ana");
-  expect(await revokeVerification(declined.id, "Wrong person")).toEqual({ ok: false, reason: ask });
+  await expect(revokeVerification(declined.id, "Wrong person")).rejects.toThrow("NEXT_REDIRECT");
   await signIn("mario");
   expect(await revokeVerification(declined.id, "")).toMatchObject({ ok: false });
   expect(await revokeVerification(declined.id, "Wrong person")).toMatchObject({ ok: true, status: "revoked" });
@@ -244,13 +241,13 @@ it("lets only a Manager override a decline or revoke an approval, with a reason;
   expect(everything()).not.toContain(NUMBER);
 });
 
-it("lets Staff check an ID but only a Manager-level Role approve or decline it; Staff are told to ask", async () => {
+it("keeps ID checks in Management: Staff cannot open or decide one, a Manager-level Role can", async () => {
   const { id, photo } = await upload();
   await signIn("ana");
-  const ask = "Only a Manager decides a Senior/PWD ID check. Request approval from a CREOMS Manager.";
-  expect(await loadVerificationPhoto(id)).toMatchObject({ ok: true });
-  expect(await approveVerification(id, future(30))).toEqual({ ok: false, reason: ask });
-  expect(await declineVerification(id, "Blurry")).toEqual({ ok: false, reason: ask });
+  await expect(loadVerifications()).rejects.toThrow("NEXT_REDIRECT");
+  await expect(loadVerificationPhoto(id)).rejects.toThrow("NEXT_REDIRECT");
+  await expect(approveVerification(id, future(30))).rejects.toThrow("NEXT_REDIRECT");
+  await expect(declineVerification(id, "Blurry")).rejects.toThrow("NEXT_REDIRECT");
   expect(storefront.requests).toBe(0);
   expect(storage.files.has(photo)).toBe(true);
   await signIn("owner");
@@ -259,12 +256,12 @@ it("lets Staff check an ID but only a Manager-level Role approve or decline it; 
   expect(await loadVerificationDetail(id)).toMatchObject({ ok: true, verification: { verifiedName: "Maria", decidedByName: "owner Person" } });
 });
 
-it("keeps Admin and CEO read-only", async () => {
+it("refuses a Role with no shop authority even when Management reached it", async () => {
   const { id } = await upload();
   for (const who of ["ada"]) {
     await signIn(who);
-    expect(await approveVerification(id, future(30))).toEqual({ ok: false, reason: "Your Role can only view shop work." });
-    expect(await declineVerification(id, "No")).toMatchObject({ ok: false });
+    await expect(approveVerification(id, future(30))).rejects.toThrow("NEXT_REDIRECT");
+    await expect(declineVerification(id, "No")).rejects.toThrow("NEXT_REDIRECT");
   }
   expect(storefront.requests).toBe(0);
 });

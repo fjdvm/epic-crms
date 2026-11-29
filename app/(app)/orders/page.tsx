@@ -6,10 +6,10 @@ import { OrderListView, type OrderListParams } from "@/features/orders/order-lis
 import { OrdersSkeleton } from "@/features/orders/orders-skeleton";
 import { loadOrders, ORDER_TABS } from "@/features/orders/orders";
 import { ticketsDatabase } from "@/lib/tickets-db";
-import { ORDERS_MODULE } from "@/lib/portal/config";
+import { MANAGEMENT_MODULE, ORDERS_MODULE, PRODUCTS_STOCKS_MODULE } from "@/lib/portal/config";
 import { loadCodFlagsForOrders } from "@/features/orders/cod-actions";
 import { shopRole } from "@/lib/portal/roles";
-import { requireModule } from "@/lib/portal/staff";
+import { heldModules, requireModule } from "@/lib/portal/staff";
 import { PageHeader } from "./page-header";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -47,13 +47,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
 
 async function OrdersData({ params }: { params: OrderListParams }) {
   const staff = await requireModule(ORDERS_MODULE);
-
-  const result = await loadOrders(ticketsDatabase, params);
+  const [held, result] = await Promise.all([heldModules([MANAGEMENT_MODULE, PRODUCTS_STOCKS_MODULE]), loadOrders(ticketsDatabase, params)]);
+  const links = { idChecks: held.includes(MANAGEMENT_MODULE), stock: held.includes(PRODUCTS_STOCKS_MODULE) };
 
   if (!result.ok) {
     return (
       <>
-        <PageHeader />
+        <PageHeader links={links} />
         <Alert variant="destructive">
           <AlertTitle>Orders are temporarily unavailable</AlertTitle>
           <AlertDescription>
@@ -72,7 +72,7 @@ async function OrdersData({ params }: { params: OrderListParams }) {
 
   return (
     <>
-      <PageHeader count={list.counts.all} />
+      <PageHeader count={list.counts.all} links={links} />
       <OrderListView list={list} params={{ tab: params.tab, page: list.page }} codFlags={flagged?.ok ? flagged.flags : {}} />
     </>
   );

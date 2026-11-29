@@ -129,7 +129,7 @@ export function LiveActions({ order, modules, role, approvalId, waiting, codFlag
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {modules.includes(ORDERS_MODULE) && <OrdersActions order={live} codFlags={codFlags} />}
+      {modules.includes(ORDERS_MODULE) && <OrdersActions order={live} codFlags={codFlags} role={role} />}
       {modules.includes(PAYMENTS_MODULE) && (
         <PaymentsActions order={live} withCancel={!modules.includes(ORDERS_MODULE)} role={role} approvalId={approvalId} waiting={waiting} />
       )}

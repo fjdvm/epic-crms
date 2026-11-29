@@ -2,8 +2,13 @@ import { validateSession, type Staff, type Validation } from "./client";
 import { devBypassEnabled, devUser, type DevRole } from "./dev-bypass";
 import { auditAccessDenied } from "./access-audit";
 import { pages } from "./pages";
-import { MANAGEMENT_MODULE } from "./config";
+import { MANAGEMENT_MODULE, MANAGER_AREAS } from "./config";
 import { canManage } from "./roles";
+
+/** Management and the Manager-only areas open only to a Manager-level Role (Admin included), whatever the Portal grants. */
+function managerOnly(module: string): boolean {
+  return module === MANAGEMENT_MODULE || module in MANAGER_AREAS;
+}
 
 export type Overview =
   | { decision: "allowed"; staff: Staff; pages: string[] }
@@ -23,21 +28,28 @@ export function accessFor(
 
   function check(module: string): Promise<Validation> {
     if (bypass) {
-      return Promise.resolve({ decision: "allowed", staff: devUser(devRole) });
+      return Promise.resolve(refuseNonManager(module, { decision: "allowed", staff: devUser(devRole) }));
     }
 
     if (!sessionHandle) {
       return Promise.resolve({ decision: "invalid" });
     }
 
+    if (module in MANAGER_AREAS) return check(MANAGER_AREAS[module]).then((result) => refuseNonManager(module, result));
+
     let answer = answers.get(module);
 
     if (!answer) {
-      answer = validateSession(sessionHandle, module);
+      answer = validateSession(sessionHandle, module).then((result) => refuseNonManager(module, result));
       answers.set(module, answer);
     }
 
     return answer;
+  }
+
+  /** A Manager-only Module or area that reached anyone else is denied, not just hidden. */
+  function refuseNonManager(module: string, result: Validation): Validation {
+    return result.decision === "allowed" && managerOnly(module) && !canManage(result.staff) ? { decision: "denied" } : result;
   }
 
   /** Allowed when the Staff member holds at least one of the Modules, as the Order detail page needs. */
@@ -63,11 +75,9 @@ export function accessFor(
       }
     }
 
-    // Management also needs the Manager-level Role, so a Module that reached anyone else opens nothing.
+    // check() already refuses Management and the Manager-only areas to anyone but a Manager-level Role.
     const allowed = results.flatMap((result, i) =>
-      result.decision === "allowed" && (pages[i].module !== MANAGEMENT_MODULE || canManage(result.staff))
-        ? [{ staff: result.staff, href: pages[i].href }]
-        : [],
+      result.decision === "allowed" ? [{ staff: result.staff, href: pages[i].href }] : [],
     );
 
     return allowed.length === 0
