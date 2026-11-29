@@ -140,7 +140,7 @@ describe("the map", () => {
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     expect(Number(viewBox()!.split(" ")[2])).toBeLessThan(VIEWS["metro-manila"].w);
 
-    fireEvent.click(screen.getByRole("button", { name: "Philippines" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Philippines" }));
     expect(viewBox()).toBe(box(VIEWS.philippines));
     expect(document.querySelectorAll("[data-bubble]")).toHaveLength(0);
     expect(document.querySelector('[data-area="metro manila"]')!.getAttribute("fill")).not.toBe("#f3f1f6");

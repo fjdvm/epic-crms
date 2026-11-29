@@ -9,6 +9,7 @@ import { orderLabel } from "@/features/customer-profiles/rules";
 import { formatPesos } from "@/features/customer-profiles/format";
 import { uploadFile } from "@/features/files/client";
 import type { ShopRole } from "@/lib/portal/roles";
+import { requiredMark } from "@/lib/required";
 
 import { OrderActionDialog } from "./action-dialog";
 import { requestDispatchedCancellation, settleDispatchedCancellation } from "./cancellation-actions";
@@ -61,8 +62,8 @@ function Request({ id, role }: { id: number; role?: ShopRole | null }) {
     >
       <Steps />
       <div className="space-y-1.5">
-        <Label htmlFor={`cancel-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason <span className="text-[#dc2626]">*</span></Label>
-        <Textarea id={`cancel-reason-${id}`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why the Order should be cancelled" />
+        <Label required htmlFor={`cancel-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason</Label>
+        <Textarea id={`cancel-reason-${id}`} aria-required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why the Order should be cancelled" />
       </div>
       <p className="text-xs text-[#71717a]">The Customer is emailed once a Manager decides.</p>
     </OrderActionDialog>
@@ -91,7 +92,7 @@ function Decide({ id, state, paymentMethod, total }: { id: number; state: Cancel
         {prepaid ? `Refund ${formatPesos(total)} to the Customer's ${orderLabel(paymentMethod)}, with proof, after you approve.` : "Cash on Delivery: nothing was paid, so there is nothing to refund."}
       </p>
       <fieldset className="space-y-2">
-        <legend className="text-[13px] font-medium text-foreground">Your decision</legend>
+        <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Your decision</legend>
         {(["approve", "decline"] as const).map((value) => (
           <label key={value} className="flex items-center gap-2 text-sm">
             <input type="radio" name={`decision-${id}`} checked={decision === value} onChange={() => setDecision(value)} />
@@ -101,8 +102,8 @@ function Decide({ id, state, paymentMethod, total }: { id: number; state: Cancel
       </fieldset>
       {decision === "decline" && (
         <div className="space-y-1.5">
-          <Label htmlFor={`decline-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason <span className="text-[#dc2626]">*</span></Label>
-          <Textarea id={`decline-reason-${id}`} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Label required htmlFor={`decline-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason</Label>
+          <Textarea id={`decline-reason-${id}`} aria-required value={reason} onChange={(e) => setReason(e.target.value)} />
         </div>
       )}
     </OrderActionDialog>
@@ -135,7 +136,7 @@ function Settle({ id, state, paymentMethod, total }: { id: number; state: Cancel
       successMessage={`Order #${id} is cancelled.`}
     >
       <fieldset className="space-y-2">
-        <legend className="text-[13px] font-medium text-foreground">What happens to the stock?</legend>
+        <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>What happens to the stock?</legend>
         {([["restock", "Back to stock", "The box came back and is safe to sell."], ["write-off", "Write off", "The goods cannot be sold."]] as const).map(([value, title, text]) => (
           <label key={value} className={`flex items-start gap-2.5 rounded-[10px] border px-3 py-2.5 ${outcome === value ? "border-[#8b5cf6] bg-[#f5f0ff]" : "border-[#e4e4e7]"}`}>
             <input type="radio" name={`outcome-${id}`} checked={outcome === value} onChange={() => setOutcome(value)} className="mt-1" />

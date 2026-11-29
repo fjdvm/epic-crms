@@ -32,10 +32,10 @@ export function PaymentAccountControls({ account }: { account: PaymentAccountRow
         successMessage="Payment account saved."
       >
         <div className="space-y-3">
-          <div className="space-y-1"><Label htmlFor={`${id}-label`}>Label</Label><Input id={`${id}-label`} value={form.label} onChange={set("label")} /></div>
-          <div className="space-y-1"><Label htmlFor={`${id}-name`}>Account name</Label><Input id={`${id}-name`} value={form.accountName} onChange={set("accountName")} /></div>
-          {account.method === "bank_transfer" && <div className="space-y-1"><Label htmlFor={`${id}-bank`}>Bank name</Label><Input id={`${id}-bank`} value={form.bankName} onChange={set("bankName")} /></div>}
-          <div className="space-y-1"><Label htmlFor={`${id}-number`}>Account number</Label><NumericInput id={`${id}-number`} kind="whole" value={form.accountNumber} onChange={set("accountNumber")} /></div>
+          <div className="space-y-1"><Label required htmlFor={`${id}-label`}>Label</Label><Input id={`${id}-label`} aria-required value={form.label} onChange={set("label")} /></div>
+          <div className="space-y-1"><Label required htmlFor={`${id}-name`}>Account name</Label><Input id={`${id}-name`} aria-required value={form.accountName} onChange={set("accountName")} /></div>
+          {account.method === "bank_transfer" && <div className="space-y-1"><Label required htmlFor={`${id}-bank`}>Bank name</Label><Input id={`${id}-bank`} aria-required value={form.bankName} onChange={set("bankName")} /></div>}
+          <div className="space-y-1"><Label required htmlFor={`${id}-number`}>Account number</Label><NumericInput id={`${id}-number`} aria-required kind="whole" value={form.accountNumber} onChange={set("accountNumber")} /></div>
           {!valid.ok && <p role="alert" className="text-xs text-[#dc2626]">{valid.reason}</p>}
         </div>
       </OrderActionDialog>

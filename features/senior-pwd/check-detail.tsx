@@ -127,9 +127,9 @@ function CheckFields({ v, photos, readOnly, canDecide }: { v: Verification; phot
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="check-name" className="text-[13px] font-medium">Full name</Label>
+        <Label required htmlFor="check-name" className="text-[13px] font-medium">Full name</Label>
         <div className="flex items-center gap-2">
-          <Input id="check-name" value={name} disabled={readOnly} className={field(confirmed.name && matches)}
+          <Input id="check-name" aria-required value={name} disabled={readOnly} className={field(confirmed.name && matches)}
             onChange={(e) => { setName(e.target.value); setConfirmed((c) => ({ ...c, name: false })); }} />
           <ConfirmButton label="Confirm name" done={confirmed.name} disabled={readOnly || !name.trim()} onClick={() => setConfirmed((c) => ({ ...c, name: true }))} />
         </div>
@@ -145,9 +145,9 @@ function CheckFields({ v, photos, readOnly, canDecide }: { v: Verification; phot
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="check-expiry" className="text-[13px] font-medium">Valid until</Label>
+        <Label required htmlFor="check-expiry" className="text-[13px] font-medium">Valid until</Label>
         <div className="flex items-center gap-2">
-          <Input id="check-expiry" type="date" value={expiresOn} disabled={readOnly} className={field(confirmed.expiresOn)}
+          <Input id="check-expiry" aria-required type="date" value={expiresOn} disabled={readOnly} className={field(confirmed.expiresOn)}
             onChange={(e) => { setExpiresOn(e.target.value); setConfirmed((c) => ({ ...c, expiresOn: false })); }} />
           <ConfirmButton label="Confirm expiry" done={confirmed.expiresOn} disabled={readOnly || !expiresOn} onClick={() => setConfirmed((c) => ({ ...c, expiresOn: true }))} />
         </div>

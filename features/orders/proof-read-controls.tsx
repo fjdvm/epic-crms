@@ -43,12 +43,12 @@ export function ProofReadControls({ proofId, field, label, flagged, changes }: {
         successMessage="Correction recorded."
       >
         <div className="space-y-1.5">
-          <Label htmlFor={`fix-${proofId}-${field}`} className="text-[13px] font-medium text-foreground">Corrected {label.toLowerCase()}</Label>
-          <Input id={`fix-${proofId}-${field}`} value={value} maxLength={200} onChange={e => setValue(e.target.value)} />
+          <Label required htmlFor={`fix-${proofId}-${field}`} className="text-[13px] font-medium text-foreground">Corrected {label.toLowerCase()}</Label>
+          <Input id={`fix-${proofId}-${field}`} aria-required value={value} maxLength={200} onChange={e => setValue(e.target.value)} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={`fix-reason-${proofId}-${field}`} className="text-[13px] font-medium text-foreground">Reason</Label>
-          <Textarea id={`fix-reason-${proofId}-${field}`} value={reason} maxLength={500} onChange={e => setReason(e.target.value)} />
+          <Label required htmlFor={`fix-reason-${proofId}-${field}`} className="text-[13px] font-medium text-foreground">Reason</Label>
+          <Textarea id={`fix-reason-${proofId}-${field}`} aria-required value={reason} maxLength={500} onChange={e => setReason(e.target.value)} />
         </div>
       </OrderActionDialog>
       {flagged && (
@@ -65,8 +65,8 @@ export function ProofReadControls({ proofId, field, label, flagged, changes }: {
           successMessage="Recorded."
         >
           <div className="space-y-1.5">
-            <Label htmlFor={`go-${proofId}-${field}`} className="text-[13px] font-medium text-foreground">Reason</Label>
-            <Textarea id={`go-${proofId}-${field}`} value={why} maxLength={500} onChange={e => setWhy(e.target.value)} />
+            <Label required htmlFor={`go-${proofId}-${field}`} className="text-[13px] font-medium text-foreground">Reason</Label>
+            <Textarea id={`go-${proofId}-${field}`} aria-required value={why} maxLength={500} onChange={e => setWhy(e.target.value)} />
           </div>
         </OrderActionDialog>
       )}

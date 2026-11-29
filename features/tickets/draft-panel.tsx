@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { requestDraftedReply } from "./actions";
 import type { DraftedReply, DraftRequest } from "./draft";
@@ -98,20 +99,12 @@ export function DraftPanel({
     <section aria-label="Draft reply" className="space-y-2.5 rounded-xl border border-[#e9ddf7] bg-[#f7f3fb] p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="flex-1 text-sm font-semibold text-[#1f1a2e]">Draft reply</h2>
-        <div role="group" aria-label="Language" className="flex gap-1">
+        <ToggleGroup type="single" variant="chip" size="sm" aria-label="Language" value={language} disabled={loading}
+          onValueChange={(v) => v && setLanguage(v as typeof language)} className="gap-1">
           {LANGUAGES.map((l) => (
-            <button
-              key={l}
-              type="button"
-              aria-pressed={language === l}
-              disabled={loading}
-              onClick={() => setLanguage(l)}
-              className={language === l ? "rounded-lg bg-[#ede4f7] px-3 py-1.5 text-[13px] font-medium text-[#5b2a86]" : OUTLINE}
-            >
-              {l}
-            </button>
+            <ToggleGroupItem key={l} value={l} className="text-[13px]">{l}</ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       </div>
       {loading ? (
         <div role="status" aria-label="Making a draft" className="space-y-2">

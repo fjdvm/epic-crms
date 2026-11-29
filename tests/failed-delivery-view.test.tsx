@@ -24,8 +24,8 @@ describe("the Failed delivery screen", () => {
   it("changes the reason at once and records it only after Staff confirm, waiting for the server", async () => {
     vi.mocked(changeFailedDelivery).mockResolvedValue({ ok: true, attemptId: "x" });
     render(<FailedDeliveryView order={order} attempts={[]} role="staff" writeOff={none} />);
-    fireEvent.click(screen.getByRole("button", { name: "Refused the item" }));
-    expect(screen.getByRole("button", { name: "Refused the item" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Refused the item" }));
+    expect(screen.getByRole("radio", { name: "Refused the item" }).getAttribute("aria-checked")).toBe("true");
     expect(changeFailedDelivery).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Save and send message" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save and send" }));

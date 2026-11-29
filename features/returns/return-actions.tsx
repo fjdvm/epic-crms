@@ -6,6 +6,7 @@ import { useState } from "react";
 import { uploadFile } from "@/features/files/client";
 
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { OrderActionDialog } from "@/features/orders/action-dialog";
 import { DeliveryPhotoPicker } from "@/features/orders/delivery-photo-picker";
@@ -14,6 +15,7 @@ import type { ApprovalView } from "@/features/approvals/view";
 import { waitingLabel, WAITING } from "@/features/approvals/view";
 import { formatPesos } from "@/features/customer-profiles/format";
 import { refundDestination } from "@/features/orders/payment-methods";
+import { requiredMark } from "@/lib/required";
 import { useShownStatus, type SavedProof } from "./optimistic-status";
 import { REFUND_FIELDS, REFUND_METHODS, refundMethodLabel, TRANSFER_VERIFIED, todayInManila } from "./refund-record";
 import { saveRefundProof } from "./refund-proof-actions";
@@ -60,7 +62,7 @@ function Approve({ id, number, preferred, approvalId }: { id: number; number: st
       successMessage={`${number} approved.`}
     >
       <fieldset className="space-y-2">
-        <legend className="text-[13px] font-medium text-foreground">Resolution</legend>
+        <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Resolution</legend>
         {RESOLUTIONS.map(([value, label]) => (
           <label key={value} className="flex items-center gap-2 text-[#1f1a2e]">
             <input
@@ -75,8 +77,8 @@ function Approve({ id, number, preferred, approvalId }: { id: number; number: st
         ))}
       </fieldset>
       <fieldset className="space-y-2">
-        <legend className="text-[13px] font-medium text-foreground">
-          Must the goods come back? <span className="text-[#dc2626]">*</span>
+        <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>
+          Must the goods come back?
         </legend>
         {([[true, "Yes, the Customer returns the goods"], [false, "No, refund without the goods"]] as const).map(
           ([value, label]) => (
@@ -113,11 +115,11 @@ function Decline({ id, number, approvalId }: { id: number; number: string; appro
       successMessage={`${number} declined.`}
     >
       <div className="space-y-1.5">
-        <Label htmlFor={`decline-reason-${id}`} className="text-[13px] font-medium text-foreground">
-          Reason <span className="text-[#dc2626]">*</span>
+        <Label required htmlFor={`decline-reason-${id}`} className="text-[13px] font-medium text-foreground">
+          Reason
         </Label>
         <Textarea
-          id={`decline-reason-${id}`}
+          id={`decline-reason-${id}`} aria-required
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           placeholder="Why this Return is declined"
@@ -222,8 +224,8 @@ function SaveProof({ id, number, context, canIncludeFee = false }: { id: number;
               </label>
               {withFee && (
                 <>
-                  <Label htmlFor={`fee-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason <span className="text-[#dc2626]">*</span></Label>
-                  <Textarea id={`fee-reason-${id}`} value={feeReason} onChange={(e) => setFeeReason(e.target.value)} placeholder="Why the shop is refunding the Delivery fee" />
+                  <Label required htmlFor={`fee-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason</Label>
+                  <Textarea id={`fee-reason-${id}`} aria-required value={feeReason} onChange={(e) => setFeeReason(e.target.value)} placeholder="Why the shop is refunding the Delivery fee" />
                 </>
               )}
             </div>
@@ -232,23 +234,25 @@ function SaveProof({ id, number, context, canIncludeFee = false }: { id: number;
       )}
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <Label htmlFor={`refund-amount-${id}`} className="text-[13px] font-medium text-foreground">Amount sent (₱) <span className="text-[#dc2626]">*</span></Label>
-          <input id={`refund-amount-${id}`} inputMode="decimal" className={FIELD} value={typedAmount} onChange={(e) => setSentAmount(maskNumeric("peso", e.target.value))} />
+          <Label required htmlFor={`refund-amount-${id}`} className="text-[13px] font-medium text-foreground">Amount sent (₱)</Label>
+          <input id={`refund-amount-${id}`} aria-required inputMode="decimal" className={FIELD} value={typedAmount} onChange={(e) => setSentAmount(maskNumeric("peso", e.target.value))} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={`refund-method-${id}`} className="text-[13px] font-medium text-foreground">Sent by <span className="text-[#dc2626]">*</span></Label>
-          <select id={`refund-method-${id}`} className={FIELD} value={sentVia} onChange={(e) => setSentVia(e.target.value)}>
-            <option value="">Choose…</option>
-            {REFUND_METHODS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          <Label required htmlFor={`refund-method-${id}`} className="text-[13px] font-medium text-foreground">Sent by</Label>
+          <Select value={sentVia} onValueChange={setSentVia}>
+            <SelectTrigger id={`refund-method-${id}`} aria-required><SelectValue placeholder="Choose…" /></SelectTrigger>
+            <SelectContent>
+              {REFUND_METHODS.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={`refund-date-${id}`} className="text-[13px] font-medium text-foreground">Date sent <span className="text-[#dc2626]">*</span></Label>
-          <input id={`refund-date-${id}`} type="date" max={todayInManila()} className={FIELD} value={sentOn} onChange={(e) => setSentOn(e.target.value)} />
+          <Label required htmlFor={`refund-date-${id}`} className="text-[13px] font-medium text-foreground">Date sent</Label>
+          <input id={`refund-date-${id}`} aria-required type="date" max={todayInManila()} className={FIELD} value={sentOn} onChange={(e) => setSentOn(e.target.value)} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={`refund-reference-${id}`} className="text-[13px] font-medium text-foreground">Reference <span className="text-[#dc2626]">*</span></Label>
-          <input id={`refund-reference-${id}`} className={FIELD} maxLength={100} value={sentReference} onChange={(e) => setSentReference(e.target.value)} placeholder="Transfer reference" />
+          <Label required htmlFor={`refund-reference-${id}`} className="text-[13px] font-medium text-foreground">Reference</Label>
+          <input id={`refund-reference-${id}`} aria-required className={FIELD} maxLength={100} value={sentReference} onChange={(e) => setSentReference(e.target.value)} placeholder="Transfer reference" />
         </div>
       </div>
       <DeliveryPhotoPicker photo={proof} onChange={setProof} label="Refund proof" />
@@ -290,8 +294,8 @@ function MarkRefunded({ id, number, approvalId, context, showRefunded }: { id: n
       {blocked && <p role="alert" className="rounded-lg bg-[#fdf1d8] px-3 py-2.5 text-[13px] text-[#8a5a00]">{blocked}</p>}
       <p className="rounded-lg bg-[#fffbeb] px-3 py-2.5 text-[13px] text-[#92400e]">The Proof reader only extracts details. Matching details are not proof of payment. Verify the real transfer with the payment provider before marking the Return refunded.</p>
       <label className="flex items-start gap-2 text-[13px] font-medium text-[#27272a]">
-        <input type="checkbox" className="mt-0.5" checked={verified} onChange={(e) => setVerified(e.target.checked)} />
-        I verified the real transfer with the payment provider
+        <input type="checkbox" aria-required className="mt-0.5" checked={verified} onChange={(e) => setVerified(e.target.checked)} />
+        <span className={requiredMark}>I verified the real transfer with the payment provider</span>
       </label>
     </OrderActionDialog>
   );
@@ -356,7 +360,7 @@ function DecideReturn({ id, number, preferred, paymentMethod, stock, request }: 
     >
       {request && <StaffCheck request={request} />}
       <fieldset className="space-y-2">
-        <legend className="text-[13px] font-medium text-foreground">Decision <span className="text-[#dc2626]">*</span></legend>
+        <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Decision</legend>
         {OUTCOMES.map(([value, label]) => {
           const blocked = value === "replacement" && short;
           const hint = value === "reject" ? "The reason is shown to the Customer."
@@ -376,13 +380,13 @@ function DecideReturn({ id, number, preferred, paymentMethod, stock, request }: 
       </fieldset>
       {outcome === "reject" && (
         <div className="space-y-1.5">
-          <Label htmlFor={`reject-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason, shown to the Customer <span className="text-[#dc2626]">*</span></Label>
-          <Textarea id={`reject-reason-${id}`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why this Return is rejected" />
+          <Label required htmlFor={`reject-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason, shown to the Customer</Label>
+          <Textarea id={`reject-reason-${id}`} aria-required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why this Return is rejected" />
         </div>
       )}
       {(outcome === "refund" || outcome === "replacement") && (
         <fieldset className="space-y-2">
-          <legend className="text-[13px] font-medium text-foreground">Must the goods come back? <span className="text-[#dc2626]">*</span></legend>
+          <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Must the goods come back?</legend>
           {([[true, "Yes, inspect them before finishing"], [false, outcome === "refund" ? "No, refund without the goods" : "No, send the replacement now"]] as const).map(([value, label]) => (
             <label key={String(value)} className="flex items-center gap-2 text-[#1f1a2e]">
               <input type="radio" name={`decide-goods-${id}`} checked={goodsRequired === value} onChange={() => setGoodsRequired(value)} />{label}

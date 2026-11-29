@@ -5,6 +5,8 @@ import { manilaToday, parseFilters, quickRange, type QuickRange } from "@/featur
 import { FEEDBACK_MODULE } from "@/lib/portal/config";
 import { requireModule } from "@/lib/portal/staff";
 import { shopRole } from "@/lib/portal/roles";
+import { toggleVariants } from "@/components/ui/toggle-variants";
+import { cn } from "@/lib/utils";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 const RANGES: { kind: QuickRange | null; label: string }[] = [
@@ -34,8 +36,8 @@ export default async function ComplaintThemesPage({ searchParams }: { searchPara
         {RANGES.map(({ kind, label }) => {
           const target = kind ? quickRange(kind, today) : { from: undefined, to: undefined };
           const active = target.from === from && target.to === to;
-          return <Link key={label} href={href(kind)} aria-current={active ? "page" : undefined}
-            className={`rounded-lg border px-3 py-1.5 text-sm ${active ? "border-[#5b2a86] bg-[#f7f3fb] text-[#5b2a86]" : "border-[#e6e1ee] bg-white text-[#1f1a2e]"}`}>{label}</Link>;
+          return <Link key={label} href={href(kind)} aria-current={active ? "page" : undefined} data-state={active ? "on" : "off"}
+            className={cn(toggleVariants({ variant: "chip" }))}>{label}</Link>;
         })}
       </nav>
       <ComplaintThemesView from={from} to={to} canRefresh={role === "manager"} />

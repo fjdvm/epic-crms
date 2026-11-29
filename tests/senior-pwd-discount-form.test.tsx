@@ -4,6 +4,8 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { SeniorPwdDiscountForm } from "@/features/management/senior-pwd-discount-form";
 
+import { selectOption } from "./select-option";
+
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/management/senior-pwd-discount-actions", () => ({ setSeniorPwdDiscount: vi.fn() }));
 afterEach(cleanup);
@@ -20,7 +22,7 @@ it("shows the current rule and cannot save it unchanged", () => {
 
 it("changes to pesos and 1500 per week, and says why a bad value is refused", () => {
   render(<SeniorPwdDiscountForm current={current} />);
-  fireEvent.change(screen.getByLabelText("Type"), { target: { value: "pesos" } });
+  selectOption("Type", "Pesos (₱)");
   fireEvent.change(screen.getByLabelText("Discount"), { target: { value: "2000" } });
   fireEvent.change(screen.getByLabelText(/Limit/), { target: { value: "1500" } });
   expect(screen.getByRole("alert").textContent).toContain("over the limit");

@@ -48,9 +48,9 @@ export function PaymentWindowForm({ currentHours }: { currentHours: number | nul
       }
     >
       <div className="space-y-1.5">
-        <Label htmlFor="payment-window-hours">Window (hours)</Label>
+        <Label required htmlFor="payment-window-hours">Window (hours)</Label>
         <NumericInput
-          id="payment-window-hours"
+          id="payment-window-hours" aria-required
           kind="whole"
           value={value}
           disabled={currentHours === null}

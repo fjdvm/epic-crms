@@ -34,10 +34,11 @@ export function ProfileInput({ field, label, initialValue = "", serverError, onV
 
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>{label}</Label>
+      <Label required htmlFor={id}>{label}</Label>
       <Input
         {...rest}
         id={id}
+        aria-required
         value={value}
         inputMode={INPUT_MODE[field]}
         aria-invalid={error ? true : undefined}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { COURIERS, LINK_MAX, RIDER_NAME_MAX, RIDER_PLATE_MAX, linkProblem, riderProblem, type CourierInput } from "./dispatch-record";
 
@@ -27,21 +28,13 @@ export function CourierFields({ form, idPrefix = "" }: { form: ReturnType<typeof
   return (
     <>
       <div className="space-y-1.5">
-        <Label htmlFor={`${idPrefix}courier`} className="text-[13px] font-medium text-foreground">Courier</Label>
-        <div id={`${idPrefix}courier`} role="radiogroup" aria-label="Courier" className="flex gap-2">
+        <Label required htmlFor={`${idPrefix}courier`} className="text-[13px] font-medium text-foreground">Courier</Label>
+        <ToggleGroup id={`${idPrefix}courier`} type="single" variant="chip" aria-label="Courier" aria-required value={input.courier}
+          onValueChange={v => v && set.courier(v)} className="gap-2">
           {COURIERS.map(name => (
-            <button
-              key={name}
-              type="button"
-              role="radio"
-              aria-checked={input.courier === name}
-              onClick={() => set.courier(name)}
-              className={`h-9 flex-1 rounded-lg border text-[13px] ${input.courier === name ? "border-[#5b2a86] bg-[#f4effa] font-medium text-[#5b2a86]" : "border-[#e6e1ee]"}`}
-            >
-              {name}
-            </button>
+            <ToggleGroupItem key={name} value={name} className="flex-1 text-[13px]">{name}</ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor={`${idPrefix}tracking-link`} className="text-[13px] font-medium text-foreground">Booking share link (optional)</Label>

@@ -5,10 +5,14 @@ import { useRef, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate, formatPesos } from "@/features/customer-profiles/format";
 import type { ShopRole } from "@/lib/portal/roles";
 import { CARD, CARD_TITLE } from "@/features/tickets/ticket-detail";
+import { requiredMark } from "@/lib/required";
+import { cn } from "@/lib/utils";
 
 import { OrderActionDialog } from "./action-dialog";
 import { defaultMessage, FAILED_REASONS, historySummary, openAttempt, type FailedAttempt, type NextStep } from "./failed-delivery";
@@ -43,18 +47,16 @@ function RecordForm({ order }: { order: FailedDeliveryOrder }) {
     <section className={CARD} aria-label="Record the failed delivery">
       <h2 className={CARD_TITLE}>What happened</h2>
       <fieldset className="space-y-2">
-        <legend className="text-[13px] font-medium text-[#18181b]">Reason</legend>
-        <div className="flex flex-wrap gap-2">
+        <legend id="failed-reason" className={cn("text-[13px] font-medium text-[#18181b]", requiredMark)}>Reason</legend>
+        <ToggleGroup type="single" variant="chip" aria-labelledby="failed-reason" aria-required value={reason}
+          onValueChange={(v) => v && setReason(v)} className="flex-wrap justify-start gap-2">
           {FAILED_REASONS.map((value) => (
-            <button key={value} type="button" aria-pressed={reason === value} onClick={() => setReason(value)}
-              className={`rounded-full border px-3 py-[7px] text-[13px] font-medium ${reason === value ? "border-[#5b2a86] bg-[#5b2a86] text-white" : "border-[#e4e4e7] bg-white text-[#3f3f46]"}`}>
-              {value}
-            </button>
+            <ToggleGroupItem key={value} value={value} className="text-[13px]">{value}</ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       </fieldset>
       <fieldset className="space-y-2">
-        <legend className="text-[13px] font-medium text-[#18181b]">What do we do now?</legend>
+        <legend className={cn("text-[13px] font-medium text-[#18181b]", requiredMark)}>What do we do now?</legend>
         {STEPS.map((s) => (
           <label key={s.value} className={`flex items-start gap-2.5 rounded-[10px] border px-3 py-2.5 ${step === s.value ? "border-[#8b5cf6] bg-[#f5f0ff]" : "border-[#e4e4e7] bg-white"}`}>
             <input type="radio" name="next-step" checked={step === s.value} onChange={() => chooseStep(s.value)} className="mt-1" />
@@ -63,8 +65,8 @@ function RecordForm({ order }: { order: FailedDeliveryOrder }) {
         ))}
       </fieldset>
       <div className="space-y-1.5">
-        <Label htmlFor="failed-message" className="text-[13px] font-medium text-[#18181b]">Message to {first}</Label>
-        <Textarea id="failed-message" value={message} onChange={(e) => { setMessage(e.target.value); setEdited(true); }} />
+        <Label required htmlFor="failed-message" className="text-[13px] font-medium text-[#18181b]">Message to {first}</Label>
+        <Textarea id="failed-message" aria-required value={message} onChange={(e) => { setMessage(e.target.value); setEdited(true); }} />
       </div>
       <OrderActionDialog
         trigger="Save and send message"
@@ -98,14 +100,18 @@ function Rebook({ order, attempt }: { order: FailedDeliveryOrder; attempt: Faile
       successMessage={`Order #${order.id} is out for delivery again.`}
     >
       <div className="space-y-1.5">
-        <Label htmlFor="rebook-courier" className="text-[13px] font-medium text-foreground">Courier</Label>
-        <select id="rebook-courier" value={courier} onChange={(e) => setCourier(e.target.value as "Lalamove" | "Grab")} className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm">
-          <option>Lalamove</option><option>Grab</option>
-        </select>
+        <Label required htmlFor="rebook-courier" className="text-[13px] font-medium text-foreground">Courier</Label>
+        <Select value={courier} onValueChange={(v) => setCourier(v as "Lalamove" | "Grab")}>
+          <SelectTrigger id="rebook-courier" aria-required><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="Lalamove">Lalamove</SelectItem>
+            <SelectItem value="Grab">Grab</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="rebook-link" className="text-[13px] font-medium text-foreground">Booking share link <span className="text-[#dc2626]">*</span></Label>
-        <Input id="rebook-link" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <Label required htmlFor="rebook-link" className="text-[13px] font-medium text-foreground">Booking share link</Label>
+        <Input id="rebook-link" aria-required placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} />
       </div>
     </OrderActionDialog>
   );
@@ -148,8 +154,8 @@ function WriteOff({ order, attempt, role, writeOff }: { order: FailedDeliveryOrd
     >
       {!writeOff.approvalId && (
         <div className="space-y-1.5">
-          <Label htmlFor="writeoff-reason" className="text-[13px] font-medium text-foreground">Reason {staff && <span className="text-[#dc2626]">*</span>}</Label>
-          <Textarea id="writeoff-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why the goods cannot be sold" />
+          <Label htmlFor="writeoff-reason" required={staff} className="text-[13px] font-medium text-foreground">Reason</Label>
+          <Textarea id="writeoff-reason" aria-required={staff} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why the goods cannot be sold" />
         </div>
       )}
     </OrderActionDialog>

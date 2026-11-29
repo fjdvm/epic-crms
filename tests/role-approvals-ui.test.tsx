@@ -177,13 +177,13 @@ describe("Approvals by type", () => {
     expect(screen.getByRole("region", { name: "Refunds" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Payments" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "ID checks" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /ID checks 1/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /All types 3/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /ID checks 1/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /All types 3/ })).toBeTruthy();
   });
 
   it("narrows to one type", () => {
     list([request(), payment, idCheck]);
-    fireEvent.click(screen.getByRole("button", { name: /Payments/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Payments/ }));
     expect(screen.getByRole("region", { name: "Payments" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Refunds" })).toBeNull();
   });

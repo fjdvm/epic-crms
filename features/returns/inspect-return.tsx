@@ -100,8 +100,8 @@ export function InspectReturn({ id, number, status, items, role = "manager", req
             >
               {!approved && (
                 <div className="space-y-1.5">
-                  <Label htmlFor={`writeoff-note-${id}`} className="text-[13px] font-medium text-foreground">Reason <span className="text-[#dc2626]">*</span></Label>
-                  <Textarea id={`writeoff-note-${id}`} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What is wrong with the goods" />
+                  <Label required htmlFor={`writeoff-note-${id}`} className="text-[13px] font-medium text-foreground">Reason</Label>
+                  <Textarea id={`writeoff-note-${id}`} aria-required value={note} onChange={(e) => setNote(e.target.value)} placeholder="What is wrong with the goods" />
                 </div>
               )}
             </OrderActionDialog>

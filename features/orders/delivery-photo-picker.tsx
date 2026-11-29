@@ -4,6 +4,7 @@ import { Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { IMAGE_REFUSALS, MAX_IMAGE_BYTES } from "@/features/tickets/attachments";
+import { requiredMark } from "@/lib/required";
 
 /** What is wrong with a picked file, said before it travels. The server checks the real bytes again. */
 function refusalFor(file: File): string | null {
@@ -44,8 +45,8 @@ export function DeliveryPhotoPicker({
 
   return (
     <div className="space-y-1.5">
-      <span className="text-[13px] font-medium text-foreground">
-        {label} <span className="text-[#dc2626]">*</span>
+      <span className={`text-[13px] font-medium text-foreground ${requiredMark}`}>
+        {label}
       </span>
       <input
         ref={input}

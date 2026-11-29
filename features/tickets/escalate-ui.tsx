@@ -14,6 +14,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/features/customer-profiles/format";
 import { cn } from "@/lib/utils";
+import { requiredMark } from "@/lib/required";
 
 import { useClaim } from "./claim";
 import { ESCALATION_NOTE_MAX, ESCALATION_REASONS, escalationReasonLabel, type EscalationReason } from "./escalate-reasons";
@@ -70,7 +71,7 @@ export function EscalateDialog({ ticketId, controlled }: { ticketId: number; /**
           </DialogDescription>
 
           <fieldset className="space-y-2 rounded-xl border border-[#e6e1ee] p-3">
-            <legend className="px-1 text-[13px] font-medium text-[#1f1a2e]">Why</legend>
+            <legend className={`px-1 text-[13px] font-medium text-[#1f1a2e] ${requiredMark}`}>Why</legend>
             {ESCALATION_REASONS.map((r) => (
               <label
                 key={r.value}
@@ -98,8 +99,9 @@ export function EscalateDialog({ ticketId, controlled }: { ticketId: number; /**
           </fieldset>
 
           <label className="block space-y-1 text-[13px] font-medium text-[#1f1a2e]">
-            Note for the Manager
+            <span className={requiredMark}>Note for the Manager</span>
             <textarea
+              aria-required
               className={FIELD}
               rows={3}
               maxLength={ESCALATION_NOTE_MAX}
@@ -189,8 +191,9 @@ export function EscalationManagerButtons({ ticketId }: { ticketId: number }) {
             The Claimer stays on the Ticket and is told your note.
           </DialogDescription>
           <label className="block space-y-1 text-[13px] font-medium text-[#1f1a2e]">
-            Note
+            <span className={requiredMark}>Note</span>
             <textarea
+              aria-required
               className={FIELD}
               rows={3}
               maxLength={ESCALATION_NOTE_MAX}

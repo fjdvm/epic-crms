@@ -45,8 +45,8 @@ export function RefundWindow({ orderId, endsAt, extended, delivered, role, reque
           successMessage={asking ? "Sent to a Manager. The Return shows Waiting for approval." : "The Refund window now runs 24 hours longer."}
         >
           <div className="space-y-1.5">
-            <Label htmlFor={`window-reason-${orderId}`} className="text-[13px] font-medium text-foreground">Reason <span className="text-[#dc2626]">*</span></Label>
-            <Textarea id={`window-reason-${orderId}`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why the Customer needs more time" />
+            <Label required htmlFor={`window-reason-${orderId}`} className="text-[13px] font-medium text-foreground">Reason</Label>
+            <Textarea id={`window-reason-${orderId}`} aria-required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why the Customer needs more time" />
           </div>
         </OrderActionDialog>
       )}

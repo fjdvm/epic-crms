@@ -2,6 +2,8 @@
 
 import { AlertTriangle } from "lucide-react";
 
+import { requiredMark } from "@/lib/required";
+
 import { COD_CHOICES, COD_CHOICE_LABELS, type CodChoice } from "./cod-flags";
 
 export type CodFlagLine = { rule: string; label: string; reason: string };
@@ -26,7 +28,7 @@ export function CodConfirmPanel({ flags, choice, onChoose }: { flags: readonly C
       </div>
       <p className="text-xs text-[#6e6680]">Flags are reasons to double-check, not a verdict. The Customer is never told about them.</p>
       <fieldset className="space-y-1.5">
-        <legend className="mb-1 text-[13px] font-medium text-foreground">What do you want to do?</legend>
+        <legend className={`mb-1 text-[13px] font-medium text-foreground ${requiredMark}`}>What do you want to do?</legend>
         {COD_CHOICES.map((c) => (
           <label key={c} className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#e6e1ee] px-3 py-2.5 text-sm has-[:checked]:border-[#5b2a86] has-[:checked]:bg-[#f7f1fc]">
             <input type="radio" name="cod-choice" value={c} checked={choice === c} onChange={() => onChoose(c)} className="accent-[#5b2a86]" />

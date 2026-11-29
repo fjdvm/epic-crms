@@ -7,7 +7,9 @@ import { importDeliveryPhotoLink } from "@/features/files/actions";
 import { Input } from "@/components/ui/input";
 import { NumericInput } from "@/components/ui/numeric-input";
 import { Label } from "@/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
+import { requiredMark } from "@/lib/required";
 import { cn } from "@/lib/utils";
 
 import { OrderActionDialog } from "./action-dialog";
@@ -35,8 +37,8 @@ function CollectedAmount({ move, total, value, onChange }: { move: string; total
   return (
     <div className="space-y-1.5">
       <p className="text-[13px] font-medium text-foreground">{move}</p>
-      <Label htmlFor="collected-amount" className="text-[13px] font-medium text-foreground">Payment collected (₱)</Label>
-      <NumericInput id="collected-amount" kind="peso" autoComplete="off" value={value} onChange={e => onChange(e.target.value)} />
+      <Label required htmlFor="collected-amount" className="text-[13px] font-medium text-foreground">Payment collected (₱)</Label>
+      <NumericInput id="collected-amount" aria-required kind="peso" autoComplete="off" value={value} onChange={e => onChange(e.target.value)} />
       <p className="text-xs text-[#71717a]">Order total {formatPesos(total)}. Recorded as Payment collected with your name and the time.</p>
     </div>
   );
@@ -63,27 +65,19 @@ function ProofOfDelivery({ source, onSource, photo, onPhoto, link, onLink, linkE
   return (
     <div className="space-y-3">
       <div className="space-y-1.5">
-        <p id="proof-of-delivery" className="text-[13px] font-medium text-foreground">Proof of delivery (required)</p>
+        <p id="proof-of-delivery" className={cn("text-[13px] font-medium text-foreground", requiredMark)}>Proof of delivery</p>
         <p className="text-xs text-[#71717a]">Upload the photo, or paste the image link from Lalamove or Grab.</p>
-        <div role="radiogroup" aria-labelledby="proof-of-delivery" className="flex gap-2">
+        <ToggleGroup type="single" variant="chip" aria-labelledby="proof-of-delivery" aria-required value={source}
+          onValueChange={v => v && onSource(v as ProofSource)} className="gap-2">
           {PROOF_SOURCES.map(option => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={source === option.value}
-              onClick={() => onSource(option.value)}
-              className={`h-9 flex-1 rounded-lg border text-[13px] ${source === option.value ? "border-[#5b2a86] bg-[#f4effa] font-medium text-[#5b2a86]" : "border-[#e6e1ee]"}`}
-            >
-              {option.label}
-            </button>
+            <ToggleGroupItem key={option.value} value={option.value} className="flex-1 text-[13px]">{option.label}</ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       </div>
       {source === "upload" ? <DeliveryPhotoPicker photo={photo} onChange={onPhoto} /> : (
         <div className="space-y-1.5">
-          <Label htmlFor="delivery-photo-link" className="text-[13px] font-medium text-foreground">Delivery photo link</Label>
-          <Input id="delivery-photo-link" type="url" autoComplete="off" placeholder="https://…" maxLength={LINK_MAX + 1} value={link}
+          <Label required htmlFor="delivery-photo-link" className="text-[13px] font-medium text-foreground">Delivery photo link</Label>
+          <Input id="delivery-photo-link" aria-required type="url" autoComplete="off" placeholder="https://…" maxLength={LINK_MAX + 1} value={link}
             onChange={e => onLink(e.target.value)} aria-invalid={linkError ? true : undefined} />
           {linkError ? <p role="alert" className="text-xs text-[#dc2626]">{linkError}</p>
             : <p className="text-xs text-[#71717a]">We download the image and keep it as the Delivery photo. JPG or PNG, up to 5 MB.</p>}

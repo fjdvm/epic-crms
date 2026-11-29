@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from "@/components/ui/input";
 import { NumericInput } from "@/components/ui/numeric-input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { OrderActionDialog } from "@/features/orders/action-dialog";
 
 import { createPaymentAccount } from "./payment-actions";
@@ -21,7 +22,7 @@ const empty = { method: "gcash" as PaymentMethod, label: "", accountName: "", ac
 export function PaymentAccountForm() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(empty);
-  const set = (k: keyof typeof empty) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k: keyof typeof empty) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const valid = validateAccount(form);
   const touched = Boolean(form.label || form.accountName || form.accountNumber || form.bankName);
   const error = touched && !valid.ok ? valid.reason : null;
@@ -38,17 +39,20 @@ export function PaymentAccountForm() {
         <DialogDescription className="text-[13px] text-[#6e6680]">The number is shown masked everywhere after you save.</DialogDescription>
       </DialogHeader>
       <div className="space-y-1.5">
-        <Label htmlFor="pa-method">Method</Label>
-        <select id="pa-method" value={form.method} onChange={set("method")} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
-          {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-        </select>
+        <Label required htmlFor="pa-method">Method</Label>
+        <Select value={form.method} onValueChange={(v) => setForm((f) => ({ ...f, method: v as PaymentMethod }))}>
+          <SelectTrigger id="pa-method" aria-required><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {PAYMENT_METHODS.map((m) => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </div>
-      <div className="space-y-1.5"><Label htmlFor="pa-label">Label</Label><Input id="pa-label" value={form.label} onChange={set("label")} /></div>
-      <div className="space-y-1.5"><Label htmlFor="pa-name">Account name</Label><Input id="pa-name" value={form.accountName} onChange={set("accountName")} /></div>
-      {isBank && <div className="space-y-1.5"><Label htmlFor="pa-bank">Bank name</Label><Input id="pa-bank" value={form.bankName} onChange={set("bankName")} /></div>}
+      <div className="space-y-1.5"><Label required htmlFor="pa-label">Label</Label><Input id="pa-label" aria-required value={form.label} onChange={set("label")} /></div>
+      <div className="space-y-1.5"><Label required htmlFor="pa-name">Account name</Label><Input id="pa-name" aria-required value={form.accountName} onChange={set("accountName")} /></div>
+      {isBank && <div className="space-y-1.5"><Label required htmlFor="pa-bank">Bank name</Label><Input id="pa-bank" aria-required value={form.bankName} onChange={set("bankName")} /></div>}
       <div className="space-y-1.5">
-        <Label htmlFor="pa-number">Account number</Label>
-        <NumericInput id="pa-number" kind="whole" value={form.accountNumber} onChange={set("accountNumber")} aria-invalid={error ? true : undefined} aria-describedby={error ? "pa-error" : undefined} />
+        <Label required htmlFor="pa-number">Account number</Label>
+        <NumericInput id="pa-number" aria-required kind="whole" value={form.accountNumber} onChange={set("accountNumber")} aria-invalid={error ? true : undefined} aria-describedby={error ? "pa-error" : undefined} />
         {error && <p id="pa-error" role="alert" className="text-xs text-[#dc2626]">{error}</p>}
       </div>
       <OrderActionDialog

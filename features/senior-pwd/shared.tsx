@@ -82,8 +82,8 @@ export function SameIdWarning({ holder, compact = false }: { holder: SameIdHolde
 function ReasonField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (t: string) => void }) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-[13px] font-medium text-foreground">{label}</Label>
-      <Textarea id={id} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Label required htmlFor={id} className="text-[13px] font-medium text-foreground">{label}</Label>
+      <Textarea id={id} aria-required value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }
@@ -146,8 +146,8 @@ export function OverrideDialog({ v }: { v: Verification }) {
     >
       <p className="text-[13px] text-[#71717a]">Check the name and the ID number on the original ID. The number is not stored.</p>
       <div className="space-y-1.5">
-        <Label htmlFor={`expiry-${v.id}`} className="text-[13px] font-medium text-foreground">ID expiry date</Label>
-        <Input id={`expiry-${v.id}`} type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} />
+        <Label required htmlFor={`expiry-${v.id}`} className="text-[13px] font-medium text-foreground">ID expiry date</Label>
+        <Input id={`expiry-${v.id}`} aria-required type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} />
       </div>
       <ReasonField id={`override-${v.id}`} label="Reason for the override" value={reason} onChange={setReason} />
     </OrderActionDialog>

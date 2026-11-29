@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AddressPicker, type AddressPick, type LoadOptions, type LegacyAddress } from "@/components/shared/address-picker";
+
+import { selectOption } from "./select-option";
 
 afterEach(cleanup);
 
@@ -22,56 +24,84 @@ const loader = (): LoadOptions => vi.fn(async (q) => {
   return DATA[key] ?? [];
 });
 
+/** Whether a picker can be opened yet. */
+const enabled = (label: string) => !(screen.getByLabelText(label) as HTMLButtonElement).disabled;
+
+/** The names a picker offers, read by opening it and closing it again. */
+function choices(label: string) {
+  fireEvent.click(screen.getByLabelText(label));
+  const names = screen.getAllByRole("option").map((o) => o.textContent);
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  return names;
+}
+
 describe("AddressPicker", () => {
   it("defaults Country to the Philippines and shows loading placeholders at once", () => {
     render(<AddressPicker loadOptions={() => new Promise(() => {})} />);
-    expect((screen.getByLabelText("Country") as HTMLSelectElement).value).toBe("Philippines");
+    expect(screen.getByLabelText("Country").textContent).toBe("Philippines");
     expect(screen.getByTestId("region-loading")).toBeTruthy();
+  });
+
+  it("marks Region, Province, City, Barangay and Street required, but not the fixed Country", async () => {
+    render(<AddressPicker loadOptions={loader()} />);
+    await screen.findByLabelText("Region");
+    for (const label of ["Region", "Province", "City", "Barangay", "Street"]) {
+      expect(screen.getByLabelText(label).getAttribute("aria-required")).toBe("true");
+    }
+    expect(screen.getByLabelText("Country").getAttribute("aria-required")).toBeNull();
   });
 
   it("cascades Region, Province, City and Barangay, each narrowing the next", async () => {
     const onChange = vi.fn();
     render(<AddressPicker loadOptions={loader()} onChange={onChange} />);
-    const region = (await screen.findByLabelText("Region")) as HTMLSelectElement;
-    expect((screen.getByLabelText("Province") as HTMLSelectElement).disabled).toBe(true);
+    await screen.findByLabelText("Region");
+    expect(enabled("Province")).toBe(false);
 
-    await userEvent.selectOptions(region, "R1");
-    const province = (await screen.findByLabelText("Province")) as HTMLSelectElement;
-    await waitFor(() => expect(province.disabled).toBe(false));
-    expect(Array.from(province.options).map((o) => o.text)).toContain("Province Two");
+    selectOption("Region", "Region One");
+    await waitFor(() => expect(enabled("Province")).toBe(true));
+    expect(choices("Province")).toContain("Province Two");
 
-    await userEvent.selectOptions(province, "P1");
-    const city = (await screen.findByLabelText("City")) as HTMLSelectElement;
-    await waitFor(() => expect(city.disabled).toBe(false));
-    expect(Array.from(city.options).map((o) => o.text)).not.toContain("Metro City");
+    selectOption("Province", "Province One");
+    await waitFor(() => expect(enabled("City")).toBe(true));
+    expect(choices("City")).not.toContain("Metro City");
 
-    await userEvent.selectOptions(city, "C1");
-    const barangay = (await screen.findByLabelText("Barangay")) as HTMLSelectElement;
-    await waitFor(() => expect(barangay.disabled).toBe(false));
-    await userEvent.selectOptions(barangay, "B1");
+    selectOption("City", "City One");
+    await waitFor(() => expect(enabled("Barangay")).toBe(true));
+    selectOption("Barangay", "Barangay One");
     await userEvent.type(screen.getByLabelText("Street"), "12 Rizal St.");
 
     const last = onChange.mock.lastCall![0] as AddressPick;
     expect(last).toMatchObject({ country: "Philippines", regionCode: "R1", provinceCode: "P1", cityCode: "C1", barangayCode: "B1", street: "12 Rizal St." });
   });
 
+  it("finds a Barangay by typing, as the lists are long", async () => {
+    render(<AddressPicker loadOptions={loader()} />);
+    await screen.findByLabelText("Region");
+    fireEvent.click(screen.getByLabelText("Region"));
+    fireEvent.change(screen.getByPlaceholderText("Search region"), { target: { value: "two" } });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Region Two"]);
+  });
+
   it("clears the lower picks when a higher one changes", async () => {
     const onChange = vi.fn();
     render(<AddressPicker loadOptions={loader()} onChange={onChange} />);
-    await userEvent.selectOptions(await screen.findByLabelText("Region"), "R1");
-    await waitFor(() => expect((screen.getByLabelText("Province") as HTMLSelectElement).disabled).toBe(false));
-    await userEvent.selectOptions(screen.getByLabelText("Province"), "P1");
-    await waitFor(() => expect((screen.getByLabelText("City") as HTMLSelectElement).disabled).toBe(false));
-    await userEvent.selectOptions(screen.getByLabelText("City"), "C1");
-    await userEvent.selectOptions(screen.getByLabelText("Region"), "R2");
+    await screen.findByLabelText("Region");
+    selectOption("Region", "Region One");
+    await waitFor(() => expect(enabled("Province")).toBe(true));
+    selectOption("Province", "Province One");
+    await waitFor(() => expect(enabled("City")).toBe(true));
+    selectOption("City", "City One");
+    selectOption("Region", "Region Two");
     expect(onChange.mock.lastCall![0]).toMatchObject({ regionCode: "R2", cityCode: "", barangayCode: "" });
   });
 
   it("picks the only Province by itself, as for Metro Manila", async () => {
     render(<AddressPicker loadOptions={loader()} />);
-    await userEvent.selectOptions(await screen.findByLabelText("Region"), "R2");
-    await waitFor(() => expect((screen.getByLabelText("Province") as HTMLSelectElement).value).toBe("none"));
-    await waitFor(() => expect((screen.getByLabelText("City") as HTMLSelectElement).options.length).toBeGreaterThan(1));
+    await screen.findByLabelText("Region");
+    selectOption("Region", "Region Two");
+    await waitFor(() => expect(screen.getByLabelText("Province").textContent).toBe("No province"));
+    await waitFor(() => expect(enabled("City")).toBe(true));
+    expect(choices("City")).toEqual(["Metro City"]);
   });
 
   it("applies the Street mask", async () => {

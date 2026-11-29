@@ -47,8 +47,8 @@ export function CancelPaymentDialog({ id }: { id: number }) {
 function ReasonField({ id, value, onChange, label }: { id: string; value: string; onChange: (text: string) => void; label: string }) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-[13px] font-medium text-foreground">{label}</Label>
-      <Textarea id={id} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Label required htmlFor={id} className="text-[13px] font-medium text-foreground">{label}</Label>
+      <Textarea id={id} aria-required value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ShopRole } from "@/lib/portal/roles";
+import { requiredMark } from "@/lib/required";
 
 import { OrderActionDialog } from "./action-dialog";
 import { approveCancelRequest, declineCancelRequest } from "./actions";
@@ -29,7 +30,7 @@ function Decide({ id, state }: { id: number; state: CancelRequestState }) {
       successMessage={decision === "approve" ? `Order #${id} is cancelled and the Customer is emailed.` : "Declined. The Customer is emailed and the Order carries on."}
     >
       <fieldset className="space-y-2">
-        <legend className="text-[13px] font-medium text-foreground">Your decision</legend>
+        <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Your decision</legend>
         {(["approve", "decline"] as const).map((value) => (
           <label key={value} className="flex items-center gap-2 text-sm">
             <input type="radio" name={`cancel-request-${id}`} checked={decision === value} onChange={() => setDecision(value)} />
@@ -39,8 +40,8 @@ function Decide({ id, state }: { id: number; state: CancelRequestState }) {
       </fieldset>
       {decision === "decline" && (
         <div className="space-y-1.5">
-          <Label htmlFor={`cancel-request-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason the Customer will see <span className="text-[#dc2626]">*</span></Label>
-          <Textarea id={`cancel-request-reason-${id}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+          <Label required htmlFor={`cancel-request-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason the Customer will see</Label>
+          <Textarea id={`cancel-request-reason-${id}`} aria-required value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
         </div>
       )}
     </OrderActionDialog>

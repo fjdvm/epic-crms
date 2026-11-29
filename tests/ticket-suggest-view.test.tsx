@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { applySuggestedField, suggestCategoryAndPriority } from "@/features/tickets/actions";
 import { SuggestCard } from "@/features/tickets/suggest-card";
 import type { SerializedSuggestion } from "@/features/tickets/suggest-view";
+import { selectOption } from "./select-option";
 
 vi.mock("@/features/tickets/actions", () => ({ applySuggestedField: vi.fn(), suggestCategoryAndPriority: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
@@ -55,7 +56,7 @@ describe("SuggestCard", () => {
     card({ suggestion });
 
     await userEvent.click(screen.getAllByRole("button", { name: "Change" })[0]);
-    await userEvent.selectOptions(screen.getByLabelText("New Category"), "Payment Issue");
+    selectOption("New Category", "Payment Issue");
     await userEvent.click(screen.getByRole("button", { name: "Apply" }));
     await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
 

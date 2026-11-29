@@ -1,12 +1,16 @@
 "use client";
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ChevronDown, Search, Upload, X } from "lucide-react";
+import { Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { Combobox } from "@/components/ui/combobox";
 import { Dialog, DialogClose, DialogOverlay, DialogPortal, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { requiredMark } from "@/lib/required";
 import { cn } from "@/lib/utils";
 
 import { openNewTicket, type OpenTicketOutcome } from "./actions";
@@ -51,6 +55,10 @@ function remember<T>(cache: ChoiceCache<T>, key: string, value: T[]) {
 const CONTROL =
   "w-full rounded-lg border border-[#e4e4e7] bg-white px-3 py-2.5 text-sm leading-[normal] text-[#18181b] placeholder:text-[#a1a1aa] focus-visible:border-[#5b2a86] focus-visible:outline-none";
 const LABEL = "flex gap-[3px] text-[13px] font-medium leading-[normal] text-[#27272a]";
+/** The Customer and Linked order pickers, sized like the dialog's text fields. */
+const TRIGGER = "h-auto rounded-lg border-[#e4e4e7] bg-white px-3 py-2.5 leading-[normal] shadow-none";
+/** Radix Select cannot hold an empty value, so "no linked order" has its own. */
+const NO_ORDER = "none";
 
 const orderDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Manila" });
 
@@ -66,6 +74,7 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
   const [subject, setSubject] = useState("");
   const [term, setTerm] = useState("");
   const [found, setFound] = useState<CustomerChoice[]>([]);
+  const [searching, setSearching] = useState(false);
   const [customer, setCustomer] = useState<CustomerChoice | null>(null);
   const [orders, setOrders] = useState<OrderChoice[]>([]);
   const [orderId, setOrderId] = useState("");
@@ -81,6 +90,7 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
     setSubject("");
     setTerm("");
     setFound([]);
+    setSearching(false);
     setCustomer(null);
     setOrders([]);
     setOrderId("");
@@ -90,19 +100,23 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
   };
 
   // Lookups use independent GET requests, so an obsolete search cannot queue ahead of saving.
+  // One request per keystroke, never on a timer; a newer keystroke aborts the older request.
   useEffect(() => {
     const key = term.trim().toLowerCase();
-    if (!open || customer || !key || cached(customerCache.current, key)) return;
+    if (!open || !key || cached(customerCache.current, key)) return;
     const controller = new AbortController();
     void actions.findCustomers(term.trim(), controller.signal).then((results) => {
       if (controller.signal.aborted) return;
       remember(customerCache.current, key, results);
       setFound(results);
+      setSearching(false);
     }).catch(() => {
-      if (!controller.signal.aborted) toast.error("Customers could not be searched. Try again.");
+      if (controller.signal.aborted) return;
+      setSearching(false);
+      toast.error("Customers could not be searched. Try again.");
     });
     return () => controller.abort();
-  }, [open, term, customer, actions]);
+  }, [open, term, actions]);
 
   useEffect(() => {
     if (!open || !customer || cached(orderCache.current, customer.id)) return;
@@ -117,20 +131,21 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
     return () => controller.abort();
   }, [open, customer, actions]);
 
-  const choose = (picked: CustomerChoice) => {
-    setCustomer(picked);
-    setTerm(picked.name);
-    setFound([]);
-    setOrderId("");
-    setOrders(cached(orderCache.current, picked.id) ?? []);
+  /** A search already seen shows at once; any other waits for its request. */
+  const search = (text: string) => {
+    const key = text.trim().toLowerCase();
+    const hit = key ? cached(customerCache.current, key) : undefined;
+    setTerm(text);
+    setFound(hit ?? []);
+    setSearching(Boolean(key) && !hit);
   };
 
-  const clearCustomer = (text: string) => {
-    setCustomer(null);
-    setOrders([]);
+  const choose = (id: string) => {
+    const picked = found.find((c) => c.id === id);
+    if (!picked || picked.id === customer?.id) return;
+    setCustomer(picked);
     setOrderId("");
-    setTerm(text);
-    setFound(cached(customerCache.current, text.trim().toLowerCase()) ?? []);
+    setOrders(cached(orderCache.current, picked.id) ?? []);
   };
 
   const pickImage = (file: File | undefined) => {
@@ -211,8 +226,8 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
 
             <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 py-5">
               <div className="flex flex-col gap-1.5">
-                <label htmlFor={`${ids}-subject`} className={LABEL}>
-                  Subject <span className="text-[#dc2626]">*</span>
+                <label htmlFor={`${ids}-subject`} className={cn(LABEL, requiredMark)}>
+                  Subject
                 </label>
                 <input
                   id={`${ids}-subject`}
@@ -224,98 +239,66 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
               </div>
 
               <div className="flex flex-col gap-3 sm:flex-row">
-                <div className="relative flex min-w-0 flex-1 flex-col gap-1.5">
-                  <label htmlFor={`${ids}-customer`} className={LABEL}>
-                    Customer <span className="text-[#dc2626]">*</span>
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <label htmlFor={`${ids}-customer`} className={cn(LABEL, requiredMark)}>
+                    Customer
                   </label>
-                  <div className={cn(CONTROL, "flex items-center gap-2 focus-within:border-[#5b2a86]")}>
-                    <Search className="size-4 shrink-0 text-[#71717a]" aria-hidden />
-                    <input
-                      id={`${ids}-customer`}
-                      role="combobox"
-                      aria-expanded={found.length > 0}
-                      aria-controls={`${ids}-results`}
-                      autoComplete="off"
-                      className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-[#a1a1aa]"
-                      placeholder="Search by name or email"
-                      value={term}
-                      onChange={(e) => clearCustomer(e.target.value)}
-                    />
-                  </div>
-                  {found.length > 0 && (
-                    <ul
-                      id={`${ids}-results`}
-                      role="listbox"
-                      className="absolute top-full right-0 left-0 z-10 mt-1 overflow-hidden rounded-lg border border-[#e4e4e7] bg-white py-1 shadow-md"
-                    >
-                      {found.map((c) => (
-                        <li key={c.id} role="option" aria-selected={false}>
-                          <button
-                            type="button"
-                            onClick={() => choose(c)}
-                            className="flex w-full flex-col px-3 py-2 text-left text-sm leading-[normal] hover:bg-[#f4f4f5]"
-                          >
-                            <span className="text-[#18181b]">{c.name}</span>
-                            <span className="text-xs text-[#71717a]">{c.email}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <Combobox
+                    id={`${ids}-customer`}
+                    aria-required
+                    className={TRIGGER}
+                    value={customer?.id ?? ""}
+                    selectedLabel={customer?.name}
+                    onValueChange={choose}
+                    options={found.map((c) => ({ value: c.id, label: c.name, description: c.email }))}
+                    onSearch={search}
+                    loading={searching}
+                    placeholder="Search by name or email"
+                    searchPlaceholder="Name or email"
+                    emptyText={term.trim() ? "No Customer matches." : "Type a name or email."}
+                  />
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <label htmlFor={`${ids}-order`} className={LABEL}>
                     Linked order
                   </label>
-                  <div className={cn(CONTROL, "relative flex items-center gap-2 p-0 focus-within:border-[#5b2a86]")}>
-                    <select
-                      id={`${ids}-order`}
-                      disabled={!customer}
-                      value={orderId}
-                      onChange={(e) => setOrderId(e.target.value)}
-                      className="w-full appearance-none rounded-lg bg-transparent px-3 py-2.5 pr-9 outline-none disabled:text-[#a1a1aa]"
-                    >
-                      <option value="">{customer && orders.length === 0 ? "None yet" : "No linked order"}</option>
+                  <Select value={orderId || NO_ORDER} onValueChange={(v) => setOrderId(v === NO_ORDER ? "" : v)} disabled={!customer}>
+                    <SelectTrigger id={`${ids}-order`} className={TRIGGER}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_ORDER}>{customer && orders.length === 0 ? "None yet" : "No linked order"}</SelectItem>
                       {orders.map((o) => (
-                        <option key={o.id} value={o.id}>
+                        <SelectItem key={o.id} value={String(o.id)}>
                           {orderLabel(o)}
-                        </option>
+                        </SelectItem>
                       ))}
-                    </select>
-                    <ChevronDown className="pointer-events-none absolute right-3 size-4 text-[#71717a]" aria-hidden />
-                  </div>
+                    </SelectContent>
+                  </Select>
                   <p className="text-xs leading-[normal] text-[#71717a]">Only this customer&apos;s orders are listed.</p>
                 </div>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <span id={`${ids}-priority`} className={LABEL}>
+                <span id={`${ids}-priority`} className={cn(LABEL, requiredMark)}>
                   Priority
                 </span>
-                <div
-                  role="radiogroup"
+                <ToggleGroup
+                  type="single"
+                  variant="chip"
                   aria-labelledby={`${ids}-priority`}
-                  className="flex gap-0.5 rounded-lg bg-[#f4f4f5] p-[3px]"
+                  aria-required
+                  value={priority}
+                  onValueChange={(v) => v && setPriority(v as TicketPriority)}
+                  className="gap-2"
                 >
                   {TICKET_PRIORITIES.map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      role="radio"
-                      aria-checked={priority === p}
-                      onClick={() => setPriority(p)}
-                      className={cn(
-                        "flex-1 rounded-md py-[7px] text-[13px] leading-[normal]",
-                        priority === p
-                          ? "bg-white font-semibold text-[#18181b] shadow-[0_1px_2px_rgba(0,0,0,0.1)]"
-                          : "font-medium text-[#71717a]",
-                      )}
-                    >
+                    <ToggleGroupItem key={p} value={p} className="flex-1 text-[13px]">
                       {PRIORITY_LABELS[p]}
-                    </button>
+                    </ToggleGroupItem>
                   ))}
-                </div>
+                </ToggleGroup>
               </div>
 
               <div className="flex flex-col gap-1.5">

@@ -3,12 +3,13 @@
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { SelectItem } from "@/components/ui/select";
+import { Toggle } from "@/components/ui/toggle";
 import {
   ANY,
+  ClearFilters,
   FilterSelect,
   UrlSearchInput,
 } from "@/components/shared/table-controls/table-toolbar";
-import { cn } from "@/lib/utils";
 
 import { PRIORITY_LABELS } from "./pill";
 import {
@@ -115,44 +116,24 @@ export function TicketToolbar({ options }: { options: TicketFilterOptions }) {
         ))}
       </FilterSelect>
 
-      <button
-        type="button"
-        aria-pressed={Boolean(params.overdue)}
-        onClick={() => go({ overdue: params.overdue ? undefined : true })}
-        className={cn(
-          "h-9 cursor-pointer rounded-lg border px-3 text-sm font-medium leading-[normal]",
-          params.overdue
-            ? "border-[#5b2a86] bg-[#efe6f8] text-[#5b2a86]"
-            : "border-[#e6e1ee] bg-white text-[#1f1a2e]",
-        )}
+      <Toggle
+        variant="chip"
+        pressed={Boolean(params.overdue)}
+        onPressedChange={(on) => go({ overdue: on || undefined })}
       >
         Overdue
-      </button>
+      </Toggle>
 
-      <button
-        type="button"
-        aria-pressed={Boolean(params.escalated)}
-        onClick={() => go({ escalated: params.escalated ? undefined : true })}
-        className={cn(
-          "h-9 cursor-pointer rounded-lg border px-3 text-sm font-medium leading-[normal]",
-          params.escalated
-            ? "border-[#5b2a86] bg-[#efe6f8] text-[#5b2a86]"
-            : "border-[#e6e1ee] bg-white text-[#1f1a2e]",
-        )}
+      <Toggle
+        variant="chip"
+        pressed={Boolean(params.escalated)}
+        onPressedChange={(on) => go({ escalated: on || undefined })}
       >
         Escalated
-      </button>
+      </Toggle>
 
       {hasTicketFilters(params) && (
-        <button
-          type="button"
-          onClick={() =>
-            router.replace(ticketsHref({ tab: params.tab, page: 1 }))
-          }
-          className="ml-auto cursor-pointer text-sm font-medium leading-[normal] text-[#5b2a86]"
-        >
-          Clear filters
-        </button>
+        <ClearFilters onClear={() => router.replace(ticketsHref({ tab: params.tab, page: 1 }))} />
       )}
     </div>
   );

@@ -32,6 +32,7 @@ vi.mock("sonner", () => ({ toast }));
 import { resendStatusEmail } from "@/features/orders/actions";
 import { saveRefundProof } from "@/features/returns/refund-proof-actions";
 import { approveReturn, changeRefundDestination, declineReturn, decideReturn, extendRefundWindow, revealRefundDestination, markReturnGoodsReceived, markReturnRefunded, markReturnReplaced } from "@/features/returns/actions";
+import { selectOption } from "./select-option";
 
 /** Every button except the Back navigation, which is not an action. */
 const NAV = new Set(["Orders", "Returns", "Tickets"]);
@@ -342,7 +343,7 @@ describe("goods received and refunded", () => {
   const refundable = () => detail({ status: "goods received", goodsRequired: true, finalResolution: "refund" });
   /** Fills what Staff record with a refund (#613), then attaches the proof. The amount is left as the dialog pre-fills it. */
   const fillDetails = (dialog: ReturnType<typeof within>, reference = "GC-2026-0001") => {
-    fireEvent.change(dialog.getByLabelText(/Sent by/), { target: { value: "gcash" } });
+    selectOption(/Sent by/, "GCash", dialog);
     fireEvent.change(dialog.getByLabelText(/Reference/), { target: { value: reference } });
   };
   const attach = (file: File) => {
@@ -566,7 +567,7 @@ describe("Refund destination", () => {
     const dialog = within(screen.getByRole("alertdialog"));
     const confirm = () => dialog.getByRole("button", { name: "Change destination" }) as HTMLButtonElement;
     expect(confirm().disabled).toBe(true);
-    fireEvent.change(dialog.getByLabelText(/Refund method/), { target: { value: "maya" } });
+    selectOption(/Refund method/, "Maya", dialog);
     fireEvent.change(dialog.getByLabelText(/Account name/), { target: { value: "Maria S. Santos" } });
     fireEvent.change(dialog.getByLabelText(/Account number/), { target: { value: "09189876543" } });
     fireEvent.change(dialog.getByLabelText(/Reason/), { target: { value: "Her GCash was closed" } });
@@ -597,7 +598,7 @@ describe("Refund destination", () => {
     fireEvent.click(card().getByRole("button", { name: "Change destination…" }));
     const dialog = within(screen.getByRole("alertdialog"));
     expect(dialog.queryByLabelText(/Bank name/)).toBeNull();
-    fireEvent.change(dialog.getByLabelText(/Refund method/), { target: { value: "bank-transfer" } });
+    selectOption(/Refund method/, "Bank transfer", dialog);
     expect(dialog.getByLabelText(/Bank name/)).toBeTruthy();
   });
 

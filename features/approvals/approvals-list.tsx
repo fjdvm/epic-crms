@@ -6,6 +6,7 @@ import { useOptimistic, useState } from "react";
 import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { OrderActionDialog } from "@/features/orders/action-dialog";
 
 import { decideApproval } from "./actions";
@@ -33,8 +34,8 @@ function Decide({ request, onOptimistic }: { request: ApprovalView; onOptimistic
         onOptimistic={() => onOptimistic("declined")}
       >
         <div className="space-y-1.5">
-          <Label htmlFor={`decline-${request.id}`} className="text-[13px] font-medium">Reason <span className="text-[#dc2626]">*</span></Label>
-          <Textarea id={`decline-${request.id}`} value={reason} onChange={e => setReason(e.target.value)} placeholder="Why this is declined" />
+          <Label required htmlFor={`decline-${request.id}`} className="text-[13px] font-medium">Reason</Label>
+          <Textarea id={`decline-${request.id}`} aria-required value={reason} onChange={e => setReason(e.target.value)} placeholder="Why this is declined" />
         </div>
       </OrderActionDialog>
       <OrderActionDialog
@@ -87,14 +88,14 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
           </button>
         ))}
       </div>
-      <div role="group" aria-label="Approval type" className="flex flex-wrap gap-1.5">
+      <ToggleGroup type="single" variant="chip" size="sm" aria-label="Approval type" value={kind}
+        onValueChange={v => v && setKind(v as KindFilter)} className="flex-wrap justify-start gap-1.5">
         {([["all", "All types", inStatus.length], ...KINDS.map(k => [k, KIND_LABELS[k], countOf(k)] as const)] as const).map(([key, label, count]) => (
-          <button key={key} type="button" aria-pressed={kind === key} onClick={() => setKind(key as KindFilter)}
-            className={`rounded-full border px-3 py-1 text-[13px] ${kind === key ? "border-[#5b2a86] bg-[#efe8f7] font-semibold text-[#5b2a86]" : "border-[#e6e1ee] bg-white font-medium text-[#52525b]"}`}>
+          <ToggleGroupItem key={key} value={key} className="text-[13px]">
             {label} <span className="text-[#71717a]">{count}</span>
-          </button>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
       {groups.length === 0 && <p className="text-sm text-[#71717a]">No requests here.</p>}
       {groups.map(([group, rows]) => (
         <section key={group} aria-label={KIND_LABELS[group]} className="space-y-2.5">
