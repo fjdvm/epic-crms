@@ -83,7 +83,7 @@ describe("Manager reassign", () => {
     expect(other).toHaveLength(0);
   });
 
-  it("refuses Staff, Admin and CEO", async () => {
+  it("refuses Staff and an unknown Role", async () => {
     const id = await ticket();
 
     for (const role of ["Staff", "Auditor"])
