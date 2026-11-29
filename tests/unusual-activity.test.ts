@@ -95,7 +95,7 @@ it("warns at two rejected proofs, increases at three, and uses the highest per-O
   await db.sql`update orders set status = 'paid'`;
   expect((await open()).cards).toEqual([]);
 });
-it("gates Managers (Admin included) by Module, excludes Staff and fails closed for unknown Roles", async () => {
+it("gates Staff and Managers (Admin included) by Module and fails closed for unknown Roles (Staff since 2026-11-30)", async () => {
   await order(24); await returned(); await returned(); await returned();
   expect((await open(staff, [])).cards).toEqual([]);
   expect((await open(staff, ["Returns"])).cards.map(c => c.module)).toEqual(["Returns"]);
@@ -105,7 +105,13 @@ it("gates Managers (Admin included) by Module, excludes Staff and fails closed f
     expect((await open({ ...staff, role }, [])).cards).toEqual([]);
     expect(await dismissUnusualActivity({ source: db.sql, crms: db.sql }, { ...staff, role }, modules, "unverified-payments", { count: 1, oldestHours: 24 }, now)).toMatchObject({ ok: false });
   }
-  for (const role of ["Staff", "Staff/Employee", "Customer"]) {
+  for (const role of ["Staff", "Staff/Employee"]) {
+    const person = { ...staff, id: `staff-${role}`, role };
+    const [card] = (await open(person, ["Payments"])).cards;
+    expect(card.module).toBe("Payments");
+    expect(await dismissUnusualActivity({ source: db.sql, crms: db.sql }, person, ["Payments"], card.key, card.numbers, now)).toEqual({ ok: true });
+  }
+  for (const role of ["Customer"]) {
     expect((await open({ ...staff, role })).cards).toEqual([]);
     expect(await dismissUnusualActivity({ source: db.sql, crms: db.sql }, { ...staff, role }, modules,
       "unverified-payments", { count: 1, oldestHours: 24 }, now)).toMatchObject({ ok: false });

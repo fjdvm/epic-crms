@@ -6,8 +6,8 @@ import { requireModule } from "@/lib/portal/staff";
 
 /**
  * The Feedback page was folded into AI insights. The path stays because it stands for the Feedback area in the page
- * list (the bell, Needs attention and `/` read it), so old links land on the Feedback cards. Feedback is a Manager-only
- * area of Overview: the access check refuses Staff.
+ * list (the bell, Needs attention and `/` read it), so old links land on the Feedback cards. Feedback is an area of
+ * Overview, open to everyone holding it.
  */
 export default async function FeedbackPage() {
   await requireModule(FEEDBACK_MODULE);

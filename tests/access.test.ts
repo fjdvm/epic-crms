@@ -154,24 +154,35 @@ describe("which pages a Staff member may open", () => {
   });
 });
 
-describe("the Manager-only areas: Feedback, Senior/PWD ID checks and Ticket reports", () => {
+describe("Feedback, inside Overview: open to every Role holding Overview (owner's decision, 2026-11-30)", () => {
+  it("opens for Staff and Managers holding Overview, never without it", async () => {
+    expect((await accessFor(await signInAda(["Dashboard"], "Staff/Employee")).check(FEEDBACK)).decision).toBe("allowed");
+    expect((await accessFor(await signInAda(["Dashboard"], "CREOMS Manager")).check(FEEDBACK)).decision).toBe("allowed");
+    expect((await accessFor(await signInAda([TICKETS], "CREOMS Manager")).check(FEEDBACK)).decision).toBe("denied");
+  });
+
+  it("ignores a stale Feedback grant from the Portal", async () => {
+    expect((await accessFor(await signInAda([FEEDBACK], "CREOMS Manager")).check(FEEDBACK)).decision).toBe("denied");
+  });
+
+  it("lists /feedback for Staff and Managers with Overview", async () => {
+    expect(await accessFor(await signInAda(["Dashboard"], "CREOMS Manager")).overview()).toMatchObject({ pages: ["/dashboard", "/feedback"] });
+    expect(await accessFor(await signInAda(["Dashboard"], "Staff/Employee")).overview()).toMatchObject({ pages: ["/dashboard", "/feedback"] });
+  });
+});
+
+describe("the Manager-only areas: Senior/PWD ID checks and Ticket reports", () => {
   const MANAGER = "CREOMS Manager";
   const MANAGEMENT = "Management";
 
   it("open for a Manager-level Role holding the Module each lives in", async () => {
-    expect((await accessFor(await signInAda(["Dashboard"], MANAGER)).check(FEEDBACK)).decision).toBe("allowed");
     expect((await accessFor(await signInAda([MANAGEMENT], MANAGER)).check("Senior/PWD")).decision).toBe("allowed");
     expect((await accessFor(await signInAda([TICKETS], MANAGER)).check("Reports")).decision).toBe("allowed");
   });
 
   it("are denied to Staff holding that Module, and to a Manager without it", async () => {
-    expect((await accessFor(await signInAda(["Dashboard"], "Staff/Employee")).check(FEEDBACK)).decision).toBe("denied");
     expect((await accessFor(await signInAda([TICKETS], "Staff/Employee")).check("Reports")).decision).toBe("denied");
-    expect((await accessFor(await signInAda([TICKETS], MANAGER)).check(FEEDBACK)).decision).toBe("denied");
-  });
-
-  it("ignore a stale Feedback grant from the Portal", async () => {
-    expect((await accessFor(await signInAda([FEEDBACK], MANAGER)).check(FEEDBACK)).decision).toBe("denied");
+    expect((await accessFor(await signInAda([TICKETS], MANAGER)).check("Reports")).decision).toBe("allowed");
   });
 
   it("list Approvals and Commerce Settings only for a Manager-level Role with Management", async () => {
@@ -181,10 +192,6 @@ describe("the Manager-only areas: Feedback, Senior/PWD ID checks and Ticket repo
     expect((await accessFor(await signInAda([MANAGEMENT], "Staff/Employee")).overview()).decision).toBe("denied");
   });
 
-  it("list /feedback for a Manager-level Role with Overview, never for Staff", async () => {
-    expect(await accessFor(await signInAda(["Dashboard"], MANAGER)).overview()).toMatchObject({ pages: ["/dashboard", "/feedback"] });
-    expect(await accessFor(await signInAda(["Dashboard"], "Staff/Employee")).overview()).toMatchObject({ pages: ["/dashboard"] });
-  });
 });
 
 describe("a stale Marketing grant from the Portal", () => {
@@ -256,7 +263,7 @@ describe("access to the Dashboard page", () => {
 
   it("is the first page `/` tries, so it lands there for Staff who hold it", async () => {
     expect(await accessFor(await signInAda([CUSTOMER_PROFILES, DASHBOARD])).overview()).toMatchObject({
-      pages: ["/dashboard", "/customer-profiles"],
+      pages: ["/dashboard", "/customer-profiles", "/feedback"],
     });
   });
 

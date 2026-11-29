@@ -142,7 +142,7 @@ const alertCases = [
   ["ticket-message", "Tickets", null, "Jane Doe sent a message on TKT-7", "/tickets/7"],
   ["ticket-message", "Tickets", "ada.staff", "Jane Doe sent a message on TKT-7", "/tickets/7"],
   ["ticket-not-fixed", "Tickets", "ada.staff", "Jane Doe says TKT-7 is not fixed", "/tickets/7"],
-  // Feedback is a Manager-only area of Overview: Manager-level Roles holding Overview (stored as Dashboard) get it.
+  // Feedback is an area of Overview: everyone holding Overview (stored as Dashboard) gets it, Staff included.
   ["feedback-low", "Dashboard", null, "Jane Doe rated Order #1 2 stars", "/customer-profiles/c1#order-1"],
   ["return-requested", "Returns", null, "Jane Doe requested Return RMA-8", "/returns#return-8"],
   ["order-placed", "Orders", null, "Jane Doe placed Order #1", "/orders/1"],
@@ -152,9 +152,9 @@ const alertCases = [
 
 it.each(alertCases)("copies %s with recipient %s to exactly its feed audience and links reads both ways", async (kind, module, recipient, text, path) => {
   await db.sql`truncate crms.notifications restart identity cascade`;
-  const role = kind === "feedback-low" ? "CREOMS Manager" : undefined;
+  const role = undefined;
   staff = [{ id: "ada", username: "ada.staff", role, modules: [module] }, { id: "ben", username: "ben.staff", role, modules: [module] },
-    { id: "cy", modules: ["Dashboard", "Fulfilment"] }];
+    { id: "cy", modules: ["Fulfilment"] }];
   await db.sql`insert into crms.notifications
     (kind, customer_id, customer_name, ticket_id, order_id, rating, return_id, recipient_id)
     values (${kind}, 'c1', 'Jane Doe', 7, 1, 2, 8, ${recipient})`;

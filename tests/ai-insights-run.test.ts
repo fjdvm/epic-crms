@@ -125,11 +125,12 @@ describe("per person", () => {
     await runInsights(sources(), now, models);
   });
 
-  it("lets Managers, the CEO and Admin dismiss for themselves, logged with their name; Staff are refused", async () => {
+  it("lets Managers, the CEO and Admin dismiss for themselves, logged with their name; Staff too (2026-11-30)", async () => {
     expect(await dismissInsight(db.sql, audit, manager, ["Payments"], 7, "payments:expiring", now)).toEqual({ ok: true });
     expect(audited[0]).toMatchObject({ action: "ai_insight.dismissed", actor: { id: "s1", display_name: "Rhea" }, target: { id: "payments:expiring" } });
     expect(await dismissInsight(db.sql, audit, admin, ["Payments"], 7, "payments:expiring", now)).toEqual({ ok: true });
-    expect(await dismissInsight(db.sql, audit, staff, ["Payments"], 7, "payments:expiring", now)).toEqual({ ok: false, reason: "Your Role cannot open AI insights." });
+    expect(await dismissInsight(db.sql, audit, staff, ["Payments"], 7, "payments:expiring", now)).toEqual({ ok: true });
+    expect(await dismissInsight(db.sql, audit, { ...staff, role: "Auditor" }, ["Payments"], 7, "payments:expiring", now)).toEqual({ ok: false, reason: "Your Role cannot open AI insights." });
 
     const run = (await loadLatestRun(db.sql, 7))!;
     expect((await viewerState(db.sql, manager, run)).dismissed.get("payments:expiring")).toEqual({ orders: 2 });
@@ -157,7 +158,8 @@ describe("per person", () => {
       { type: "order", id: 32, label: "Order #32", detail: "Maria Santos", status: "Confirmed", href: "/orders/32" },
       { type: "order", id: 33, label: "Order #33", detail: "Maria Santos", status: "Confirmed", href: "/orders/33" },
     ] });
-    expect((await loadEvidence(sources(), staff, ALL, 7, "payments:expiring")).ok).toBe(false);
+    expect((await loadEvidence(sources(), staff, ALL, 7, "payments:expiring")).ok).toBe(true);
+    expect((await loadEvidence(sources(), { ...staff, role: "Auditor" }, ALL, 7, "payments:expiring")).ok).toBe(false);
   });
 });
 

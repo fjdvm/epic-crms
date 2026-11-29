@@ -98,15 +98,14 @@ export async function getShell(): Promise<{ staff: Staff; permittedPages: string
 /** The Module pages plus AI insights, which is part of Overview rather than a Module of its own. */
 export function shellPages(modulePages: readonly string[], role: string): string[] {
   const pages = [...modulePages];
-  // AI Insights is part of the Overview (Dashboard) Module, for Manager-level Roles and Admin only (Staff never see AI warnings).
+  // AI Insights is part of the Overview (Dashboard) Module, for every shop Role holding it (owner's decision, 2026-11-30).
   if (modulePages.includes("/dashboard") && canSeeAiInsights(role)) pages.push(AI_INSIGHTS_PAGE);
   return pages;
 }
 
-/** Manager-level Roles (Admin included) act on the AI Insights cards. Staff never open the page. */
+/** Staff and Manager-level Roles (Admin included) open AI insights alike (owner's decision, 2026-11-30); unknown Roles never. */
 export function canSeeAiInsights(role: string): boolean {
-  const shop = shopRole(role);
-  return shop === "manager";
+  return shopRole(role) !== null;
 }
 
 /** Where `/` goes: the first page the Staff member may open, or the "no access" page. */

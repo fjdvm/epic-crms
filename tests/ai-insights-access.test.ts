@@ -9,16 +9,15 @@ import FeedbackPage from "@/app/(app)/feedback/page";
 import { canSeeAiInsights, shellPages } from "@/lib/portal/staff";
 
 describe("AI Insights in the shell", () => {
-  it("is added for Manager-level Roles and Admin who hold the Dashboard Module", () => {
-    for (const role of ["CREOMS Manager", "General Manager", "CEO", "VP", "Admin"]) {
+  it("is added for every Role that holds the Dashboard Module, Staff included (owner's decision, 2026-11-30)", () => {
+    for (const role of ["Staff / Employee", "CREOMS Manager", "General Manager", "CEO", "VP", "Admin"]) {
       expect(shellPages(["/dashboard"], role)).toContain("/dashboard/ai-insights");
       expect(canSeeAiInsights(role)).toBe(true);
     }
   });
 
-  it("is never added for Staff, or without the Dashboard Module", () => {
-    expect(shellPages(["/dashboard"], "Staff / Employee")).not.toContain("/dashboard/ai-insights");
-    expect(canSeeAiInsights("Staff / Employee")).toBe(false);
+  it("is never added without the Dashboard Module", () => {
+    expect(shellPages(["/orders"], "Staff / Employee")).not.toContain("/dashboard/ai-insights");
     expect(shellPages(["/orders"], "CREOMS Manager")).not.toContain("/dashboard/ai-insights");
   });
 

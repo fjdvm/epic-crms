@@ -129,7 +129,7 @@ function made(row: Row): ComplaintThemes {
 
 /**
  * Managers open the page for a period: made once when the period has none, remade only when `refresh` is true.
- * Admin and the CEO do as Managers do; Staff and unknown Roles get nothing.
+ * Staff, Admin and the CEO do as Managers do (Staff since 2026-11-30); unknown Roles get nothing.
  */
 export async function openComplaintThemes(
   deps: { tickets: postgres.Sql; crms: postgres.Sql },
@@ -138,7 +138,7 @@ export async function openComplaintThemes(
   options: { refresh?: boolean; models?: () => StructuredModel[] } = {},
 ): Promise<ThemesResult> {
   const role = shopRole(viewer.role);
-  if (role !== "manager") return { themes: null, unavailable: true, refused: "read-only" };
+  if (role === null) return { themes: null, unavailable: true, refused: "read-only" };
   let from = validDay(period.from), to = validDay(period.to);
   if (from && to && from > to) [from, to] = [to, from];
   try {
