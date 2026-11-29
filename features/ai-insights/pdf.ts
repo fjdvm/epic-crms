@@ -1,4 +1,4 @@
-import { createBrandedPdf, manilaTimestamp } from "@/lib/export/pdf-template";
+import { createBrandedPdf, manilaDate, manilaTimestamp } from "@/lib/export/pdf-template";
 
 import { CATEGORY_LABELS, CONFIDENCE_LABELS, PRIORITY_LABELS, type Insight, type Stats } from "./insights";
 import { favouriteByPlace, formatMetric, productName, rankProducts } from "./products";
@@ -13,6 +13,16 @@ const STAT_LABELS: [keyof Stats, string][] = [
 export async function insightsPdf(run: InsightRun, insights: Insight[], stats: Partial<Stats>, now: Date,
   access: { products: boolean; ratings: boolean } = { products: false, ratings: false }): Promise<Buffer> {
   const pdf = await createBrandedPdf({ title: "AI insights", subtitle: `Last ${run.days} days · updated ${manilaTimestamp.format(new Date(run.createdAt))}`, now });
+  pdf.meta([
+    { label: "Period", value: `Last ${run.days} days` },
+    { label: "Dates", value: `${manilaDate.format(new Date(run.periodStart))} – ${manilaDate.format(new Date(new Date(run.periodEnd).getTime() - 1))}` },
+    { label: "Insights updated", value: manilaTimestamp.format(new Date(run.createdAt)) },
+    { label: "Generated", value: manilaTimestamp.format(now) },
+  ]);
+  pdf.kpis(STAT_LABELS.filter(([key]) => stats[key]).slice(0, 4).map(([key, label]) => ({
+    label, value: stats[key]!.value === null ? "—" : String(stats[key]!.value),
+    change: { text: stats[key]!.note, tone: stats[key]!.tone ?? "muted" },
+  })));
   pdf.line("Suggestions only. The AI explains figures worked out in code; a person decides and acts. Nothing here changed an Order, stock, payment, Ticket or Customer.", true);
 
   pdf.heading(run.days === 7 ? "This week in brief" : "These 30 days in brief");

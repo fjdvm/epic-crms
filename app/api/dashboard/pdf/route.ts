@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     const modules = await heldModules(DASHBOARD_DATA_MODULES);
     const targets = (await readServiceLevels(crmsDatabase))?.history ?? null;
     const figures = await loadDashboardFigures(ticketsDatabase, { period, modules, now, targets, unconfirmedHours: await currentUnconfirmedHours(), reviewHours: await currentPaymentReviewHours(), manager: shopRole(staff.role) === "manager" });
-    pdf = await dashboardPdf(figures, { period, preset, now });
+    pdf = await dashboardPdf(figures, { period, preset, now, preparedBy: staff.name });
   } catch (error) {
     console.error("Dashboard PDF could not be made", error);
     await auditDashboardExport(staff, "dashboard.pdf_exported", preset, { outcome: "failure", reason: "unavailable" }, now);
