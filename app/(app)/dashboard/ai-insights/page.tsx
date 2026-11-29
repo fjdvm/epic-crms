@@ -14,7 +14,6 @@ import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navi
 import { SECTION as UNUSUAL_PANEL, UnusualActivityCards, UnusualActivitySkeleton } from "@/features/dashboard/unusual-activity-cards";
 import { crmsDatabase } from "@/lib/crms-db";
 import { DASHBOARD_MODULE, FEEDBACK_MODULE, ORDERS_MODULE } from "@/lib/portal/config";
-import { shopRole } from "@/lib/portal/roles";
 import { canSeeAiInsights, heldModules, requireModule } from "@/lib/portal/staff";
 import { EmptyState } from "@/components/shared/empty-state";
 
@@ -48,7 +47,7 @@ function InsightsRow({ staff, insights }: { staff: Staff; insights: ReactNode })
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
       {insights}
       <UnusualActivityCards
-        canDismiss={shopRole(staff.role) === "manager"}
+        canDismiss={canSeeAiInsights(staff.role)}
         emptyState={
           <section aria-label="Unusual activity" className={UNUSUAL_PANEL}>
             <h2 className="text-[15px] font-semibold text-[#18181b]">Unusual activity</h2>
@@ -99,7 +98,7 @@ async function Body({ staff, days, tab }: { staff: Staff; days: PeriodDays; tab:
   );
 }
 
-/** Complaint themes moved here with the Feedback page: Managers make them, Admin reads the kept result. */
+/** Complaint themes moved here with the Feedback page: anyone with Feedback makes and reads them. */
 function ComplaintThemesLink() {
   return (
     <p className="text-xs text-[#71717a]">
@@ -110,8 +109,8 @@ function ComplaintThemesLink() {
 }
 
 /**
- * AI insights: what changed this week, where, and what to look at next. Manager-level Roles (CREOMS Manager, General
- * Manager, CEO, VP) and Admin open it; Staff go back to the Summary. Suggestions only: nothing here changes the shop.
+ * AI insights: what changed this week, where, and what to look at next. Staff and Manager-level Roles (Admin included)
+ * open it alike (owner's decision, 2026-11-30); an unknown Role goes back to the Summary. Suggestions only: nothing here changes the shop.
  */
 export default async function AiInsightsPage({ searchParams }: { searchParams: SearchParams }) {
   const staff = await requireModule(DASHBOARD_MODULE);

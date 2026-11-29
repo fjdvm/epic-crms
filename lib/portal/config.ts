@@ -26,10 +26,10 @@ export const RETURNS_MODULE = "Returns";
 export const MANAGEMENT_MODULE = "Management";
 
 /*
- * Manager-only areas inside a Module. They are not Portal Modules: each is open to a Manager-level Role holding
- * the Module in MANAGER_AREAS, and to no one else. Their names stay as the audit and notification labels.
+ * Areas inside a Module. They are not Portal Modules: each opens to whoever holds the Module in AREAS, and the
+ * Manager-only ones (MANAGER_AREAS) only to a Manager-level Role. Their names stay as the audit and notification labels.
  */
-/** Feedback, inside AI insights (Overview). */
+/** Feedback, inside AI insights (Overview). Open to Staff too (owner's decision, 2026-11-30). */
 export const FEEDBACK_MODULE = "Feedback";
 /** The Senior/PWD ID checks, inside Approvals (Management). */
 export const SENIOR_PWD_MODULE = "Senior/PWD";
@@ -37,10 +37,11 @@ export const SENIOR_PWD_MODULE = "Senior/PWD";
 export const REPORTS_MODULE = "Reports";
 /** Each Manager-only area and the Module it lives in. */
 export const MANAGER_AREAS: Readonly<Record<string, string>> = {
-  [FEEDBACK_MODULE]: DASHBOARD_MODULE,
   [SENIOR_PWD_MODULE]: MANAGEMENT_MODULE,
   [REPORTS_MODULE]: TICKETS_MODULE,
 };
+/** Every area and the Module it lives in. */
+export const AREAS: Readonly<Record<string, string>> = { [FEEDBACK_MODULE]: DASHBOARD_MODULE, ...MANAGER_AREAS };
 /** The Order detail page opens for Staff with any of these. */
 export const ORDER_DETAIL_MODULES = [ORDERS_MODULE, PAYMENTS_MODULE, FULFILMENT_MODULE, RETURNS_MODULE];
 /** Data Modules checked by both the Dashboard page and its PDF export. */

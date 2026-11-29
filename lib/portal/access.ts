@@ -2,7 +2,7 @@ import { validateSession, type Staff, type Validation } from "./client";
 import { devBypassEnabled, devUser, type DevRole } from "./dev-bypass";
 import { auditAccessDenied } from "./access-audit";
 import { pages } from "./pages";
-import { MANAGEMENT_MODULE, MANAGER_AREAS } from "./config";
+import { AREAS, MANAGEMENT_MODULE, MANAGER_AREAS } from "./config";
 import { canManage } from "./roles";
 
 /** Management and the Manager-only areas open only to a Manager-level Role (Admin included), whatever the Portal grants. */
@@ -35,7 +35,7 @@ export function accessFor(
       return Promise.resolve({ decision: "invalid" });
     }
 
-    if (module in MANAGER_AREAS) return check(MANAGER_AREAS[module]).then((result) => refuseNonManager(module, result));
+    if (module in AREAS) return check(AREAS[module]).then((result) => refuseNonManager(module, result));
 
     let answer = answers.get(module);
 

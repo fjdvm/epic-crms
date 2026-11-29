@@ -15,7 +15,7 @@ export interface Viewer { id: string; name: string; role: string }
 type Numbers = Record<string, number>;
 
 /** Everyone who can open the page may dismiss for themselves and say whether a card helped: both are personal. */
-export const canAnswer = (role: string) => shopRole(role) === "manager";
+export const canAnswer = (role: string) => shopRole(role) !== null;
 
 /** The cards this person sees: from Modules they hold, minus the ones they dismissed (until the numbers get worse). */
 export function visibleInsights(insights: Insight[], modules: readonly string[], dismissed: Map<string, Numbers>): Insight[] {

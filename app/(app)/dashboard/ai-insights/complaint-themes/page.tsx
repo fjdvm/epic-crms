@@ -14,11 +14,11 @@ const RANGES: { kind: QuickRange | null; label: string }[] = [
   { kind: "7d", label: "Last 7 days" }, { kind: "30d", label: "Last 30 days" }, { kind: "year", label: "This year" }, { kind: null, label: "All time" },
 ];
 
-// Staff see nothing here; Managers make and refresh; Admin read the kept result.
+// Staff and Manager-level Roles (Admin included) make, refresh and read them alike (owner's decision, 2026-11-30).
 export default async function ComplaintThemesPage({ searchParams }: { searchParams: SearchParams }) {
   const staff = await requireModule(FEEDBACK_MODULE);
   const role = shopRole(staff.role);
-  if (role !== "manager") notFound();
+  if (role === null) notFound();
   const { from, to } = parseFilters(await searchParams);
   const today = manilaToday();
   const href = (kind: QuickRange | null) => {
@@ -41,7 +41,7 @@ export default async function ComplaintThemesPage({ searchParams }: { searchPara
             className={cn(toggleVariants({ variant: "chip" }))}>{label}</Link>;
         })}
       </nav>
-      <ComplaintThemesView from={from} to={to} canRefresh={role === "manager"} />
+      <ComplaintThemesView from={from} to={to} canRefresh />
     </div>
   );
 }

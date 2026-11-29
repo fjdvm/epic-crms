@@ -8,7 +8,7 @@ vi.mock("@/lib/portal/staff", async () => {
   const { shopRole } = await import("@/lib/portal/roles");
   return {
     requireModule: mocks.requireModule, heldModules: async (m: string[]) => m,
-    canSeeAiInsights: (role: string) => shopRole(role) === "manager",
+    canSeeAiInsights: (role: string) => shopRole(role) !== null,
   };
 });
 vi.mock("@/lib/crms-db", () => ({ crmsDatabase: () => ({}) }));
@@ -57,14 +57,14 @@ describe("dismiss and feedback", () => {
     expect(mocks.dismiss).not.toHaveBeenCalled();
   });
 
-  it("lets Manager-level Roles and Admin dismiss and answer for themselves; Staff are turned away", async () => {
-    for (const role of ["CREOMS Manager", "General Manager", "CEO", "VP", "Admin"]) {
+  it("lets every shop Role dismiss and answer for themselves; an unknown Role is turned away", async () => {
+    for (const role of ["Staff / Employee", "CREOMS Manager", "General Manager", "CEO", "VP", "Admin"]) {
       as(role);
       expect((await POST(post({ action: "dismiss", days: 7, key: "a" }))).status).toBe(200);
       expect((await POST(post({ action: "feedback", days: 30, key: "a", helpful: false }))).status).toBe(200);
     }
     expect(mocks.answer.mock.calls[0].slice(3)).toEqual([30, "a", false]);
-    as("Staff / Employee");
+    as("Auditor");
     expect((await POST(post({ action: "dismiss", days: 7, key: "a" }))).status).toBe(403);
   });
 
@@ -80,13 +80,15 @@ describe("dismiss and feedback", () => {
 });
 
 describe("evidence", () => {
-  it("is read for Managers and Admin, never for Staff", async () => {
+  it("is read for Staff, Managers and Admin, never for an unknown Role", async () => {
     const url = "http://localhost/api/dashboard/ai-insights/evidence?days=7&key=payments%3Aexpiring";
     expect((await evidence(new Request(url))).status).toBe(200);
     expect(mocks.evidence.mock.calls[0].slice(3)).toEqual([7, "payments:expiring"]);
     as("Admin");
     expect((await evidence(new Request(url))).status).toBe(200);
     as("Staff / Employee");
+    expect((await evidence(new Request(url))).status).toBe(200);
+    as("Auditor");
     expect((await evidence(new Request(url))).status).toBe(403);
     as("CEO");
     expect((await evidence(new Request("http://localhost/api/dashboard/ai-insights/evidence?days=7"))).status).toBe(400);

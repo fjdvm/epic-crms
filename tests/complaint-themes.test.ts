@@ -124,10 +124,14 @@ describe("Complaint themes", () => {
     expect((await openComplaintThemes(deps(), manager, {}, use(m))).themes?.ticketsRead).toBe(3);
   });
 
-  it("Staff and an unknown Role cannot ask and never cause a model call", async () => {
+  it("Staff open them as Managers do (owner's decision, 2026-11-30)", async () => {
+    const m = fake([]);
+    expect((await openComplaintThemes(deps(), { role: "Staff / Employee" }, {}, use(m))).refused).toBeUndefined();
+  });
+
+  it("an unknown Role cannot ask and never causes a model call", async () => {
     for (let n = 1; n <= 3; n++) await ticket(n, "leak");
     const boom = () => { throw new Error("must not configure"); };
-    expect(await openComplaintThemes(deps(), { role: "Staff" }, {}, { models: boom })).toEqual({ themes: null, unavailable: true, refused: "read-only" });
     expect(await openComplaintThemes(deps(), { role: "Auditor" }, {}, { models: boom, refresh: true })).toEqual({ themes: null, unavailable: true, refused: "read-only" });
   });
 });

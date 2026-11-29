@@ -26,7 +26,7 @@ Every feature, screen and ticket must follow these roles. Where a ticket or the 
 
 ### Portal Modules (owner's decision, 2026-11-29)
 
-The Portal's CREOMS checkboxes mirror the sidebar: **Overview** (Summary; AI insights with Feedback for Manager-level Roles), **Customer Profiles**, **Orders**, **Products & Stocks**, **Payments**, **Fulfilment**, **Returns**, **Customer Support** (Tickets and Conversations; Ticket reports for Manager-level Roles) and **Management** (Approvals and Commerce Settings, Manager-level Roles only). Overview and Customer Support are stored as "Dashboard" and "Tickets". There are no Senior/PWD, Feedback, Reports or Conversations Modules: Feedback, the ID checks and the Ticket reports are Manager-only areas inside Overview, Management and Customer Support (`MANAGER_AREAS` in `lib/portal/config.ts`).
+The Portal's CREOMS checkboxes mirror the sidebar: **Overview** (Summary, and AI insights with Feedback for everyone holding it), **Customer Profiles**, **Orders**, **Products & Stocks**, **Payments**, **Fulfilment**, **Returns**, **Customer Support** (Tickets and Conversations; Ticket reports for Manager-level Roles) and **Management** (Approvals and Commerce Settings, Manager-level Roles only). Overview and Customer Support are stored as "Dashboard" and "Tickets". There are no Senior/PWD, Feedback, Reports or Conversations Modules: Feedback is an area inside Overview for everyone holding it, and the ID checks and the Ticket reports are Manager-only areas inside Management and Customer Support (`AREAS` and `MANAGER_AREAS` in `lib/portal/config.ts`).
 
 ### Read the Figma notes on every screen
 
@@ -41,7 +41,8 @@ Handle the shop's daily work and can do anything that is easy to undo. Dashboard
 - **Fulfilment:** pack, dispatch with the Lalamove or Grab link, mark orders delivered, record failed deliveries.
 - **Returns:** inspect what came back, record whether it goes back to stock or gets written off, request a replacement or refund.
 - **Tickets and Conversations:** claim, reply, put tickets on hold, escalate, resolve, write internal notes, use AI assist.
-- **No access** to Management (Approvals, including the Senior/PWD ID checks, and Commerce Settings), AI insights (including Feedback), Reports or the Portal. Staff never hold the Management Module.
+- **AI insights (owner's decision, 2026-11-30):** Staff open AI insights exactly as Managers do: the Summary, the insight cards, Feedback, complaint themes and the Ask AI advisor, limited to the Modules they hold. Manager-only actions stay Manager-only (Staff see "Request approval"). The Figma notes still mark AI insights as Manager-only and need the same change; until then this section wins.
+- **No access** to Management (Approvals, including the Senior/PWD ID checks, and Commerce Settings), Reports or the Portal. Staff never hold the Management Module.
 - When they try something that needs a Manager, they see "Request approval" instead of the button.
 
 ### CREOMS Manager (also General Manager, CEO, VP and Admin)
