@@ -365,7 +365,7 @@ describe("moving an Order on the board", () => {
 
   it("accepts the Lalamove or Grab image link as the proof instead of an upload, and enables confirm only for an https link", () => {
     const dialog = openDelivery();
-    expect(within(dialog).getByText("Proof of delivery (required)")).toBeTruthy();
+    expect(within(dialog).getByText("Proof of delivery")).toBeTruthy();
     expect(within(dialog).queryByLabelText("Delivery photo")).toBeNull();
     expect(confirmButton(dialog).disabled).toBe(true);
 

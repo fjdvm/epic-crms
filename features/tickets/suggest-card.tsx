@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useOptimisticAction } from "@/hooks/use-optimistic-action";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { applySuggestedField, suggestCategoryAndPriority } from "./actions";
 import { PRIORITY_LABELS } from "./pill";
@@ -139,18 +140,21 @@ export function SuggestCard({
         )}
         {editable && editing === field ? (
           <div className="flex items-center gap-2">
-            <select
-              aria-label={`New ${title}`}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              className="min-w-0 flex-1 rounded-lg border border-[#e6e1ee] bg-white px-2 py-1.5 text-[13px] text-[#1f1a2e]"
-            >
-              {OPTIONS[field].map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+            <Select value={draft} onValueChange={setDraft}>
+              <SelectTrigger
+                aria-label={`New ${title}`}
+                className="h-8 min-w-0 flex-1 rounded-lg border-[#e6e1ee] bg-white px-2 text-[13px] text-[#1f1a2e] shadow-none"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {OPTIONS[field].map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <button type="button" className={SOFT} onClick={() => setConfirm({ field, value: draft })}>
               Apply
             </button>

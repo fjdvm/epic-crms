@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { OrderActionDialog } from "@/features/orders/action-dialog";
+import { requiredMark } from "@/lib/required";
 
 import { Check, X } from "lucide-react";
 
@@ -49,7 +50,7 @@ export function RequestApproval({ id, number, steps, preferred }: { id: number; 
       successMessage="Sent to a Manager. The Return stays open and shows Waiting for approval."
     >
       <fieldset className="space-y-2">
-        <legend className="text-[13px] font-medium text-foreground">What do you suggest?</legend>
+        <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>What do you suggest?</legend>
         {steps.map((value) => (
           <label key={value} className="flex items-start gap-2 text-[#1f1a2e]">
             <input type="radio" name={`suggest-${id}`} checked={step === value} onChange={() => setStep(value)} className="mt-1" />
@@ -59,15 +60,15 @@ export function RequestApproval({ id, number, steps, preferred }: { id: number; 
       </fieldset>
       {needsGoods && (
         <fieldset className="space-y-2">
-          <legend className="text-[13px] font-medium text-foreground">Must the goods come back?</legend>
+          <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Must the goods come back?</legend>
           {([[true, "Yes"], [false, "No"]] as const).map(([value, label]) => (
             <label key={label} className="flex items-center gap-2"><input type="radio" name={`req-goods-${id}`} checked={goodsRequired === value} onChange={() => setGoodsRequired(value)} />{label}</label>
           ))}
         </fieldset>
       )}
       <div className="space-y-1.5">
-        <Label htmlFor={`request-note-${id}`} className="text-[13px] font-medium text-foreground">Note for the Manager <span className="text-[#dc2626]">*</span></Label>
-        <Textarea id={`request-note-${id}`} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why you suggest this" />
+        <Label required htmlFor={`request-note-${id}`} className="text-[13px] font-medium text-foreground">Note for the Manager</Label>
+        <Textarea id={`request-note-${id}`} aria-required value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why you suggest this" />
       </div>
     </OrderActionDialog>
   );
@@ -102,7 +103,7 @@ export function RequestDecision({ id, number, inWindow, reason }: { id: number; 
         </p>
       </div>
       <fieldset className="space-y-2">
-        <legend className="text-[13px] font-medium text-foreground">Does the photo support the reason ({reason})? <span className="text-[#dc2626]">*</span></legend>
+        <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Does the photo support the reason ({reason})?</legend>
         {([[true, "Yes, the photo shows it"], [false, "No, or it is unclear"]] as const).map(([value, label]) => (
           <label key={label} className="flex items-center gap-2 text-[#1f1a2e]">
             <input type="radio" name={`photo-supports-${id}`} checked={supports === value} onChange={() => setSupports(value)} />{label}
@@ -110,8 +111,8 @@ export function RequestDecision({ id, number, inWindow, reason }: { id: number; 
         ))}
       </fieldset>
       <div className="space-y-1.5">
-        <Label htmlFor={`decide-note-${id}`} className="text-[13px] font-medium text-foreground">Note for the Manager <span className="text-[#dc2626]">*</span></Label>
-        <Textarea id={`decide-note-${id}`} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What you checked and what you suggest" />
+        <Label required htmlFor={`decide-note-${id}`} className="text-[13px] font-medium text-foreground">Note for the Manager</Label>
+        <Textarea id={`decide-note-${id}`} aria-required value={note} onChange={(e) => setNote(e.target.value)} placeholder="What you checked and what you suggest" />
       </div>
     </OrderActionDialog>
   );

@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useOptimistic, useTransition } from "react";
 
+import { toggleVariants } from "@/components/ui/toggle-variants";
+import { cn } from "@/lib/utils";
+
 import { DashboardExportButton } from "./export-button";
 import { PERIOD_LABELS, PERIOD_PRESETS, type PeriodPreset } from "./period";
 
@@ -12,6 +15,9 @@ interface PeriodState {
   select: (preset: string) => void;
   basePath: string;
 }
+
+/** Period links look like the shadcn chip toggles but stay links, so they prefetch and open in a new tab. */
+const CHIP = cn(toggleVariants({ variant: "chip" }));
 
 const PeriodContext = createContext<PeriodState | null>(null);
 
@@ -55,12 +61,13 @@ export function PeriodPicker({
             href={`${basePath}?period=${p}`}
             prefetch
             aria-current={p === preset ? "true" : undefined}
+            data-state={p === preset ? "on" : "off"}
             onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
               event.preventDefault();
               select(p);
             }}
-            className="rounded-lg border border-[#e4e4e7] bg-white px-3 py-2 text-sm font-medium text-[#18181b] aria-[current=true]:border-[#5b2a86] aria-[current=true]:bg-[#5b2a86] aria-[current=true]:text-white"
+            className={CHIP}
           >
             {labels[p]}
           </Link>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { TasksTab, type TaskViewer, type VisibleCustomerTask } from "@/features/customer-profiles/tasks-tab";
 import { ActivityTimeline } from "@/features/customer-profiles/activity-timeline";
 import type { CustomerTask } from "@/features/customer-profiles/tasks";
+import { selectOption } from "./select-option";
 
 const actions = vi.hoisted(() => ({ create: vi.fn(), done: vi.fn(), reopen: vi.fn(), due: vi.fn(), reassign: vi.fn(), owners: vi.fn() }));
 vi.mock("@/features/customer-profiles/task-actions", () => ({
@@ -132,7 +133,7 @@ it("lets a Manager reassign after confirming, and Staff only see Request approva
   actions.reassign.mockResolvedValue({ ok: false, message: "Choose an active Staff member or Manager with Customer Profiles access." });
   render(<View initial={[task()]} viewer={manager} />);
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Reassign" })); });
-  fireEvent.change(screen.getByLabelText("New owner"), { target: { value: "staff-2" } });
+  selectOption("New owner", "Ana");
   expect(actions.reassign).not.toHaveBeenCalled();
   await act(async () => confirmDialog("Reassign"));
   expect(actions.reassign).toHaveBeenCalledWith("c1", expect.any(String), { id: "staff-2", name: "Ana" }, expect.any(String));

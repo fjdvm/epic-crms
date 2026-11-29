@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/features/customer-profiles/format";
 import type { ShopRole } from "@/lib/portal/roles";
@@ -31,16 +32,19 @@ function ReassignFields({ id, ownerId, to, setTo, reason, setReason }: {
     <>
       {failure && <p role="alert" className="text-[13px] text-[#b91c1c]">{failure}</p>}
       <div className="space-y-1.5">
-        <Label htmlFor={`review-owner-${id}`} className="text-[13px] font-medium text-foreground">New owner</Label>
-        <select id={`review-owner-${id}`} value={to} onChange={e => setTo(e.target.value)} disabled={!managers}
-          className="w-full rounded-md border border-[#e4e4e7] bg-white px-3 py-2 text-sm">
-          <option value="">{managers ? "Choose a Manager" : "Loading Managers…"}</option>
-          {managers?.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-        </select>
+        <Label required htmlFor={`review-owner-${id}`} className="text-[13px] font-medium text-foreground">New owner</Label>
+        <Select value={to} onValueChange={setTo} disabled={!managers}>
+          <SelectTrigger id={`review-owner-${id}`} aria-required>
+            <SelectValue placeholder={managers ? "Choose a Manager" : "Loading Managers…"} />
+          </SelectTrigger>
+          <SelectContent>
+            {managers?.map(m => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor={`review-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason</Label>
-        <Textarea id={`review-reason-${id}`} value={reason} onChange={e => setReason(e.target.value)} />
+        <Label required htmlFor={`review-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason</Label>
+        <Textarea id={`review-reason-${id}`} aria-required value={reason} onChange={e => setReason(e.target.value)} />
       </div>
     </>
   );

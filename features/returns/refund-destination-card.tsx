@@ -6,10 +6,12 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { NumericInput } from "@/components/ui/numeric-input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { WAITING, type ApprovalView } from "@/features/approvals/view";
 import { OrderActionDialog } from "@/features/orders/action-dialog";
 import type { ShopRole } from "@/lib/portal/roles";
+import { requiredMark } from "@/lib/required";
 
 import { changeRefundDestination, revealRefundDestination } from "./actions";
 import type { MaskedRefundDestination, RefundDestination } from "./refund-destination";
@@ -101,32 +103,35 @@ export function RefundDestinationCard({ returnId, destination, locked, canReveal
             successMessage={asking ? "Sent to a Manager. The Return shows Waiting for approval." : "The refund destination was changed."}
           >
             <div className="space-y-1.5">
-              <Label htmlFor={`dest-method-${returnId}`} className="text-[13px] font-medium text-foreground">Refund method <span className="text-[#dc2626]">*</span></Label>
-              <select id={`dest-method-${returnId}`} value={method} onChange={(e) => setMethod(e.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
-                {METHODS.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-              </select>
+              <Label required htmlFor={`dest-method-${returnId}`} className="text-[13px] font-medium text-foreground">Refund method</Label>
+              <Select value={method} onValueChange={setMethod}>
+                <SelectTrigger id={`dest-method-${returnId}`} aria-required><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {METHODS.map(([value, text]) => <SelectItem key={value} value={value}>{text}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
             {method === "bank-transfer" && (
               <div className="space-y-1.5">
-                <Label htmlFor={`dest-bank-${returnId}`} className="text-[13px] font-medium text-foreground">Bank name <span className="text-[#dc2626]">*</span></Label>
-                <Input id={`dest-bank-${returnId}`} value={bankName} onChange={(e) => setBankName(e.target.value)} />
+                <Label required htmlFor={`dest-bank-${returnId}`} className="text-[13px] font-medium text-foreground">Bank name</Label>
+                <Input id={`dest-bank-${returnId}`} aria-required value={bankName} onChange={(e) => setBankName(e.target.value)} />
               </div>
             )}
             <div className="space-y-1.5">
-              <Label htmlFor={`dest-name-${returnId}`} className="text-[13px] font-medium text-foreground">Account name <span className="text-[#dc2626]">*</span></Label>
-              <Input id={`dest-name-${returnId}`} value={accountName} onChange={(e) => setAccountName(e.target.value)} />
+              <Label required htmlFor={`dest-name-${returnId}`} className="text-[13px] font-medium text-foreground">Account name</Label>
+              <Input id={`dest-name-${returnId}`} aria-required value={accountName} onChange={(e) => setAccountName(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor={`dest-number-${returnId}`} className="text-[13px] font-medium text-foreground">Account number <span className="text-[#dc2626]">*</span></Label>
-              <NumericInput id={`dest-number-${returnId}`} kind="whole" autoComplete="off" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} />
+              <Label required htmlFor={`dest-number-${returnId}`} className="text-[13px] font-medium text-foreground">Account number</Label>
+              <NumericInput id={`dest-number-${returnId}`} aria-required kind="whole" autoComplete="off" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor={`dest-reason-${returnId}`} className="text-[13px] font-medium text-foreground">Reason <span className="text-[#dc2626]">*</span></Label>
-              <Textarea id={`dest-reason-${returnId}`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why the destination is changing" />
+              <Label required htmlFor={`dest-reason-${returnId}`} className="text-[13px] font-medium text-foreground">Reason</Label>
+              <Textarea id={`dest-reason-${returnId}`} aria-required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why the destination is changing" />
             </div>
             <label className="flex items-start gap-2 text-[#1f1a2e]">
-              <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1" />
-              <span className="text-sm">The Customer confirmed these new details to us.</span>
+              <input type="checkbox" aria-required checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1" />
+              <span className={`text-sm ${requiredMark}`}>The Customer confirmed these new details to us.</span>
             </label>
           </OrderActionDialog>
         )}

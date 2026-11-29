@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { requiredMark } from "@/lib/required";
 
 import { useClaim } from "./claim";
 import {
@@ -85,8 +86,9 @@ function PickList({ choices }: { choices: Choices }) {
 function Reason({ value, onChange, tried, who }: { value: string; onChange: (v: string) => void; tried: boolean; who: string }) {
   return (
     <label className="block space-y-1 text-[13px] font-medium text-[#1f1a2e]">
-      Reason
+      <span className={requiredMark}>Reason</span>
       <textarea
+        aria-required
         className={FIELD}
         rows={2}
         maxLength={REASON_MAX}
@@ -140,7 +142,7 @@ export function ReassignTicketDialog({ ticketId }: { ticketId: number }) {
             Manager only. Now held by {claimer.name}. Both people are told why.
           </DialogDescription>
           <fieldset className="space-y-2">
-            <legend className="mb-1 text-[13px] font-medium text-[#1f1a2e]">Reassign to</legend>
+            <legend className={`mb-1 text-[13px] font-medium text-[#1f1a2e] ${requiredMark}`}>Reassign to</legend>
             <PickList choices={choices} />
             {people.map((p) => (
               <Pick key={p.id} name="reassign-to" person={p} selected={to === p.id} onSelect={() => setTo(p.id)} />
@@ -229,7 +231,7 @@ export function ReassignAllDialog() {
           </DialogDescription>
 
           <fieldset className="space-y-2">
-            <legend className="mb-1 text-[13px] font-medium text-[#1f1a2e]">Who is away?</legend>
+            <legend className={`mb-1 text-[13px] font-medium text-[#1f1a2e] ${requiredMark}`}>Who is away?</legend>
             <PickList choices={choices} />
             {choices.state === "ready" && absent.length === 0 && (
               <p className="text-sm text-[#6e6680]">Nobody holds an open Ticket right now.</p>
@@ -260,7 +262,7 @@ export function ReassignAllDialog() {
 
           {from && (
             <fieldset className="space-y-2">
-              <legend className="mb-1 text-[13px] font-medium text-[#1f1a2e]">Move them to</legend>
+              <legend className={`mb-1 text-[13px] font-medium text-[#1f1a2e] ${requiredMark}`}>Move them to</legend>
               {teammates.filter((p) => p.id !== from).map((p) => (
                 <Pick key={p.id} name="target" person={p} selected={to === p.id} onSelect={() => setTo(p.id)} />
               ))}

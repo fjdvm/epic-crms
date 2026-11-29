@@ -8,6 +8,7 @@ import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatPesos, formatWholePesos } from "@/features/customer-profiles/format";
+import { requiredMark } from "@/lib/required";
 
 import { ProofAccountView, ProofBadge, proofOutcome } from "./proof-account";
 import { PaymentProofChecksView } from "./payment-proof-checks-view";
@@ -134,10 +135,10 @@ function VerifyDialog({ order, role, approval, onMarkPaid }: { order: PaymentRow
               <h3 className="font-semibold">Before you mark it paid</h3>
               <p role="note" className="rounded-md bg-[#fdf1d8] px-2.5 py-2 text-[13px] text-[#8a5a00]">Verify the real transfer with the payment provider first. A matching screenshot is not proof of payment.</p>
               <label className="flex items-start gap-2">
-                <input type="checkbox" checked={found} disabled={!canWork} onChange={(e) => setFound(e.target.checked)} className="mt-1" />
+                <input type="checkbox" aria-required checked={found} disabled={!canWork} onChange={(e) => setFound(e.target.checked)} className="mt-1" />
                 <span>
-                  I found {formatPesos(order.total)}{last4 && <> with reference …{last4}</>} in the shop&apos;s {METHOD[order.method]} history
-                  <span className="block text-xs text-[#71717a]">Required · a screenshot can be edited</span>
+                  <span className={requiredMark}>I found {formatPesos(order.total)}{last4 && <> with reference …{last4}</>} in the shop&apos;s {METHOD[order.method]} history</span>
+                  <span className="block text-xs text-[#71717a]">A screenshot can be edited</span>
                 </span>
               </label>
               <p className="text-xs text-[#71717a]">Reading the screenshot never marks an Order paid. Only a person who ticks this and confirms does.</p>

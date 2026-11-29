@@ -6,6 +6,7 @@ import { createContext, useContext, useRef, useState, useTransition, type ReactN
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
+import { requiredMark } from "@/lib/required";
 
 import {
   AlertDialog,
@@ -159,10 +160,11 @@ export function NoteBox({ inline = false, onSaved }: { /** Already chosen (its o
   return (
     <div className="space-y-2 rounded-[10px] border border-dashed border-[#e0c97a] bg-[#fff8e1] p-3">
       <label htmlFor="internal-note" className="text-xs font-medium leading-[normal] text-[#7a5b00]">
-        Internal note · only Staff see this, never the Customer
+        <span className={requiredMark}>Internal note</span> · only Staff see this, never the Customer
       </label>
       <textarea
         id="internal-note"
+        aria-required
         rows={2}
         maxLength={NOTE_MAX}
         placeholder="Write a note for your teammates…"

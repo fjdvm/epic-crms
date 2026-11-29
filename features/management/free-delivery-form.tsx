@@ -48,9 +48,9 @@ export function FreeDeliveryForm({ currentInCentavos }: { currentInCentavos: num
       }
     >
       <div className="space-y-1.5">
-        <Label htmlFor="free-delivery-threshold">Amount (₱)</Label>
+        <Label required htmlFor="free-delivery-threshold">Amount (₱)</Label>
         <NumericInput
-          id="free-delivery-threshold"
+          id="free-delivery-threshold" aria-required
           kind="peso"
           value={value}
           onChange={(e) => setValue(e.target.value)}

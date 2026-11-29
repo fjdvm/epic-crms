@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { changeCustomerTaskDueDate, createCustomerTask, listTaskOwners, markCustomerTaskDone, reassignCustomerTask, reopenCustomerTask } from "./task-actions";
@@ -35,6 +37,7 @@ export function TasksTab({ customerId, tasks, viewer, now, onTaskChange }: {
   now?: Date;
   onTaskChange: (id: string, task: VisibleCustomerTask | null) => void;
 }) {
+  const ids = useId();
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
@@ -143,9 +146,15 @@ export function TasksTab({ customerId, tasks, viewer, now, onTaskChange }: {
   return (
     <TabCard title="Tasks">
       {viewer && <form noValidate onSubmit={event => { event.preventDefault(); askToCreate(); }} className="shrink-0 space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Input aria-label="Task description" maxLength={200} placeholder="Add a Task… e.g. Check the replacement arrived sealed" value={description} onChange={event => setDescription(event.target.value)} className="min-w-48 flex-1" />
-          <Input aria-label="Task due date" type="date" required value={dueDate} onChange={event => setDueDate(event.target.value)} className="w-auto" />
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-48 flex-1 space-y-1">
+            <Label required htmlFor={`${ids}-description`} className="text-xs text-muted-foreground">Task</Label>
+            <Input id={`${ids}-description`} aria-label="Task description" aria-required maxLength={200} placeholder="Add a Task… e.g. Check the replacement arrived sealed" value={description} onChange={event => setDescription(event.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <Label required htmlFor={`${ids}-due`} className="text-xs text-muted-foreground">Due date</Label>
+            <Input id={`${ids}-due`} aria-label="Task due date" type="date" required value={dueDate} onChange={event => setDueDate(event.target.value)} className="w-auto" />
+          </div>
           <Button type="submit" variant="secondary" size="sm">Add task</Button>
         </div>
         {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
@@ -187,11 +196,19 @@ export function TasksTab({ customerId, tasks, viewer, now, onTaskChange }: {
         <AlertDialogContent>
           {dialog && <>
             <AlertDialogHeader><AlertDialogTitle>{dialog.title}</AlertDialogTitle><AlertDialogDescription>{dialog.body}</AlertDialogDescription></AlertDialogHeader>
-            {pending?.kind === "due" && <Input aria-label="New due date" type="date" value={newDate} onChange={event => setNewDate(event.target.value)} />}
-            {pending?.kind === "reassign" && <select aria-label="New owner" value={ownerId} onChange={event => setOwnerId(event.target.value)} className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm">
-              <option value="">{owners ? "Choose a person" : "Loading…"}</option>
-              {owners?.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-            </select>}
+            {pending?.kind === "due" && <div className="space-y-1.5">
+              <Label required htmlFor={`${ids}-new-due`} className="text-[13px]">New due date</Label>
+              <Input id={`${ids}-new-due`} type="date" required value={newDate} onChange={event => setNewDate(event.target.value)} />
+            </div>}
+            {pending?.kind === "reassign" && <div className="space-y-1.5">
+              <Label required htmlFor={`${ids}-owner`} className="text-[13px]">New owner</Label>
+              <Select value={ownerId} onValueChange={setOwnerId} disabled={!owners}>
+                <SelectTrigger id={`${ids}-owner`} aria-required><SelectValue placeholder={owners ? "Choose a person" : "Loading…"} /></SelectTrigger>
+                <SelectContent>
+                  {owners?.map(person => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>}
             <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={event => { event.preventDefault(); void confirm(); }}>{dialog.action}</AlertDialogAction></AlertDialogFooter>
           </>}
         </AlertDialogContent>

@@ -81,8 +81,8 @@ function RejectOrder({ order }: { order: OrderDetail }) {
       successMessage={`Order #${order.id} rejected.`}
     >
       <div className="space-y-1.5">
-        <Label htmlFor="reject-reason" className="text-[13px] font-medium text-foreground">Reason <span className="text-[#dc2626]">*</span></Label>
-        <Input id="reject-reason" autoComplete="off" maxLength={500} placeholder="For example, we cannot deliver to this address" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Label required htmlFor="reject-reason" className="text-[13px] font-medium text-foreground">Reason</Label>
+        <Input id="reject-reason" aria-required autoComplete="off" maxLength={500} placeholder="For example, we cannot deliver to this address" value={reason} onChange={(e) => setReason(e.target.value)} />
       </div>
     </OrderActionDialog>
   );
@@ -113,9 +113,9 @@ function QuoteFee({ order, flags }: { order: OrderDetail; flags: readonly CodFla
       {cod.panel}
       {accounts.length > 0 && (
         <div className="space-y-1.5">
-          <Label htmlFor="payment-account" className="text-[13px] font-medium text-foreground">Payment account <span className="text-[#dc2626]">*</span></Label>
+          <Label required htmlFor="payment-account" className="text-[13px] font-medium text-foreground">Payment account</Label>
           <Select value={accountId} onValueChange={setAccountId}>
-            <SelectTrigger id="payment-account" aria-label="Payment account"><SelectValue placeholder="Choose an account" /></SelectTrigger>
+            <SelectTrigger id="payment-account" aria-required aria-label="Payment account"><SelectValue placeholder="Choose an account" /></SelectTrigger>
             <SelectContent>
               {accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.label} · {a.accountName} · {a.maskedNumber}</SelectItem>)}
             </SelectContent>
@@ -124,11 +124,11 @@ function QuoteFee({ order, flags }: { order: OrderDetail; flags: readonly CodFla
         </div>
       )}
       <div className="space-y-1.5">
-        <Label htmlFor="delivery-fee" className="text-[13px] font-medium text-foreground">
-          Delivery fee to charge (₱) <span className="text-[#dc2626]">*</span>
+        <Label required htmlFor="delivery-fee" className="text-[13px] font-medium text-foreground">
+          Delivery fee to charge (₱)
         </Label>
         <NumericInput
-          id="delivery-fee"
+          id="delivery-fee" aria-required
           kind="peso"
           autoComplete="off"
           placeholder="0.00"

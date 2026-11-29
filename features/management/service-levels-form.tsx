@@ -47,12 +47,12 @@ export function ServiceLevelsForm({ current }: { current: Targets | null }) {
     >
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <Label htmlFor="first-reply-hours">First reply (hours)</Label>
-          <NumericInput id="first-reply-hours" kind="whole" disabled={current === null} value={first} onChange={(e) => setFirst(e.target.value)} />
+          <Label required htmlFor="first-reply-hours">First reply (hours)</Label>
+          <NumericInput id="first-reply-hours" aria-required kind="whole" disabled={current === null} value={first} onChange={(e) => setFirst(e.target.value)} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="resolve-hours">Resolve (hours)</Label>
-          <NumericInput id="resolve-hours" kind="whole" disabled={current === null} value={resolve} onChange={(e) => setResolve(e.target.value)} />
+          <Label required htmlFor="resolve-hours">Resolve (hours)</Label>
+          <NumericInput id="resolve-hours" aria-required kind="whole" disabled={current === null} value={resolve} onChange={(e) => setResolve(e.target.value)} />
         </div>
       </div>
       {(first || resolve) && !valid && (

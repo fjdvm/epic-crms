@@ -7,6 +7,7 @@ import { FulfilmentMove } from "@/features/orders/fulfilment-moves";
 import { deliverOrder } from "@/features/orders/actions";
 import { ReturnActions } from "@/features/returns/return-actions";
 import { saveRefundProof } from "@/features/returns/refund-proof-actions";
+import { selectOption } from "./select-option";
 
 vi.mock("@/features/files/actions", () => ({ requestFileUpload: vi.fn(), confirmFileUpload: vi.fn() }));
 vi.mock("@/features/orders/actions", () => ({ deliverOrder: vi.fn(), dispatchOrder: vi.fn(), startPreparing: vi.fn() }));
@@ -55,7 +56,7 @@ function pick(label: string, file: File) {
     // A refund also records what was sent (#613).
     const dialog = within(screen.getByRole("alertdialog"));
     fireEvent.change(dialog.getByLabelText(/Amount sent/), { target: { value: "100.00" } });
-    fireEvent.change(dialog.getByLabelText(/Sent by/), { target: { value: "gcash" } });
+    selectOption(/Sent by/, "GCash", dialog);
     fireEvent.change(dialog.getByLabelText(/Reference/), { target: { value: "GC-2026-0001" } });
   }
   fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });

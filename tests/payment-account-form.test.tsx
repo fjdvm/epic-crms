@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PaymentAccountForm } from "@/features/management/payment-account-form";
 import { createPaymentAccount } from "@/features/management/payment-actions";
+import { selectOption } from "./select-option";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/management/payment-actions", () => ({ createPaymentAccount: vi.fn() }));
@@ -73,7 +74,7 @@ describe("PaymentAccountForm", () => {
     render(<PaymentAccountForm />);
     openModal();
     expect(screen.queryByLabelText("Bank name")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Method"), { target: { value: "bank_transfer" } });
+    selectOption("Method", "Bank transfer");
     expect(screen.getByLabelText("Bank name")).toBeTruthy();
   });
 });

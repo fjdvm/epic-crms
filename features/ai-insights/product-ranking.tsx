@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { OptionFilter, SearchBox, ClearFilters, ToolbarRow } from "@/components/shared/table-controls/table-toolbar";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import type { PeriodDays, ProductFigures } from "./insights";
 import { formatMetric, METRIC_LABELS, METRICS, MIN_RATINGS, productChange, productName, rankProducts, type Metric } from "./products";
@@ -22,14 +23,14 @@ function Toggle<T extends string>({ label, value, options, onChange }: {
   label: string; value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap items-center gap-1">
-      <span className="mr-1 text-xs text-[#71717a]">{label}</span>
-      {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}
-          className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#52525b] hover:bg-[#f5f0fa] aria-checked:bg-[#efe7f7] aria-checked:text-[#5b2a86]">
-          {o.label}
-        </button>
-      ))}
+    <div className="flex flex-wrap items-center gap-1">
+      <span aria-hidden className="mr-1 text-xs text-[#71717a]">{label}</span>
+      <ToggleGroup type="single" variant="chip" size="xs" aria-label={label} value={value}
+        onValueChange={(v) => v && onChange(v as T)} className="flex-wrap justify-start gap-1">
+        {options.map((o) => (
+          <ToggleGroupItem key={o.value} value={o.value}>{o.label}</ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     </div>
   );
 }

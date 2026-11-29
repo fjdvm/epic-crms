@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { requiredMark } from "@/lib/required";
 
 import { useHold } from "./hold";
 import { HOLD_MESSAGE_MAX, HOLD_NOTE_MAX, HOLD_REASONS, type HoldReason } from "./tickets";
@@ -65,7 +66,7 @@ export function HoldDialog({ ticketId }: { ticketId: number }) {
           </DialogDescription>
 
           <fieldset className="space-y-2 rounded-xl border border-[#e6e1ee] p-3">
-            <legend className="px-1 text-[13px] font-medium text-[#1f1a2e]">Waiting on</legend>
+            <legend className={`px-1 text-[13px] font-medium text-[#1f1a2e] ${requiredMark}`}>Waiting on</legend>
             {HOLD_REASONS.map((r) => (
               <label
                 key={r.value}
@@ -102,9 +103,10 @@ export function HoldDialog({ ticketId }: { ticketId: number }) {
           </label>
 
           <label className="space-y-1 text-[13px] font-medium text-[#1f1a2e]">
-            Back to Open on
+            <span className={requiredMark}>Back to Open on</span>
             <input
               type="datetime-local"
+              aria-required
               className={FIELD}
               min={localInput(new Date())}
               value={until}

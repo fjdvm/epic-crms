@@ -18,6 +18,7 @@ vi.mock("@/features/returns/refund-proof-actions", () => ({ saveRefundProof: vi.
 vi.mock("sonner", () => ({ toast }));
 import { markReturnRefunded } from "@/features/returns/actions";
 import { correctRefundReading, proceedDespiteRefundFlag, saveRefundProof } from "@/features/returns/refund-proof-actions";
+import { selectOption } from "./select-option";
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
@@ -36,7 +37,7 @@ const picture = () => new File([new Uint8Array([1, 2, 3])], "proof.png", { type:
 const dialog = () => within(screen.getByRole("alertdialog"));
 const open = () => fireEvent.click(screen.getByRole("button", { name: "Save refund proof" }));
 function fill(reference = "GC-2026-0001") {
-  fireEvent.change(dialog().getByLabelText(/Sent by/), { target: { value: "gcash" } });
+  selectOption(/Sent by/, "GCash", dialog());
   fireEvent.change(dialog().getByLabelText(/Reference/), { target: { value: reference } });
   fireEvent.change(dialog().getByLabelText("Refund proof"), { target: { files: [picture()] } });
 }
@@ -61,7 +62,7 @@ describe("the Issue refund dialog's details", () => {
     expect((dialog().getByLabelText(/Date sent/) as HTMLInputElement).value).toBe(todayInManila());
     const button = () => dialog().getByRole("button", { name: "Save proof" }) as HTMLButtonElement;
     expect(button().disabled).toBe(true);
-    fireEvent.change(dialog().getByLabelText(/Sent by/), { target: { value: "gcash" } });
+    selectOption(/Sent by/, "GCash", dialog());
     fireEvent.change(dialog().getByLabelText("Refund proof"), { target: { files: [picture()] } });
     expect(button().disabled).toBe(true); // no reference yet
     fireEvent.change(dialog().getByLabelText(/Reference/), { target: { value: "GC-" } });
@@ -74,7 +75,7 @@ describe("the Issue refund dialog's details", () => {
     vi.mocked(saveRefundProof).mockResolvedValue({ ok: true });
     render(<ReturnDetailView detail={detail({ refundDestination: { method: "maya", accountName: "Maria", maskedNumber: "•••••••4567", bankName: null } })} imageUrls={[]} />);
     open();
-    expect((dialog().getByLabelText(/Sent by/) as HTMLSelectElement).value).toBe("maya");
+    expect(dialog().getByLabelText(/Sent by/).textContent).toBe("Maya");
     fireEvent.change(dialog().getByLabelText(/Reference/), { target: { value: "MAYA-4455" } });
     fireEvent.change(dialog().getByLabelText("Refund proof"), { target: { files: [picture()] } });
     confirm();

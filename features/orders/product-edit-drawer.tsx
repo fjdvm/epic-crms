@@ -42,7 +42,7 @@ function PriceField({ row, canPrice }: { row: StockRow; canPrice: boolean }) {
   const input = (
     <NumericInput
       kind="peso" id={`product-price-${canPrice ? "set" : "ask"}`} value={typed} onChange={(event) => setTyped(event.target.value)}
-      placeholder="0.00" aria-label="Shop price in pesos" className="text-[#18181b]"
+      placeholder="0.00" aria-label="Shop price in pesos" aria-required className="text-[#18181b]"
     />
   );
   return (
@@ -74,12 +74,12 @@ function PriceField({ row, canPrice }: { row: StockRow; canPrice: boolean }) {
           >
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <Label htmlFor="product-price-ask" className="text-[13px] font-medium text-foreground">Suggested price</Label>
+                <Label required htmlFor="product-price-ask" className="text-[13px] font-medium text-foreground">Suggested price</Label>
                 {input}
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="product-price-reason" className="text-[13px] font-medium text-foreground">Reason</Label>
-                <Textarea id="product-price-reason" value={reason} maxLength={1000} rows={3} onChange={(event) => setReason(event.target.value)} className="resize-none" />
+                <Label required htmlFor="product-price-reason" className="text-[13px] font-medium text-foreground">Reason</Label>
+                <Textarea id="product-price-reason" aria-required value={reason} maxLength={1000} rows={3} onChange={(event) => setReason(event.target.value)} className="resize-none" />
               </div>
             </div>
           </OrderActionDialog>
@@ -160,7 +160,7 @@ function EditForm({ row, canPrice, onClose }: { row: StockRow; canPrice: boolean
         <PriceField row={row} canPrice={canPrice} />
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="product-image" className="text-[13px] font-medium text-[#52525b]">Image</Label>
+          <Label required htmlFor="product-image" className="text-[13px] font-medium text-[#52525b]">Image</Label>
           <div className="flex items-center gap-3">
             <div className="size-20 shrink-0 overflow-hidden rounded-lg border border-[#e6e1ee] bg-[#f5f2f9]">
               <ProductThumbnail src={shown} alt={chosen ? "New image preview" : "Current image"} className="size-20" />
@@ -171,11 +171,11 @@ function EditForm({ row, canPrice, onClose }: { row: StockRow; canPrice: boolean
                 {uploading ? "Uploading…" : hasImage ? "Replace image" : "Upload image"}
               </Button>
               <input
-                ref={picker} id="product-image" type="file" accept="image/jpeg,image/png" aria-label="Product image" className="sr-only"
+                ref={picker} id="product-image" aria-required type="file" accept="image/jpeg,image/png" aria-label="Product image" className="sr-only"
                 onChange={(event) => void choose(event.target.files?.[0])}
               />
               <p className="text-xs text-[#6e6680]">
-                {imsImageOnly ? "IMS image, not on the shop. Upload a JPG or PNG for the shop." : "JPG or PNG, up to 5 MB. Required: the shop shows a product only once it has one."}
+                {imsImageOnly ? "IMS image, not on the shop. Upload a JPG or PNG for the shop." : "JPG or PNG, up to 5 MB. The shop shows a product only once it has one."}
               </p>
               {problem && <p role="alert" className="text-xs text-[#b42318]">{problem}</p>}
               {imageMissing && !problem && <p role="alert" className="text-xs text-[#b42318]">{IMAGE_REQUIRED}</p>}

@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NewTicketActions } from "@/features/tickets/new-ticket-dialog";
 import { NewTicketDialog } from "@/features/tickets/new-ticket-dialog";
 
+import { selectOption } from "./select-option";
+
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
 vi.mock("@/features/tickets/actions", () => ({
@@ -40,9 +42,24 @@ function setup(overrides: Partial<NewTicketActions> = {}) {
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
+/** Types into the Customer combobox's search, opening it first. */
+function search(text: string) {
+  const trigger = screen.getByLabelText(/Customer/);
+  if (trigger.getAttribute("aria-expanded") !== "true") fireEvent.click(trigger);
+  fireEvent.change(screen.getByPlaceholderText("Name or email"), { target: { value: text } });
+}
+
 async function chooseMark() {
-  type(/Customer/, "mark");
-  fireEvent.click(await screen.findByRole("button", { name: /Mark Tan/ }));
+  search("mark");
+  fireEvent.click(await screen.findByRole("option", { name: /Mark Tan/ }));
+}
+
+/** The Linked order choices, read by opening the Select and closing it again. */
+function orderChoices() {
+  fireEvent.keyDown(screen.getByLabelText("Linked order"), { key: "Enter" });
+  const names = screen.getAllByRole("option").map((o) => o.textContent ?? "");
+  fireEvent.keyDown(screen.getAllByRole("option")[0], { key: "Escape" });
+  return names;
 }
 
 describe("the New ticket dialog as designed", () => {
@@ -71,23 +88,37 @@ describe("choosing a Customer and a Linked order", () => {
   it("lists only the chosen Customer's Orders, and none before one is chosen", async () => {
     const actions = setup();
 
-    expect((screen.getByLabelText("Linked order") as HTMLSelectElement).disabled).toBe(true);
+    expect((screen.getByLabelText("Linked order") as HTMLButtonElement).disabled).toBe(true);
     await chooseMark();
 
-    await screen.findByRole("option", { name: /#1033 · Delivered 15 Oct/ });
+    await waitFor(() => expect(orderChoices()).toContainEqual(expect.stringMatching(/#1033 · Delivered 15 Oct/)));
     expect(actions.findCustomerOrders).toHaveBeenCalledWith("c2", expect.anything());
-    expect((screen.getByLabelText("Linked order") as HTMLSelectElement).disabled).toBe(false);
+    expect((screen.getByLabelText("Linked order") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByLabelText(/Customer/).textContent).toContain("Mark Tan");
   });
 
-  it("drops the Orders again when the Customer is changed", async () => {
+  it("drops the Orders again when another Customer is chosen", async () => {
+    const maria = { id: "c1", name: "Maria Santos", email: "maria@example.com" };
+    setup({
+      findCustomers: vi.fn(async (term: string) => (term === "maria" ? [maria] : [mark])),
+      findCustomerOrders: vi.fn(async (id: string) => (id === "c2" ? [{ id: 1033, status: "delivered", createdAt: new Date("2026-10-15T04:00:00Z") }] : [])),
+    });
+    await chooseMark();
+    await waitFor(() => expect(orderChoices()).toContainEqual(expect.stringMatching(/#1033/)));
+
+    search("maria");
+    fireEvent.click(await screen.findByRole("option", { name: /Maria Santos/ }));
+
+    await waitFor(() => expect(orderChoices()).toEqual(["None yet"]));
+  });
+
+  it("keeps the chosen Customer while a new search is only typed", async () => {
     setup();
     await chooseMark();
-    await screen.findByRole("option", { name: /#1033/ });
+    search("mar");
+    fireEvent.keyDown(screen.getByPlaceholderText("Name or email"), { key: "Escape" });
 
-    type(/Customer/, "mar");
-
-    expect(screen.queryByRole("option", { name: /#1033/ })).toBeNull();
-    expect((screen.getByLabelText("Linked order") as HTMLSelectElement).disabled).toBe(true);
+    expect(screen.getByLabelText(/Customer/).textContent).toContain("Mark Tan");
   });
 });
 
@@ -96,7 +127,8 @@ describe("creating the Ticket", () => {
     const actions = setup();
     type(/Subject/, "Halaya tub lid cracked");
     await chooseMark();
-    fireEvent.change(await screen.findByLabelText("Linked order"), { target: { value: "1033" } });
+    await waitFor(() => expect(orderChoices()).toContainEqual(expect.stringMatching(/#1033/)));
+    selectOption("Linked order", /#1033/);
     fireEvent.click(screen.getByRole("radio", { name: "High" }));
     type("Description", "Customer called.");
     fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
@@ -116,7 +148,8 @@ describe("creating the Ticket", () => {
   it("will not send without a Customer chosen from the results", async () => {
     const actions = setup();
     type(/Subject/, "Something");
-    type(/Customer/, "Mark Tan");
+    search("Mark Tan");
+    fireEvent.keyDown(screen.getByPlaceholderText("Name or email"), { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
 
     expect(actions.openNewTicket).not.toHaveBeenCalled();
@@ -159,17 +192,26 @@ describe("creating the Ticket", () => {
 describe("New ticket responsiveness", () => {
   it("starts a fresh search within 100 ms of typing", async () => {
     const actions = setup();
-    type(/Customer/, "mark");
+    search("mark");
     await waitFor(() => expect(actions.findCustomers).toHaveBeenCalledWith("mark", expect.anything()), { timeout: 100 });
   });
 
-  it("never restores a previous Customer's Orders after the Customer is cleared", async () => {
-    let finish!: (orders: { id: number; status: string; createdAt: Date }[]) => void;
-    setup({ findCustomerOrders: vi.fn(() => new Promise<Awaited<ReturnType<NewTicketActions["findCustomerOrders"]>>>((resolve) => { finish = resolve; })) });
+  it("never restores a previous Customer's Orders after another Customer is chosen", async () => {
+    type Orders = Awaited<ReturnType<NewTicketActions["findCustomerOrders"]>>;
+    const maria = { id: "c1", name: "Maria Santos", email: "maria@example.com" };
+    let finishMark!: (orders: Orders) => void;
+    setup({
+      findCustomers: vi.fn(async (term: string) => (term === "maria" ? [maria] : [mark])),
+      findCustomerOrders: vi.fn((id: string) => id === "c2"
+        ? new Promise<Orders>((resolve) => { finishMark = resolve; })
+        : Promise.resolve([])),
+    });
     await chooseMark();
-    type(/Customer/, "maria");
-    await act(async () => finish([{ id: 999, status: "delivered", createdAt: new Date() }]));
-    await waitFor(() => expect(screen.queryByRole("option", { name: /#999/ })).toBeNull());
+    search("maria");
+    fireEvent.click(await screen.findByRole("option", { name: /Maria Santos/ }));
+    await act(async () => finishMark([{ id: 999, status: "delivered", createdAt: new Date() }]));
+
+    expect(orderChoices().some((name) => name.includes("#999"))).toBe(false);
   });
 });
 
@@ -178,14 +220,12 @@ describe("lookup caching and pending saves", () => {
   it("shows a repeated exact search immediately without another request", async () => {
     const actions = setup();
     await chooseMark();
-    type(/Customer/, "mark");
-    expect(screen.getByRole("button", { name: /Mark Tan/ })).toBeTruthy();
+    await waitFor(() => expect(orderChoices()).toContainEqual(expect.stringMatching(/#1033/)));
+    search("mark");
+    expect(screen.getByRole("option", { name: /Mark Tan/ })).toBeTruthy();
     expect(actions.findCustomers).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: /Mark Tan/ }));
-    await screen.findByRole("option", { name: /#1033/ });
-    type(/Customer/, "mark");
-    fireEvent.click(screen.getByRole("button", { name: /Mark Tan/ }));
-    expect(screen.getByRole("option", { name: /#1033/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("option", { name: /Mark Tan/ }));
+    expect(orderChoices()).toContainEqual(expect.stringMatching(/#1033/));
     expect(actions.findCustomerOrders).toHaveBeenCalledTimes(1);
   });
 
@@ -195,12 +235,13 @@ describe("lookup caching and pending saves", () => {
     setup({ findCustomers: vi.fn((term) => term === "mark"
       ? new Promise<typeof mark[]>((resolve) => { finish = resolve; })
       : Promise.resolve([maria])) });
-    type(/Customer/, "mark");
-    type(/Customer/, "maria");
-    await screen.findByRole("button", { name: /Maria Santos/ });
+    search("mark");
+    expect(screen.getByRole("status").textContent).toContain("Searching");
+    search("maria");
+    await screen.findByRole("option", { name: /Maria Santos/ });
     await act(async () => finish([mark]));
-    expect(screen.queryByRole("button", { name: /Mark Tan/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Maria Santos/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /Mark Tan/ })).toBeNull();
+    expect(screen.getByRole("option", { name: /Maria Santos/ })).toBeTruthy();
   });
 
   it("acknowledges a save immediately and prevents duplicate requests", async () => {
@@ -237,9 +278,9 @@ it("refreshes expired lookup results instead of keeping them indefinitely", asyn
   const now = Date.now();
   const clock = vi.spyOn(Date, "now").mockReturnValue(now + 31_000);
   try {
-    type(/Customer/, "mark");
-    expect(screen.queryByRole("button", { name: /Mark Tan/ })).toBeNull();
-    await screen.findByRole("button", { name: /Mark Tan/ });
+    search("mark");
+    expect(screen.queryByRole("option", { name: /Mark Tan/ })).toBeNull();
+    await screen.findByRole("option", { name: /Mark Tan/ });
     expect(actions.findCustomers).toHaveBeenCalledTimes(2);
   } finally {
     clock.mockRestore();

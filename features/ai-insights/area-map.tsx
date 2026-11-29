@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import citiesMap from "@/lib/geo/ph-cities.json";
 import map from "@/lib/geo/ph-provinces.json";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import type { AreaFigures, CityFigures, PeriodDays, PlaceFigures, ProductFigures } from "./insights";
 import { DEFAULT_PRODUCT_VIEW, ProductList, ProductRanking, type ProductView } from "./product-ranking";
@@ -221,14 +222,12 @@ export function AreaSection({ areas, unmapped, orders, days, enoughData, product
           <h2 className="min-w-0 flex-1 text-[15px] font-semibold text-[#18181b]">Where it&apos;s happening</h2>
           <span className="rounded-full bg-[#f4f4f5] px-2.5 py-1 text-xs text-[#52525b]">{orders.toLocaleString("en-PH")} orders · {period}</span>
         </div>
-        <div role="radiogroup" aria-label="Show on the map" className="flex flex-wrap gap-1">
+        <ToggleGroup type="single" variant="chip" size="xs" aria-label="Show on the map" value={layer}
+          onValueChange={(v) => v && setLayer(v as typeof layer)} className="flex-wrap justify-start gap-1">
           {LAYERS.map((l) => (
-            <button key={l} type="button" role="radio" aria-checked={l === layer} onClick={() => setLayer(l)}
-              className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#52525b] hover:bg-[#f5f0fa] aria-checked:bg-[#efe7f7] aria-checked:text-[#5b2a86]">
-              {LAYER[l].label}
-            </button>
+            <ToggleGroupItem key={l} value={l}>{LAYER[l].label}</ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
 
         <div ref={frameRef} className="relative min-h-[360px] flex-1 overflow-hidden rounded-xl border border-[#ece8f1]" style={{ background: SEA }}
           onMouseLeave={() => setHover(null)}>
@@ -278,15 +277,15 @@ export function AreaSection({ areas, unmapped, orders, days, enoughData, product
           </svg>
 
           <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-            <div className="pointer-events-auto flex overflow-hidden rounded-lg border border-[#e4e4e7] bg-white text-xs font-medium shadow-sm" role="group" aria-label="Map view">
+            <ToggleGroup type="single" variant="chip" size="xs" aria-label="Map view" value={current ?? ""}
+              onValueChange={(v) => v && goTo(v as "metro-manila" | "philippines")} className="pointer-events-auto gap-1 rounded-lg bg-white p-0.5 shadow-sm">
               {(["metro-manila", "philippines"] as const).map((name) => (
-                <button key={name} type="button" aria-pressed={current === name} onClick={() => goTo(name)}
-                  className="flex items-center gap-1 px-2.5 py-1.5 text-[#52525b] aria-pressed:bg-[#efe7f7] aria-pressed:text-[#5b2a86]">
-                  {name === "metro-manila" && <MapPin className="size-3" aria-hidden />}
+                <ToggleGroupItem key={name} value={name} className="gap-1 [&_svg]:size-3">
+                  {name === "metro-manila" && <MapPin aria-hidden />}
                   {name === "metro-manila" ? "Metro Manila · delivery areas" : "Philippines"}
-                </button>
+                </ToggleGroupItem>
               ))}
-            </div>
+            </ToggleGroup>
             <div className="pointer-events-auto flex flex-col overflow-hidden rounded-lg border border-[#e4e4e7] bg-white shadow-sm">
               <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1 / 1.5)} className="p-1.5 text-[#52525b] hover:bg-[#f5f0fa]"><Plus className="size-4" /></button>
               <button type="button" aria-label="Zoom out" onClick={() => zoomBy(1.5)} className="border-t border-[#e4e4e7] p-1.5 text-[#52525b] hover:bg-[#f5f0fa]"><Minus className="size-4" /></button>
@@ -390,14 +389,12 @@ function TopAreas({ places, level, onLevel, chosen, onPick, days, favourites, pr
         </div>
       ) : (
         <>
-          <div role="radiogroup" aria-label="Areas" className="flex gap-1">
+          <ToggleGroup type="single" variant="chip" size="xs" aria-label="Areas" value={level}
+            onValueChange={(v) => v && onLevel(v as "city" | "province")} className="justify-start gap-1">
             {(["city", "province"] as const).map((l) => (
-              <button key={l} type="button" role="radio" aria-checked={l === level} onClick={() => onLevel(l)}
-                className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#52525b] hover:bg-[#f5f0fa] aria-checked:bg-[#efe7f7] aria-checked:text-[#5b2a86]">
-                {l === "city" ? "City" : "Province"}
-              </button>
+              <ToggleGroupItem key={l} value={l}>{l === "city" ? "City" : "Province"}</ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
           <p className="text-xs text-[#71717a]">Orders by delivery area, compared with {days === 7 ? "the week" : "the 30 days"} before, with each area&apos;s favourite product.</p>
           {ranked.length === 0 ? (
             <p className="m-auto text-center text-sm text-[#71717a]">No areas to rank yet. Rankings appear once there are enough orders.</p>

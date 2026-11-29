@@ -4,9 +4,10 @@ import { useCallback, useEffect, useId, useState } from "react";
 
 import { ProfileInput } from "@/components/shared/profile-input";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import { DEFAULT_COUNTRY, type PsgcOption } from "@/lib/psgc";
 
 export interface AddressPick {
@@ -39,8 +40,6 @@ export const fetchPsgcOptions: LoadOptions = async (query) => {
 };
 
 const EMPTY: AddressPick = { country: DEFAULT_COUNTRY, regionCode: "", provinceCode: "", cityCode: "", barangayCode: "", street: "" };
-const SELECT_CLASS =
-  "flex h-9 w-full rounded-md border border-input bg-transparent px-sm py-xs text-sm shadow-sm focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50";
 
 type Level = "region" | "province" | "city" | "barangay";
 type Lists = Record<Level, PsgcOption[] | null>;
@@ -51,7 +50,7 @@ function plain(a: LegacyAddress): string {
 }
 
 /**
- * Country, Region, Province, City and Barangay dropdowns that narrow one another (Philippine PSGC list), plus a Street
+ * A Country dropdown, and Region, Province, City and Barangay comboboxes (type to search) that narrow one another (Philippine PSGC list), plus a Street
  * text field with the profile masks. An old free-text address shows as plain text and asks for a fresh pick when edited.
  * Read-only (Admin) shows the address as text only.
  */
@@ -128,18 +127,25 @@ export function AddressPicker({
     );
   }
 
-  const dropdown = (level: Exclude<Level, never>, label: string, value: string, disabled: boolean, onPick: (code: string) => void) => {
+  const dropdown = (level: Level, label: string, value: string, disabled: boolean, onPick: (code: string) => void) => {
     const options = lists[level];
     return (
       <div className="space-y-1">
-        <Label htmlFor={ids[level]}>{label}</Label>
+        <Label required htmlFor={ids[level]}>{label}</Label>
         {options === null && !disabled ? (
           <Skeleton className="h-9 w-full" data-testid={`${level}-loading`} />
         ) : (
-          <select id={ids[level]} className={cn(SELECT_CLASS)} value={value} disabled={disabled} onChange={(e) => onPick(e.target.value)}>
-            <option value="">{`Select ${label.toLowerCase()}`}</option>
-            {(options ?? []).map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}
-          </select>
+          <Combobox
+            id={ids[level]}
+            aria-required
+            value={value}
+            disabled={disabled}
+            onValueChange={onPick}
+            options={(options ?? []).map((o) => ({ value: o.code, label: o.name }))}
+            placeholder={`Select ${label.toLowerCase()}`}
+            searchPlaceholder={`Search ${label.toLowerCase()}`}
+            emptyText={`No ${label.toLowerCase()} matches.`}
+          />
         )}
       </div>
     );
@@ -154,9 +160,12 @@ export function AddressPicker({
       ) : null}
       <div className="space-y-1">
         <Label htmlFor={ids.country}>Country</Label>
-        <select id={ids.country} className={SELECT_CLASS} value={pick.country} onChange={(e) => update({ ...pick, country: e.target.value })}>
-          <option value={DEFAULT_COUNTRY}>{DEFAULT_COUNTRY}</option>
-        </select>
+        <Select value={pick.country} onValueChange={(country) => update({ ...pick, country })}>
+          <SelectTrigger id={ids.country}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value={DEFAULT_COUNTRY}>{DEFAULT_COUNTRY}</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
       <div className="grid gap-md sm:grid-cols-2">
         {dropdown("region", "Region", pick.regionCode, false, chooseRegion)}
