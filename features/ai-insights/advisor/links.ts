@@ -7,5 +7,7 @@ export function safeHref(href: string, permittedPages: readonly string[]): strin
   const trimmed = href.trim();
   if (!trimmed.startsWith("/") || trimmed.startsWith("//") || /[\s\\]/.test(trimmed)) return null;
   const path = trimmed.split(/[?#]/)[0];
+  // A dot segment, plain or encoded, could resolve outside the page it starts with.
+  if (/(^|\/)(\.|%2e){1,2}(\/|$)/i.test(path)) return null;
   return permittedPages.some((page) => path === page || path.startsWith(`${page}/`)) ? trimmed : null;
 }

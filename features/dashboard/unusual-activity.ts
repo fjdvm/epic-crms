@@ -31,9 +31,9 @@ export interface UnusualActivityCard {
 type Dependencies = { source: postgres.Sql; crms: postgres.Sql };
 export interface UnusualActivity { cards: UnusualActivityCard[]; unavailable: string[] }
 
+/** Staff and Manager-level Roles see the same cards, by Module (Staff since 2026-11-30); unknown Roles see none. */
 function visibleModules(staff: Staff, modules: readonly string[]) {
-  const role = shopRole(staff.role);
-  return role === "manager" ? UNUSUAL_ACTIVITY_MODULES.filter(m => modules.includes(m)) : [];
+  return shopRole(staff.role) !== null ? UNUSUAL_ACTIVITY_MODULES.filter(m => modules.includes(m)) : [];
 }
 const orderLink = (id: number) => ({ label: `Order #${id}`, href: `/orders/${id}` });
 
@@ -144,7 +144,7 @@ export async function loadUnusualActivity(deps: Dependencies, staff: Staff, modu
 
 /** Snapshot is what the person saw, never arbitrary client numbers. A changed alert must be reviewed again. */
 export async function dismissUnusualActivity(deps: Dependencies, staff: Staff, modules: readonly string[], key: string, numbers: Numbers, now = new Date()) {
-  if (shopRole(staff.role) !== "manager") return { ok: false, reason: "Your Role can only view Unusual activity." } as const;
+  if (shopRole(staff.role) === null) return { ok: false, reason: "Your Role can only view Unusual activity." } as const;
   try {
     const card = (await compute(deps, staff, modules, now)).cards.find(c => c.key === key);
     if (!card || Object.keys(numbers).length !== Object.keys(card.numbers).length ||

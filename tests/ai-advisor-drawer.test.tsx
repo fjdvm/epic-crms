@@ -38,6 +38,9 @@ describe("safeHref", () => {
     expect(safeHref("/orders/12", ["/orders"])).toBe("/orders/12");
     expect(safeHref("/orders?status=confirmed", ["/orders"])).toBe("/orders?status=confirmed");
     expect(safeHref("/orders", ["/orders"])).toBe("/orders");
+    expect(safeHref("/orders/../management/approvals", ["/orders"])).toBeNull();
+    expect(safeHref("/orders/%2e%2e/management", ["/orders"])).toBeNull();
+    expect(safeHref("/orders/./12", ["/orders"])).toBeNull();
   });
 });
 

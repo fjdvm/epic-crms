@@ -116,6 +116,27 @@ describe("the Advisor route", () => {
     for (const m of sent) expect(JSON.stringify(m.content).length).toBeLessThan(2100);
   });
 
+  it("masks a phone number or email typed into the question, for the model and the log", async () => {
+    const model = says("ok");
+    mocks.models.mockReturnValue([{ name: "groq", model }]);
+    await (await POST(ask({ messages: [{ role: "user", text: "Who is maria@example.com, 0917 123 4567?" }] }))).text();
+    const sent = JSON.stringify(model.doStreamCalls[0].prompt);
+    expect(sent).not.toContain("maria@example.com");
+    expect(sent).not.toMatch(/0917/);
+    await vi.waitFor(() => expect(mocks.recordAsk).toHaveBeenCalledTimes(1));
+    expect(mocks.recordAsk.mock.calls[0][3].question).toMatch(/^Who is \[email\],? \[number\]\?$/);
+  });
+
+  it("reports an answer it could not log, without the question or the answer", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.recordAsk.mockRejectedValueOnce(new Error("insert failed"));
+    mocks.models.mockReturnValue([{ name: "groq", model: says("Secret answer") }]);
+    await (await POST(ask(question))).text();
+    await vi.waitFor(() => expect(error).toHaveBeenCalledWith("Ask AI could not log an answer"));
+    expect(JSON.stringify(error.mock.calls)).not.toMatch(/Secret answer|best product/);
+    error.mockRestore();
+  });
+
   it("tells the drawer how many questions are left", async () => {
     mocks.left.mockResolvedValue(12);
     expect(await (await GET()).json()).toEqual({ left: 12 });

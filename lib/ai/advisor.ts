@@ -1,5 +1,6 @@
 import { isStepCount, streamText, type ModelMessage, type ToolSet } from "ai";
 
+import { maskText } from "@/features/tickets/ai-text";
 import { shopRole } from "@/lib/portal/roles";
 
 import type { StructuredModel } from "./structured";
@@ -32,9 +33,13 @@ export function systemFor(role: string): string {
 
 export interface AdvisorTurn { role: "user" | "assistant"; text: string }
 
-/** The last MAX_TURNS turns, each cut to MAX_MESSAGE_CHARS, as model messages. */
+const scrub = maskText();
+/** A typed question with emails and phone-like numbers masked, then cut to MAX_MESSAGE_CHARS (mask first, so a cut number can't slip through). */
+export const maskedTurnText = (text: string) => scrub(text).slice(0, MAX_MESSAGE_CHARS);
+
+/** The last MAX_TURNS turns, masked and cut, as model messages. */
 export function trimTurns(turns: AdvisorTurn[]): ModelMessage[] {
-  return turns.slice(-MAX_TURNS).map((t) => ({ role: t.role, content: t.text.slice(0, MAX_MESSAGE_CHARS) }));
+  return turns.slice(-MAX_TURNS).map((t) => ({ role: t.role, content: maskedTurnText(t.text) }));
 }
 
 const encoder = new TextEncoder();
@@ -81,7 +86,8 @@ export async function advisorStream({ models, system, messages, tools, onDone }:
             const { done, value } = await reader.read();
             if (done) {
               controller.close();
-              await Promise.resolve(onDone({ text, model: name })).catch(() => {});
+              // A fixed message only: never the question, the answer or the error, which may hold them.
+              await Promise.resolve().then(() => onDone({ text, model: name })).catch(() => console.error("Ask AI could not log an answer"));
               return;
             }
             if (value.type === "error" || value.type === "abort") {

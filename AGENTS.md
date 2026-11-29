@@ -52,9 +52,9 @@ Handle the shop's daily work and can do anything that is easy to undo. Dashboard
 Everything Staff can do, plus approvals and reports. Dashboard shows the whole team and the approvals waiting for them.
 - **Approves** anything involving money, removing stock, overriding an AI warning, or moving someone else's work: refunds and "approve anyway" on payments, cancelling an order after dispatch, approving replacements, refunds and store credit on returns, holding a bad batch, extending the 24-hour return window. One Manager-level approval is final at any amount; there is no second CEO step. A request left waiting from the old CEO step is finished by any Manager-level person.
 - **Tickets:** reassign tickets, move all of an absent teammate's tickets at once, take escalations.
-- **Customers and feedback:** merge duplicate customers, send win-back offers, publish or hide reviews, open the complaint themes.
+- **Customers and feedback:** merge duplicate customers, send win-back offers, publish or hide reviews. (Complaint themes are open to Staff too since 2026-11-30.)
 - **Reports:** view the fulfilment and ticket reports.
-- **Overview:** AI insights, with Feedback inside it (reply to customers, publish or hide reviews, complaint themes).
+- **Overview:** AI insights, with Feedback inside it, as Staff have since 2026-11-30; replying to customers and publishing or hiding reviews stay Manager actions.
 - **Management:** Approvals (every request type, Senior/PWD ID checks included) and Commerce Settings: Payment accounts, free-delivery threshold, Payment window, Automatic checks and Service levels. Only Manager-level Roles (General Manager, CREOMS Manager, CEO, VP and Admin) open Management, and only while they hold the Management Module; Staff cannot. The Portal is not for Managers (the CEO's Portal access is decided in the Portal repo).
 
 ### Admin

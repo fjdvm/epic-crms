@@ -1,7 +1,7 @@
 import { questionsLeftToday, recordAsk, ADVISOR_DAILY_CAP } from "@/features/ai-insights/advisor/log";
 import { loadSnapshot } from "@/features/ai-insights/advisor/snapshot";
 import { advisorTools, databaseData } from "@/features/ai-insights/advisor/tools";
-import { advisorStream, systemFor, trimTurns, type AdvisorTurn } from "@/lib/ai/advisor";
+import { advisorStream, maskedTurnText, systemFor, trimTurns, type AdvisorTurn } from "@/lib/ai/advisor";
 import { configuredStructuredModels } from "@/lib/ai/structured";
 import { crmsDatabase } from "@/lib/crms-db";
 import { database } from "@/lib/db";
@@ -60,7 +60,7 @@ export async function POST(request: Request): Promise<Response> {
   const modules = await heldModules(ADVISOR_MODULES);
   const snapshot = await loadSnapshot(sources, modules).catch(() => "The shop snapshot could not be read just now.");
   const used: { name: string; input: unknown }[] = [];
-  const question = conversation.at(-1)!.text.trim().slice(0, 2000);
+  const question = maskedTurnText(conversation.at(-1)!.text.trim());
   const answer = await advisorStream({
     models: configuredStructuredModels(),
     system: `${systemFor(staff.role)}\n\n## Shop snapshot\n${snapshot}`,
