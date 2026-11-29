@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { ChevronsUpDown, Check, X } from "lucide-react";
 import {
   SidebarHeader,
@@ -15,7 +15,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { BrandLockup } from "@/components/brand/brand-lockup";
-import { ReturningToPortal } from "@/components/loading/returning-to-portal";
 import { leaveForSystem } from "@/lib/loading-bar/store";
 import { type SystemChild } from "./sidebar-nav";
 import { useVisibleSystems } from "./use-visible-systems";
@@ -29,7 +28,6 @@ export function SidebarEnterpriseHeader({
   isMobile: boolean;
   navigate?: (url: string) => void;
 }) {
-  const [returningToPortal, setReturningToPortal] = useState(false);
   const visibleSystems = useVisibleSystems();
 
   return (
@@ -61,7 +59,6 @@ export function SidebarEnterpriseHeader({
                     key={sys.fullName}
                     onClick={() => {
                       if (sys.url) {
-                        if (sys.portal) setReturningToPortal(true);
                         leaveForSystem(sys.url, navigate);
                       }
                     }}
@@ -114,7 +111,6 @@ export function SidebarEnterpriseHeader({
           </SidebarTrigger>
         )}
       </div>
-      {returningToPortal && <ReturningToPortal subtitle="Opening the Enterprise Portal" />}
     </SidebarHeader>
   );
 }
