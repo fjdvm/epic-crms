@@ -28,24 +28,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("the sign-in handoff loading card", () => {
-  it("starts the handoff straight away but shows nothing before the wait passes about 300 ms", () => {
+/** The handoff and leaving screens show no card: the top loading bar is the only sign of the wait. */
+const CARD_TEXT = /Opening CRMS|Returning to the Portal|Handing your sign-in over|Signing you out securely/;
+
+describe("the sign-in handoff", () => {
+  it("goes to the Portal login straight away and never shows a loading card", () => {
     const navigate = vi.fn();
     render(<SigningIn loginUrl="/api/portal/login?returnTo=%2Ftickets" navigate={navigate} />);
 
-    act(() => void vi.advanceTimersByTime(299));
+    act(() => void vi.advanceTimersByTime(1000));
 
     expect(navigate).toHaveBeenCalledWith("/api/portal/login?returnTo=%2Ftickets");
-    expect(screen.queryByText("Opening CRMS…")).toBeNull();
-  });
-
-  it("shows the opening CRMS card once the wait passes 300 ms", () => {
-    render(<SigningIn loginUrl="/api/portal/login" navigate={vi.fn()} />);
-
-    act(() => void vi.advanceTimersByTime(300));
-
-    expect(screen.getByText("Opening CRMS…")).toBeTruthy();
-    expect(screen.getByText("Handing your sign-in over securely")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(CARD_TEXT);
   });
 });
 
@@ -103,7 +97,7 @@ describe("the Conversations navigation skeleton", () => {
   });
 });
 
-describe("the return to the Portal loading card", () => {
+describe("Log out", () => {
   function openLogOut() {
     render(
       <StaffProvider
@@ -121,35 +115,18 @@ describe("the return to the Portal loading card", () => {
     fireEvent.click(confirm);
   }
 
-  it("never shows the card while the Log out dialog is only open", () => {
+  it("shows Logging out… on the button and no loading card once confirmed", () => {
     openLogOut();
+    confirmLogOut();
 
     act(() => void vi.advanceTimersByTime(1000));
 
-    expect(screen.queryByText("Returning to the Portal…")).toBeNull();
-  });
-
-  it("shows nothing before the wait passes about 300 ms after Log out is confirmed", () => {
-    openLogOut();
-    confirmLogOut();
-
-    act(() => void vi.advanceTimersByTime(299));
-
-    expect(screen.queryByText("Returning to the Portal…")).toBeNull();
-  });
-
-  it("shows the returning to the Portal card once the wait passes 300 ms", () => {
-    openLogOut();
-    confirmLogOut();
-
-    act(() => void vi.advanceTimersByTime(300));
-
-    expect(screen.getByText("Returning to the Portal…")).toBeTruthy();
-    expect(screen.getByText("Signing you out securely")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Logging out…" })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(CARD_TEXT);
   });
 });
 
-describe("the return to the Portal loading card from the module switcher", () => {
+describe("the module switcher", () => {
   function chooseModule(name: string) {
     const navigate = vi.fn();
     render(<SidebarEnterpriseHeader isMobile={false} navigate={navigate} />);
@@ -159,29 +136,15 @@ describe("the return to the Portal loading card from the module switcher", () =>
     return navigate;
   }
 
-  it("goes to the Portal straight away but shows nothing before the wait passes about 300 ms", () => {
-    const navigate = chooseModule("Enterprise Portal");
+  it.each(["Enterprise Portal", "Human Resource Management System"])(
+    "goes to %s straight away and never shows a loading card",
+    (name) => {
+      const navigate = chooseModule(name);
 
-    act(() => void vi.advanceTimersByTime(299));
+      act(() => void vi.advanceTimersByTime(1000));
 
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText("Returning to the Portal…")).toBeNull();
-  });
-
-  it("shows the returning to the Portal card once the wait passes 300 ms", () => {
-    chooseModule("Enterprise Portal");
-
-    act(() => void vi.advanceTimersByTime(300));
-
-    expect(screen.getByText("Returning to the Portal…")).toBeTruthy();
-    expect(screen.getByText("Opening the Enterprise Portal")).toBeTruthy();
-  });
-
-  it("shows no Portal card when another System is chosen", () => {
-    chooseModule("Human Resource Management System");
-
-    act(() => void vi.advanceTimersByTime(1000));
-
-    expect(screen.queryByText("Returning to the Portal…")).toBeNull();
-  });
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(document.body.textContent).not.toMatch(CARD_TEXT);
+    },
+  );
 });

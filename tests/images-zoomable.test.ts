@@ -11,7 +11,6 @@ const ALLOWED = [
   "components/brand/brand-lockup.tsx",
   // The brand-logo placeholder for a product with no image; real product images still zoom.
   "components/product-thumbnail.tsx",
-  "components/loading/loading-card.tsx",
   "features/dashboard/export-button.tsx",
   "features/tickets/summary-card.tsx",
   // A picked file that is not sent yet, with its own Remove button.
