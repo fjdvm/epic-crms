@@ -5,7 +5,7 @@ import { favouriteByPlace, formatMetric, productName, rankProducts } from "./pro
 import type { InsightRun } from "./run";
 
 const STAT_LABELS: [keyof Stats, string][] = [
-  ["orders", "Orders"], ["lateOrFailed", "Late or failed"], ["returns", "Returns & damage"], ["openTickets", "Open tickets"], ["stockWatch", "Stock watch"],
+  ["orders", "Orders"], ["lateOrFailed", "Late or failed"], ["returns", "Returns & damage"], ["openTickets", "Open tickets"],
   ["rating", "Average rating"],
 ];
 

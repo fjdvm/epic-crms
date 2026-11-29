@@ -49,14 +49,14 @@ export function Brief({ days, summary, confidence, enoughData, orders, stats, wa
 }
 
 const STAT_ORDER: [keyof Stats, string][] = [
-  ["orders", "Orders"], ["lateOrFailed", "Late or failed"], ["returns", "Returns & damage"], ["openTickets", "Open tickets"], ["stockWatch", "Stock watch"],
+  ["orders", "Orders"], ["lateOrFailed", "Late or failed"], ["returns", "Returns & damage"], ["openTickets", "Open tickets"],
   ["rating", "Average rating"],
 ];
 const TONE = { up: "text-[#15803d]", down: "text-[#b91c1c]", warn: "text-[#b45309]" } as const;
 
 export function StatRow({ stats }: { stats: Stats }) {
   return (
-    <ul aria-label="This period in numbers" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <ul aria-label="This period in numbers" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       {STAT_ORDER.map(([key, label]) => {
         const stat = stats[key];
         return (
@@ -73,8 +73,8 @@ export function StatRow({ stats }: { stats: Stats }) {
 
 export function StatRowSkeleton() {
   return (
-    <div aria-busy="true" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-      {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[86px] rounded-2xl" />)}
+    <div aria-busy="true" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-[86px] rounded-2xl" />)}
     </div>
   );
 }
