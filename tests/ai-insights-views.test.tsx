@@ -132,7 +132,13 @@ describe("brief and stat row", () => {
     render(<><Brief days={7} summary={null} confidence={null} enoughData={false} orders={12} stats={emptyStats()} /><StatRow stats={emptyStats()} /></>);
     expect(screen.getByText(/12 in the last 7 days/)).toBeTruthy();
     expect(screen.getByText("Not enough data")).toBeTruthy();
-    expect(screen.getAllByText("—")).toHaveLength(6);
+    expect(screen.getAllByText("—")).toHaveLength(5);
+  });
+
+  it("has no Stock watch tile", () => {
+    render(<StatRow stats={emptyStats()} />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.queryByText("Stock watch")).toBeNull();
   });
 });
 
