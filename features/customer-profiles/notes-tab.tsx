@@ -9,6 +9,8 @@ import { addCustomerNote } from "./note-actions";
 import type { CustomerNote } from "./notes";
 import { formatDate } from "./format";
 import { TabCard } from "./tab-card";
+import { EmptyState } from "@/components/shared/empty-state";
+import { StickyNote } from "lucide-react";
 
 export type VisibleCustomerNote = CustomerNote & { saving?: boolean };
 
@@ -79,7 +81,7 @@ export function NotesTab({ customerId, notes, readFailed = false, author, onNote
       {(readFailed || notes === null) && <p role="alert" className="text-sm text-muted-foreground">Customer notes are unavailable. Reload to try again.</p>}
       {notes === undefined ? <div role="status" aria-label="Loading Customer notes" className="space-y-3"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div>
         : notes === null ? null
-        : notes.length === 0 ? <p className="text-sm text-muted-foreground">No Customer notes yet</p>
+        : notes.length === 0 ? <EmptyState bare compact icon={StickyNote} title="No Customer notes yet" description="Notes you write about this Customer show here." />
         : <ol aria-label="Customer notes" className="min-h-0 space-y-3 overflow-y-auto">
           {[...notes].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)).map(note => <li key={note.id} className="space-y-1 rounded-lg bg-secondary px-3.5 py-3">
             <p className="text-xs font-medium text-muted-foreground">{note.authorName} · {formatDate(new Date(note.createdAt))}{note.saving && <span role="status"> <span aria-hidden>· </span><span>saving…</span></span>}</p>

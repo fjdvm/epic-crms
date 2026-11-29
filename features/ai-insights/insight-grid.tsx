@@ -6,6 +6,8 @@ import {
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { StatusTabs } from "@/components/shared/status-tabs";
 import { useClientPagination } from "@/components/shared/table-pagination";
 
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -120,20 +122,14 @@ export function InsightGrid({ initial, days, answers: initialAnswers, enoughData
         </div>
       ) : (
         <>
-          <div role="tablist" aria-label="Insight categories" className="flex shrink-0 flex-wrap gap-1">
-            {TABS.map((t) => (
-              <button key={t} type="button" role="tab" aria-selected={t === tab} onClick={() => pick(t)}
-                className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#52525b] hover:bg-[#f5f0fa] aria-selected:bg-[#efe7f7] aria-selected:text-[#5b2a86]">
-                {t === "all" ? "All" : CATEGORY_LABELS[t]} <span className="ml-0.5 text-[#a1a1aa]">{count(t)}</span>
-              </button>
-            ))}
-          </div>
+          <StatusTabs plain label="Insight categories" active={tab} onSelect={pick}
+            tabs={TABS.map((t) => ({ key: t, label: t === "all" ? "All" : CATEGORY_LABELS[t], count: count(t) }))} />
           {error && <p role="alert" className="shrink-0 text-sm text-[#b91c1c]">{error}</p>}
           <div className="min-h-0 flex-1 overflow-y-auto">
             {shown.length === 0 ? (
-              <p className="py-6 text-center text-sm text-[#71717a]">
-                {cards.length === 0 ? "Nothing needs a look right now." : "Nothing in this category right now."}
-              </p>
+              cards.length === 0
+                ? <EmptyState bare icon={Sparkles} title="Nothing needs a look right now." description="New insights appear after each morning run." />
+                : <EmptyState bare icon={Sparkles} title="Nothing in this category right now." description="Try another category." />
             ) : (
               <ul className="flex flex-col gap-3">
                 {pagination.pageItems.map((card) => <InsightCard key={card.key} card={card} onEvidence={() => setOpen(card)} onDismiss={() => dismiss(card)} />)}

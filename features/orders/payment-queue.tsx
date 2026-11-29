@@ -4,6 +4,8 @@ import { AlertTriangle, Check, ChevronDown, Image as ImageIcon } from "lucide-re
 import Link from "next/link";
 import { useMemo, useOptimistic, useState } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { StatusTabs } from "@/components/shared/status-tabs";
 import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -323,29 +325,15 @@ export function PaymentsView({ rows: served, now, role = "staff", approvals = {}
         />
       </div>
 
-      <div role="tablist" className="flex shrink-0 gap-1">
-        {TABS.map(({ key, label }) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={`rounded-lg px-3.5 py-2 text-sm font-medium leading-[normal] ${tab === key ? "bg-[#efe6f8] text-[#5b2a86]" : "text-[#71717a] hover:bg-[#f6f2fa]"}`}
-          >
-            {label} {summary.tabs[key].length}
-          </button>
-        ))}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "refunds"}
-          onClick={() => setTab("refunds")}
-          className={`rounded-lg px-3.5 py-2 text-sm font-medium leading-[normal] ${tab === "refunds" ? "bg-[#efe6f8] text-[#5b2a86]" : "text-[#71717a] hover:bg-[#f6f2fa]"}`}
-        >
-          Refunds {refunds?.length ?? "–"}
-        </button>
-      </div>
+      <StatusTabs
+        label="Payment tabs"
+        active={tab}
+        onSelect={setTab}
+        tabs={[
+          ...TABS.map(({ key, label }) => ({ key: key as PaymentTab | "refunds", label, count: summary.tabs[key].length })),
+          { key: "refunds", label: "Refunds", count: refunds?.length ?? "–" },
+        ]}
+      />
 
       {tab !== "refunds" && (
         <TableToolbar state={table} label="Search and filter payments" searchLabel="Search payments" placeholder="Order no., customer or reference" />
@@ -357,7 +345,7 @@ export function PaymentsView({ rows: served, now, role = "staff", approvals = {}
           {tab === "refunds" ? (
             <div className="p-5"><RefundsTable refunds={refunds} canOpenReturns={canOpenReturns} /></div>
           ) : inTab.length === 0 ? (
-            <p className="p-8 text-center text-sm text-[#6e6680]">{empty}</p>
+            <EmptyState bare title={empty} description="Nothing to do in this tab right now." />
           ) : shown.length === 0 ? (
             <NoMatches noun="payments" onClear={table.clear} />
           ) : (

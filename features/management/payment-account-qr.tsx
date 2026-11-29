@@ -22,8 +22,13 @@ export function checkQrFile(file: { type: string; size: number }): string | null
   return null;
 }
 
-/** Attach, replace or remove an account's optional QR. Not optimistic: the new image shows once the server accepts it. */
-export function PaymentAccountQr({ accountId, label, hasQr }: { accountId: string; label: string; hasQr: boolean }) {
+const OUTLINE = "h-auto rounded-lg border border-[#e6e1ee] bg-transparent px-4 py-[9px] leading-[normal] text-[#1f1a2e] shadow-none hover:bg-[#f7f5fa]";
+
+/**
+ * The account's action row: "QR" (or "Add QR") on the left, the other `controls` on the right. The QR image and
+ * Replace / Remove only show under the row once "QR" is opened. Not optimistic: the new image shows once the server accepts it.
+ */
+export function PaymentAccountQr({ accountId, label, hasQr, controls }: { accountId: string; label: string; hasQr: boolean; controls?: React.ReactNode }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -55,30 +60,33 @@ export function PaymentAccountQr({ accountId, label, hasQr }: { accountId: strin
   }
 
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className="space-y-3">
       <input ref={input} type="file" accept="image/jpeg,image/png" className="sr-only" aria-label={`QR image for ${label}`} onChange={onPick} />
-      {!hasQr ? (
-        <Button type="button" variant="outline" className="h-auto rounded-lg border border-[#e6e1ee] bg-transparent px-4 py-[9px] leading-[normal] text-[#1f1a2e] shadow-none hover:bg-[#f7f5fa]" disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? "Saving…" : "Add QR"}
-        </Button>
-      ) : (
-        <>
-          <Button type="button" variant="outline" aria-expanded={open} aria-controls={`qr-${accountId}`} className="h-auto rounded-lg border border-[#e6e1ee] bg-transparent px-4 py-[9px] leading-[normal] text-[#1f1a2e] shadow-none hover:bg-[#f7f5fa] inline-flex items-center gap-1.5" onClick={() => setOpen((v) => !v)}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {hasQr ? (
+          <Button type="button" variant="outline" aria-expanded={open} aria-controls={`qr-${accountId}`} className={cn(OUTLINE, "inline-flex items-center gap-1.5")} onClick={() => setOpen((v) => !v)}>
             QR
             <ChevronDown aria-hidden className={cn("size-4 transition-transform", open && "rotate-180")} />
           </Button>
-          {open && (
-            <div id={`qr-${accountId}`} className="flex flex-col items-center gap-2">
-              <ZoomableImage src={`/api/payment-accounts/${accountId}/qr`} alt={`QR for ${label}`} className="size-24 rounded-md border border-[#e6e1ee] object-contain" />
-              <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" className="h-auto rounded-lg border border-[#e6e1ee] bg-transparent px-4 py-[9px] leading-[normal] text-[#1f1a2e] shadow-none hover:bg-[#f7f5fa]" disabled={busy} onClick={() => input.current?.click()}>
-                  {busy ? "Saving…" : "Replace QR"}
-                </Button>
-                <Button type="button" variant="outline" className="h-auto rounded-lg border border-[#e6e1ee] bg-transparent px-4 py-[9px] leading-[normal] text-[#1f1a2e] shadow-none hover:bg-[#f7f5fa]" disabled={busy} onClick={onRemove}>Remove QR</Button>
-              </div>
-            </div>
-          )}
-        </>
+        ) : (
+          <Button type="button" variant="outline" className={OUTLINE} disabled={busy} onClick={() => input.current?.click()}>
+            {busy ? "Saving…" : "Add QR"}
+          </Button>
+        )}
+        {controls}
+      </div>
+      {hasQr && open && (
+        <div id={`qr-${accountId}`} className="flex items-center gap-4 rounded-lg bg-[#f7f5fa] p-3">
+          <div className="w-28 shrink-0">
+            <ZoomableImage src={`/api/payment-accounts/${accountId}/qr`} alt={`QR for ${label}`} className="size-28 rounded-md border border-[#e6e1ee] bg-white object-contain" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" className={cn(OUTLINE, "bg-white")} disabled={busy} onClick={() => input.current?.click()}>
+              {busy ? "Saving…" : "Replace QR"}
+            </Button>
+            <Button type="button" variant="outline" className={cn(OUTLINE, "bg-white")} disabled={busy} onClick={onRemove}>Remove QR</Button>
+          </div>
+        </div>
       )}
       {error && <p role="alert" className="text-xs text-[#dc2626]">{error}</p>}
     </div>

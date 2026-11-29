@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { StatusTabs } from "@/components/shared/status-tabs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -66,31 +68,19 @@ export function TicketListView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
-      <nav className="flex shrink-0 gap-1" aria-label="Ticket tabs">
-        {tabs.map((tab) => {
-          const active = tab === params.tab;
-
-          return (
-            <Link
-              key={tab}
-              href={href(params, { tab, page: 1 })}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "rounded-lg px-[14px] py-2 text-sm font-medium leading-[normal]",
-                active ? "bg-[#efe6f8] text-[#5b2a86]" : "text-[#6e6680]",
-              )}
-            >
-              {TAB_LABELS[tab]} {list.counts[tab]}
-            </Link>
-          );
-        })}
-        <Link href="/tickets/assistant" prefetch className="rounded-lg px-[14px] py-2 text-sm font-medium leading-[normal] text-[#6e6680]">From order assistant</Link>
-      </nav>
+      <StatusTabs
+        label="Ticket tabs"
+        active={params.tab}
+        tabs={[
+          ...tabs.map((tab) => ({ key: tab as string, label: TAB_LABELS[tab], count: list.counts[tab], href: href(params, { tab, page: 1 }) })),
+          { key: "assistant", label: "From order assistant", href: "/tickets/assistant" },
+        ]}
+      />
 
       <div className="flex min-h-0 flex-1 flex-col gap-[14px] rounded-xl border border-[#e6e1ee] bg-white p-5">
         {staffsOverview ? (
           <ul className="min-h-0 flex-1 overflow-auto" aria-label="Staffs">
-            {staffs.length === 0 && <li className="p-8 text-center text-sm text-[#6e6680]">No one is available to assign.</li>}
+            {staffs.length === 0 && <li><EmptyState bare title="No one is available to assign." description="Staff and Managers appear here once they are added in the Portal." /></li>}
             {staffs.map((s) => (
               <li key={s.id} className="border-b border-[#efebf4]">
                 <Link href={href(params, { tab: "staffs", claimedBy: s.id, page: 1 })} className="flex items-center justify-between py-3 text-sm text-[#1f1a2e]">
@@ -101,11 +91,9 @@ export function TicketListView({
             ))}
           </ul>
         ) : list.rows.length === 0 ? (
-          <div className="p-8 text-center text-sm text-[#6e6680]">
-            {hasTicketFilters(params)
-              ? "No Tickets match this search and these filters."
-              : "No Tickets here."}
-          </div>
+          hasTicketFilters(params)
+            ? <EmptyState bare title="No Tickets match this search and these filters." description="Try other words or clear the filters." />
+            : <EmptyState bare title="No Tickets here." description="Nothing in this tab right now. Try another tab." />
         ) : (
           <div className="min-h-0 flex-1 overflow-auto">
             <div className="min-w-[1130px]">

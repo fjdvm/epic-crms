@@ -5,6 +5,8 @@ import { useMemo, useState } from "react";
 
 import Link from "next/link";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { StatusTabs } from "@/components/shared/status-tabs";
 import { CLICKABLE_ROW, RowLink, rowButton } from "@/components/shared/row-link";
 import { ProductThumbnail } from "@/components/product-thumbnail";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,6 +16,7 @@ import { cn } from "@/lib/utils";
 import {
   StateSortHeader,
   stateAriaSort,
+  NoMatches,
   TableToolbar,
   useTableState,
 } from "@/components/shared/table-controls/use-table-state";
@@ -187,17 +190,7 @@ export function StockView({ page, canEdit = false, canPrice = false, initialQuer
           </>
         )}
       </div>
-      <div role="tablist" aria-label="Stock filter" className="flex gap-1">
-        {tabs.map(({ id, label, count }) => (
-          <button
-            key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={cn("flex items-center gap-1.5 rounded-lg px-2.5 py-[7px] text-[13px] font-medium", tab === id ? "bg-[#efe8f7] text-[#5b2a86]" : "text-[#52525b]")}
-          >
-            {label}
-            <span className={cn("rounded-full px-1.5 py-px text-[11px] font-semibold", tab === id ? "bg-[#5b2a86] text-white" : "bg-[#e4e4e7] text-[#52525b]")}>{count}</span>
-          </button>
-        ))}
-      </div>
+      <StatusTabs label="Stock filter" active={tab} onSelect={setTab} tabs={tabs.map(({ id, label, count }) => ({ key: id, label, count }))} />
       <div className="overflow-x-auto rounded-xl border border-[#e6e1ee] bg-white">
         <div className="min-w-[920px]">
           <div className="p-3">
@@ -212,11 +205,15 @@ export function StockView({ page, canEdit = false, canPrice = false, initialQuer
             <div className={COLUMN.edit} />
           </div>
           {rows.length === 0 && (
-            <p className="border-t border-[#f0edf4] p-8 text-center text-sm text-[#6e6680]">
+            <div className="border-t border-[#f0edf4]">
               {table.filtered ? (
-                <>No sizes match. <button type="button" onClick={table.clear} className="cursor-pointer font-medium text-[#5b2a86]">Clear filters</button></>
-              ) : tab === "in-store" ? "Nothing is on the shop yet." : "No sizes here."}
-            </p>
+                <NoMatches noun="sizes" onClear={table.clear} />
+              ) : tab === "in-store" ? (
+                <EmptyState bare title="Nothing is on the shop yet." description="Sizes show here once they are set to show on the shop." />
+              ) : (
+                <EmptyState bare title="No sizes here." description="Nothing in this tab right now. Try another tab." />
+              )}
+            </div>
           )}
           {rows.map((row) => {
             // The row opens the edit drawer for those who may edit, otherwise the Orders holding it, if any.

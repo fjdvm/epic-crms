@@ -4,6 +4,8 @@ import { orderAnchor, type CustomerOrder } from "./orders";
 import type { VisibleCustomerTask } from "./tasks-tab";
 import { TabCard } from "./tab-card";
 import { activityOf, type ActivityEntry } from "./timeline";
+import { EmptyState } from "@/components/shared/empty-state";
+import { History } from "lucide-react";
 
 /** Dot colours from the design's activity timeline. */
 const DOT: Record<ActivityEntry["kind"], string> = {
@@ -46,7 +48,7 @@ export function ActivityTimeline({
   return (
     <TabCard title="Activity timeline">
       {entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No activity yet.</p>
+        <EmptyState bare compact icon={History} title="No activity yet." description="Orders, notes and tasks for this Customer show here." />
       ) : (
         <ol className="space-y-[14px]">
           {entries.map((e) => e.kind === "task-created" || e.kind === "task-done" ? (

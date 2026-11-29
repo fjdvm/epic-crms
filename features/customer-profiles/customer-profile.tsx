@@ -22,6 +22,8 @@ import { ReturnsTab } from "./returns-tab";
 import type { CustomerProfile } from "./profile";
 import { StageBadge } from "./stage-badge";
 import { TabCard } from "./tab-card";
+import { EmptyState } from "@/components/shared/empty-state";
+import { MapPin } from "lucide-react";
 
 function Stat({
   title,
@@ -43,8 +45,9 @@ function Stat({
   );
 }
 
+/** The shared StatusTabs look (underline tabs in a white card), kept on the shadcn Tabs so the panels still switch. */
 const TAB_TRIGGER =
-  "rounded-lg px-3.5 py-2 text-sm text-muted-foreground data-[state=active]:bg-accent data-[state=active]:text-primary data-[state=active]:shadow-none";
+  "-mb-px h-auto flex-none rounded-none border-0 border-b-2 border-transparent !px-0 !py-3 text-[13px] font-medium leading-[normal] text-[#52525b] shadow-none hover:text-[#18181b] data-[state=active]:border-[#5b2a86] data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-[#5b2a86] data-[state=active]:shadow-none";
 
 export function CustomerProfileView({
   profile,
@@ -166,7 +169,7 @@ export function CustomerProfileView({
       </div>
 
       <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-5">
-        <TabsList className="h-auto shrink-0 flex-wrap justify-start gap-1 bg-transparent p-0">
+        <TabsList className="h-auto w-full shrink-0 justify-start gap-5 overflow-x-auto rounded-xl border border-[#e6e1ee] bg-white !px-4 !py-0">
           <TabsTrigger className={TAB_TRIGGER} value="orders">
             Orders ({p.orders})
           </TabsTrigger>
@@ -235,9 +238,7 @@ export function CustomerProfileView({
                 <section aria-label="Addresses" className="space-y-[14px] border-t border-border pt-5">
                 <h3 className="text-sm font-semibold text-foreground">Addresses</h3>
                 {p.addresses.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No addresses saved.
-                  </p>
+                  <EmptyState bare compact icon={MapPin} title="No addresses saved." description="Addresses appear once the Customer saves one at checkout." />
                 ) : (
                   <ul className="grid gap-md sm:grid-cols-2">
                     {p.addresses.map((a) => (

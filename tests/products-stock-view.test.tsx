@@ -142,7 +142,7 @@ it("shows Not on shop with what is missing, and Discontinued, and keeps them out
   render(<StockView page={flagged} />);
   // In store opens first and holds only what the shop sells.
   expect(screen.getByRole("tab", { name: /In store/ }).getAttribute("aria-selected")).toBe("true");
-  expect(screen.getByRole("tab", { name: /In store/ }).textContent).toBe("In store1");
+  expect(screen.getByRole("tab", { name: /In store/ }).textContent).toBe("In store 1");
   expect(Array.from(document.querySelectorAll("[data-stock-row]")).map((r) => r.textContent?.split(" · ")[0])).toEqual(["Plain"]);
   fireEvent.click(screen.getByRole("tab", { name: /All sizes/ }));
   expect(document.querySelectorAll("[data-stock-row]")).toHaveLength(3);
@@ -158,7 +158,7 @@ it("opens on the In store tab, and says so when nothing is on the shop yet", () 
   const offShop = { ...row(4, "Half made", 10, "In stock"), marker: { kind: "not-on-shop" as const, missing: ["image" as const] } };
   render(<StockView page={{ ...page, rows: [offShop] }} />);
   const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
-  expect(tabs).toEqual(["In store0", "All sizes1", "Low stock1", "Sold out1"]);
+  expect(tabs).toEqual(["In store 0", "All sizes 1", "Low stock 1", "Sold out 1"]);
   expect(screen.getByText("Nothing is on the shop yet.")).toBeTruthy();
   fireEvent.click(screen.getByRole("tab", { name: /All sizes/ }));
   expect(document.querySelectorAll("[data-stock-row]")).toHaveLength(1);

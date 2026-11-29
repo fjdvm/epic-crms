@@ -4,6 +4,8 @@ import { useEffect, useOptimistic, useRef, useState, type HTMLAttributes, type R
 import Link from "next/link";
 import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { StatusTabs } from "@/components/shared/status-tabs";
 import { TablePagination, useClientPagination } from "@/components/shared/table-pagination";
 import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
 import { formatDate } from "@/features/customer-profiles/format";
@@ -76,7 +78,7 @@ function FulfilmentCard({ order, moves, ref, ...drag }: { order: FulfilmentOrder
   );
 }
 
-const EMPTY = <p className="px-1 py-4 text-center text-xs text-[#6e6680]">No Orders here.</p>;
+const EMPTY = <EmptyState bare compact title="No Orders here." description="Nothing at this step right now." />;
 const COMPLETED_NOTE = "Completed shows the last 7 days.";
 
 /** One phase of the All active board: scrolls and pages on its own. */
@@ -179,26 +181,12 @@ export function FulfilmentBoardView({ board: served }: { board: FulfilmentBoard 
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
-      <div role="tablist" aria-label="Fulfilment" className="flex flex-wrap gap-1">
-        {TABS.map(({ key, label }) => {
-          const active = key === tab;
-          return (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTab(key)}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-[7px] text-[13px] leading-[normal] ${active ? "bg-[#efe8f7] font-semibold text-[#5b2a86]" : "font-medium text-[#52525b]"}`}
-            >
-              {label}
-              <span className={`rounded-full px-1.5 py-px text-[11px] font-semibold ${active ? "bg-[#5b2a86] text-white" : "bg-[#e4e4e7] text-[#52525b]"}`}>
-                {ordersOnTab(board, key).length}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <StatusTabs
+        label="Fulfilment"
+        active={tab}
+        onSelect={setTab}
+        tabs={TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
+      />
 
       <div role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label} className="flex min-h-0 flex-1 flex-col">
         {tab === "all-active" ? <Columns board={board} moves={moves} /> : <Grid key={tab} tab={tab} orders={ordersOnTab(board, tab)} moves={moves} />}

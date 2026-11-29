@@ -1,8 +1,9 @@
 import Link from "next/link";
 
-import { ArrowRight, MessageCircle } from "lucide-react";
+import { ArrowRight, MessageCircle, MessagesSquare, SearchX } from "lucide-react";
 
-import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/shared/empty-state";
+import { StatusTabs } from "@/components/shared/status-tabs";
 
 import { Conversation } from "./conversation";
 import { ChatLink } from "./conversations-navigation";
@@ -49,27 +50,12 @@ export function ConversationInbox({
 
   return (
     <div className="flex h-[40vh] w-full min-h-0 flex-col border-b border-[#e6e1ee] lg:col-start-1 lg:row-start-2 lg:h-auto lg:border-r lg:border-b-0">
-      <div role="tablist" aria-label="Inbox" className="flex shrink-0 gap-1 p-2">
-        {scopes.map((tab) => (
-          <Link
-            key={tab}
-            role="tab"
-            aria-selected={tab === scope}
-            href={href(tab)}
-            className={cn(
-              "flex-1 rounded-md px-3 py-1 text-center text-[15px] font-medium leading-[normal]",
-              tab === scope ? "bg-[#efe6f8] text-[#5b2a86]" : "text-[#6e6680]",
-            )}
-          >
-            {TAB_LABELS[tab]}
-          </Link>
-        ))}
-      </div>
+      <StatusTabs plain label="Inbox" active={scope} className="px-3" tabs={scopes.map((tab) => ({ key: tab, label: TAB_LABELS[tab], href: href(tab) }))} />
       <nav aria-label="Chats" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {chats.length === 0 && (
-          <p className="px-4 py-2 text-[15px] leading-[normal] text-[#6e6680]">
-            {searching ? "No chats match this search." : "No chats yet."}
-          </p>
+          searching
+            ? <EmptyState bare compact icon={SearchX} title="No chats match this search." description="Try other words." />
+            : <EmptyState bare compact icon={MessagesSquare} title="No chats yet." description="Chats appear when a Customer opens a Ticket." />
         )}
         {chats.map((chat) => (
           <ChatLink
@@ -130,9 +116,9 @@ export function ConversationChat({
     <SelectedChat ticket={selected} viewerId={viewerId} viewerName={viewerName} canDraft={canDraft} readOnly={readOnly} escalated={escalatedIds.includes(selected.id)} />
   ) : (
     <section className="flex h-[30vh] w-full min-w-0 items-center justify-center p-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-auto">
-      <p className="text-sm leading-[normal] text-[#6e6680]">
-        {query !== "" ? "No chat matches this search." : "When a Customer opens a Ticket, its chat appears here."}
-      </p>
+      {query !== ""
+        ? <EmptyState bare icon={SearchX} title="No chat matches this search." description="Try other words." />
+        : <EmptyState bare icon={MessagesSquare} title="No chat open." description="When a Customer opens a Ticket, its chat appears here." />}
     </section>
   );
 }

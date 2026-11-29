@@ -9,6 +9,7 @@ import {
   TableToolbar,
   useTableState,
 } from "@/components/shared/table-controls/use-table-state";
+import { EmptyState } from "@/components/shared/empty-state";
 import { Pill } from "@/features/tickets/pill";
 import type { ColumnDef } from "@/lib/table/sort-filter";
 import { cn } from "@/lib/utils";
@@ -97,7 +98,7 @@ export function HandoffTable({ rows, now }: { rows: HandoffRow[]; now: Date }) {
               </Link>
             );
           })}
-          {!rows.length && <p className="p-5 text-sm text-[#6e6680]">No handed-off Tickets yet.</p>}
+          {!rows.length && <EmptyState bare title="No handed-off Tickets yet." description="When the order assistant needs a person, the Ticket appears here." />}
           {rows.length > 0 && !table.rows.length && <NoMatches noun="handed-off Tickets" onClear={table.clear} />}
         </div>
       </div>

@@ -18,6 +18,8 @@ import { PILL, Pill, PRIORITY_LABELS, PRIORITY_PILLS } from "./pill";
 import { describeClock, type Clock } from "./service-level";
 import type { AssignableStaff } from "./staffs";
 import type { TicketRow } from "./tickets";
+import { EmptyState } from "@/components/shared/empty-state";
+import { StickyNote } from "lucide-react";
 
 export interface RowsViewer {
   id: string;
@@ -101,7 +103,7 @@ function DrawerNotes({ ticketId, canNote, refreshKey }: { ticketId: number; canN
       <p className="text-xs font-medium text-[#6e6680]">Internal notes</p>
       {notes === null && failed === null && <p className="text-sm text-[#6e6680]">Loading notes…</p>}
       {failed && <p className="text-sm text-[#9a3412]">{failed}</p>}
-      {notes?.length === 0 && <p className="text-sm text-[#6e6680]">No notes yet.</p>}
+      {notes?.length === 0 && <EmptyState bare compact icon={StickyNote} title="No notes yet." description="Internal notes are only seen by the team." />}
       <ul className="flex flex-col gap-2">
         {notes?.map((n) => (
           <li key={n.id} className="rounded-lg border border-dashed border-[#e0c97a] bg-[#fff8e1] p-2 text-sm">
