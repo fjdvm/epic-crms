@@ -3,7 +3,8 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { toast } from "sonner";
 
 import { Combobox } from "@/components/ui/combobox";
@@ -68,7 +69,7 @@ const orderLabel = (o: OrderChoice) =>
 export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicketActions }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useTrackedTransition();
   const ids = useId();
 
   const [subject, setSubject] = useState("");

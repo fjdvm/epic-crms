@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useOptimistic, useTransition } from "react";
+import { createContext, useContext, useOptimistic } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 
 import { ChatSkeleton } from "./conversations-skeleton";
 
@@ -17,7 +18,7 @@ const OpeningContext = createContext<Opening | null>(null);
 /** Opening a chat answers at once: its row highlights and the chat column alone shows a skeleton until it lands. */
 export function ConversationsNavigation({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const [, startTransition] = useTransition();
+  const [, startTransition] = useTrackedTransition();
   const [ticketId, setTicketId] = useOptimistic<number | null>(null);
 
   const open = (next: number, href: string) => {

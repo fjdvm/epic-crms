@@ -6,6 +6,7 @@ import { LoaderCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { PeriodPreset } from "./period";
+import { trackedFetch } from "@/lib/loading-bar/store";
 
 /** Downloads the Dashboard PDF; another page passes its own `endpoint`, `filename` and `label`. */
 export function DashboardExportButton({ period, endpoint, filename, label = "Export" }: {
@@ -18,7 +19,7 @@ export function DashboardExportButton({ period, endpoint, filename, label = "Exp
     setBusy(true);
     setFailed(false);
     try {
-      const response = await fetch(endpoint ?? `/api/dashboard/pdf?period=${period}`);
+      const response = await trackedFetch(endpoint ?? `/api/dashboard/pdf?period=${period}`);
       if (!response.ok || !response.headers.get("content-type")?.startsWith("application/pdf")) {
         throw new Error("Dashboard PDF unavailable");
       }

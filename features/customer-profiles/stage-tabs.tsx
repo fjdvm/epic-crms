@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useOptimistic, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useOptimistic, useState } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -33,7 +34,7 @@ export function StageNavigation({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useTrackedTransition();
   const [optimisticStage, setOptimisticStage] = useOptimistic(activeStage);
   const [slow, setSlow] = useState(false);
 

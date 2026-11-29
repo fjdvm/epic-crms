@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useOptimistic, useTransition } from "react";
+import { createContext, useContext, useOptimistic } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 
 import { toggleVariants } from "@/components/ui/toggle-variants";
 import { cn } from "@/lib/utils";
@@ -33,7 +34,7 @@ export function PeriodNavigation({
   preset, basePath = "/dashboard", children,
 }: { preset: string; basePath?: string; children: React.ReactNode }) {
   const router = useRouter();
-  const [, startTransition] = useTransition();
+  const [, startTransition] = useTrackedTransition();
   const [optimistic, setOptimistic] = useOptimistic(preset);
 
   const select = (next: string) => {

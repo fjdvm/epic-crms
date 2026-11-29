@@ -11,6 +11,7 @@ import { INSIGHT_PANEL } from "@/features/ai-insights/insight-grid";
 import { PanelPager } from "@/features/ai-insights/panel-pager";
 
 import type { UnusualActivity, UnusualActivityCard } from "./unusual-activity";
+import { trackedFetch } from "@/lib/loading-bar/store";
 
 /** The same fixed height as Insights to look at, which sits beside it. */
 export const SECTION = INSIGHT_PANEL;
@@ -146,7 +147,7 @@ export function UnusualActivityCards({ canDismiss, canExplain = canDismiss, init
 
   function explain(key: string) {
     setAsking(now => new Set(now).add(key));
-    fetch(`${ENDPOINT}/explain`, { method: "POST", headers: { "content-type": "application/json", "x-creoms-alert-explain": "1" }, body: JSON.stringify({ key }) })
+    trackedFetch(`${ENDPOINT}/explain`, { method: "POST", headers: { "content-type": "application/json", "x-creoms-alert-explain": "1" }, body: JSON.stringify({ key }) })
       .then(res => res.json())
       .then((body: { explanation?: UnusualActivityCard["explanation"] }) => {
         if (body.explanation) setCards(now => now && now.map(c => c.key === key ? { ...c, explanation: body.explanation! } : c));
@@ -178,7 +179,7 @@ export function UnusualActivityCards({ canDismiss, canExplain = canDismiss, init
     setCards(before.filter(c => c.key !== card.key));
     const rollback = (reason: string) => { setCards(before); setError(reason); };
     try {
-      const res = await fetch(ENDPOINT, {
+      const res = await trackedFetch(ENDPOINT, {
         method: "POST",
         headers: { "content-type": "application/json", "x-creoms-alert-dismiss": "1" },
         body: JSON.stringify({ key: card.key, numbers: card.numbers }),

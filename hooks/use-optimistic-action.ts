@@ -1,5 +1,6 @@
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { toast } from "sonner";
 
 /** What every Server Action hands back: done, or refused with a reason. */
@@ -14,7 +15,7 @@ type Outcome = { ok: boolean };
  */
 export function useOptimisticAction<S>(server: S) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useTrackedTransition();
   const [guess, setGuess] = useState<{ base: S; value: S } | null>(null);
 
   const key = JSON.stringify(server);
