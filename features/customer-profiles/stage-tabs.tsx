@@ -1,12 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useOptimistic, useState } from "react";
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
 
+import { StatusTabs } from "@/components/shared/status-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 
 import type { Stage } from "./rules";
 
@@ -74,39 +73,16 @@ function StageTabs({
   select: (stage: Stage | undefined, href: string) => void;
 }) {
   return (
-    <nav aria-label="Stage" className="flex flex-wrap gap-1">
-      {tabs.map((tab) => {
-        const isActive = active === tab.stage;
-
-        return (
-          <Link
-            key={tab.stage ?? "all"}
-            href={tab.href}
-            prefetch
-            aria-current={isActive ? "page" : undefined}
-            onClick={(event) => {
-              if (
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.button !== 0
-              )
-                return;
-              event.preventDefault();
-              select(tab.stage, tab.href);
-            }}
-            className={cn(
-              "rounded-lg px-3.5 py-2 text-sm font-medium",
-              isActive
-                ? "bg-accent text-primary"
-                : "text-muted-foreground hover:bg-muted",
-            )}
-          >
-            {tab.label} {tab.count}
-          </Link>
-        );
-      })}
-    </nav>
+    <StatusTabs
+      label="Stage"
+      active={active ?? "all"}
+      tabs={tabs.map((tab) => ({ key: tab.stage ?? "all", label: tab.label, count: tab.count, href: tab.href }))}
+      onLinkClick={(item, event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+        event.preventDefault();
+        select(item.key === "all" ? undefined : (item.key as Stage), item.href!);
+      }}
+    />
   );
 }
 

@@ -122,11 +122,11 @@ describe("the Conversations page as designed", () => {
         scopes={["mine", "unclaimed", "all"]}
       />,
     );
-    const tabs = screen.getByRole("tablist", { name: "Inbox" });
+    const tabs = screen.getByRole("navigation", { name: "Inbox" });
 
-    expect(within(tabs).getByRole("tab", { name: "Unclaimed" }).getAttribute("aria-selected")).toBe("true");
-    expect(within(tabs).getByRole("tab", { name: "All" }).getAttribute("href")).toBe("/conversations?tab=all&q=maria");
-    expect(within(tabs).getByRole("tab", { name: "Mine" }).getAttribute("href")).toBe("/conversations?q=maria");
+    expect(within(tabs).getByRole("link", { name: "Unclaimed" }).getAttribute("aria-current")).toBe("page");
+    expect(within(tabs).getByRole("link", { name: "All" }).getAttribute("href")).toBe("/conversations?tab=all&q=maria");
+    expect(within(tabs).getByRole("link", { name: "Mine" }).getAttribute("href")).toBe("/conversations?q=maria");
   });
 
   it("offers Internal note as a tab beside Reply, not as a header button", () => {

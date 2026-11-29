@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils";
 
 import { returnDisplayLabel } from "./outcome";
 import type { ReturnRow, ReturnStatus } from "./returns";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PackageOpen } from "lucide-react";
 
 export const STATUS_PILLS: Record<ReturnStatus, string> = {
   requested: PILL.amber,
@@ -74,7 +76,7 @@ export function ReturnsTable({
   if (returns === null) {
     return <p className="text-sm text-[#6e6680]">Returns could not be loaded. Reload to try again.</p>;
   }
-  if (returns.length === 0) return <p className="text-sm text-[#6e6680]">{empty}</p>;
+  if (returns.length === 0) return <EmptyState icon={PackageOpen} title={empty} description="Returns show here once a Customer asks to send something back." />;
 
   return (
     <div className="space-y-3">

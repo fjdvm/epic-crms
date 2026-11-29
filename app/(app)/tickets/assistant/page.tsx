@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { StatusTabs } from "@/components/shared/status-tabs";
 import { Sparkles } from "lucide-react";
 import { TAB_LABELS } from "@/features/tickets/ticket-list";
 import { TICKET_TABS } from "@/features/tickets/tickets";
@@ -65,38 +65,15 @@ export default async function AssistantTickets() {
           note={share}
         />
       </div>
-      <nav className="flex shrink-0 gap-1" aria-label="Ticket tabs">
-        {TICKET_TABS.map((tab) => (
-          <Link
-            key={tab}
-            href={`/tickets?tab=${tab}`}
-            prefetch
-            className="rounded-lg px-[14px] py-2 text-sm font-medium text-[#6e6680]"
-          >
-            {TAB_LABELS[tab]}
-          </Link>
-        ))}
-        <Link
-          href="/tickets/assistant"
-          prefetch
-          aria-current="page"
-          className="flex items-center gap-1.5 rounded-lg bg-[#efe8f7] px-[14px] py-2 text-sm font-semibold text-[#5b2a86]"
-        >
-          From order assistant
-          <span className="rounded-full bg-[#5b2a86] px-1.5 text-[11px] text-white">
-            {rows.length}
-          </span>
-        </Link>
-        {mayReadResults(staff.role) && (
-          <Link
-            href="/tickets/assistant/results"
-            prefetch
-            className="rounded-lg px-[14px] py-2 text-sm font-medium text-[#6e6680]"
-          >
-            Results
-          </Link>
-        )}
-      </nav>
+      <StatusTabs
+        label="Ticket tabs"
+        active="assistant"
+        tabs={[
+          ...TICKET_TABS.map((tab) => ({ key: tab as string, label: TAB_LABELS[tab], href: `/tickets?tab=${tab}` })),
+          { key: "assistant", label: "From order assistant", count: rows.length, href: "/tickets/assistant" },
+          ...(mayReadResults(staff.role) ? [{ key: "results", label: "Results", href: "/tickets/assistant/results" }] : []),
+        ]}
+      />
       <HandoffTable
         now={now}
         rows={rows.map((r) => ({

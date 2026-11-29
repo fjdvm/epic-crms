@@ -18,6 +18,7 @@ import {
 } from "./reassign-actions";
 import type { AbsentTicket } from "./reassign";
 import { REASON_MAX, REASSIGN_REFUSALS } from "./reassign-refusals";
+import { EmptyState } from "@/components/shared/empty-state";
 
 const OUTLINE =
   "rounded-lg border border-[#e6e1ee] bg-white px-[14px] py-[9px] text-sm font-medium leading-[normal] whitespace-nowrap text-[#1f1a2e] disabled:opacity-50";
@@ -248,7 +249,7 @@ export function ReassignAllDialog() {
               {held?.tickets === "failed" && <p role="alert" className="text-sm text-[#9a3412]">{REASSIGN_REFUSALS.unavailable}</p>}
               {tickets && (
                 <ul className="max-h-40 divide-y divide-[#e6e1ee] overflow-y-auto rounded-lg border border-[#e6e1ee]">
-                  {tickets.length === 0 && <li className="px-3 py-2 text-sm text-[#6e6680]">No open Tickets.</li>}
+                  {tickets.length === 0 && <li><EmptyState bare compact title="No open Tickets." description="This teammate has nothing to hand over." /></li>}
                   {tickets.map((t) => (
                     <li key={t.id} className="px-3 py-2 text-sm leading-[normal] text-[#1f1a2e]">
                       <span className="font-medium text-[#5b2a86]">TKT-{t.id}</span> · {t.customerName}

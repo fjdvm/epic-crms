@@ -1,3 +1,6 @@
+import { Wallet } from "lucide-react";
+
+import { EmptyState } from "@/components/shared/empty-state";
 import { cn } from "@/lib/utils";
 
 import { PaymentAccountForm } from "./payment-account-form";
@@ -39,7 +42,7 @@ export function PaymentAccountList({ accounts, failed, disabledMethods = [] }: {
         <div className="space-y-2">
           <h4 className="text-sm font-medium text-[#1f1a2e]">Accounts</h4>
           {accounts.length === 0 ? (
-            <p className="text-sm text-[#6e6680]">No Payment accounts yet.</p>
+            <EmptyState icon={Wallet} title="No Payment accounts yet." description="Add an account above so Customers have somewhere to pay." />
           ) : (
             <ul className="divide-y divide-[#f0f0f2] rounded-lg border border-[#e6e1ee]">
               {accounts.map((a) => <PaymentAccountCard key={a.id} account={a} />)}

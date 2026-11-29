@@ -6,6 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/features/customer-profiles/format";
 import type { ComplaintTheme, ThemeItem, ThemesResult } from "./complaint-themes";
 import { loadComplaintThemes } from "./themes-client";
+import { EmptyState } from "@/components/shared/empty-state";
+import { SearchCheck } from "lucide-react";
 
 const clock = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Manila" });
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -92,7 +94,7 @@ export function ComplaintThemesView({ from, to, canRefresh }: { from?: string; t
                 : "No Complaint themes have been made for this period yet."}
             </p>
           )}
-          {themes && themes.themes.length === 0 && <p className="text-sm text-[#6e6680]">No repeated complaints in this period</p>}
+          {themes && themes.themes.length === 0 && <EmptyState icon={SearchCheck} title="No repeated complaints in this period" description="Try a longer period." />}
           {themes && themes.truncated && <p className="text-xs text-[#6e6680]">Read the newest {themes.ticketsRead + themes.returnsRead + themes.feedbackRead} of {themes.itemsAvailable} items.</p>}
           {themes && themes.themes.length > 0 && <ul className="space-y-3">{themes.themes.map((t) => <ThemeCard key={t.label} theme={t} />)}</ul>}
           {themes && (

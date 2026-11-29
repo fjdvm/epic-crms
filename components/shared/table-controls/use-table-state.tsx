@@ -10,7 +10,9 @@ import {
   type ColumnDef,
   type SortState,
 } from "@/lib/table/sort-filter";
-import { cn } from "@/lib/utils";
+import { SearchX } from "lucide-react";
+
+import { EmptyState } from "@/components/shared/empty-state";
 
 import { ariaSort, SortHeader } from "./sort-header";
 import { ClearFilters, OptionFilter, SearchBox, ToolbarRow } from "./table-toolbar";
@@ -164,11 +166,13 @@ export function NoMatches({
   className?: string;
 }) {
   return (
-    <div className={cn("p-xl text-center text-sm text-muted-foreground", className)}>
-      No {noun} match.{" "}
-      <button type="button" onClick={onClear} className="cursor-pointer font-medium text-[#5b2a86]">
-        Clear filters
-      </button>
-    </div>
+    <EmptyState
+      bare
+      icon={SearchX}
+      className={className}
+      title={`No ${noun} match.`}
+      description="Try other words or fewer filters."
+      action={<button type="button" onClick={onClear} className="cursor-pointer font-medium text-[#5b2a86]">Clear filters</button>}
+    />
   );
 }

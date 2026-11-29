@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { StatusTabs } from "@/components/shared/status-tabs";
 import { Button } from "@/components/ui/button";
 import { formatPesos } from "@/features/customer-profiles/format";
 import { cn } from "@/lib/utils";
@@ -69,26 +71,11 @@ function href(params: ReturnListParams, change: Partial<ReturnListParams>): stri
  */
 export function TabNav({ params, count }: { params: ReturnListParams; count: (tab: ReturnTab) => React.ReactNode }) {
   return (
-    <nav className="flex shrink-0 gap-1 overflow-x-auto" aria-label="Return tabs">
-      {RETURN_TABS.map((tab) => {
-        const active = tab === params.tab;
-
-        return (
-          <Link
-            key={tab}
-            href={href(params, { tab, page: 1 })}
-            prefetch
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex items-center gap-1.5 rounded-lg px-[14px] py-2 text-sm font-medium leading-[normal] whitespace-nowrap",
-              active ? "bg-[#efe6f8] text-[#5b2a86]" : "text-[#6e6680]",
-            )}
-          >
-            {TAB_LABELS[tab]} {count(tab)}
-          </Link>
-        );
-      })}
-    </nav>
+    <StatusTabs
+      label="Return tabs"
+      active={params.tab}
+      tabs={RETURN_TABS.map((tab) => ({ key: tab, label: TAB_LABELS[tab], count: count(tab), href: href(params, { tab, page: 1 }) }))}
+    />
   );
 }
 
@@ -112,7 +99,7 @@ export function ReturnListView({
 
       <div className="flex min-h-0 flex-1 flex-col gap-[14px] rounded-xl border border-[#e6e1ee] bg-white p-5">
         {list.rows.length === 0 ? (
-          <div className="p-8 text-center text-sm text-[#6e6680]">No {TAB_LABELS[params.tab]} Returns.</div>
+          <EmptyState bare title={`No ${TAB_LABELS[params.tab]} Returns.`} description="Nothing in this tab right now. Try another tab." />
         ) : (
           <ReturnTable rows={list.rows} flags={flags} />
         )}

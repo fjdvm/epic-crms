@@ -76,7 +76,7 @@ const png = (name = "delivered.png") => new File([new Uint8Array([0x89, 0x50, 0x
 const choosePhoto = (dialog: HTMLElement, file: File) =>
   fireEvent.change(within(dialog).getByLabelText("Delivery photo"), { target: { files: [file] } });
 
-const tab = (name: string) => fireEvent.click(screen.getByRole("tab", { name: new RegExp(`^${name}\\d`) }));
+const tab = (name: string) => fireEvent.click(screen.getByRole("tab", { name: new RegExp(`^${name} \\d`) }));
 const cardFor = (id: number) => screen.getByRole("link", { name: `#${id}` }).closest("[data-fulfilment-card]") as HTMLElement;
 const column = (name: string) => screen.getByRole("region", { name });
 const links = (el: HTMLElement) => within(el).queryAllByRole("link").map((l) => l.textContent);
@@ -91,7 +91,7 @@ describe("the Fulfilment board", () => {
     });
 
     const names = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(names).toEqual(["All active3", "To pack2", "Preparing1", "Out for delivery0", "Failed0", "Completed0", "All3"]);
+    expect(names).toEqual(["All active 3", "To pack 2", "Preparing 1", "Out for delivery 0", "Failed 0", "Completed 0", "All 3"]);
     for (const old of ["Waiting for rider", "Packed", "Shipped"]) {
       expect(screen.queryByRole("tab", { name: new RegExp(`^${old}`) })).toBeNull();
     }

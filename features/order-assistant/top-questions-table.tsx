@@ -9,6 +9,7 @@ import {
 } from "@/components/shared/table-controls/use-table-state";
 import type { ColumnDef } from "@/lib/table/sort-filter";
 import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/shared/empty-state";
 
 export interface QuestionKindRow {
   kind: string;
@@ -46,7 +47,7 @@ export function TopQuestionsTable({ rows }: { rows: QuestionKindRow[] }) {
         ))}
       </div>
       {rows.length === 0 ? (
-        <p className="border-t px-4 py-3 text-[13px]">No stored questions this week.</p>
+        <EmptyState bare compact className="border-t" title="No stored questions this week." description="Questions Customers ask the Order assistant show here." />
       ) : table.rows.length === 0 ? (
         <NoMatches noun="questions" onClear={table.clear} />
       ) : (

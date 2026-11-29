@@ -128,8 +128,10 @@ describe("the Tickets list as designed", () => {
     expect(screen.getByText("(#208) Halaya pouch arrived leaking")).toBeTruthy();
     expect(screen.getAllByText(/No order/)).toHaveLength(1);
     expect(screen.getByText("Waiting")).toBeTruthy();
-    expect(screen.getByText("Resolved")).toBeTruthy();
-    expect(screen.getByText("Completed")).toBeTruthy();
+    // The tab strip also says Resolved and Completed; the pills are the ones outside it.
+    const pill = (text: string) => screen.getAllByText(text).filter((el) => !el.closest('[role="tab"], nav'));
+    expect(pill("Resolved")).toHaveLength(1);
+    expect(pill("Completed")).toHaveLength(1);
     expect(screen.getByText("Overdue")).toBeTruthy();
   });
 

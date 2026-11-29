@@ -37,4 +37,20 @@ describe("PaymentAccountCard", () => {
     fireEvent.click(toggle);
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
+
+  it("shows the QR image only after the QR button is opened, never in the header", () => {
+    render(<PaymentAccountCard account={account} />);
+    expect(screen.queryByAltText("QR for GcashPayment")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show details for GcashPayment" }));
+    expect(screen.queryByAltText("QR for GcashPayment")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "QR" }));
+    expect(screen.getByAltText("QR for GcashPayment")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Replace QR" })).toBeTruthy();
+  });
+
+  it("falls back to the method name when the label is blank, so the badge sits beside a title", () => {
+    render(<PaymentAccountCard account={{ ...account, label: "  " }} />);
+    const title = screen.getByRole("heading", { name: "GCash" });
+    expect(title.parentElement?.textContent).toContain("Active");
+  });
 });

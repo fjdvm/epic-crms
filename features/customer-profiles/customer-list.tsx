@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Search } from "lucide-react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -77,9 +78,9 @@ export function CustomerListView({ list, params }: { list: CustomerList; params:
       <div className="space-y-[14px] rounded-xl border border-border bg-card p-5">
         <PendingList>
         {list.rows.length === 0 ? (
-          <div className="p-xl text-center text-muted-foreground">
-            {params.search || params.stage ? "No Customers match." : "No Customers yet."}
-          </div>
+          params.search || params.stage
+            ? <EmptyState bare title="No Customers match." description="Try other words or another stage." />
+            : <EmptyState bare title="No Customers yet." description="Customers appear here once they sign up or you add one." />
         ) : (
           <div className="overflow-x-auto">
             <div className="min-w-[1010px]">

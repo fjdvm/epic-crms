@@ -1,9 +1,10 @@
 "use client";
 
-import { Inbox } from "lucide-react";
 import Link from "next/link";
 import { useOptimistic, useState } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { StatusTabs } from "@/components/shared/status-tabs";
 import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -81,17 +82,10 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
           </div>
         ))}
       </div>
-      <div className="shrink-0 rounded-xl border border-[#e6e1ee] bg-white">
-        <div role="tablist" className="flex gap-5 border-b border-[#e6e1ee] px-4">
-          {TABS.map(([key, label]) => (
-            <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-              className={`-mb-px flex items-center border-b-2 py-3 text-[13px] ${tab === key ? "border-[#5b2a86] font-semibold text-[#5b2a86]" : "border-transparent font-medium text-[#52525b] hover:text-[#18181b]"}`}>
-              {label}{key === "waiting" && stats.waiting > 0 && <span className="ml-1.5 rounded-full bg-[#5b2a86] px-1.5 text-[11px] text-white">{stats.waiting}</span>}
-            </button>
-          ))}
-        </div>
+      <StatusTabs label="Request status" active={tab} onSelect={setTab}
+        tabs={TABS.map(([key, label]) => ({ key, label, count: key === "waiting" && stats.waiting > 0 ? stats.waiting : undefined }))}>
         <ToggleGroup type="single" variant="chip" size="sm" aria-label="Approval type" value={kind}
-          onValueChange={v => v && setKind(v as KindFilter)} className="flex-wrap justify-start gap-2 px-4 py-3">
+          onValueChange={v => v && setKind(v as KindFilter)} className="flex-wrap justify-start gap-2">
           {([["all", "All types", inStatus.length], ...KINDS.map(k => [k, KIND_LABELS[k], countOf(k)] as const)] as const).map(([key, label, count]) => (
             <ToggleGroupItem key={key} value={key} className="group gap-1.5 text-[13px]">
               {label}{" "}
@@ -99,14 +93,8 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-      </div>
-      {groups.length === 0 && (
-        <div className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-[#e6e1ee] bg-white px-4 py-12 text-center">
-          <Inbox aria-hidden className="size-6 text-[#a1a1aa]" />
-          <p className="text-sm font-medium text-[#18181b]">No requests here.</p>
-          <p className="text-xs text-[#71717a]">Nothing in this view. Try another status or type.</p>
-        </div>
-      )}
+      </StatusTabs>
+      {groups.length === 0 && <EmptyState title="No requests here." description="Nothing in this view. Try another status or type." />}
       {groups.map(([group, rows]) => (
         <section key={group} aria-label={KIND_LABELS[group]} className="space-y-2.5">
           <h2 className="text-[13px] font-semibold uppercase tracking-wide text-[#71717a]">{KIND_LABELS[group]} · {rows.length}</h2>

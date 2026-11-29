@@ -5,6 +5,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 import type { Attention } from "./attention";
+import { EmptyState } from "@/components/shared/empty-state";
+import { CircleCheck } from "lucide-react";
 
 const CARD = "flex min-w-0 flex-col gap-3 rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]";
 
@@ -107,7 +109,7 @@ export function NeedsAttention({ attention, now }: { attention: Attention; now: 
     <section className={CARD}>
       <Title />
       {rows.length === 0 ? (
-        <p className="text-sm text-[#71717a]">Nothing for you to work on here</p>
+        <EmptyState bare compact icon={CircleCheck} title="Nothing for you to work on here" description="New work shows here as it comes in." />
       ) : (
         <ul className="flex flex-col">
           {rows.map((row) => (
