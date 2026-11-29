@@ -154,6 +154,18 @@ body {
   font-family: var(--font-sans);
 }
 
+/* The top loading bar before the page has hydrated (components/loading-bar/top-loading-bar.tsx). */
+@keyframes loading-bar-boot {
+  from {
+    opacity: 1;
+    transform: scaleX(0.08);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(0.85);
+  }
+}
+
 @keyframes pageSlideIn {
   from {
     opacity: 0;

@@ -15,32 +15,66 @@ export interface LoadingSnapshot {
   pending: number;
   /** Real progress (0–1) when a piece of work can measure it, such as an upload; otherwise null. */
   progress: number | null;
+  /** Some pending work is known to be slow (leaving for another system), so the bar shows at once. */
+  immediate: boolean;
 }
 
-const IDLE: LoadingSnapshot = { pending: 0, progress: null };
+const IDLE: LoadingSnapshot = { pending: 0, progress: null, immediate: false };
 
 let snapshot: LoadingSnapshot = IDLE;
 const listeners = new Set<() => void>();
+/** Every open piece of work, so a page restored from the back/forward cache can drop them all. */
+const open = new Set<() => void>();
+let immediateCount = 0;
 
-function publish(next: LoadingSnapshot) {
-  snapshot = next.pending === 0 ? IDLE : next;
+function publish(next: Omit<LoadingSnapshot, "immediate">) {
+  snapshot = next.pending === 0 ? IDLE : { ...next, immediate: immediateCount > 0 };
   for (const listener of listeners) listener();
 }
 
+export interface BeginOptions {
+  /** Show the bar now instead of after the short delay: for work that is never quick. */
+  immediate?: boolean;
+}
+
 /** Starts one piece of pending work. The returned `end` is safe to call more than once. */
-export function beginLoading(): () => void {
-  let open = true;
+export function beginLoading({ immediate = false }: BeginOptions = {}): () => void {
+  if (immediate) immediateCount += 1;
   publish({ ...snapshot, pending: snapshot.pending + 1 });
 
   const end = () => {
-    if (!open) return;
-    open = false;
+    if (!open.delete(end)) return;
     clearTimeout(cap);
+    if (immediate) immediateCount -= 1;
     publish({ ...snapshot, pending: snapshot.pending - 1 });
   };
   const cap = setTimeout(end, MAX_LOADING_MS);
+  open.add(end);
 
   return end;
+}
+
+/** Ends every piece of pending work at once. */
+export function endAllLoading() {
+  for (const end of [...open]) end();
+  endNavigation = null;
+}
+
+/**
+ * Leaves for another system (a full page load on another address). The bar shows at once and stays
+ * on until this page unloads; the destination's own bar picks up from its first paint.
+ */
+export function leaveForSystem(url: string, go: (url: string) => void = (to) => window.location.assign(to)) {
+  beginLoading({ immediate: true });
+  go(url);
+}
+
+// Back or forward to a page the browser kept in memory: whatever was pending when it was left is
+// long over (a system switch never ends here, the page unloaded), so the bar must not come back on.
+if (typeof window !== "undefined") {
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) endAllLoading();
+  });
 }
 
 /** Keeps the bar on until the promise settles, either way. Returns the same promise's result. */

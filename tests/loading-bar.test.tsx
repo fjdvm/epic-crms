@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +15,8 @@ import { FINISH_MS, SETTLE_MS, SHOW_DELAY_MS, TopLoadingBar } from "@/components
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import {
-  MAX_LOADING_MS, beginLoading, getLoadingSnapshot, navigationArrived, navigationStarted, reportLoadingProgress, trackLoading,
+  MAX_LOADING_MS, beginLoading, endAllLoading, getLoadingSnapshot, leaveForSystem, navigationArrived, navigationStarted,
+  reportLoadingProgress, trackLoading,
 } from "@/lib/loading-bar/store";
 import { onRouterTransitionStart } from "@/instrumentation-client";
 
@@ -26,8 +28,8 @@ const begin = () => {
   act(() => { end = beginLoading(); });
   return () => act(() => end());
 };
-/** Let the bar finish: settle, then run to the end and fade (two timers, one after the other). */
-const finish = () => { advance(SETTLE_MS); advance(FINISH_MS); };
+/** Let the bar finish: work ending now, then settle, run to the end and fade (timers one after the other). */
+const finish = () => { advance(0); advance(SETTLE_MS); advance(FINISH_MS); };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -35,7 +37,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  navigationArrived();
+  vi.restoreAllMocks();
+  endAllLoading();
   vi.runOnlyPendingTimers();
   vi.useRealTimers();
 });
@@ -132,20 +135,79 @@ describe("the bar", () => {
   });
 
   it("stays on from the click, through the URL change, until the page's skeleton is replaced", () => {
-    const view = render(<TopLoadingBar />);
+    // The bar sits in the root layout and is never remounted; keep it first so the rerenders do not either.
+    const view = render(<><TopLoadingBar /></>);
     act(() => onRouterTransitionStart("/tickets", "push"));
     advance(SHOW_DELAY_MS);
     expect(bar()).not.toBeNull();
 
     nav.pathname = "/tickets";
-    view.rerender(<><Skeleton className="h-4" /><TopLoadingBar /></>);
+    view.rerender(<><TopLoadingBar /><Skeleton className="h-4" /></>);
     advance(SETTLE_MS * 3);
     expect(bar()?.getAttribute("data-state")).toBe("loading");
 
-    view.rerender(<TopLoadingBar />);
+    view.rerender(<><TopLoadingBar /></>);
     finish();
     expect(bar()).toBeNull();
     nav.pathname = "/orders";
+  });
+});
+
+describe("switching systems", () => {
+  it("leaving for another system shows the bar at once and keeps it on until the page unloads", () => {
+    render(<TopLoadingBar />);
+    advance(SHOW_DELAY_MS);
+    const go = vi.fn();
+    act(() => leaveForSystem("https://ims.example/", go));
+    expect(go).toHaveBeenCalledWith("https://ims.example/");
+    advance(0);
+    expect(bar()?.getAttribute("data-state")).toBe("loading");
+    advance(10_000);
+    expect(bar()?.getAttribute("data-state")).toBe("loading");
+  });
+
+  it("coming back from the back/forward cache drops what was pending, so the bar is not stuck", () => {
+    leaveForSystem("https://ims.example/", () => {});
+    beginLoading();
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    expect(getLoadingSnapshot()).toEqual({ pending: 0, progress: null, immediate: false });
+  });
+
+  it("an ordinary page show leaves pending work alone", () => {
+    beginLoading();
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }));
+    expect(getLoadingSnapshot().pending).toBe(1);
+  });
+});
+
+describe("arriving on a page (from another system, a reload or a new tab)", () => {
+  it("the server sends a CSS-only bar, so it is on from the first paint, before any script runs", () => {
+    const html = renderToString(<TopLoadingBar />);
+    expect(html).toContain('data-state="boot"');
+    expect(html).toContain("loading-bar-boot");
+  });
+
+  it("on hydration the live bar carries on from where the CSS bar had got", () => {
+    const real = window.getComputedStyle;
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element) => (
+      (element as HTMLElement).style?.transform
+        ? { ...real(element), opacity: "1", transform: "matrix(0.4, 0, 0, 1, 0, 0)" } as CSSStyleDeclaration
+        : real(element)
+    ));
+    render(<TopLoadingBar />);
+    expect(document.querySelector('[data-state="boot"]')).toBeNull();
+    expect(bar()?.getAttribute("data-state")).toBe("loading");
+    expect((bar()?.firstElementChild as HTMLElement).style.transform).toBe("scaleX(0.4)");
+    finish();
+    expect(bar()).toBeNull();
+  });
+
+  it("if the CSS bar had not shown yet, a page that is already loaded never shows one", () => {
+    render(<TopLoadingBar />);
+    expect(document.querySelector('[data-state="boot"]')).toBeNull();
+    advance(SHOW_DELAY_MS);
+    finish();
+    expect(bar()).toBeNull();
   });
 });
 
