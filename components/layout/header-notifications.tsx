@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { describeNotification } from "@/features/notifications/describe";
 import type { NotificationFeed } from "@/features/notifications/notifications";
+import { EmptyState } from "@/components/shared/empty-state";
 
 /** Same date and time as the other Systems' bells, e.g. "11/26/2026, 12:26:48 AM", in Philippine time. */
 const timeFormat = new Intl.DateTimeFormat("en-US", {
@@ -81,10 +82,7 @@ export function HeaderNotifications({
               Notifications are temporarily unavailable.
             </p>
           ) : feed.notifications.length === 0 ? (
-            <div className="p-6 text-center text-muted-foreground space-y-1">
-              <Bell aria-hidden className="size-6 mx-auto opacity-30" />
-              <p className="text-sm font-medium">No notifications yet.</p>
-            </div>
+            <EmptyState bare compact icon={Bell} title="No notifications yet." />
           ) : (
             <ul className="divide-y divide-border">
               {feed.notifications.map((n) => {

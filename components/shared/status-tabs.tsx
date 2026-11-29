@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
@@ -15,9 +17,16 @@ const TAB = "-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-
 const ON = "border-[#5b2a86] font-semibold text-[#5b2a86]";
 const OFF = "border-transparent font-medium text-[#52525b] hover:text-[#18181b]";
 
-function Count({ value, active }: { value: React.ReactNode; active: boolean }) {
+/**
+ * The count pill on a tab. Left without `active`, it follows a Radix `TabsTrigger` it sits in (the trigger needs
+ * the `group` class), so a shadcn Tabs strip shows the same pill.
+ */
+export function TabCount({ value, active }: { value: React.ReactNode; active?: boolean }) {
+  const tone = active === undefined
+    ? "bg-[#f3f0f7] text-[#71717a] group-data-[state=active]:bg-[#5b2a86] group-data-[state=active]:text-white"
+    : active ? "bg-[#5b2a86] text-white" : "bg-[#f3f0f7] text-[#71717a]";
   return (
-    <span className={cn("rounded-full px-1.5 text-[11px] font-semibold", active ? "bg-[#5b2a86] text-white" : "bg-[#f3f0f7] text-[#71717a]")}>
+    <span className={cn("rounded-full px-1.5 text-[11px] font-semibold", tone)}>
       {value}
     </span>
   );
@@ -51,7 +60,7 @@ export function StatusTabs<K extends string>({
   const links = tabs.some((t) => t.href);
   const items = tabs.map((tab) => {
     const on = tab.key === active;
-    const body = <>{tab.label}{tab.count !== undefined && <>{" "}<Count value={tab.count} active={on} /></>}</>;
+    const body = <>{tab.label}{tab.count !== undefined && <>{" "}<TabCount value={tab.count} active={on} /></>}</>;
 
     return tab.href ? (
       <Link key={tab.key} href={tab.href} prefetch aria-current={on ? "page" : undefined}

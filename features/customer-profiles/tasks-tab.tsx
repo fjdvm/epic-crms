@@ -10,6 +10,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { changeCustomerTaskDueDate, createCustomerTask, listTaskOwners, markCustomerTaskDone, reassignCustomerTask, reopenCustomerTask } from "./task-actions";
 import type { CustomerTask } from "./tasks";
 import { TabCard } from "./tab-card";
+import { EmptyState } from "@/components/shared/empty-state";
 
 export type VisibleCustomerTask = CustomerTask & { saving?: boolean };
 export type TaskViewer = { id: string; name: string; role: "staff" | "manager" };
@@ -163,7 +164,7 @@ export function TasksTab({ customerId, tasks, viewer, now, onTaskChange }: {
       {tasks === undefined ? <div role="status" aria-label="Loading Tasks" className="space-y-3"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
         : tasks === null ? <p role="alert" className="text-sm text-muted-foreground">Tasks are unavailable. Reload to try again.</p>
         : <>
-          {openCount === 0 && <p className="text-sm text-muted-foreground">No open Tasks</p>}
+          {openCount === 0 && <EmptyState bare compact title="No open Tasks" />}
           {list.length > 0 && <ol aria-label="Tasks" className="min-h-0 space-y-2 overflow-y-auto">
             {list.map(task => {
               const mine = viewer?.id === task.ownerId;

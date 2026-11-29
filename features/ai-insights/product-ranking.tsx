@@ -8,6 +8,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { PeriodDays, ProductFigures } from "./insights";
 import { PanelPager } from "./panel-pager";
 import { formatMetric, METRIC_LABELS, METRICS, MIN_RATINGS, productChange, productName, rankProducts, type Metric } from "./products";
+import { EmptyState } from "@/components/shared/empty-state";
+import { NoMatches } from "@/components/shared/table-controls/use-table-state";
 
 /** How products are counted: the metric they are ranked by, and whether each size ranks on its own. Shared with Top areas. */
 export interface ProductView { metric: Metric; bySize: boolean }
@@ -120,9 +122,9 @@ export function ProductRanking({ products, view, onView, canSeeRatings, days, en
       </div>
       <div className="shrink-0"><ProductViewControls view={view} onChange={changeView} canSeeRatings={canSeeRatings} /></div>
       {!products ? (
-        <p className="text-sm text-[#71717a]">Product rankings show after the next morning run at 6:00 am.</p>
+        <EmptyState bare title="No product rankings yet." description="Product rankings show after the next morning run at 6:00 am." />
       ) : ranked.length === 0 ? (
-        <p className="text-sm text-[#71717a]">No products to rank yet. Rankings appear once there are enough orders.</p>
+        <EmptyState bare title="No products to rank yet." description="Rankings appear once there are enough orders." />
       ) : (
         <>
           <p className="shrink-0 text-xs text-[#71717a]">
@@ -143,10 +145,7 @@ export function ProductRanking({ products, view, onView, canSeeRatings, days, en
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {shown.length === 0 ? (
-              <p className="text-sm text-[#71717a]">
-                No products match.{" "}
-                <button type="button" onClick={clear} className="cursor-pointer font-medium text-[#5b2a86]">Clear filters</button>
-              </p>
+              <NoMatches noun="products" onClear={clear} />
             ) : (
               <ProductList rows={shown} metric={view.metric} limit={PAGE_SIZE} start={start} rankOf={(row) => rank.get(row) ?? 0} />
             )}

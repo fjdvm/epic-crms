@@ -24,6 +24,7 @@ import { ServiceLevelPanel } from "./service-level-panel";
 import type { ReassignmentRecord } from "./reassign";
 import type { TicketDetail, TicketMessage } from "./ticket";
 import type { TicketStatus } from "./tickets";
+import { EmptyState } from "@/components/shared/empty-state";
 
 export { STATUS_LABELS, STATUS_PILLS } from "./status";
 
@@ -145,7 +146,7 @@ export function TicketDetailView({
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
             {assistantChat}
             {ticket.messages.length === 0 && !canNote ? (
-              <p className="text-sm leading-[normal] text-[#6e6680]">No Messages yet.</p>
+              <EmptyState bare compact title="No Messages yet." />
             ) : hasExchange ? (
               <Bubbles messages={ticket.messages} />
             ) : (

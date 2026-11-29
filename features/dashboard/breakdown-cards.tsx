@@ -5,6 +5,7 @@ import {
 } from "./breakdown-headlines";
 import { BUYERS_CARD_NOTE, PAYMENT_NOTE } from "./count-notes";
 import type { BestSellers, Breakdown, MonthlyBuyers, PaymentAndReceiving } from "./breakdowns";
+import { EmptyState } from "@/components/shared/empty-state";
 
 const CARD =
   "flex min-w-0 flex-col items-start gap-4 rounded-2xl border border-[#e6e1ee] bg-white px-5 py-5 leading-[normal]";
@@ -38,7 +39,7 @@ function Empty({ title }: { title: string }) {
   return (
     <section className={CARD}>
       <h2 className={TITLE}>{title}</h2>
-      <p className={MUTED}>{EMPTY}</p>
+      <EmptyState bare compact className="w-full" title={EMPTY} />
     </section>
   );
 }

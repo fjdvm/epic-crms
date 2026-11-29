@@ -16,6 +16,7 @@ import { crmsDatabase } from "@/lib/crms-db";
 import { DASHBOARD_MODULE, FEEDBACK_MODULE, ORDERS_MODULE } from "@/lib/portal/config";
 import { shopRole } from "@/lib/portal/roles";
 import { canSeeAiInsights, heldModules, requireModule } from "@/lib/portal/staff";
+import { EmptyState } from "@/components/shared/empty-state";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 type Staff = Awaited<ReturnType<typeof requireModule>>;
@@ -51,7 +52,7 @@ function InsightsRow({ staff, insights }: { staff: Staff; insights: ReactNode })
         emptyState={
           <section aria-label="Unusual activity" className={UNUSUAL_PANEL}>
             <h2 className="text-[15px] font-semibold text-[#18181b]">Unusual activity</h2>
-            <p className="m-auto text-sm text-[#71717a]">No unusual activity right now.</p>
+            <EmptyState bare className="m-auto" title="No unusual activity right now." />
           </section>
         }
       />

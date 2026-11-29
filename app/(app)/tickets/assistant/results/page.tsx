@@ -7,6 +7,7 @@ import { ticketsDatabase } from "@/lib/tickets-db";
 import { crmsDatabase } from "@/lib/crms-db";
 import { loadResults, mayReadResults } from "@/features/order-assistant/data";
 import { TopQuestionsTable } from "@/features/order-assistant/top-questions-table";
+import { EmptyState } from "@/components/shared/empty-state";
 export default async function ResultsPage() {
   const staff = await requireModule(TICKETS_MODULE);
   if (!mayReadResults(staff.role)) redirect(NO_ACCESS_PATH);
@@ -87,7 +88,7 @@ export default async function ResultsPage() {
             </span>
           </div>
           {!r.flags.length && (
-            <p className="text-sm">No answers marked wrong this week.</p>
+            <EmptyState bare compact title="No answers marked wrong this week." />
           )}
           {r.flags.map((f) => (
             <article

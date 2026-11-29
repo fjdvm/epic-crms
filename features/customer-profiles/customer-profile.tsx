@@ -23,6 +23,7 @@ import type { CustomerProfile } from "./profile";
 import { StageBadge } from "./stage-badge";
 import { TabCard } from "./tab-card";
 import { EmptyState } from "@/components/shared/empty-state";
+import { TabCount } from "@/components/shared/status-tabs";
 import { MapPin } from "lucide-react";
 
 function Stat({
@@ -47,7 +48,7 @@ function Stat({
 
 /** The shared StatusTabs look (underline tabs in a white card), kept on the shadcn Tabs so the panels still switch. */
 const TAB_TRIGGER =
-  "-mb-px h-auto flex-none rounded-none border-0 border-b-2 border-transparent !px-0 !py-3 text-[13px] font-medium leading-[normal] text-[#52525b] shadow-none hover:text-[#18181b] data-[state=active]:border-[#5b2a86] data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-[#5b2a86] data-[state=active]:shadow-none";
+  "group -mb-px h-auto gap-1.5 flex-none rounded-none border-0 border-b-2 border-transparent !px-0 !py-3 text-[13px] font-medium leading-[normal] text-[#52525b] shadow-none hover:text-[#18181b] data-[state=active]:border-[#5b2a86] data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-[#5b2a86] data-[state=active]:shadow-none";
 
 export function CustomerProfileView({
   profile,
@@ -171,18 +172,18 @@ export function CustomerProfileView({
       <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-5">
         <TabsList className="h-auto w-full shrink-0 justify-start gap-5 overflow-x-auto rounded-xl border border-[#e6e1ee] bg-white !px-4 !py-0">
           <TabsTrigger className={TAB_TRIGGER} value="orders">
-            Orders ({p.orders})
+            Orders <TabCount value={p.orders} />
           </TabsTrigger>
           {canViewReturns && (
             <TabsTrigger className={TAB_TRIGGER} value="returns">
-              Returns{p.returns && ` (${p.returns.length})`}
+              Returns{p.returns && <> <TabCount value={p.returns.length} /></>}
             </TabsTrigger>
           )}
           <TabsTrigger className={TAB_TRIGGER} value="cart">
             Cart
           </TabsTrigger>
           <TabsTrigger className={TAB_TRIGGER} value="feedback">
-            Feedback ({p.feedbackCount})
+            Feedback <TabCount value={p.feedbackCount} />
           </TabsTrigger>
           <TabsTrigger className={TAB_TRIGGER} value="notes">
             Notes &amp; tasks

@@ -15,6 +15,7 @@ import { DEFAULT_PRODUCT_VIEW, PANEL_HEIGHT, ProductList, ProductRanking, type P
 /** Areas per page in Top areas. */
 export const AREA_PAGE_SIZE = 6;
 import { favouriteByPlace, formatMetric, productName, rankProducts } from "./products";
+import { EmptyState } from "@/components/shared/empty-state";
 
 export const LAYERS = ["orders", "lateOrFailed", "returned", "complaints", "freeDelivery"] as const;
 export type Layer = (typeof LAYERS)[number];
@@ -405,7 +406,7 @@ function TopAreas({ places, level, onLevel, chosen, onPick, days, favourites, pr
           <p className="shrink-0 text-xs text-[#71717a]">Orders by delivery area, compared with {days === 7 ? "the week" : "the 30 days"} before, with each area&apos;s favourite product.</p>
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
           {ranked.length === 0 ? (
-            <p className="m-auto text-center text-sm text-[#71717a]">No areas to rank yet. Rankings appear once there are enough orders.</p>
+            <EmptyState bare className="m-auto" title="No areas to rank yet." description="Rankings appear once there are enough orders." />
           ) : (
             <ol className="flex flex-col" start={start + 1}>
               {pagination.pageItems.map((place, index) => {

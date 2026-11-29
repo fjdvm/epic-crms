@@ -32,6 +32,7 @@ import type { CancelRequestState } from "./cancel-request-state";
 import { DispatchRecordCard } from "./dispatch-record-card";
 import type { DispatchRecord } from "./dispatch-record";
 import { ZoomableImage } from "@/components/zoomable-image";
+import { EmptyState } from "@/components/shared/empty-state";
 
 /** A Delivery Order whose entered Delivery fee is ₱0 ships free, whatever the subtotal. */
 export function hasFreeDelivery(order: OrderDetail): boolean {
@@ -106,7 +107,7 @@ function PaymentProof({ order, reads, role }: { order: OrderDetail; reads: Recor
   const method = orderLabel(order.paymentMethod);
   if (!isPrepaid(order.paymentMethod)) return <p className="text-sm text-[#6e6680]">Cash on delivery: no proof needed.</p>;
   const history = order.paymentProofs;
-  if (history.length === 0) return <p className="text-sm text-[#6e6680]">No Payment proof submitted yet.</p>;
+  if (history.length === 0) return <EmptyState bare compact title="No Payment proof submitted yet." />;
 
   return (
     <ol className="space-y-3 text-sm text-[#1f1a2e]">

@@ -6,6 +6,7 @@ import { describeTarget } from "@/features/tickets/service-level";
 import { formatStars } from "./format-stars";
 import { StaffTable } from "./staff-table";
 import type { TicketReport } from "./ticket-report";
+import { EmptyState } from "@/components/shared/empty-state";
 
 const CARD =
   "flex min-w-0 flex-col items-start gap-1 rounded-xl border border-[#e6e1ee] bg-white px-[18px] py-4 leading-[normal]";
@@ -40,7 +41,7 @@ function Tile({ title, value, note }: { title: string; value: string; note: stri
   );
 }
 
-const Empty = ({ children }: { children: string }) => <p className="text-sm text-[#71717a]">{children}</p>;
+const Empty = ({ children }: { children: string }) => <EmptyState bare compact title={children} />;
 
 export function TicketReportView({ report }: { report: TicketReport }) {
   const maxCategory = Math.max(1, ...report.categories.map((c) => c.count));

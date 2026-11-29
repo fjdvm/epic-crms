@@ -21,6 +21,7 @@ import {
 } from "@/components/shared/table-controls/use-table-state";
 import type { ColumnDef } from "@/lib/table/sort-filter";
 import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/shared/empty-state";
 
 const PAYMENT_VARIANTS: Record<ReturnType<typeof paymentStatusOf>, BadgeProps["variant"]> = {
   Paid: "success",
@@ -171,7 +172,7 @@ export function OrdersTab({
       </div>
 
       {orders.length === 0 ? (
-        <div className="p-xl text-center text-muted-foreground">This customer has no orders yet.</div>
+        <EmptyState bare title="This customer has no orders yet." />
       ) : (
         <>
         <TableToolbar state={table} label="Search and filter Order history" searchLabel="Search Order history" placeholder="Order no. or product" />

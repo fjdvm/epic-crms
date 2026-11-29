@@ -6,6 +6,7 @@ import { SentimentBadge } from "@/features/feedback/sentiment-badge";
 import { formatDate } from "./format";
 import { TabCard } from "./tab-card";
 import { orderAnchor, type CustomerOrder } from "./orders";
+import { EmptyState } from "@/components/shared/empty-state";
 
 export function FeedbackTab({
   orders,
@@ -19,7 +20,7 @@ export function FeedbackTab({
   if (entries.length === 0) {
     return (
       <TabCard title="Feedback">
-        <div className="p-xl text-center text-muted-foreground">This customer has given no feedback yet.</div>
+        <EmptyState bare title="This customer has given no feedback yet." />
       </TabCard>
     );
   }
