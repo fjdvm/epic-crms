@@ -94,6 +94,11 @@ it("drops only the unchecked sentences and keeps the rest of the reply", async (
   const [stored] = await db.sql`select reply, refusal from crms.ticket_drafts where id = ${result.draft.id}`;
   expect(stored).toMatchObject({ reply: result.draft.text, refusal: null });
 });
+it("says words, not Order facts, were the problem when only prose was dropped", async () => {
+  const id = await ticket();
+  const result = await draftReply(deps(), actor, id, { language: 'Taglish' }, () => [{ name: 'fake', model: fake(['Darating bukas po.']) }]);
+  expect(result).toMatchObject({ ok: false, reason: expect.stringContaining('used words that could not be checked') });
+});
 it("refuses when dropping leaves only Order facts and no reply", async () => {
   const id = await ticket();
   const [o] = await db.sql`insert into orders (customer_id, status) values ('c1', 'dispatched') returning id`;
@@ -189,11 +194,16 @@ it('allows contextual English and Taglish prose while rejecting raw factual clai
   for (const [language, prose] of [
     ['English', 'Thank you for sharing the photo of the leaking pouch. Please keep the packaging while I look into your concern.'],
     ['Taglish', 'Salamat po sa photo ng tumatagas na pouch. Paki-keep po ang packaging habang tinitingnan ko ang concern ninyo.'],
+    // Everyday Taglish: "may" (there is) and "araw" (good day) are not dates.
+    ['Taglish', 'Magandang araw po!'],
+    ['Taglish', 'May iba pa po ba kayong kailangan?'],
+    ['Taglish', 'Kung may tanong pa po kayo, sabihan lang po kami.'],
+    ['English', 'May I ask for more details about your concern?'],
   ] as const) {
     const made = await draftReply(deps(), actor, id, { language }, () => [{ name: 'fake', model: fake([prose]) }]);
     expect(made).toMatchObject({ ok: true, draft: { text: prose } });
   }
-  for (const prose of ['Your parcel is on the way.', 'Darating bukas ang parcel.', 'Na-deliver na po.', 'Your payment is paid.', 'Your courier is Lalamove.', 'The booking was yesterday.', 'Visit fake.example.com', 'Here is your address: 45 New Road.']) {
+  for (const prose of ['Your parcel is on the way.', 'Darating bukas ang parcel.', 'Na-deliver na po.', 'Your payment is paid.', 'Your courier is Lalamove.', 'The booking was yesterday.', 'Visit fake.example.com', 'Here is your address: 45 New Road.', 'Delivered on May 25.', 'Darating sa May.', 'Ano po ang maitutulong namin ngayon?']) {
     expect(await draftReply(deps(), actor, id, { language: 'English' }, () => [{ name: 'fake', model: fake([prose]) }]))
       .toMatchObject({ ok: false, reason: expect.stringContaining('could not be checked') });
   }
