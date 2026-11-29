@@ -2,7 +2,8 @@
 
 import { FileText, Loader2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
@@ -31,7 +32,7 @@ type UploadRefused = { ok: false; reason: "upload-refused"; message: string };
 /** Runs a Ticket action, then refreshes the page; a refusal is said out loud instead of swallowed. */
 function useTicketAction() {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useTrackedTransition();
 
   const run = <R extends TicketActionOutcome | ReplyOutcome | UploadRefused>(
     action: () => Promise<R>,

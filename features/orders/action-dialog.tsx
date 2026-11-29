@@ -2,7 +2,8 @@
 
 import { AlertTriangle, Loader2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { toast } from "sonner";
 
 import {
@@ -85,7 +86,7 @@ export function OrderActionDialog({
   const setOpen = onOpenChange ?? setOwnOpen;
   const [pending, setPending] = useState(false);
 
-  const [, startTransition] = useTransition();
+  const [, startTransition] = useTrackedTransition();
 
   function act() {
     if (onOptimistic) setOpen(false);

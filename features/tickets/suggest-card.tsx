@@ -2,7 +2,8 @@
 
 import { Loader2, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 
 import {
   AlertDialog,
@@ -69,7 +70,7 @@ export function SuggestCard({
 }) {
   const router = useRouter();
   const [fresh, setFresh] = useState<SerializedSuggestion | null>(null);
-  const [asking, startAsking] = useTransition();
+  const [asking, startAsking] = useTrackedTransition();
   const [problem, setProblem] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ field: SuggestField; value: string } | null>(null);
   const [editing, setEditing] = useState<SuggestField | null>(null);

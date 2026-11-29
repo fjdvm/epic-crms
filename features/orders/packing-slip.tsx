@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { trackedFetch } from "@/lib/loading-bar/store";
 
 const FAILED = "The packing slip could not be loaded. Try again in a moment.";
 
@@ -20,7 +21,7 @@ export function PrintPackingSlip({ id }: { id: number }) {
     setPending(true);
     const tab = window.open("", "_blank");
     try {
-      const response = await fetch(`/api/orders/${id}/packing-slip`);
+      const response = await trackedFetch(`/api/orders/${id}/packing-slip`);
       if (!response.ok) {
         const body = await response.json().catch(() => null) as { reason?: string } | null;
         throw new Error(body?.reason ?? FAILED);

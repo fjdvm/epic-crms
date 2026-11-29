@@ -2,7 +2,8 @@
 
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
@@ -56,7 +57,7 @@ export function NotesProvider({
 }) {
   const router = useRouter();
   const [pending, setPending] = useState<PendingNote[]>([]);
-  const [, startTransition] = useTransition();
+  const [, startTransition] = useTrackedTransition();
   const counter = useRef(0);
 
   const add = (body: string) =>

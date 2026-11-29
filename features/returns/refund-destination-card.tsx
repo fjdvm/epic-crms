@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { toast } from "sonner";
 
 import { Input } from "@/components/ui/input";
@@ -38,7 +39,7 @@ export function RefundDestinationCard({ returnId, destination, locked, canReveal
   request?: ApprovalView;
 }) {
   const [full, setFull] = useState<RefundDestination | null>(null);
-  const [looking, startLooking] = useTransition();
+  const [looking, startLooking] = useTrackedTransition();
   const [method, setMethod] = useState<string>("gcash");
   const [accountName, setAccountName] = useState("");
   const [accountNumber, setAccountNumber] = useState("");

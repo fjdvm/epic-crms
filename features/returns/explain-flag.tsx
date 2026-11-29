@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import type { ReturnFlagRule } from "./return-flags";
+import { trackedFetch } from "@/lib/loading-bar/store";
 
 const FAILED = "The explanation could not be written just now. The flag is unchanged; you can try again.";
 
@@ -19,7 +20,7 @@ export function ExplainFlag({ returnId, rule, kept, canExplain }: { returnId: nu
     setAsking(true);
     setError(null);
     try {
-      const res = await fetch(`/api/returns/${returnId}/flag-explanation`, {
+      const res = await trackedFetch(`/api/returns/${returnId}/flag-explanation`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-creoms-flag-explain": "1" },
         body: JSON.stringify({ rule }),

@@ -17,6 +17,7 @@ import {
 import { PanelPager } from "./panel-pager";
 import type { EvidenceRecord } from "./store";
 import { TABS, type Tab } from "./view-model";
+import { trackedFetch } from "@/lib/loading-bar/store";
 
 const ENDPOINT = "/api/dashboard/ai-insights";
 
@@ -41,7 +42,7 @@ function PriorityBadge({ priority }: { priority: Priority }) {
 async function send(payload: Record<string, unknown>) {
   let res: Response;
   try {
-    res = await fetch(ENDPOINT, { method: "POST", headers: { "content-type": "application/json", "x-creoms-ai-insight": "1" }, body: JSON.stringify(payload) });
+    res = await trackedFetch(ENDPOINT, { method: "POST", headers: { "content-type": "application/json", "x-creoms-ai-insight": "1" }, body: JSON.stringify(payload) });
   } catch {
     throw new Error("Couldn't reach CREOMS. Check your connection and try again.");
   }
@@ -201,7 +202,7 @@ function EvidenceDrawer({ insight, days, answer, error, onClose, onAnswer, onDis
   useEffect(() => {
     if (!key) return;
     let live = true;
-    fetch(`${ENDPOINT}/evidence?days=${days}&key=${encodeURIComponent(key)}`)
+    trackedFetch(`${ENDPOINT}/evidence?days=${days}&key=${encodeURIComponent(key)}`)
       .then(async (res) => {
         const body = (await res.json().catch(() => null)) as { ok?: boolean; records?: EvidenceRecord[]; reason?: string } | null;
         if (!live) return;

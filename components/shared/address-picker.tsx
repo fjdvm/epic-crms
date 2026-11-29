@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DEFAULT_COUNTRY, type PsgcOption } from "@/lib/psgc";
+import { trackedFetch } from "@/lib/loading-bar/store";
 
 export interface AddressPick {
   country: string;
@@ -32,7 +33,7 @@ export const fetchPsgcOptions: LoadOptions = async (query) => {
   const key = new URLSearchParams(Object.entries(query) as [string, string][]).toString();
   const hit = cache.get(key);
   if (hit) return hit;
-  const response = await fetch(`/api/psgc?${key}`);
+  const response = await trackedFetch(`/api/psgc?${key}`);
   if (!response.ok) throw new Error("The address list could not be loaded.");
   const { options } = (await response.json()) as { options: PsgcOption[] };
   cache.set(key, options);
