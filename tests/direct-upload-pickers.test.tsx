@@ -20,12 +20,30 @@ vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push }) }));
 
 const put = vi.fn<typeof fetch>();
+/** The browser sends the bytes with XMLHttpRequest (for real progress); this hands each upload to `put`. */
+class StorageUpload {
+  status = 0; responseURL = ""; url = ""; headers: Record<string, string> = {};
+  upload = { onprogress: null };
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  ontimeout: (() => void) | null = null;
+  onabort: (() => void) | null = null;
+  open(_method: string, url: string) { this.url = url; }
+  setRequestHeader(name: string, value: string) { this.headers[name] = value; }
+  abort() { this.onabort?.(); }
+  send(body: Blob) {
+    put(this.url, { method: "PUT", headers: this.headers, body, credentials: "omit", redirect: "error" }).then(
+      (response) => { this.status = response.status; this.responseURL = this.url; this.onload?.(); },
+      () => this.onerror?.(),
+    );
+  }
+}
 const photo = () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "door.png", { type: "image/png" });
 const storageUrl = "https://storage.test/signed-upload";
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.stubGlobal("fetch", put);
+  vi.stubGlobal("XMLHttpRequest", StorageUpload);
   vi.stubGlobal("URL", class extends URL {
     static createObjectURL = vi.fn(() => "blob:preview");
     static revokeObjectURL = vi.fn();
