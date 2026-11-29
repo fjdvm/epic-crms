@@ -5,10 +5,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import citiesMap from "@/lib/geo/ph-cities.json";
 import map from "@/lib/geo/ph-provinces.json";
+import { useClientPagination } from "@/components/shared/table-pagination";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import type { AreaFigures, CityFigures, PeriodDays, PlaceFigures, ProductFigures } from "./insights";
-import { DEFAULT_PRODUCT_VIEW, ProductList, ProductRanking, type ProductView } from "./product-ranking";
+import { PanelPager } from "./panel-pager";
+import { DEFAULT_PRODUCT_VIEW, PANEL_HEIGHT, ProductList, ProductRanking, type ProductView } from "./product-ranking";
+
+/** Areas per page in Top areas. */
+export const AREA_PAGE_SIZE = 6;
 import { favouriteByPlace, formatMetric, productName, rankProducts } from "./products";
 
 export const LAYERS = ["orders", "lateOrFailed", "returned", "complaints", "freeDelivery"] as const;
@@ -215,8 +220,6 @@ export function AreaSection({ areas, unmapped, orders, days, enoughData, product
 
   return (
     <div className="flex flex-col gap-4">
-    <ProductRanking products={products} view={view_} onView={setProductView} canSeeRatings={canSeeRatings} days={days} enoughData={enoughData} />
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
       <section aria-label="Where it's happening" className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="min-w-0 flex-1 text-[15px] font-semibold text-[#18181b]">Where it&apos;s happening</h2>
@@ -229,7 +232,7 @@ export function AreaSection({ areas, unmapped, orders, days, enoughData, product
           ))}
         </ToggleGroup>
 
-        <div ref={frameRef} className="relative min-h-[360px] flex-1 overflow-hidden rounded-xl border border-[#ece8f1]" style={{ background: SEA }}
+        <div ref={frameRef} className="relative h-[420px] shrink-0 overflow-hidden rounded-xl border border-[#ece8f1]" style={{ background: SEA }}
           onMouseLeave={() => setHover(null)}>
           <svg
             ref={svgRef}
@@ -331,9 +334,11 @@ export function AreaSection({ areas, unmapped, orders, days, enoughData, product
         </p>
       </section>
 
-      <TopAreas places={!enoughData ? [] : level === "city" ? cities : areas} level={level} onLevel={setLevel} chosen={chosen}
-        onPick={setSelected} days={days} favourites={favourites[level]} products={enoughData ? products : null} view={view_} />
-    </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+        <ProductRanking products={products} view={view_} onView={setProductView} canSeeRatings={canSeeRatings} days={days} enoughData={enoughData} />
+        <TopAreas places={!enoughData ? [] : level === "city" ? cities : areas} level={level} onLevel={setLevel} chosen={chosen}
+          onPick={setSelected} days={days} favourites={favourites[level]} products={enoughData ? products : null} view={view_} />
+      </div>
     </div>
   );
 }
@@ -343,7 +348,9 @@ function TopAreas({ places, level, onLevel, chosen, onPick, days, favourites, pr
   onPick: (key: string | null) => void; days: PeriodDays; favourites: Map<string, ProductFigures>;
   products: ProductFigures[] | null; view: ProductView;
 }) {
-  const ranked = places.filter((c) => c.orders > 0).sort((a, b) => b.orders - a.orders || a.name.localeCompare(b.name)).slice(0, 8);
+  const ranked = places.filter((c) => c.orders > 0).sort((a, b) => b.orders - a.orders || a.name.localeCompare(b.name));
+  const pagination = useClientPagination(ranked, AREA_PAGE_SIZE);
+  const start = (pagination.page - 1) * AREA_PAGE_SIZE;
   const problems = places
     .map((c) => ({ city: c, total: c.lateOrFailed + c.returned + c.complaints }))
     .filter((p) => p.total > 0)
@@ -356,13 +363,13 @@ function TopAreas({ places, level, onLevel, chosen, onPick, days, favourites, pr
     : [];
 
   return (
-    <section aria-label="Top areas" className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]">
-      <div className="flex items-center gap-2">
+    <section aria-label="Top areas" className={`flex ${PANEL_HEIGHT} min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]`}>
+      <div className="flex shrink-0 items-center gap-2">
         <h2 className="min-w-0 flex-1 text-[15px] font-semibold text-[#18181b]">Top areas</h2>
         <span className="rounded-full bg-[#f4f4f5] px-2.5 py-1 text-xs text-[#52525b]">Last {days} days</span>
       </div>
       {chosen ? (
-        <div className="flex flex-col gap-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
           <button type="button" onClick={() => onPick(null)} className="w-fit rounded-lg px-2 py-1 text-sm font-medium text-[#5b2a86] hover:bg-[#f5f0fa]">← All areas</button>
           <div className="flex items-baseline gap-2">
             <h3 className="text-base font-semibold text-[#18181b]">{chosen.name}</h3>
@@ -390,22 +397,23 @@ function TopAreas({ places, level, onLevel, chosen, onPick, days, favourites, pr
       ) : (
         <>
           <ToggleGroup type="single" variant="chip" size="xs" aria-label="Areas" value={level}
-            onValueChange={(v) => v && onLevel(v as "city" | "province")} className="justify-start gap-1">
+            onValueChange={(v) => { if (v) { pagination.setPage(1); onLevel(v as "city" | "province"); } }} className="shrink-0 justify-start gap-1">
             {(["city", "province"] as const).map((l) => (
               <ToggleGroupItem key={l} value={l}>{l === "city" ? "City" : "Province"}</ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <p className="text-xs text-[#71717a]">Orders by delivery area, compared with {days === 7 ? "the week" : "the 30 days"} before, with each area&apos;s favourite product.</p>
+          <p className="shrink-0 text-xs text-[#71717a]">Orders by delivery area, compared with {days === 7 ? "the week" : "the 30 days"} before, with each area&apos;s favourite product.</p>
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
           {ranked.length === 0 ? (
             <p className="m-auto text-center text-sm text-[#71717a]">No areas to rank yet. Rankings appear once there are enough orders.</p>
           ) : (
-            <ol className="flex flex-col">
-              {ranked.map((place, index) => {
+            <ol className="flex flex-col" start={start + 1}>
+              {pagination.pageItems.map((place, index) => {
                 const favourite = favourites.get(place.key);
                 return (
                   <li key={place.key}>
                     <button type="button" onClick={() => onPick(place.key)} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-[#f5f0fa]">
-                      <span className="w-4 text-xs text-[#a1a1aa]">{index + 1}</span>
+                      <span className="w-5 text-xs text-[#a1a1aa]">{start + index + 1}</span>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-[#18181b]">{place.name}</span>
                         {favourite && (
@@ -439,6 +447,8 @@ function TopAreas({ places, level, onLevel, chosen, onPick, days, favourites, pr
               <p className="text-[11px] text-[#a1a1aa]">Select an area to see its figures.</p>
             </div>
           )}
+          </div>
+          {ranked.length > 0 && <PanelPager label="Top areas pages" pagination={pagination} />}
         </>
       )}
     </section>
@@ -449,20 +459,18 @@ function TopAreas({ places, level, onLevel, chosen, onPick, days, favourites, pr
 export function AreaSectionSkeleton() {
   return (
     <div aria-busy="true" className="flex flex-col gap-4">
-    <section aria-label="Top products" className="flex flex-col gap-3 rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4">
-      <h2 className="text-[15px] font-semibold text-[#18181b]">Top products</h2>
-      {Array.from({ length: 5 }, (_, i) => <div key={i} className="h-6 animate-pulse rounded bg-[#f4f4f5]" />)}
-    </section>
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
       <section aria-label="Where it's happening" className="flex flex-col gap-3 rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4">
         <h2 className="text-[15px] font-semibold text-[#18181b]">Where it&apos;s happening</h2>
-        <div className="min-h-[360px] flex-1 animate-pulse rounded-xl bg-[#f4f4f5]" />
+        <div className="h-[420px] animate-pulse rounded-xl bg-[#f4f4f5]" />
       </section>
-      <section aria-label="Top areas" className="flex flex-col gap-3 rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4">
-        <h2 className="text-[15px] font-semibold text-[#18181b]">Top areas</h2>
-        {Array.from({ length: 6 }, (_, i) => <div key={i} className="h-6 animate-pulse rounded bg-[#f4f4f5]" />)}
-      </section>
-    </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+        {(["Top products", "Top areas"] as const).map((title) => (
+          <section key={title} aria-label={title} className={`flex ${PANEL_HEIGHT} flex-col gap-3 overflow-hidden rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4`}>
+            <h2 className="text-[15px] font-semibold text-[#18181b]">{title}</h2>
+            {Array.from({ length: 8 }, (_, i) => <div key={i} className="h-6 animate-pulse rounded bg-[#f4f4f5]" />)}
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

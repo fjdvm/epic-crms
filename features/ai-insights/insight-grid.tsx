@@ -4,7 +4,9 @@ import {
   ArrowRight, CreditCard, LayoutDashboard, LifeBuoy, Package, RotateCcw, Sparkles, Star, ThumbsDown, ThumbsUp, Truck, X,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { useClientPagination } from "@/components/shared/table-pagination";
 
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,10 +14,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   CATEGORY_LABELS, CONFIDENCE_LABELS, PRIORITY_LABELS, type Category, type Confidence, type Insight, type PeriodDays, type Priority,
 } from "./insights";
+import { PanelPager } from "./panel-pager";
 import type { EvidenceRecord } from "./store";
 import { TABS, type Tab } from "./view-model";
 
 const ENDPOINT = "/api/dashboard/ai-insights";
+
+/** Insight cards per page. */
+export const INSIGHT_PAGE_SIZE = 4;
+/** Fixed height shared by Insights to look at and Unusual activity, so neither panel grows or shrinks the page. */
+export const INSIGHT_PANEL = "flex h-[560px] min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]";
 const ICONS: Record<Category, typeof Package> = {
   stock: Package, payments: CreditCard, support: LifeBuoy, returns: RotateCcw, delivery: Truck, feedback: Star,
 };
@@ -45,9 +53,11 @@ async function send(payload: Record<string, unknown>) {
  * "Insights to look at". Buttons only open screens or the Evidence drawer; nothing here changes the shop.
  * Dismiss and Helpful / Not helpful are personal, optimistic, and rolled back with the reason if refused.
  */
-export function InsightGrid({ initial, days, answers: initialAnswers, enoughData, waiting, initialTab = "all" }: {
+export function InsightGrid({ initial, days, answers: initialAnswers, enoughData, waiting, initialTab = "all", footer }: {
   initial: Insight[]; days: PeriodDays; answers: Record<string, boolean>; enoughData: boolean; waiting?: boolean;
   initialTab?: Tab;
+  /** A line pinned under the pager, such as the Complaint themes link. */
+  footer?: ReactNode;
 }) {
   const [cards, setCards] = useState(initial);
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -57,6 +67,8 @@ export function InsightGrid({ initial, days, answers: initialAnswers, enoughData
 
   const count = (t: Tab) => (t === "all" ? cards.length : cards.filter((c) => c.category === t).length);
   const shown = tab === "all" ? cards : cards.filter((c) => c.category === tab);
+  const pagination = useClientPagination(shown, INSIGHT_PAGE_SIZE);
+  const pick = (t: Tab) => { pagination.setPage(1); setTab(t); };
 
   async function dismiss(card: Insight) {
     const before = cards;
@@ -84,14 +96,14 @@ export function InsightGrid({ initial, days, answers: initialAnswers, enoughData
   }
 
   return (
-    <section aria-label="Insights to look at" className="flex min-w-0 flex-col gap-3 leading-[normal]">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="min-w-0 flex-1 text-[17px] font-semibold text-[#18181b]">Insights to look at</h2>
+    <section aria-label="Insights to look at" className={INSIGHT_PANEL}>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <h2 className="min-w-0 flex-1 text-[15px] font-semibold text-[#18181b]">Insights to look at</h2>
         {!enoughData && <span className="text-xs text-[#71717a]">{waiting ? "Waiting for the first morning run" : "Waiting for more orders"}</span>}
       </div>
 
       {!enoughData ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-[#e6e1ee] bg-white px-6 py-10 text-center">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-y-auto px-6 text-center">
           <Sparkles className="size-5 text-[#5b2a86]" aria-hidden />
           <p className="text-[15px] font-semibold text-[#18181b]">No insights yet</p>
           <p className="max-w-[28rem] text-sm text-[#71717a]">
@@ -107,26 +119,30 @@ export function InsightGrid({ initial, days, answers: initialAnswers, enoughData
         </div>
       ) : (
         <>
-          <div role="tablist" aria-label="Insight categories" className="flex flex-wrap gap-1">
+          <div role="tablist" aria-label="Insight categories" className="flex shrink-0 flex-wrap gap-1">
             {TABS.map((t) => (
-              <button key={t} type="button" role="tab" aria-selected={t === tab} onClick={() => setTab(t)}
+              <button key={t} type="button" role="tab" aria-selected={t === tab} onClick={() => pick(t)}
                 className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#52525b] hover:bg-[#f5f0fa] aria-selected:bg-[#efe7f7] aria-selected:text-[#5b2a86]">
                 {t === "all" ? "All" : CATEGORY_LABELS[t]} <span className="ml-0.5 text-[#a1a1aa]">{count(t)}</span>
               </button>
             ))}
           </div>
-          {error && <p role="alert" className="text-sm text-[#b91c1c]">{error}</p>}
-          {shown.length === 0 ? (
-            <p className="rounded-2xl border border-[#e6e1ee] bg-white px-5 py-6 text-sm text-[#71717a]">
-              {cards.length === 0 ? "Nothing needs a look right now." : "Nothing in this category right now."}
-            </p>
-          ) : (
-            <ul className="grid auto-rows-fr grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
-              {shown.map((card) => <InsightCard key={card.key} card={card} onEvidence={() => setOpen(card)} onDismiss={() => dismiss(card)} />)}
-            </ul>
-          )}
+          {error && <p role="alert" className="shrink-0 text-sm text-[#b91c1c]">{error}</p>}
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {shown.length === 0 ? (
+              <p className="py-6 text-center text-sm text-[#71717a]">
+                {cards.length === 0 ? "Nothing needs a look right now." : "Nothing in this category right now."}
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {pagination.pageItems.map((card) => <InsightCard key={card.key} card={card} onEvidence={() => setOpen(card)} onDismiss={() => dismiss(card)} />)}
+              </ul>
+            )}
+          </div>
+          <PanelPager label="Insights pages" pagination={pagination} />
         </>
       )}
+      {footer && <div className="shrink-0">{footer}</div>}
 
       <EvidenceDrawer insight={open} days={days} answer={open ? answers[open.key] : undefined} error={error}
         onClose={() => setOpen(null)} onAnswer={(helpful) => open && answer(open, helpful)} onDismiss={() => open && dismiss(open)} />
@@ -137,7 +153,7 @@ export function InsightGrid({ initial, days, answers: initialAnswers, enoughData
 function InsightCard({ card, onEvidence, onDismiss }: { card: Insight; onEvidence: () => void; onDismiss: () => void }) {
   const Icon = ICONS[card.category];
   return (
-    <li className="flex h-full min-w-0 flex-col gap-3 rounded-2xl border border-[#e6e1ee] bg-white px-4 py-4" data-insight={card.key}>
+    <li className="flex min-w-0 flex-col gap-3 rounded-xl border border-[#e6e1ee] bg-white px-4 py-4" data-insight={card.key}>
       <div className="flex items-start gap-2.5">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#f5f0fa] text-[#5b2a86]"><Icon className="size-4" aria-hidden /></span>
         <h3 className="min-w-0 flex-1 text-sm font-semibold text-[#18181b]">{card.headline}</h3>
@@ -292,11 +308,9 @@ function EvidenceDrawer({ insight, days, answer, error, onClose, onAnswer, onDis
 
 export function InsightGridSkeleton() {
   return (
-    <section aria-label="Insights to look at" aria-busy="true" className="flex flex-col gap-3">
-      <h2 className="text-[17px] font-semibold text-[#18181b]">Insights to look at</h2>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
-        {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-52 w-full rounded-2xl" />)}
-      </div>
+    <section aria-label="Insights to look at" aria-busy="true" className={INSIGHT_PANEL}>
+      <h2 className="text-[15px] font-semibold text-[#18181b]">Insights to look at</h2>
+      {Array.from({ length: 2 }, (_, i) => <Skeleton key={i} className="h-52 w-full shrink-0 rounded-xl" />)}
     </section>
   );
 }

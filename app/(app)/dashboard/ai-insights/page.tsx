@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { AreaSection, AreaSectionSkeleton } from "@/features/ai-insights/area-map";
 import { InsightGrid, InsightGridSkeleton } from "@/features/ai-insights/insight-grid";
@@ -11,7 +11,7 @@ import { viewerState, visibleInsights } from "@/features/ai-insights/store";
 import { tabFor, updatedLabel, visibleStats, type Tab } from "@/features/ai-insights/view-model";
 import { DashboardExportButton } from "@/features/dashboard/export-button";
 import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navigation";
-import { UnusualActivityCards } from "@/features/dashboard/unusual-activity-cards";
+import { SECTION as UNUSUAL_PANEL, UnusualActivityCards, UnusualActivitySkeleton } from "@/features/dashboard/unusual-activity-cards";
 import { crmsDatabase } from "@/lib/crms-db";
 import { DASHBOARD_MODULE, FEEDBACK_MODULE, ORDERS_MODULE } from "@/lib/portal/config";
 import { shopRole } from "@/lib/portal/roles";
@@ -32,11 +32,38 @@ function Unavailable() {
   );
 }
 
+function SkeletonRow() {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+      <InsightGridSkeleton />
+      <UnusualActivitySkeleton />
+    </div>
+  );
+}
+
+/** Insights to look at and Unusual activity side by side, both fixed height, so the page never grows or shrinks. */
+function InsightsRow({ staff, insights }: { staff: Staff; insights: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+      {insights}
+      <UnusualActivityCards
+        canDismiss={shopRole(staff.role) === "manager"}
+        emptyState={
+          <section aria-label="Unusual activity" className={UNUSUAL_PANEL}>
+            <h2 className="text-[15px] font-semibold text-[#18181b]">Unusual activity</h2>
+            <p className="m-auto text-sm text-[#71717a]">No unusual activity right now.</p>
+          </section>
+        }
+      />
+    </div>
+  );
+}
+
 /** Reads the stored morning run, and this person's dismissals and answers. Never works anything out and never calls a model. */
 async function Body({ staff, days, tab }: { staff: Staff; days: PeriodDays; tab: Tab }) {
   const crms = crmsDatabase();
   const [run, modules] = await Promise.all([loadLatestRun(crms, days).catch(() => undefined), heldModules(AI_INSIGHTS_MODULES)]);
-  if (run === undefined) return <Unavailable />;
+  if (run === undefined) return <><Unavailable /><InsightsRow staff={staff} insights={<InsightGridSkeleton />} /></>;
   const now = new Date();
 
   if (!run) {
@@ -46,7 +73,7 @@ async function Body({ staff, days, tab }: { staff: Staff; days: PeriodDays; tab:
         <Brief days={days} summary={null} confidence={null} enoughData={false} orders={0} stats={empty} waiting />
         <StatRow stats={empty} />
         {modules.includes(ORDERS_MODULE) && <AreaSection areas={[]} unmapped={0} orders={0} days={days} enoughData={false} />}
-        <InsightGrid initial={[]} days={days} answers={{}} enoughData={false} waiting />
+        <InsightsRow staff={staff} insights={<InsightGrid initial={[]} days={days} answers={{}} enoughData={false} waiting />} />
       </>
     );
   }
@@ -62,9 +89,11 @@ async function Body({ staff, days, tab }: { staff: Staff; days: PeriodDays; tab:
         <AreaSection areas={run.areas} unmapped={run.unmapped} orders={run.orders} days={days} enoughData={run.enoughData}
           products={run.products} canSeeRatings={modules.includes(FEEDBACK_MODULE)} />
       )}
-      <InsightGrid key={`${run.id}`} initial={visibleInsights(run.insights, modules, state.dismissed)} days={days}
-        answers={state.answers} enoughData={run.enoughData} initialTab={tab} />
-      {modules.includes(FEEDBACK_MODULE) && <ComplaintThemesLink />}
+      <InsightsRow staff={staff} insights={
+        <InsightGrid key={`${run.id}`} initial={visibleInsights(run.insights, modules, state.dismissed)} days={days}
+          answers={state.answers} enoughData={run.enoughData} initialTab={tab}
+          footer={modules.includes(FEEDBACK_MODULE) ? <ComplaintThemesLink /> : undefined} />
+      } />
     </>
   );
 }
@@ -72,7 +101,7 @@ async function Body({ staff, days, tab }: { staff: Staff; days: PeriodDays; tab:
 /** Complaint themes moved here with the Feedback page: Managers make them, Admin reads the kept result. */
 function ComplaintThemesLink() {
   return (
-    <p className="-mt-2 text-xs text-[#71717a]">
+    <p className="text-xs text-[#71717a]">
       Want the same problems grouped across Tickets, Returns and Feedback?{" "}
       <Link href={`${AI_INSIGHTS_PATH}/complaint-themes`} prefetch className="font-medium text-[#5b2a86] hover:underline">Open Complaint themes</Link>
     </p>
@@ -111,18 +140,9 @@ export default async function AiInsightsPage({ searchParams }: { searchParams: S
             <DashboardExportButton period="7-days" endpoint={`/api/dashboard/ai-insights/pdf?days=${days}`} filename={`ai-insights-${days}-days.pdf`} label="Export PDF" />
           </div>
         </div>
-        <Suspense key={preset} fallback={<><StatRowSkeleton /><AreaSectionSkeleton /><InsightGridSkeleton /></>}>
+        <Suspense key={preset} fallback={<><StatRowSkeleton /><AreaSectionSkeleton /><SkeletonRow /></>}>
           <Body staff={staff} days={days} tab={tab} />
         </Suspense>
-        <UnusualActivityCards
-          canDismiss={shopRole(staff.role) === "manager"}
-          emptyState={
-            <section aria-label="Unusual activity" className="rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]">
-              <h2 className="text-[13px] font-medium text-[#71717a]">Unusual activity</h2>
-              <p className="mt-2 text-sm text-[#71717a]">No unusual activity right now.</p>
-            </section>
-          }
-        />
         <HowThisWorks />
       </div>
     </PeriodNavigation>

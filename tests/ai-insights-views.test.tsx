@@ -102,6 +102,22 @@ describe("Insights to look at", () => {
     expect(within(drawer).getByRole("alert").textContent).toContain("Couldn't save your answer");
   });
 
+  it("pages 4 cards at a time, back to page 1 on a new tab, and falls back a page when the last card there is dismissed", async () => {
+    const many = Array.from({ length: 5 }, (_, i) => card({ key: `payments:${i}`, headline: `Payments card ${i + 1}` }));
+    render(<InsightGrid initial={[...many, stock]} days={7} answers={{}} enoughData />);
+    const panel = screen.getByRole("region", { name: "Insights to look at" });
+    expect(within(panel).getByText("1–4 of 6")).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Next page" }));
+    expect(within(panel).getByText("5–6 of 6")).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("tab", { name: /Payments/ }));
+    expect(within(panel).getByText("1–4 of 5")).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Next page" }));
+    fetchMock.mockReturnValueOnce(reply(200, { ok: true }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Dismiss for me: Payments card 5" }));
+    expect(within(panel).getByText("1–4 of 4")).toBeTruthy();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+  });
+
   it("with too little data shows the empty state with Open Dashboard and Open Reports", () => {
     render(<InsightGrid initial={[]} days={7} answers={{}} enoughData={false} />);
     expect(screen.getByText("No insights yet")).toBeTruthy();
@@ -191,25 +207,47 @@ describe("the map", () => {
     expect(within(top).getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringContaining("Ube Jam 250 g"), expect.stringContaining("Ube Jam 500 g")]);
   });
 
-  it("sits above the map and pages the ranking 5 at a time, back to page 1 when the ranking changes", () => {
-    const many = Array.from({ length: 12 }, (_, i) => product({ product: `Product ${String(i + 1).padStart(2, "0")}`, units: 100 - i }));
+  it("sits under the map beside Top areas and pages the ranking 8 at a time, back to page 1 when the ranking changes", () => {
+    const many = Array.from({ length: 20 }, (_, i) => product({ product: `Product ${String(i + 1).padStart(2, "0")}`, units: 100 - i }));
     render(<AreaSection areas={areas} unmapped={0} orders={40} days={7} enoughData products={many} />);
     const top = screen.getByRole("region", { name: "Top products" });
     const map = screen.getByRole("region", { name: "Where it's happening" });
-    expect(top.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(map.compareDocumentPosition(top) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(top.parentElement).toBe(screen.getByRole("region", { name: "Top areas" }).parentElement);
     const rows = () => within(top).getAllByRole("listitem").map((li) => li.textContent);
-    expect(rows()).toHaveLength(5);
+    expect(rows()).toHaveLength(8);
     expect(rows()[0]).toContain("1Product 01");
-    expect(within(top).getByText("1–5 of 12")).toBeTruthy();
+    expect(within(top).getByText("1–8 of 20")).toBeTruthy();
     expect((within(top).getByRole("button", { name: "Previous page" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(top).getByRole("button", { name: "Next page" }));
-    expect(rows()[0]).toContain("6Product 06");
+    expect(rows()[0]).toContain("9Product 09");
     fireEvent.click(within(top).getByRole("button", { name: "Next page" }));
-    expect(rows()).toHaveLength(2);
-    expect(within(top).getByText("11–12 of 12")).toBeTruthy();
+    expect(rows()).toHaveLength(4);
+    expect(within(top).getByText("17–20 of 20")).toBeTruthy();
     expect((within(top).getByRole("button", { name: "Next page" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(top).getByRole("radio", { name: "Sales value" }));
     expect(within(top).getByText("Page 1 of 3")).toBeTruthy();
+  });
+
+  it("keeps its pager on a single page, so the panel never changes height", () => {
+    render(<AreaSection areas={areas} unmapped={0} orders={40} days={7} enoughData products={products} />);
+    const top = screen.getByRole("region", { name: "Top products" });
+    expect(within(top).getByText("Page 1 of 1")).toBeTruthy();
+    expect((within(top).getByRole("button", { name: "Next page" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("pages Top areas 6 at a time across every area, back to page 1 when the level changes", () => {
+    const cities = Array.from({ length: 9 }, (_, i) => cityOf(`metro manila|c${i}`, `City ${i + 1}`, 30 - i));
+    render(<AreaSection areas={[{ ...cityOf("metro manila", "Metro Manila", 200), cities }]} unmapped={0} orders={200} days={7} enoughData />);
+    const top = screen.getByRole("region", { name: "Top areas" });
+    const items = () => within(within(top).getAllByRole("list")[0]).getAllByRole("listitem").map((li) => li.textContent);
+    expect(items()).toHaveLength(6);
+    expect(within(top).getByText("1–6 of 9")).toBeTruthy();
+    fireEvent.click(within(top).getByRole("button", { name: "Next page" }));
+    expect(items()).toHaveLength(3);
+    expect(items()[0]).toContain("7City 7");
+    fireEvent.click(within(top).getByRole("radio", { name: "Province" }));
+    expect(within(top).getByText("Page 1 of 1")).toBeTruthy();
   });
 
   it("shows each area's favourite product, by city or by province, and an area's own ranking", () => {
