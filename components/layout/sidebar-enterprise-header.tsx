@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { BrandLockup } from "@/components/brand/brand-lockup";
 import { ReturningToPortal } from "@/components/loading/returning-to-portal";
+import { leaveForSystem } from "@/lib/loading-bar/store";
 import { type SystemChild } from "./sidebar-nav";
 import { useVisibleSystems } from "./use-visible-systems";
 
@@ -61,7 +62,7 @@ export function SidebarEnterpriseHeader({
                     onClick={() => {
                       if (sys.url) {
                         if (sys.portal) setReturningToPortal(true);
-                        navigate(sys.url);
+                        leaveForSystem(sys.url, navigate);
                       }
                     }}
                     className={`cursor-pointer text-xs flex items-center justify-between p-2.5 rounded-lg transition-all font-medium gap-3 ${
