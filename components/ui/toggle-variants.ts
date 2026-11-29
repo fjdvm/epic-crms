@@ -18,8 +18,8 @@ export const toggleVariants = cva(
       },
       size: {
         default: "h-9 px-sm min-w-9",
-        sm: "h-8 px-xs.5 min-w-8",
-        lg: "h-10 px-sm.5 min-w-10",
+        sm: "h-8 px-2.5 min-w-8",
+        lg: "h-10 px-3.5 min-w-10",
         /** Compact chips inside cards and toolbars. */
         xs: "h-7 px-2.5 text-xs",
       },

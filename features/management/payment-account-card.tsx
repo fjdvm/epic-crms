@@ -28,13 +28,15 @@ export function PaymentAccountCard({ account: a }: { account: PaymentAccountRow 
 
   return (
     <li className="px-6 py-5 text-sm">
-      <div className="flex items-start gap-4">
+      <div className="flex items-center gap-4">
         {a.hasQr && (
           <ZoomableImage src={`/api/payment-accounts/${a.id}/qr`} alt={`QR for ${a.label}`} className="size-16 shrink-0 rounded-sm border border-[#e6e1ee] object-contain" />
         )}
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <h5 className="truncate text-lg font-semibold text-[#4a2377]">{a.label}</h5>
-          <span className={cn("inline-block rounded-full px-3 py-0.5 text-xs font-medium", a.active ? "bg-[#e9dffa] text-[#4a2377]" : "bg-[#f0f0f2] text-[#6e6680]")}>{a.active ? "Active" : "Inactive"}</span>
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <h5 className="truncate text-lg font-semibold text-[#4a2377]">{a.label}</h5>
+            <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium", a.active ? "bg-[#e9dffa] text-[#4a2377]" : "bg-[#f0f0f2] text-[#6e6680]")}>{a.active ? "Active" : "Inactive"}</span>
+          </div>
           <p className="truncate text-xs text-[#6e6680]">{summary}</p>
         </div>
         <button
