@@ -97,7 +97,7 @@ async function signInWithModules(modules: string[]) {
   return portal;
 }
 describe("Order actions", () => {
-  it.each(["Admin"])("keeps packing read-only for %s while allowing packing-slip reads", async role => {
+  it.each(["Auditor"])("keeps packing read-only for %s while allowing packing-slip reads", async role => {
     const id = await order("delivery", "paid", "gcash");
     vi.mocked(requireModule).mockResolvedValue({ id: "owner", username: "owner", name: "Owner", email: "owner@example.com", role });
     expect(await startPreparing(id)).toMatchObject({ ok: false, reason: "Your Role can only view shop work." });
@@ -425,7 +425,7 @@ describe("Changing the dispatch record later", () => {
     expect((await loadDispatchRecord(db.sql, id, true))?.courier).toBe("Lalamove");
     expect(events("success")).toEqual([]);
   });
-  it.each(["Admin"])("is read-only for %s", async role => {
+  it.each(["Auditor"])("is read-only for %s", async role => {
     const id = await dispatched();
     vi.mocked(requireModule).mockResolvedValue({ id: "o", username: "o", name: "Owner", email: "o@example.com", role });
     expect(await updateDispatchRecord(id, { courier: "Grab" })).toMatchObject({ ok: false, reason: "Your Role can only view shop work." });
@@ -676,7 +676,7 @@ describe("Fulfilment Order actions", () => {
     expect(events("failure")).toEqual([expect.objectContaining({ action: "order.preparing", metadata: { reason: storefront.refusal } })]);
     expect(events("success")).toEqual([]);
     storefront.refusal = null;
-    vi.mocked(requireModule).mockResolvedValue({ id: "ada", username: "ada", name: "Ada", email: "ada@example.com", role: "Admin" });
+    vi.mocked(requireModule).mockResolvedValue({ id: "ada", username: "ada", name: "Ada", email: "ada@example.com", role: "Auditor" });
     expect(await dispatchOrder(await order("delivery", "preparing"), COURIER)).toMatchObject({ ok: false, reason: "Your Role can only view shop work." });
     expect(events("failure")[1]).toMatchObject({ action: "order.dispatched", actor: expect.objectContaining({ id: "ada" }), metadata: { reason: "Your Role can only view shop work." } });
   });
@@ -1118,7 +1118,7 @@ describe("resendStatusEmail", () => {
 
   it("refuses Admin", async () => {
     const id = await failedEmail();
-    asRole("Admin");
+    asRole("Auditor");
     expect(await resendStatusEmail(id, "confirmation")).toEqual({ ok: false, reason: expect.stringContaining("view") });
     expect(storefront.resentEmails).toEqual([]);
   });
@@ -1210,7 +1210,7 @@ describe("a Customer's cancellation request", () => {
 
   it("Admin and CEO only view: neither can decide", async () => {
     const id = await requested();
-    for (const role of ["Admin"]) {
+    for (const role of ["Auditor"]) {
       vi.mocked(requireModule).mockResolvedValue({ id: "x", username: "x", name: "X", email: "x@example.com", role });
       expect(await approveCancelRequest(id, rid)).toMatchObject({ ok: false });
       expect(await declineCancelRequest(id, rid, "No")).toMatchObject({ ok: false });
@@ -1269,7 +1269,7 @@ describe("Orders denied-attempt Audit Events (#744)", () => {
 
   it("records a read-only Role's attempt to confirm, and sends nothing to the storefront", async () => {
     const id = await order();
-    vi.mocked(requireModule).mockResolvedValue({ ...ana, id: "owner", username: "owner", name: "Owner", role: "Admin" });
+    vi.mocked(requireModule).mockResolvedValue({ ...ana, id: "owner", username: "owner", name: "Owner", role: "Auditor" });
     expect(await quoteDeliveryFee(id, 15_000)).toMatchObject({ ok: false, reason: "Your Role can only view shop work." });
     expect(storefront.requests).toBe(0);
     expect(denied()).toEqual([expect.objectContaining({ action: "order.confirmed", actor: { type: "user", id: "owner", display_name: "Owner" }, description: `Owner could not confirm Order #${id}: Your Role can only view shop work.` })]);
@@ -1313,7 +1313,7 @@ describe("Orders denied-attempt Audit Events (#744)", () => {
   it("records a read-only Role's ask-for-GCash choice as a denied attempt", async () => {
     const { recordAskGcashFirst } = await import("@/features/orders/cod-actions");
     const id = await order();
-    vi.mocked(requireModule).mockResolvedValue({ ...ana, role: "Admin" });
+    vi.mocked(requireModule).mockResolvedValue({ ...ana, role: "Auditor" });
     expect(await recordAskGcashFirst(id)).toEqual({ ok: false, reason: "Your Role can only view shop work." });
     expect(await recordAskGcashFirst(id)).toMatchObject({ ok: false });
     expect(denied()).toHaveLength(2);

@@ -474,7 +474,7 @@ describe("Issue refund dialog", () => {
 });
 
 describe("Refund window", () => {
-  const view = (role: "staff" | "manager" | "admin", overrides: Partial<ReturnDetail> = {}, windowRequest?: import("@/features/approvals/view").ApprovalView) =>
+  const view = (role: "staff" | "manager" | null, overrides: Partial<ReturnDetail> = {}, windowRequest?: import("@/features/approvals/view").ApprovalView) =>
     render(<ReturnDetailView detail={detail({ orderStatus: "delivered", refundWindowEndsAt: new Date("2026-11-16T10:00:00Z"), ...overrides })} imageUrls={[]} role={role} windowRequest={windowRequest} />);
 
   it("lets a Manager extend with a reason, waiting for the server", async () => {
@@ -502,9 +502,8 @@ describe("Refund window", () => {
     expect(screen.getByText("Waiting for approval")).toBeTruthy();
   });
 
-  it("offers nothing to Admin or CEO, or once it was extended", () => {
-    view("admin"); expect(screen.queryByRole("button", { name: /Extend by|Request approval/ })).toBeNull(); cleanup();
-    view("admin"); expect(screen.queryByRole("button", { name: /Extend by|Request approval/ })).toBeNull(); cleanup();
+  it("offers nothing to an unknown Role, or once it was extended", () => {
+    view(null); expect(screen.queryByRole("button", { name: /Extend by|Request approval/ })).toBeNull(); cleanup();
     view("manager", { refundWindowExtendedAt: new Date() });
     expect(screen.queryByRole("button", { name: /Extend by/ })).toBeNull();
     expect(screen.getByText(/cannot be extended again/)).toBeTruthy();
@@ -527,7 +526,7 @@ describe("Return detail for a Deleted Customer", () => {
 
 describe("Refund destination", () => {
   const masked = { method: "gcash" as const, accountName: "Maria Santos", maskedNumber: "•••••••4567", bankName: null };
-  const view = (role: "staff" | "manager" | "admin", overrides: Partial<ReturnDetail> = {}, request?: import("@/features/approvals/view").ApprovalView) =>
+  const view = (role: "staff" | "manager" | null, overrides: Partial<ReturnDetail> = {}, request?: import("@/features/approvals/view").ApprovalView) =>
     render(<ReturnDetailView detail={detail({ status: "approved", goodsRequired: false, finalResolution: "refund", refundDestination: masked, refundDestinationLocked: true, ...overrides })}
       imageUrls={[]} role={role} destinationRequest={request} />);
   const card = () => within(screen.getByRole("heading", { name: "Refund destination" }).closest("section")!);
@@ -611,9 +610,8 @@ describe("Refund destination", () => {
     expect(card().getByText("Waiting for approval")).toBeTruthy();
   });
 
-  it("offers nothing to change to Admin or CEO, nor after the money was sent", () => {
-    view("admin"); expect(card().queryByRole("button", { name: /Change|Request approval|full number/ })).toBeNull(); cleanup();
-    view("admin"); expect(card().queryByRole("button", { name: /Change|Request approval|full number/ })).toBeNull(); cleanup();
+  it("offers nothing to change to an unknown Role, nor after the money was sent", () => {
+    view(null); expect(card().queryByRole("button", { name: /Change|Request approval|full number/ })).toBeNull(); cleanup();
     view("manager", { status: "refunded" });
     expect(card().queryByRole("button", { name: /Change destination/ })).toBeNull();
   });
@@ -629,7 +627,7 @@ describe("Refund destination", () => {
 
 describe("Refund email not sent", () => {
   const failed = { emailFailures: [{ kind: "return-refunded" as const, occurrence: "15", reason: "mailbox full" }] };
-  const open = (role: "staff" | "admin") => render(<ReturnDetailView detail={detail({ status: "refunded", ...failed })} imageUrls={[]} role={role} />);
+  const open = (role: "staff" | null) => render(<ReturnDetailView detail={detail({ status: "refunded", ...failed })} imageUrls={[]} role={role} />);
 
   it("shows the notice and, after confirming, resends once, then says so", async () => {
     vi.mocked(resendStatusEmail).mockResolvedValue({ ok: true });
@@ -651,8 +649,8 @@ describe("Refund email not sent", () => {
     expect(screen.getByText("Email not sent")).toBeTruthy();
   });
 
-  it("is read-only for the CEO", () => {
-    open("admin");
+  it("is read-only for an unknown Role", () => {
+    open(null);
     expect(screen.getByText("Email not sent")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Resend refund email" })).toBeNull();
   });

@@ -108,7 +108,7 @@ async function saveChecked(staff: Staff, id: number, form: FormData): Promise<Re
 
 /**
  * Staff or a Manager correct what the Proof reader read, or proceed despite a flagged detail, with a reason (#615). Both only ADD a record:
- * the original reading stays as it was, and nothing here marks the Return Refunded. Admin view and cannot change.
+ * the original reading stays as it was, and nothing here marks the Return Refunded.
  */
 async function record(id: number, field: string, kind: "correction" | "override", value: string, reason: string): Promise<RefundProofResult> {
   const staff = await requireModule(RETURNS_MODULE);

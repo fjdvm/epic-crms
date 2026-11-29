@@ -78,7 +78,7 @@ describe("POST /api/orders/product-image", () => {
   });
 
   it("refuses a read-only Role without touching storage", async () => {
-    vi.mocked(requireModule).mockResolvedValue({ username: "root", name: "Root", role: "Super Admin" } as Awaited<ReturnType<typeof requireModule>>);
+    vi.mocked(requireModule).mockResolvedValue({ username: "root", name: "Root", role: "Auditor" } as Awaited<ReturnType<typeof requireModule>>);
     const form = new FormData();
     form.append("file", new File([await png()], "jam.png", { type: "image/png" }));
     const response = await post(form);

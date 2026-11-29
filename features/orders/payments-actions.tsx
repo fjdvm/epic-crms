@@ -131,7 +131,7 @@ function canCheckPayment(order: OrderDetail): boolean {
 export function PaymentsActions({ order, withCancel, role = "staff", approvalId, waiting }: {
   order: OrderDetail; withCancel: boolean; role?: ShopRole | null; approvalId?: string; waiting?: boolean;
 }) {
-  if (role === "admin" || role === null) return null;
+  if (role === null) return null;
   const rejected = order.paymentProof?.rejectedAt != null;
   const capped = order.proofRejections >= MANAGER_AFTER_REJECTIONS;
   const reusedOn = order.paymentProofs.at(-1)?.checks?.reference.otherOrderIds ?? [];

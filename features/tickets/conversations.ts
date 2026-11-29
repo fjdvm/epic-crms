@@ -24,8 +24,6 @@ export function scopesFor(role: ShopRole | null): ChatScope[] {
       return ["mine", "unclaimed"];
     case "manager":
       return ["mine", "unclaimed", "all"];
-    case "admin":
-      return ["unclaimed", "all"];
     default:
       return ["unclaimed"];
   }

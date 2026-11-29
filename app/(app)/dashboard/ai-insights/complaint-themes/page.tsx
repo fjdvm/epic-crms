@@ -15,7 +15,7 @@ const RANGES: { kind: QuickRange | null; label: string }[] = [
 export default async function ComplaintThemesPage({ searchParams }: { searchParams: SearchParams }) {
   const staff = await requireModule(FEEDBACK_MODULE);
   const role = shopRole(staff.role);
-  if (role !== "manager" && role !== "admin") notFound();
+  if (role !== "manager") notFound();
   const { from, to } = parseFilters(await searchParams);
   const today = manilaToday();
   const href = (kind: QuickRange | null) => {

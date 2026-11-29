@@ -21,16 +21,13 @@ export function RoleStrip({ role, requests, now }: { role: ShopRole | null; requ
       </section>
     );
   }
-  if (role === "manager") {
-    return (
-      <section aria-label="Approvals waiting" className="flex flex-wrap items-center gap-4 rounded-xl border border-[#a78bfa] bg-[#fbf8ff] px-4 py-4">
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-[#18181b]">{stats.waiting === 0 ? "No approvals waiting" : `${stats.waiting} approval${stats.waiting === 1 ? "" : "s"} waiting for you`}</p>
-          <p className="text-xs text-[#71717a]">{stats.waiting > 0 ? `${pesos(stats.money)} at stake${stats.oldest ? ` · oldest ${stats.oldest.replace(" ago", "")}` : ""}` : "Staff requests appear here."} · {requests.filter(r => APPROVED.includes(r.status)).length} approved so far</p>
-        </div>
-        <Link href="/approvals" prefetch className="rounded-lg bg-[#5b2a86] px-3.5 py-2 text-sm font-medium text-white">Open approvals</Link>
-      </section>
-    );
-  }
-  return <p className="rounded-xl border border-[#e6e1ee] bg-white px-4 py-3 text-sm text-[#52525b]">Admin view: every module is read-only here. Business decisions stay with Managers.</p>;
+  return (
+    <section aria-label="Approvals waiting" className="flex flex-wrap items-center gap-4 rounded-xl border border-[#a78bfa] bg-[#fbf8ff] px-4 py-4">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-[#18181b]">{stats.waiting === 0 ? "No approvals waiting" : `${stats.waiting} approval${stats.waiting === 1 ? "" : "s"} waiting for you`}</p>
+        <p className="text-xs text-[#71717a]">{stats.waiting > 0 ? `${pesos(stats.money)} at stake${stats.oldest ? ` · oldest ${stats.oldest.replace(" ago", "")}` : ""}` : "Staff requests appear here."} · {requests.filter(r => APPROVED.includes(r.status)).length} approved so far</p>
+      </div>
+      <Link href="/approvals" prefetch className="rounded-lg bg-[#5b2a86] px-3.5 py-2 text-sm font-medium text-white">Open approvals</Link>
+    </section>
+  );
 }

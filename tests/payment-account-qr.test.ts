@@ -52,7 +52,7 @@ describe("QR upload checks", () => {
     expect(await upload(PNG)).toMatchObject({ ok: true });
     expect(storage.files.get("direct-1")).toMatchObject({ visibility: "private", retentionType: "permanent" });
   });
-  it.each(["Staff/Employee", "Super Admin"])("refuses %s on upload, confirm and view", async (role) => {
+  it.each(["Staff/Employee", "Auditor"])("refuses %s on upload, confirm and view", async (role) => {
     const ready = await upload(PNG);
     if (!ready.ok) throw new Error(ready.reason);
     asRole(role);
@@ -105,7 +105,7 @@ describe("setPaymentAccountQr", () => {
     expect(logged).toContain("payment_account.qr_removed");
     expect(logged).not.toMatch(/https?:|signature|file-1|file-2/);
   });
-  it.each(["Staff/Employee", "Super Admin"])("refuses %s and changes nothing", async (role) => {
+  it.each(["Staff/Employee", "Auditor"])("refuses %s and changes nothing", async (role) => {
     expect(await setPaymentAccountQr(db.sql, audit, files, { ...manager, role }, id, "ref-1")).toMatchObject({ ok: false });
     expect(await qrFileId(db.sql, id)).toBeNull();
     expectOnlyFailureEvents(audit);

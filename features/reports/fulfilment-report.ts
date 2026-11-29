@@ -22,7 +22,7 @@ export type FulfilmentReport = { ok: true; figures: FulfilmentFigures } | { ok: 
 /** Managers (CEO and VP included) and Admins read it; Admin only reads. Staff and unknown Roles never do. */
 export function mayReadFulfilmentReport(role: string): boolean {
   const shop = shopRole(role);
-  return shop === "manager" || shop === "admin";
+  return shop === "manager";
 }
 
 /**

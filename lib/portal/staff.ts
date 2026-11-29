@@ -115,10 +115,10 @@ export function shellPages(modulePages: readonly string[], role: string): string
   return pages;
 }
 
-/** Manager-level Roles act on the AI Insights cards; Admin views them. Staff never open the page. */
+/** Manager-level Roles (Admin included) act on the AI Insights cards. Staff never open the page. */
 export function canSeeAiInsights(role: string): boolean {
   const shop = shopRole(role);
-  return shop === "manager" || shop === "admin";
+  return shop === "manager";
 }
 
 /** Where `/` goes: the first page the Staff member may open, or the "no access" page. */

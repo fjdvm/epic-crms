@@ -50,7 +50,7 @@ function Decide({ request, onOptimistic }: { request: ApprovalView; onOptimistic
 }
 
 /** The Manager's list of requests (CEO and VP are Manager-level); Admin sees it read-only. */
-export function ApprovalsList({ requests, role, now, initialKind = "all" }: { requests: ApprovalView[]; role: "manager" | "admin" | "staff" | null; now: number; initialKind?: KindFilter }) {
+export function ApprovalsList({ requests, role, now, initialKind = "all" }: { requests: ApprovalView[]; role: "manager" | "staff" | null; now: number; initialKind?: KindFilter }) {
   const [tab, setTab] = useState<ApprovalTab>("waiting");
   const [kind, setKind] = useState<KindFilter>(initialKind);
   const [shown, setStatus] = useOptimistic(requests, (current, change: { id: string; status: string }) =>
@@ -95,7 +95,6 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
           </button>
         ))}
       </div>
-      {role === "admin" && <p className="text-sm text-[#71717a]">Admin view only: approving is for Managers.</p>}
       {groups.length === 0 && <p className="text-sm text-[#71717a]">No requests here.</p>}
       {groups.map(([group, rows]) => (
         <section key={group} aria-label={KIND_LABELS[group]} className="space-y-2.5">

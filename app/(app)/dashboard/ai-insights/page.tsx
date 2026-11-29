@@ -86,7 +86,6 @@ function ComplaintThemesLink() {
 export default async function AiInsightsPage({ searchParams }: { searchParams: SearchParams }) {
   const staff = await requireModule(DASHBOARD_MODULE);
   if (!canSeeAiInsights(staff.role)) redirect("/dashboard");
-  const readOnly = shopRole(staff.role) === "admin";
 
   const params = await searchParams;
   const raw = params.period;
@@ -102,7 +101,6 @@ export default async function AiInsightsPage({ searchParams }: { searchParams: S
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-semibold text-[#18181b]">AI insights</h1>
               <span className="rounded-full bg-[#f5f0fa] px-2 py-0.5 text-xs font-medium text-[#5b2a86]">✦ Suggestions only</span>
-              {readOnly && <span className="rounded-full border border-[#e4e4e7] bg-white px-2 py-0.5 text-xs font-medium text-[#52525b]">Read-only</span>}
             </div>
             <p className="text-sm text-[#71717a]">
               What changed, where, and what to look at next. The AI only suggests. Nothing here changes an order, stock or a customer.

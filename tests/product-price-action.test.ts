@@ -42,7 +42,7 @@ it("sends a Staff price to a Manager with a reason, and changes nothing yet", as
 });
 
 it("refuses Admin, a bad product and a bad price before asking anyone", async () => {
-  staff.current = { ...staff.current, role: "Super Admin" };
+  staff.current = { ...staff.current, role: "Auditor" };
   expect(await setProductPrice(12, "300")).toEqual({ ok: false, reason: "Your Role can only view shop work." });
   staff.current = { ...staff.current, role: "CREOMS Manager" };
   expect((await setProductPrice(0, "300")).ok).toBe(false);

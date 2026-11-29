@@ -101,7 +101,7 @@ async function ticket(openedHoursAgo: number, messages: ["customer" | "staff", n
 
 describe("saving the Service levels", () => {
   it("lets only a Manager or the CEO change them, and audits the change with what it replaced", async () => {
-    for (const role of ["Super Admin", "Staff/Employee"]) {
+    for (const role of ["Auditor", "Staff/Employee"]) {
       const refused = await setServiceTargets(db.sql, audit, { id: "x", name: "X", role }, { firstReplyHours: 2, resolveHours: 6 });
       expect(refused.ok).toBe(false);
     }

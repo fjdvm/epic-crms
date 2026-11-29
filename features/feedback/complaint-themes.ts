@@ -138,7 +138,7 @@ export async function openComplaintThemes(
   options: { refresh?: boolean; models?: () => StructuredModel[] } = {},
 ): Promise<ThemesResult> {
   const role = shopRole(viewer.role);
-  if (role !== "manager" && role !== "admin") return { themes: null, unavailable: true, refused: "read-only" };
+  if (role !== "manager") return { themes: null, unavailable: true, refused: "read-only" };
   let from = validDay(period.from), to = validDay(period.to);
   if (from && to && from > to) [from, to] = [to, from];
   try {

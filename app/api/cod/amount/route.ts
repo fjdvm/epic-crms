@@ -4,14 +4,14 @@ import { crmsDatabase } from "@/lib/crms-db";
 import { changeCodAmount } from "@/features/orders/cod-settings";
 import { codAmountSetting } from "@/features/orders/cod-flags";
 
-/** Portal Settings uses a short-lived, centrally validated CREOMS handle, never a browser actor. `{}` reads; `{amountInCentavos}` changes (Admin only). */
+/** Portal Settings uses a short-lived, centrally validated CREOMS handle, never a browser actor. `{}` reads; `{amountInCentavos}` changes (Manager-level Roles, Admin included). */
 export async function POST(request: Request) {
   const headers = { "Cache-Control": "no-store" };
   const handle = request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
   if (!handle) return Response.json({ error: "Sign in first." }, { status: 401, headers });
   const access = await validateSession(handle, "Portal Settings");
   if (access.decision !== "allowed") return Response.json({ error: "Portal Settings access could not be confirmed." }, { status: access.decision === "unavailable" ? 503 : 403, headers });
-  if (!["admin", "manager"].includes(shopRole(access.staff.role) ?? "")) return Response.json({ error: "Your Role cannot open these Settings." }, { status: 403, headers });
+  if (shopRole(access.staff.role) !== "manager") return Response.json({ error: "Your Role cannot open these Settings." }, { status: 403, headers });
   try {
     const input = await request.json();
     if (Object.hasOwn(input, "amountInCentavos")) {

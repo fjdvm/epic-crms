@@ -444,7 +444,7 @@ async function destinationRow(id: number): Promise<DestinationRow | undefined> {
 
 /**
  * The full account number, only where refund processing needs it: an approved refund whose goods are back (or not required) and
- * that is not yet Refunded. Staff and Managers only (Admin view it masked). Every look is audited, with the number masked.
+ * that is not yet Refunded. Staff and Manager-level Roles (Admin included) only. Every look is audited, with the number masked.
  */
 export async function revealRefundDestination(id: number): Promise<{ ok: true; destination: RefundDestination } | { ok: false; reason: string }> {
   const staff = await requireModule(RETURNS_MODULE);

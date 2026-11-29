@@ -8,7 +8,7 @@ vi.mock("@/lib/portal/staff", async () => {
   const { shopRole } = await import("@/lib/portal/roles");
   return {
     requireModule: mocks.requireModule, heldModules: async (m: string[]) => m,
-    canSeeAiInsights: (role: string) => ["manager", "admin"].includes(shopRole(role) ?? ""),
+    canSeeAiInsights: (role: string) => shopRole(role) === "manager",
   };
 });
 vi.mock("@/lib/crms-db", () => ({ crmsDatabase: () => ({}) }));

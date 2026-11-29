@@ -82,7 +82,7 @@ export type TicketReportResult = { ok: true; report: TicketReport } | { ok: fals
 export function mayReadTicketReport(role: string): boolean {
   const shop = shopRole(role);
 
-  return shop === "manager" || shop === "admin";
+  return shop === "manager";
 }
 
 export const LOWEST_RATINGS_SHOWN = 10;

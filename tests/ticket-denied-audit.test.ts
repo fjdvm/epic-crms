@@ -49,7 +49,7 @@ describe("escalation attempts", () => {
   });
 
   it("records a read-only Role's attempt without touching data", async () => {
-    mocks.requireModule.mockResolvedValue({ ...staff, role: "Admin" });
+    mocks.requireModule.mockResolvedValue({ ...staff, role: "Auditor" });
     expect(await escalate(5, "money", "x")).toEqual({ ok: false, reason: "read-only" });
     expect(mocks.escalateTicket).not.toHaveBeenCalled();
     expect(events()).toMatchObject([{ action: "ticket.escalated", outcome: "failure", metadata: { reason: "read-only" } }]);
@@ -104,7 +104,7 @@ describe("opening a Ticket", () => {
   it("records a refusal and a read-only attempt as failures", async () => {
     mocks.openTicket.mockResolvedValue({ ok: false, reason: "unknown-customer" });
     await openNewTicket(form());
-    mocks.requireModule.mockResolvedValue({ ...staff, role: "Admin" });
+    mocks.requireModule.mockResolvedValue({ ...staff, role: "Auditor" });
     await openNewTicket(form());
     expect(events()).toMatchObject([
       { action: "ticket.opened", outcome: "failure", target: { type: "customer", id: "c2" }, metadata: { reason: "unknown-customer" } },

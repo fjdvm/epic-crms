@@ -35,8 +35,8 @@ describe("how long the photo has left", () => {
 
 describe("the Senior/PWD check screen", () => {
   // Approve and decline are a Manager's, so the screen is shown as a Manager unless a test says otherwise.
-  const detail = (verification = v(), props: { readOnly?: boolean; role?: "staff" | "manager" | "admin"; idRead?: IdReadState } = {}) =>
-    render(<SeniorPwdCheckDetail verification={verification} idRead={props.idRead} now={NOW} readOnly={props.readOnly ?? false} role={props.role ?? "manager"} />);
+  const detail = (verification = v(), props: { readOnly?: boolean; role?: "staff" | "manager" | null; idRead?: IdReadState } = {}) =>
+    render(<SeniorPwdCheckDetail verification={verification} idRead={props.idRead} now={NOW} readOnly={props.readOnly ?? false} role={props.role === undefined ? "manager" : props.role} />);
   const approveButton = () => screen.getAllByRole("button", { name: "Approve" }).at(-1) as HTMLButtonElement;
   const READ = "SANTOS, MARIA L.\nID No. SC-123456\nValid until 15 Mar 2031";
   const photo = () => vi.mocked(loadVerificationPhoto).mockResolvedValue({ ok: true, url: "https://files.test/photo.png", backUrl: null });
@@ -171,10 +171,10 @@ describe("the Senior/PWD check screen", () => {
     expect(screen.getByText("Verified as")).toBeTruthy();
   });
 
-  it("gives Admin and CEO no buttons and the Read-only badge", async () => {
+  it("gives a read-only viewer no buttons and the Read-only badge", async () => {
     photo();
     vi.mocked(readIdPhoto).mockResolvedValue(READ);
-    detail(v(), { readOnly: true, role: "admin" });
+    detail(v(), { readOnly: true, role: null });
     await screen.findByAltText("ID photo of Maria Santos");
     expect(screen.getByText("Read-only")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
@@ -198,7 +198,7 @@ describe("the Senior/PWD check screen", () => {
       const manager = detail(declined, { role: "manager" });
       expect(screen.getByRole("button", { name: "Override" })).toBeTruthy();
       manager.unmount();
-      detail(declined, { readOnly: true, role: "admin" });
+      detail(declined, { readOnly: true, role: null });
       // Only the Back navigation is left; no decision button.
       expect(screen.queryAllByRole("button").map((b) => b.textContent)).toEqual(["Approvals"]);
     });

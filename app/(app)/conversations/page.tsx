@@ -64,7 +64,7 @@ const loadInbox = cache(async (raw: Awaited<SearchParams>) => {
   const scope = allowedScope(role, first(raw.tab));
 
   const result = await loadChats(ticketsDatabase, staff.username, query, scope);
-  const openId = result.ok ? openChatId(result.chats, selectedId, role === "manager" || role === "admin") : undefined;
+  const openId = result.ok ? openChatId(result.chats, selectedId, role === "manager") : undefined;
 
   return { staff, role, query, scope, result, openId };
 });
