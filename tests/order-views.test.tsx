@@ -954,7 +954,7 @@ describe("Returns-only Order detail access", () => {
     for (const status of ["placed", "confirmed", "awaiting payment", "paid", "preparing", "dispatched", "delivered"]) {
       const view = render(<OrderDetailView order={detail({ status })} modules={["Returns"]} />);
       expect(screen.getByRole("heading", { name: "Order #1042" })).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Returns" })).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Back to Returns" })).toBeTruthy();
       expect(actionButtons()).toHaveLength(0);
       view.unmount();
     }

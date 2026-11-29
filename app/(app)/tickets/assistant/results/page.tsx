@@ -1,3 +1,4 @@
+import { BackButton } from "@/components/shared/back-button";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireModule } from "@/lib/portal/staff";
@@ -46,14 +47,7 @@ export default async function ResultsPage() {
   ];
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-4 overflow-hidden bg-[#fafafa] px-8 py-5">
-      <nav className="text-[13px] font-medium">
-        <Link href="/tickets" className="text-[#71717a]">
-          Tickets
-        </Link>{" "}
-        <Link href="/tickets/assistant" className="text-[#18181b]">
-          / Order assistant
-        </Link>
-      </nav>
+      <BackButton href="/tickets/assistant" label="Order assistant" />
       <div>
         <h1 className="text-2xl font-semibold">Order assistant</h1>
         <p className="text-sm text-[#71717a]">

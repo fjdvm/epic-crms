@@ -6,7 +6,8 @@ import Loading from "@/app/(app)/tickets/reports/loading";
 import type { TicketReport } from "@/features/reports/ticket-report";
 import { TicketReportView, formatDuration, formatShare } from "@/features/reports/ticket-report-view";
 
-vi.mock("next/link", () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn() }) }));
+vi.mock("next/link", () => ({ default: ({ href, children, prefetch: _p, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a> }));
 afterEach(cleanup);
 
 const report: TicketReport = {
@@ -24,6 +25,7 @@ describe("Ticket reports page", () => {
     expect(screen.getByRole("heading", { name: "Ticket reports" })).toBeTruthy();
     expect(screen.getByText("30 days")).toBeTruthy();
     expect(screen.getByRole("status", { name: "Loading Ticket reports" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to Tickets" }).getAttribute("href")).toBe("/tickets");
   });
 
   it("shows the figures, categories, Staff load and lowest ratings with links", () => {

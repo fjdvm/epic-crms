@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import Loading from "@/app/(app)/fulfilment/reports/loading";
 import { FulfilmentReportView, formatHours, formatRate } from "@/features/reports/fulfilment-report-view";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn() }) }));
 
 afterEach(cleanup);
 
@@ -12,6 +14,8 @@ describe("Fulfilment reports page", () => {
     render(<Loading />);
     expect(screen.getByRole("heading", { name: "Fulfilment reports" })).toBeTruthy();
     expect(screen.getByRole("status", { name: "Loading Fulfilment reports" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to Fulfilment" }).getAttribute("href")).toBe("/fulfilment");
+    expect(screen.queryByText("/ Reports")).toBeNull();
   });
 
   it("shows the four figures and no on-time delivery", () => {

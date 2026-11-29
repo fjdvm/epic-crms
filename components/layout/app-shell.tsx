@@ -3,6 +3,7 @@
 import React from "react";
 import { useMounted } from "@/hooks/use-mounted";
 import { usePathname } from "next/navigation";
+import { useTrackInAppHistory } from "@/lib/navigation/in-app-history";
 import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
@@ -21,6 +22,7 @@ function MainContent({ children }: { children: React.ReactNode }) {
   const { open } = useSidebar();
   const pathname = usePathname();
   const mounted = useMounted();
+  useTrackInAppHistory();
 
   // Use a stable class during SSR/hydration (ml-[--sidebar-width], matching defaultOpen=true).
   // After mount, switch to the dynamic value based on sidebar state.

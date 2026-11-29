@@ -18,7 +18,7 @@ export default function Loading() {
       className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7"
     >
       <div className="shrink-0 space-y-2">
-        <div className="self-start"><BackButton fallbackHref="/returns" label="Returns" /></div>
+        <BackButton href="/returns" label="Returns" />
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3">
             <Skeleton className="h-8 w-28" />

@@ -43,7 +43,7 @@ export default async function FailedDeliveryPage({ params }: { params: Promise<{
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
       <BackgroundRefresh />
       <div className="shrink-0 space-y-1">
-        <BackButton fallbackHref={`/orders/${id}`} label={`Order #${id}`} />
+        <BackButton href={`/orders/${id}`} label={`Order #${id}`} />
       </div>
       <FailedDeliveryView
         order={{ id: result.order.id, status: result.order.status, customerName: result.order.customer.name, paymentMethod: result.order.paymentMethod, total: result.order.total,

@@ -209,7 +209,7 @@ export function OrderDetailView({
     <OrderLiveProvider status={order.status}>
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
       <div className="shrink-0 space-y-2">
-        <div className="self-start"><BackButton fallbackHref={backToReturns ? "/returns" : "/orders"} label={backToReturns ? "Returns" : "Orders"} /></div>
+        <BackButton href={backToReturns ? "/returns" : "/orders"} label={backToReturns ? "Returns" : "Orders"} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-3">

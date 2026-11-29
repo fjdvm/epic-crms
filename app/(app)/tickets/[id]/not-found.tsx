@@ -1,13 +1,13 @@
-import Link from "next/link";
+import { BackButton } from "@/components/shared/back-button";
 
 export default function NotFound() {
   return (
-    <div className="p-md sm:p-lg space-y-sm">
-      <h1 className="text-headline-md text-foreground">Ticket not found</h1>
-      <p className="text-muted-foreground">There is no Ticket with this number.</p>
-      <Link href="/tickets" className="underline">
-        Back to Tickets
-      </Link>
+    <div className="flex flex-col gap-4 px-8 py-7">
+      <BackButton href="/tickets" label="Tickets" />
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Ticket not found</h1>
+        <p className="text-sm text-[#6e6680]">There is no Ticket with this number.</p>
+      </div>
     </div>
   );
 }

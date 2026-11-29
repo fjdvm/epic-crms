@@ -11,7 +11,7 @@ export default function Loading() {
       className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7"
     >
       <div className="shrink-0 space-y-2">
-        <div className="self-start"><BackButton fallbackHref="/orders" label="Orders" /></div>
+        <BackButton href="/orders" label="Orders" />
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="flex items-center gap-2 text-2xl font-semibold leading-[normal] text-[#1f1a2e]">
