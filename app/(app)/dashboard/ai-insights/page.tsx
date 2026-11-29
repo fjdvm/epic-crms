@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
+import { AdvisorDrawer } from "@/features/ai-insights/advisor/drawer";
+import { ADVISOR_DAILY_CAP, questionsLeftToday } from "@/features/ai-insights/advisor/log";
 import { AreaSection, AreaSectionSkeleton } from "@/features/ai-insights/area-map";
 import { InsightGrid, InsightGridSkeleton } from "@/features/ai-insights/insight-grid";
 import { AI_INSIGHTS_MODULES, emptyStats, type PeriodDays } from "@/features/ai-insights/insights";
@@ -14,7 +16,7 @@ import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navi
 import { SECTION as UNUSUAL_PANEL, UnusualActivityCards, UnusualActivitySkeleton } from "@/features/dashboard/unusual-activity-cards";
 import { crmsDatabase } from "@/lib/crms-db";
 import { DASHBOARD_MODULE, FEEDBACK_MODULE, ORDERS_MODULE } from "@/lib/portal/config";
-import { canSeeAiInsights, heldModules, requireModule } from "@/lib/portal/staff";
+import { canSeeAiInsights, getShell, heldModules, requireModule } from "@/lib/portal/staff";
 import { EmptyState } from "@/components/shared/empty-state";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -98,6 +100,18 @@ async function Body({ staff, days, tab }: { staff: Staff; days: PeriodDays; tab:
   );
 }
 
+/** Ask AI, with the pages its links may open and today's questions left. The button shows at once while these load. */
+async function Advisor({ staff }: { staff: Staff }) {
+  const [{ permittedPages }, left] = await Promise.all([
+    getShell(), questionsLeftToday(crmsDatabase(), staff.id).catch(() => ADVISOR_DAILY_CAP),
+  ]);
+  return <AdvisorDrawer permittedPages={permittedPages} initialLeft={left} />;
+}
+
+function AdvisorPlaceholder() {
+  return <span aria-hidden className="inline-flex h-8 items-center rounded-md border border-[#e6dcf0] px-3 text-xs font-medium text-[#5b2a86] opacity-60">✦ Ask AI</span>;
+}
+
 /** Complaint themes moved here with the Feedback page: anyone with Feedback makes and reads them. */
 function ComplaintThemesLink() {
   return (
@@ -137,6 +151,7 @@ export default async function AiInsightsPage({ searchParams }: { searchParams: S
           </div>
           <div className="flex flex-wrap items-start gap-2">
             <PeriodPicker exportable={false} presets={PRESETS} labels={LABELS} />
+            <Suspense fallback={<AdvisorPlaceholder />}><Advisor staff={staff} /></Suspense>
             <DashboardExportButton period="7-days" endpoint={`/api/dashboard/ai-insights/pdf?days=${days}`} filename={`ai-insights-${days}-days.pdf`} label="Export PDF" />
           </div>
         </div>

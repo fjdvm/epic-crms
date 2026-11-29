@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => {
+    const props: Record<string, unknown> = { ...rest };
+    delete props.prefetch;
+    return <a href={href} {...props}>{children}</a>;
+  },
+}));
+
+import { AdvisorDrawer } from "@/features/ai-insights/advisor/drawer";
+import { safeHref } from "@/features/ai-insights/advisor/links";
+
+let fetchMock: ReturnType<typeof vi.fn>;
+beforeEach(() => { fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+const json = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+function streamed(...chunks: string[]) {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({ start(c) { for (const chunk of chunks) c.enqueue(encoder.encode(chunk)); c.close(); } });
+  return Promise.resolve(new Response(body, { status: 200, headers: { "x-advisor-left": "39" } }));
+}
+const open = () => {
+  render(<AdvisorDrawer permittedPages={["/dashboard", "/orders", "/customer-profiles"]} initialLeft={40} />);
+  fireEvent.click(screen.getByRole("button", { name: /ask ai/i }));
+};
+
+describe("safeHref", () => {
+  it("keeps only links to CREOMS pages the person may open", () => {
+    expect(safeHref("https://evil.com", ["/orders"])).toBeNull();
+    expect(safeHref("//evil.com", ["/orders"])).toBeNull();
+    expect(safeHref("javascript:alert(1)", ["/orders"])).toBeNull();
+    expect(safeHref("/management/approvals", ["/orders"])).toBeNull();
+    expect(safeHref("/ordersx", ["/orders"])).toBeNull();
+    expect(safeHref("/orders/12", ["/orders"])).toBe("/orders/12");
+    expect(safeHref("/orders?status=confirmed", ["/orders"])).toBe("/orders?status=confirmed");
+    expect(safeHref("/orders", ["/orders"])).toBe("/orders");
+  });
+});
+
+describe("Ask AI", () => {
+  it("shows the question and Thinking… at once, before the answer arrives", async () => {
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Best product right now" }));
+    expect(screen.getByText("Best product right now", { selector: "[data-turn=user] *, [data-turn=user]" })).toBeTruthy();
+    expect(screen.getByText("Thinking…")).toBeTruthy();
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/dashboard/ai-insights/advisor");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ messages: [{ role: "user", text: "Best product right now" }] });
+  });
+
+  it("streams the answer in and updates the questions left", async () => {
+    fetchMock.mockReturnValue(streamed("Best ", "seller: Ube Jam. [Open Order #12](/orders/12) [Approve](/management/approvals)"));
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Best product right now" }));
+    await waitFor(() => expect(screen.getByText(/Best seller: Ube Jam\./)).toBeTruthy());
+    expect(screen.queryByText("Thinking…")).toBeNull();
+    expect(screen.getByRole("link", { name: "Open Order #12" }).getAttribute("href")).toBe("/orders/12");
+    expect(screen.queryByRole("link", { name: "Approve" })).toBeNull();
+    expect(screen.getByText("Approve")).toBeTruthy();
+    expect(screen.getByText("39 questions left today")).toBeTruthy();
+  });
+
+  it("keeps the question and offers Retry when the AI is unavailable", async () => {
+    fetchMock.mockReturnValueOnce(json(503, { ok: false, reason: "The AI couldn't answer just now. Try again." }));
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Stock running low" }));
+    await waitFor(() => expect(screen.getByText("The AI couldn't answer just now. Try again.")).toBeTruthy());
+    expect(screen.queryByText("Thinking…")).toBeNull();
+    expect(screen.getByText("Stock running low", { selector: "[data-turn=user] *, [data-turn=user]" })).toBeTruthy();
+    fetchMock.mockReturnValueOnce(streamed("Ube Jam 250 g is low."));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.getByText("Ube Jam 250 g is low.")).toBeTruthy());
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).messages).toEqual([{ role: "user", text: "Stock running low" }]);
+  });
+
+  it("shows a network failure in plain words", async () => {
+    fetchMock.mockReturnValueOnce(Promise.reject(new TypeError("Failed to fetch")));
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Late orders" }));
+    await waitFor(() => expect(screen.getByText("Couldn't reach CREOMS. Check your connection and try again.")).toBeTruthy());
+  });
+
+  it("stops asking once today's questions are used up", async () => {
+    fetchMock.mockReturnValueOnce(json(429, { ok: false, reason: "You've used today's 40 questions. They reset at midnight." }));
+    open();
+    fireEvent.change(screen.getByRole("textbox", { name: "Ask a question" }), { target: { value: "How are we doing?" } });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Ask a question" }), { key: "Enter" });
+    await waitFor(() => expect(screen.getByText("You've used today's 40 questions. They reset at midnight.")).toBeTruthy());
+    expect((screen.getByRole("textbox", { name: "Ask a question" }) as HTMLTextAreaElement).disabled).toBe(true);
+    expect(screen.getByText("0 questions left today")).toBeTruthy();
+  });
+
+  it("starts over with New chat", async () => {
+    fetchMock.mockReturnValue(streamed("Answer."));
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Best product right now" }));
+    await waitFor(() => expect(screen.getByText("Answer.")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    expect(screen.queryByText("Answer.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Best product right now" })).toBeTruthy();
+  });
+});
