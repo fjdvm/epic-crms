@@ -102,7 +102,7 @@ function LoadingBarView() {
       className="pointer-events-none fixed inset-x-0 top-0 z-[9999] h-[3px]"
     >
       <div
-        className={`h-full origin-left bg-primary shadow-[0_0_8px_var(--primary)] motion-reduce:[transition:none] ${
+        className={`h-full origin-left bg-[var(--loading-bar)] shadow-[0_0_8px_var(--loading-bar)] motion-reduce:[transition:none] ${
           bar.finishing
             ? "opacity-0 [transition:transform_200ms_ease-out,opacity_200ms_ease_150ms]"
             : "opacity-100 [transition:transform_200ms_ease-out]"
