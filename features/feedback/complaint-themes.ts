@@ -129,7 +129,7 @@ function made(row: Row): ComplaintThemes {
 
 /**
  * Managers open the page for a period: made once when the period has none, remade only when `refresh` is true.
- * Admin read the kept result and never cause a model call; Staff and unknown Roles get nothing.
+ * Admin and the CEO do as Managers do; Staff and unknown Roles get nothing.
  */
 export async function openComplaintThemes(
   deps: { tickets: postgres.Sql; crms: postgres.Sql },
@@ -142,10 +142,6 @@ export async function openComplaintThemes(
   let from = validDay(period.from), to = validDay(period.to);
   if (from && to && from > to) [from, to] = [to, from];
   try {
-    if (role !== "manager") {
-      const [kept] = await deps.crms<Row[]>`select * from crms.complaint_themes where period_from = ${from} and period_to = ${to}`;
-      return { themes: kept ? made(kept) : null, unavailable: !kept };
-    }
     const models = options.models ?? configuredStructuredModels;
     if (!options.refresh) {
       const [early] = await deps.crms<Row[]>`select * from crms.complaint_themes where period_from = ${from} and period_to = ${to}`;

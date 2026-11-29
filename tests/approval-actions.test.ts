@@ -155,9 +155,10 @@ it("audits denied approval attempts once each, and decisions through pending rec
   const failures = () => audit.mock.calls.map(([e]) => e).filter(e => e.outcome === "failure" && e.target.type === "approval");
   for (const _ of [1, 2]) { await signIn("ana"); expect(await decideApproval("Returns", pending.approvalId, "approve")).toMatchObject({ ok: false }); }
   await signIn("mario"); expect(await decideApproval("Returns", pending.approvalId, "decline", "")).toMatchObject({ ok: false });
-  expect(failures().map(e => e.action).sort()).toEqual(["approval.granted", "approval.granted", "approval.declined"].sort());
+  await signIn("root"); expect(await setApprovalLimit(-1)).toMatchObject({ ok: false });
+  expect(failures().map(e => e.action).sort()).toEqual(["approval.granted", "approval.granted", "approval.declined", "approval_limit.changed"].sort());
   expect(failures()[0]).toMatchObject({ actor: { id: "ana" }, target: { id: pending.approvalId }, metadata: { reason: "Your Role cannot decide this approval step." } });
-  expect(new Set(failures().map(e => e.operationId)).size).toBe(2);
+  expect(new Set(failures().map(e => e.operationId)).size).toBe(3);
   expect(JSON.stringify(failures())).not.toMatch(/@example\.com/);
   expect(await decideApproval("Returns", pending.approvalId, "approve")).toMatchObject({ ok: true });
   expect(await db.sql`select state from crms.pending_audit_records where event->>'action' = 'approval.granted'`).toEqual([{ state: "delivered" }]);

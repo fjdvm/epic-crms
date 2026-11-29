@@ -126,7 +126,7 @@ function canCheckPayment(order: OrderDetail): boolean {
 
 /**
  * The Payments Module's actions on an Order's detail. `withCancel` is false for Staff who also hold the
- * Orders Module, whose own actions already offer cancel. Admin only view.
+ * Orders Module, whose own actions already offer cancel.
  */
 export function PaymentsActions({ order, withCancel, role = "staff", approvalId, waiting }: {
   order: OrderDetail; withCancel: boolean; role?: ShopRole | null; approvalId?: string; waiting?: boolean;

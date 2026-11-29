@@ -49,7 +49,7 @@ function Decide({ request, onOptimistic }: { request: ApprovalView; onOptimistic
   );
 }
 
-/** The Manager's list of requests (CEO and VP are Manager-level); Admin sees it read-only. */
+/** The Manager's list of requests (CEO, VP and Admin are Manager-level). */
 export function ApprovalsList({ requests, role, now, initialKind = "all" }: { requests: ApprovalView[]; role: "manager" | "staff" | null; now: number; initialKind?: KindFilter }) {
   const [tab, setTab] = useState<ApprovalTab>("waiting");
   const [kind, setKind] = useState<KindFilter>(initialKind);

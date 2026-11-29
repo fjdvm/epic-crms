@@ -47,7 +47,7 @@ export async function loadCodFlagsForOrders(orderIds: number[]): Promise<CodFlag
   return flags ? { ok: true, flags: view(flags) } : { ok: false, reason: UNAVAILABLE };
 }
 
-/** Admin only: the amount, in centavos, above which a first Cash on Delivery order is flagged. */
+/** Manager-level Roles (Admin included): the amount, in centavos, above which a first Cash on Delivery order is flagged. */
 export async function setCodAmount(amountInCentavos: number) {
   const staff = await requireModule("Portal Settings");
   return changeCodAmount(staff, amountInCentavos);
