@@ -11,6 +11,8 @@
   --popover-foreground: #1f1a2e;
   --primary: #5b2a86;
   --primary-foreground: #ffffff;
+  /* The top loading bar: a lighter ube than --primary so it reads as progress, not a control. */
+  --loading-bar: #a77fd4;
   --secondary: #f7f5fa;
   --secondary-foreground: #1f1a2e;
   --muted: #f7f5fa;
