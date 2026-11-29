@@ -31,7 +31,7 @@ describe("changeFreeDeliveryThreshold", () => {
     await db.sql`update crms.delivery_settings set free_delivery_threshold_in_centavos = 250000`;
   });
 
-  it.each(["Staff/Employee", "Super Admin"])("refuses %s on the server and writes nothing", async (role) => {
+  it.each(["Staff/Employee", "Auditor"])("refuses %s on the server and writes nothing", async (role) => {
     const r = await changeFreeDeliveryThreshold(db.sql, audit, { id: "x", name: "X", role }, "3000");
     expect(r).toEqual({ ok: false, reason: "Only a Manager can change the Free delivery threshold." });
     expect(await loadFreeDeliveryThreshold(db.sql)).toBe(250000);
@@ -62,7 +62,7 @@ describe("changeFreeDeliveryThreshold", () => {
     const manager = { id: "m", name: "Mario", role: "CRMS Manager" };
     it("nudges once after a save, and never for a refusal or an invalid amount", async () => {
       const notify = vi.fn(async () => {});
-      await changeFreeDeliveryThreshold(db.sql, audit, { id: "x", name: "X", role: "Super Admin" }, "3000", notify);
+      await changeFreeDeliveryThreshold(db.sql, audit, { id: "x", name: "X", role: "Auditor" }, "3000", notify);
       await changeFreeDeliveryThreshold(db.sql, audit, manager, "0", notify);
       expect(notify).not.toHaveBeenCalled();
       await changeFreeDeliveryThreshold(db.sql, audit, manager, "3000", notify);

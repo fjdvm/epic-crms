@@ -16,6 +16,7 @@ import { decideApproval } from "@/features/approvals/actions";
 import { idCheckToView, kindOf, type ApprovalView } from "@/features/approvals/view";
 import { ReturnActions } from "@/features/returns/return-actions";
 import { RoleStrip } from "@/features/dashboard/role-strip";
+import { shopRole } from "@/lib/portal/roles";
 import { approveReturn, markReturnRefunded, requestReturnDecision } from "@/features/returns/actions";
 
 beforeEach(() => vi.clearAllMocks());
@@ -91,14 +92,14 @@ describe("Staff Request approval", () => {
     expect(screen.getByRole("button", { name: "Save refund proof" })).toBeTruthy();
   });
 
-  it("shows no actions to Admin or CEO", () => {
-    render(<ReturnActions id={15} number="RMA-15" status="requested" goodsRequired={null} preferredResolution="refund" finalResolution={null} role="admin" />);
+  it("shows no actions to an unknown Role", () => {
+    render(<ReturnActions id={15} number="RMA-15" status="requested" goodsRequired={null} preferredResolution="refund" finalResolution={null} role={null} />);
     expect(screen.getByText("View only")).toBeTruthy();
   });
 });
 
 describe("Manager approvals list", () => {
-  const list = (requests: ApprovalView[], role: "manager" | "admin" = "manager") => render(<ApprovalsList requests={requests} role={role} now={NOW} />);
+  const list = (requests: ApprovalView[], role: "manager" | null = "manager") => render(<ApprovalsList requests={requests} role={role} now={NOW} />);
 
   it("shows waiting requests with a stats strip", () => {
     list([request(), request({ id: "r2", action: "return.replace", amountInCentavos: 10_000 })]);
@@ -132,11 +133,11 @@ describe("Manager approvals list", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
   });
 
-  it("lets a Manager-level Role finish a request left waiting for the old CEO step, and gives Admin no buttons", () => {
+  it("lets a Manager-level Role finish a request left waiting for the old CEO step, and gives an unknown Role no buttons", () => {
     list([request({ status: "waiting-ceo", amountInCentavos: 500_001 })]);
     expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
     cleanup();
-    list([request()], "admin");
+    list([request()], null);
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
@@ -155,13 +156,13 @@ describe("Role strips on the Dashboard", () => {
     render(<RoleStrip role="staff" requests={[request()]} now={NOW} />);
     expect(screen.getByText("My work today")).toBeTruthy();
     cleanup();
-    render(<RoleStrip role="admin" requests={[]} now={NOW} />);
-    expect(screen.getByText(/every module is read-only/)).toBeTruthy();
+    render(<RoleStrip role={shopRole("Admin")} requests={[]} now={NOW} />);
+    expect(screen.getByText("No approvals waiting")).toBeTruthy();
   });
 });
 
 describe("Approvals by type", () => {
-  const list = (requests: ApprovalView[], role: "staff" | "manager" | "admin" = "manager", initialKind?: "id-check") =>
+  const list = (requests: ApprovalView[], role: "staff" | "manager" | null = "manager", initialKind?: "id-check") =>
     render(<ApprovalsList requests={requests} role={role} now={NOW} initialKind={initialKind} />);
   const idCheck = idCheckToView({ id: 7, customerName: "Maria Santos", idType: "senior", status: "pending", submittedAt: new Date(NOW - 3_600_000), decidedByName: null, declineReason: null });
   const payment = request({ id: "p1", action: "payment.approve-anyway", module: "Payments", targetId: "1046", amountInCentavos: 0 });
@@ -211,8 +212,8 @@ describe("Approvals by type", () => {
     await waitFor(() => expect(decideApproval).toHaveBeenCalledWith("Payments", "p1", "approve"));
   });
 
-  it("gives Admin and the CEO View, not Review, on an ID check", () => {
-    list([idCheck], "admin");
+  it("gives an unknown Role View, not Review, on an ID check", () => {
+    list([idCheck], null);
     expect(screen.getByRole("link", { name: "View" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Review" })).toBeNull();
   });

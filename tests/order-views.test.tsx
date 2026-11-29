@@ -860,7 +860,7 @@ describe("the proof check dialog by Role", () => {
     expect(markPaid).not.toHaveBeenCalled();
   });
 
-  it.each(["admin"] as const)("is view only for %s", (role) => {
+  it.each([null])("is view only for an unknown Role (%s)", (role) => {
     render(<PaymentsView rows={[queued({ proofChecks: reused() })]} now={NOW} role={role} />);
     open();
     const dialog = screen.getByRole("dialog");
@@ -992,7 +992,7 @@ describe("payment proof history, reject and approve anyway", () => {
     expect(screen.queryByRole("button", { name: "Mark paid" })).toBeNull();
     expect(screen.getByRole("button", { name: "Approve anyway" })).toBeTruthy();
     manager.unmount();
-    render(<OrderDetailView order={reused()} modules={PAYMENTS} role="admin" />);
+    render(<OrderDetailView order={reused()} modules={PAYMENTS} role={null} />);
     expect(screen.queryByRole("button", { name: "Approve anyway" })).toBeNull();
   });
 
@@ -1075,8 +1075,8 @@ describe("payment proof history, reject and approve anyway", () => {
     expect(screen.getByText("Waiting for approval")).toBeTruthy();
   });
 
-  it("gives Admin and the CEO no payment buttons", () => {
-    render(<OrderDetailView order={awaiting()} modules={PAYMENTS} role="admin" />);
+  it("gives an unknown Role no payment buttons", () => {
+    render(<OrderDetailView order={awaiting()} modules={PAYMENTS} role={null} />);
     expect(screen.queryByRole("button", { name: "Mark paid" })).toBeNull();
   });
 });
@@ -1134,8 +1134,8 @@ describe("Email not sent notice", () => {
     expect(screen.getByRole("button", { name: "Resend Out for delivery email" })).toBeTruthy();
   });
 
-  it("is read-only for Admin and the CEO", () => {
-    render(<OrderDetailView order={failed()} modules={ORDERS} role="admin" />);
+  it("is read-only for an unknown Role", () => {
+    render(<OrderDetailView order={failed()} modules={ORDERS} role={null} />);
     expect(screen.getByTestId("email-not-sent")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Resend confirmation email" })).toBeNull();
   });

@@ -50,7 +50,7 @@ describe("changeSeniorPwdDiscount", () => {
     expect(await loadSeniorPwdDiscount(db.sql)).toEqual({ kind: "percent", hundredths: 500, limitInCentavos: 12500, per: "week" });
   });
 
-  it.each(["Staff/Employee", "Super Admin"])("refuses %s on the server and writes nothing", async (role) => {
+  it.each(["Staff/Employee", "Auditor"])("refuses %s on the server and writes nothing", async (role) => {
     const r = await changeSeniorPwdDiscount(db.sql, audit, { id: "x", name: "X", role }, input());
     expect(r).toEqual({ ok: false, reason: "Only a Manager can change the Senior/PWD discount." });
     expect((await loadSeniorPwdDiscount(db.sql))?.limitInCentavos).toBe(12500);

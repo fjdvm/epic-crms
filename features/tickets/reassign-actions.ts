@@ -11,7 +11,7 @@ import { syncNotificationCopies } from "@/features/notifications/sync";
 import { crmsDatabase } from "@/lib/crms-db";
 import { gatewayAuditTrail } from "@/lib/gateway";
 import { TICKETS_MODULE } from "@/lib/portal/config";
-import { shopRole } from "@/lib/portal/roles";
+import { isAssignable, shopRole } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
 import { ticketsDatabase, ticketsWriterDatabase } from "@/lib/tickets-db";
 
@@ -44,13 +44,13 @@ async function manager() {
   return shopRole(staff.role) === "manager" ? staff : null;
 }
 
-/** Staff the Portal says can work Tickets, by Ticket username, so a Ticket always names a real person. */
+/** Staff the Portal says can work Tickets, by Ticket username, so a Ticket always names a real person. Admin, CEO and VP act as Managers but are never assigned. */
 async function directory(): Promise<Teammate[]> {
   const staff = await portalGateway().recipients();
 
   return staff.flatMap((p) => {
     const role = shopRole(p.role ?? "");
-    if (!p.username || !p.name?.trim() || !p.modules.includes(TICKETS_MODULE) || (role !== "staff" && role !== "manager")) return [];
+    if (!p.username || !p.name?.trim() || !p.modules.includes(TICKETS_MODULE) || !role || !isAssignable(p.role ?? "")) return [];
 
     return [{ id: p.username, name: p.name, role }];
   });

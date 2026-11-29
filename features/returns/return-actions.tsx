@@ -431,7 +431,7 @@ export function ReturnActions({
   // Only a refund whose approval is already decided shows at once. A Manager's own decision waits for the server.
   const showRefunded = () => show("refunded");
   const steps = availableSteps(status, goodsRequired, finalResolution);
-  if (role === "admin" || role === null) return <p className="text-sm text-[#71717a]">View only</p>;
+  if (role === null) return <p className="text-sm text-[#71717a]">View only</p>;
   const waiting = requests.find((r) => WAITING.includes(r.status));
   const ready = (action: string) => requests.find((r) => r.status === "approved" && r.action === action)?.id;
   const gated = steps.filter((s) => s !== "receive");

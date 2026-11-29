@@ -27,7 +27,7 @@ let db: TestDatabase;
 let storefront: FakeStorefront;
 const manager = { id: "ana", username: "ana", name: "Ana Reyes", email: "ana@example.com", role: "CRMS Manager" };
 const staffer = { id: "bea", username: "bea", name: "Bea Cruz", email: "bea@example.com", role: "Staff/Employee" };
-const admin = { id: "ada", username: "ada", name: "Ada Lim", email: "ada@example.com", role: "Admin" };
+const admin = { id: "ada", username: "ada", name: "Ada Lim", email: "ada@example.com", role: "Auditor" };
 
 const details = (staffId = "ana") => { const form = new FormData(); form.set("proof", storage.readyEvidence("Returns", PNG, staffId)); return withRefundDetails(form); };
 const verified = () => { const form = new FormData(); form.set(TRANSFER_VERIFIED, "true"); return form; };

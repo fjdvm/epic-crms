@@ -61,14 +61,14 @@ describe("dev bypass", () => {
     });
   });
 
-  it("signs in as each dev Role, Staff by default; CEO and VP act as a Manager", async () => {
+  it("signs in as each dev Role, Staff by default; Admin, CEO and VP act as a Manager", async () => {
     expect(DEV_ROLES).toEqual(["staff", "manager", "admin", "ceo", "vp"]);
     expect(DEV_STAFF.role).toBe("Staff");
 
     for (const [role, expected] of [
       ["staff", "staff"],
       ["manager", "manager"],
-      ["admin", "admin"],
+      ["admin", "manager"],
       ["ceo", "manager"],
       ["vp", "manager"],
     ] as const) {

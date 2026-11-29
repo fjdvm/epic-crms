@@ -107,7 +107,12 @@ it("logs each rule once per Order with a stable key, never scores, and lists fla
   expect(await loadCodFlagsForOrders([id])).toMatchObject({ ok: true });
   expect(audit).not.toHaveBeenCalled();
 });
-it("lets only an Admin change the amount, applies it to later flags and logs the change", async () => {
+it("lets a Manager or an Admin change the amount, never Staff", async () => {
+  await signIn("mario"); expect(await setCodAmount(250000)).toEqual({ ok: true });
+  const { changeCodAmount } = await import("@/features/orders/cod-settings");
+  expect(await changeCodAmount({ id: "ana", name: "ana", role: "Staff/Employee" }, 1)).toEqual({ ok: false, reason: "Only a Manager or an Admin can change the Cash on Delivery amount." });
+});
+it("lets an Admin change the amount, applies it to later flags and logs the change", async () => {
   await customer("c1", null);
   const id = await order("c1", 200000);
   await signIn("ana"); await expect(setCodAmount(300000)).rejects.toThrow();

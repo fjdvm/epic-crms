@@ -1,25 +1,25 @@
 import type { Staff } from "./client";
 
-export type ShopRole = "staff" | "manager" | "admin";
-/** The owner-level Roles. They act as a Manager in every way but are never assigned Tickets. */
-export const OWNER_ROLES: readonly string[] = ["CEO", "VP", "Vice President"];
+export type ShopRole = "staff" | "manager";
+/** The owner-level Roles and Admin. They act as a Manager in every way but are never assigned Tickets. */
+export const OWNER_ROLES: readonly string[] = ["CEO", "VP", "Vice President", "Admin", "Super Admin"];
 /**
  * Portal's existing names remain valid; an unknown Role never acquires shop authority.
- * CEO, VP, CREOMS Manager and General Manager have the same access and permissions.
+ * CEO, VP, CREOMS Manager, General Manager and Admin have the same access and permissions (Admin since 2026-11-29).
  */
 export function shopRole(role: string): ShopRole | null {
   switch (role) {
     case "Staff": case "Staff/Employee": case "Staff / Employee": return "staff";
     case "Manager": case "CRMS Manager": case "CREOMS Manager": case "General Manager":
-    case "CEO": case "VP": case "Vice President": return "manager";
-    case "Admin": case "Super Admin": return "admin";
+    case "CEO": case "VP": case "Vice President":
+    case "Admin": case "Super Admin": return "manager";
     default: return null;
   }
 }
 export function canWork(staff: Pick<Staff, "role">): boolean {
   return ["staff", "manager"].includes(shopRole(staff.role) ?? "");
 }
-/** Management is for Manager-level Roles (CEO and VP included); Staff and Admin cannot open it even if a Module reached them. */
+/** Management is for Manager-level Roles (CEO, VP and Admin included); Staff cannot open it even if a Module reached them. */
 export function canManage(staff: Pick<Staff, "role">): boolean {
   return shopRole(staff.role) === "manager";
 }

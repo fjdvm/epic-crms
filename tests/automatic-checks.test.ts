@@ -65,7 +65,7 @@ describe("defaults", () => {
 
 describe("saving", () => {
   it("is for a Manager or the CEO: Staff and Admin are refused and nothing is saved or audited", async () => {
-    for (const role of ["Staff/Employee", "Super Admin"]) {
+    for (const role of ["Staff/Employee", "Auditor"]) {
       const result = await saveAutomaticChecks(db.sql, audit, { ...manager, role }, edit(c => { c.cod.firstOrder.enabled = false; }));
       expect(result).toMatchObject({ ok: false, reason: expect.stringMatching(/^Only a Manager/) });
     }

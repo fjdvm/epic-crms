@@ -92,7 +92,7 @@ it("records the reason and Staff identity, emits an Audit Event and never overwr
 });
 it("rejects read-only roles, invalid reasons, customer messages and answers from another Ticket", async () => {
   const deps = { tickets: db.sql, crms: db.sql, audit: vi.fn() };
-  for (const role of ["Admin", "Unknown"])
+  for (const role of ["Auditor", "Unknown"])
     expect((await flagAnswer(deps, { ...staff, role }, 1, 2, "wrong")).ok).toBe(
       false,
     );
@@ -105,7 +105,7 @@ it("rejects read-only roles, invalid reasons, customer messages and answers from
 it("limits Results to Managers, Admin and CEO", () => {
   for (const role of ["CREOMS Manager", "Admin", "CEO"])
     expect(mayReadResults(role)).toBe(true);
-  for (const role of ["Staff", "unknown"])
+  for (const role of ["Staff", "unknown", "Auditor"])
     expect(mayReadResults(role)).toBe(false);
 });
 it("counts today's questions and answers without a Ticket for the tab cards", async () => {

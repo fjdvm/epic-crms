@@ -72,7 +72,7 @@ export function TicketDetailView({
   canOpenOrder?: boolean;
   /** Only a CREOMS Manager can move the Ticket; Admin read the history below. */
   canReassign?: boolean;
-  /** Staff and Managers may add Internal notes on any Ticket; Admin only read them. */
+  /** Staff and Managers (Admin included) may add Internal notes on any Ticket. */
   canNote?: boolean;
   /** Every move of this Ticket, newest first. */
   reassignments?: ReassignmentRecord[];

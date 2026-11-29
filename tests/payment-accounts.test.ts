@@ -46,7 +46,7 @@ describe("addPaymentAccount", () => {
   afterAll(async () => { await db.close(); });
   beforeEach(async () => { audit.mockClear(); await db.sql`truncate crms.payment_accounts`; });
 
-  it.each(["Staff/Employee", "Super Admin"])("refuses %s on the server and writes nothing", async (role) => {
+  it.each(["Staff/Employee", "Auditor"])("refuses %s on the server and writes nothing", async (role) => {
     const r = await addPaymentAccount(db.sql, audit, { ...manager, role }, gcash);
     expect(r).toEqual({ ok: false, reason: "Only a Manager can add a Payment account." });
     expect(await listPaymentAccounts(db.sql)).toEqual([]);

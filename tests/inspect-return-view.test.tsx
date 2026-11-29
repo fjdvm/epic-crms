@@ -43,7 +43,7 @@ it("shows the outcome of an inspected Return and offers a Staff write-off reques
   expect(writeOffReturn).not.toHaveBeenCalled();
 });
 
-it("is view only for Admin and CEO", () => {
-  render(<InspectReturn id={7} number="RMA-7" status="goods received" items={items} role="admin" />);
+it("is view only for an unknown Role", () => {
+  render(<InspectReturn id={7} number="RMA-7" status="goods received" items={items} role={null} />);
   expect(screen.queryByRole("button")).toBeNull();
 });

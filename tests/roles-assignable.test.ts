@@ -27,3 +27,15 @@ describe("CEO and VP act as a Manager", () => {
     for (const role of ["CEO", "VP", "Vice President"]) expect(isAssignable(role)).toBe(false);
   });
 });
+
+describe("Admin acts as a Manager (2026-11-29)", () => {
+  it("maps Admin and Super Admin to the Manager shop Role with work and Management", async () => {
+    const { canManage, canWork } = await import("@/lib/portal/roles");
+    for (const role of ["Admin", "Super Admin"]) {
+      expect(shopRole(role)).toBe("manager");
+      expect(canWork({ role })).toBe(true);
+      expect(canManage({ role })).toBe(true);
+      expect(isAssignable(role)).toBe(false);
+    }
+  });
+});

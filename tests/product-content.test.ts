@@ -27,7 +27,7 @@ describe("saveProductContent", () => {
     await db.sql`delete from crms.product_content`;
   });
 
-  it.each(["Super Admin"])("refuses %s on the server and writes nothing", async (role) => {
+  it.each(["Auditor"])("refuses %s on the server and writes nothing", async (role) => {
     const result = await saveProductContent(db.sql, audit, { ...staff, role }, { productId: 7, description: "Hi", image: null });
     expect(result).toEqual({ ok: false, reason: "Your Role can only view shop work." });
     expect((await loadProductContent(db.sql)).size).toBe(0);
@@ -136,7 +136,7 @@ describe("removeProductFromStore", () => {
   });
 
   it("refuses a view-only Role and an unknown product, writing nothing", async () => {
-    expect(await removeProductFromStore(db.sql, audit, { ...staff, role: "Super Admin" }, { productId: 7 })).toEqual({ ok: false, reason: "Your Role can only view shop work." });
+    expect(await removeProductFromStore(db.sql, audit, { ...staff, role: "Auditor" }, { productId: 7 })).toEqual({ ok: false, reason: "Your Role can only view shop work." });
     expect((await removeProductFromStore(db.sql, audit, staff, { productId: 0 })).ok).toBe(false);
     expect((await loadProductContent(db.sql)).size).toBe(0);
     expect(audit).not.toHaveBeenCalled();

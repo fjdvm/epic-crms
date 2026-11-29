@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { allowedScope, inboxTime, scopesFor, listConversations, loadConversations } from "@/features/tickets/conversations";
 
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
+import { shopRole } from "@/lib/portal/roles";
 
 let db: TestDatabase;
 
@@ -60,17 +61,17 @@ describe("the inbox tabs", () => {
 });
 
 describe("who may open which tab", () => {
-  it("gives Staff Mine and Unclaimed, Managers all three, Admin and CEO Unclaimed and All", () => {
+  it("gives Staff Mine and Unclaimed, Managers (Admin and CEO included) all three", () => {
     expect(scopesFor("staff")).toEqual(["mine", "unclaimed"]);
     expect(scopesFor("manager")).toEqual(["mine", "unclaimed", "all"]);
-    expect(scopesFor("admin")).toEqual(["unclaimed", "all"]);
+    expect(scopesFor(shopRole("Admin"))).toEqual(["mine", "unclaimed", "all"]);
     expect(scopesFor(null)).toEqual(["unclaimed"]);
   });
 
   it("never lets an address open a tab the Role has no access to", () => {
     expect(allowedScope("staff", "all")).toBe("mine");
-    expect(allowedScope("admin", "mine")).toBe("unclaimed");
-    expect(allowedScope("admin", undefined)).toBe("unclaimed");
+    expect(allowedScope(null, "mine")).toBe("unclaimed");
+    expect(allowedScope(null, undefined)).toBe("unclaimed");
     expect(allowedScope("manager", "all")).toBe("all");
     expect(allowedScope("staff", "nonsense")).toBe("mine");
   });

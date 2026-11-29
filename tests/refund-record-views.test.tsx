@@ -203,14 +203,10 @@ describe("the saved proof's findings before Mark refunded (#615)", () => {
     await waitFor(() => expect(correctRefundReading).toHaveBeenCalledWith(15, "amount", "219.00", "Typo in the read"));
   });
 
-  it("shows Admin and the CEO the findings with no controls and no way to cause a read", () => {
-    for (const role of ["admin"] as const) {
-      const { unmount } = render(<ReturnDetailView detail={detail()} imageUrls={[]} role={role} refundProofUrl="https://files.test/p.png" refundRead={read} savedProof={saved} />);
-      expect(card().getByText("Mismatch")).toBeTruthy();
-      expect(card().queryAllByRole("button").filter((b) => !b.getAttribute("aria-label")?.startsWith("Zoom "))).toEqual([]);
-      expect(screen.queryByRole("button", { name: "Mark refunded" })).toBeNull();
-      unmount();
-    }
+  it("shows an unknown Role neither the findings nor a way to mark it refunded", () => {
+    render(<ReturnDetailView detail={detail()} imageUrls={[]} role={null} refundProofUrl="https://files.test/p.png" refundRead={read} savedProof={saved} />);
+    expect(screen.queryByText("Mismatch")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mark refunded" })).toBeNull();
   });
 });
 

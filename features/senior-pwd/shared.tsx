@@ -154,7 +154,7 @@ export function OverrideDialog({ v }: { v: Verification }) {
   );
 }
 
-/** What each Role may do with an ID that is already decided. Staff ask a Manager; Admin only look. */
+/** What each Role may do with an ID that is already decided. Staff ask a Manager; a Manager (Admin included) decides. */
 export function DecidedActions({ v, role }: { v: Verification; role: ShopRole | null }) {
   const managerAction = v.status === "declined" || v.status === "revoked" ? "override" : v.status === "approved" ? "revoke" : null;
   if (!managerAction || (role !== "staff" && role !== "manager")) return null;

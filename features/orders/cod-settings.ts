@@ -7,7 +7,7 @@ import { shopRole } from "@/lib/portal/roles";
 
 /** Not a server action: callers must already have checked Portal Settings access. */
 export async function changeCodAmount(staff: { id: string; name: string; role: string }, amountInCentavos: number) {
-  if (shopRole(staff.role) !== "admin") return { ok: false as const, reason: "Only an Admin can change the Cash on Delivery amount." };
+  if (shopRole(staff.role) !== "manager") return { ok: false as const, reason: "Only a Manager or an Admin can change the Cash on Delivery amount." };
   if (!Number.isSafeInteger(amountInCentavos) || amountInCentavos < 0) return { ok: false as const, reason: "Enter a nonnegative whole number of centavos." };
   const sql = crmsDatabase();
   const previous = await sql.begin(async tx => {

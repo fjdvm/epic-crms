@@ -19,7 +19,7 @@ import { addCustomerNote, readCustomerNotes } from "@/features/customer-profiles
 import { changeCustomerTaskDueDate, createCustomerTask } from "@/features/customer-profiles/task-actions";
 
 const staff = { id: "portal-1", username: "ana", name: "Ana", role: "Staff" };
-const admin = { id: "portal-9", username: "ada", name: "Ada", role: "Admin" };
+const admin = { id: "portal-9", username: "ada", name: "Ada", role: "Auditor" };
 const events = () => mocks.audit.mock.calls.map(([e]) => e);
 
 beforeEach(() => {

@@ -40,7 +40,7 @@ beforeEach(async () => {
   await db.sql`insert into customers (id, full_name, email) values ('c1','Maria','maria@example.com')`;
   await db.sql`insert into orders (customer_id, status, payment_method, subtotal_in_centavos) values ('c1','delivered','gcash', 10000000)`;
   portal = new FakePortal(); storefront = new FakeStorefront(db.sql, undefined, storage); storage.reset(); notices.length = 0; oldDirectory = false; audit.mockClear();
-  for (const [id, role] of Object.entries({ ana: "Staff/Employee", mario: "CRMS Manager", ada: "Super Admin", owner: "CEO" })) {
+  for (const [id, role] of Object.entries({ ana: "Staff/Employee", mario: "CRMS Manager", ada: "Auditor", owner: "CEO", root: "Admin" })) {
     portal.addStaff(id, { id, username: id, name: `${id} Person`, email: `${id}@example.com`, role }, ["Returns", "Fulfilment"]);
   }
   vi.stubEnv("PORTAL_URL", FAKE_PORTAL_URL); vi.stubEnv("PORTAL_SYSTEM_SECRET", FAKE_SECRET);
@@ -101,12 +101,12 @@ it.each([500000, 500001])("requires the right steps for a refund selling at %i c
   for (const actor of ["ana", "ada"]) {
     await signIn(actor); expect(await approveReturn(id)).toMatchObject({ ok: false }); expect(await decideApproval("Returns", pending.approvalId, "approve")).toMatchObject({ ok: false });
   }
-  // One Manager-level approval is final at any amount; the CEO decides as a Manager does.
-  await signIn(amount > 500000 ? "owner" : "mario");
-  const approver = amount > 500000 ? "owner Person" : "mario Person";
+  // One Manager-level approval is final at any amount; Admin (like the CEO) decides as a Manager does, under their own name.
+  await signIn(amount > 500000 ? "root" : "mario");
+  const approver = amount > 500000 ? "root Person" : "mario Person";
   const decision = await decideApproval("Returns", pending.approvalId, "approve");
   expect(decision).toMatchObject({ ok: true, request: { manager_name: approver, manager_at: expect.any(Date), status: "approved" } });
-  for (const actor of ["mario", "owner"]) { await signIn(actor); expect(await decideApproval("Returns", pending.approvalId, "approve")).toMatchObject({ ok: false }); }
+  for (const actor of ["mario", "owner", "root"]) { await signIn(actor); expect(await decideApproval("Returns", pending.approvalId, "approve")).toMatchObject({ ok: false }); }
   await signIn("ana"); expect(await refundVia(db.sql, id, proof((amount / 100).toFixed(2)), { approvalId: pending.approvalId })).toMatchObject({ ok: true });
   expect(await getReturnDetail(id)).toMatchObject({ ok: true, detail: { status: "refunded" } });
   expect(audit.mock.calls.map(([e]) => e.action)).toEqual(expect.arrayContaining(["approval.requested", "approval.granted"]));
@@ -116,7 +116,8 @@ it.each([500000, 500001])("requires the right steps for a refund selling at %i c
 it("lets a Manager save the limit, and records a Manager's write-off approval and the CEO's decline", async () => {
   const id = await returned(500001);
   await signIn("ana"); await expect(setApprovalLimit(600000)).rejects.toThrow();
-  await signIn("ada"); expect(await setApprovalLimit(600000)).toMatchObject({ ok: false });
+  await signIn("ada"); await expect(setApprovalLimit(600000)).rejects.toThrow();
+  await signIn("root"); expect(await setApprovalLimit(550000)).toMatchObject({ ok: true });
   await signIn("owner"); expect(await setApprovalLimit(500000)).toMatchObject({ ok: true });
   await signIn("mario"); expect(await setApprovalLimit(600000)).toMatchObject({ ok: true });
   expect(audit.mock.calls).toContainEqual([expect.objectContaining({ action: "approval_limit.changed", actor: { type: "user", id: "mario", display_name: "mario Person" } })]);
@@ -153,8 +154,8 @@ it("audits denied approval attempts once each, and decisions through pending rec
   if (!pending.approvalId) throw new Error("Missing request");
   const failures = () => audit.mock.calls.map(([e]) => e).filter(e => e.outcome === "failure" && e.target.type === "approval");
   for (const _ of [1, 2]) { await signIn("ana"); expect(await decideApproval("Returns", pending.approvalId, "approve")).toMatchObject({ ok: false }); }
-  await signIn("ada"); expect(await setApprovalLimit(1)).toMatchObject({ ok: false });
   await signIn("mario"); expect(await decideApproval("Returns", pending.approvalId, "decline", "")).toMatchObject({ ok: false });
+  await signIn("root"); expect(await setApprovalLimit(-1)).toMatchObject({ ok: false });
   expect(failures().map(e => e.action).sort()).toEqual(["approval.granted", "approval.granted", "approval.declined", "approval_limit.changed"].sort());
   expect(failures()[0]).toMatchObject({ actor: { id: "ana" }, target: { id: pending.approvalId }, metadata: { reason: "Your Role cannot decide this approval step." } });
   expect(new Set(failures().map(e => e.operationId)).size).toBe(3);
