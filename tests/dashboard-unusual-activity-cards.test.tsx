@@ -136,3 +136,25 @@ it("is read-only for a Role that cannot dismiss", async () => {
   await screen.findByRole("dialog");
   expect(screen.queryByRole("button", { name: /dismiss alert/i })).toBeNull();
 });
+
+it("pages the cards 3 at a time with the pager always shown", async () => {
+  fetchMock.mockReturnValueOnce(json({ cards: ["A", "B", "C", "D"].map(k => card(k, `Rule ${k}`)), unavailable: [] }));
+  render(<UnusualActivityCards canDismiss canExplain={false} />);
+  expect(await screen.findByText("Rule A")).toBeTruthy();
+  expect(screen.queryByText("Rule D")).toBeNull();
+  expect(screen.getByText("1–3 of 4")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+  expect(screen.getByText("Rule D")).toBeTruthy();
+  expect(screen.queryByText("Rule A")).toBeNull();
+});
+
+it("rolls a refused Dismiss on the last page back onto that page", async () => {
+  fetchMock.mockReturnValueOnce(json({ cards: ["A", "B", "C", "D"].map(k => card(k, `Rule ${k}`)), unavailable: [] }));
+  fetchMock.mockReturnValueOnce(json({ ok: false, reason: "This Unusual activity card changed." }, 409));
+  render(<UnusualActivityCards canDismiss canExplain={false} />);
+  await screen.findByText("Rule A");
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await userEvent.click(screen.getByRole("button", { name: /dismiss: rule d/i }));
+  expect((await screen.findByRole("alert")).textContent).toBe("This Unusual activity card changed.");
+  expect(screen.getByText("4–4 of 4")).toBeTruthy();
+});

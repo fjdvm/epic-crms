@@ -4,17 +4,23 @@ import { AlertTriangle, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { useClientPagination } from "@/components/shared/table-pagination";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { INSIGHT_PANEL } from "@/features/ai-insights/insight-grid";
+import { PanelPager } from "@/features/ai-insights/panel-pager";
 
 import type { UnusualActivity, UnusualActivityCard } from "./unusual-activity";
 
-const SECTION = "flex min-w-0 flex-col gap-3 rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]";
+/** The same fixed height as Insights to look at, which sits beside it. */
+export const SECTION = INSIGHT_PANEL;
 const ENDPOINT = "/api/dashboard/unusual-activity";
 const MAX_LINKS = 5;
+/** Cards per page. */
+export const UNUSUAL_PAGE_SIZE = 3;
 
 function Title() {
-  return <h2 className="text-[13px] font-medium text-[#71717a]">Unusual activity</h2>;
+  return <h2 className="shrink-0 text-[15px] font-semibold text-[#18181b]">Unusual activity</h2>;
 }
 
 export function UnusualActivitySkeleton() {
@@ -22,7 +28,7 @@ export function UnusualActivitySkeleton() {
     <section role="status" aria-label="Loading Unusual activity" className={SECTION}>
       <Title />
       {Array.from({ length: 2 }, (_, i) => (
-        <Skeleton key={i} className="h-20 w-full" />
+        <Skeleton key={i} className="h-28 w-full shrink-0" />
       ))}
     </section>
   );
@@ -184,17 +190,21 @@ export function UnusualActivityCards({ canDismiss, canExplain = canDismiss, init
     }
   }
 
+  const pagination = useClientPagination(cards ?? [], UNUSUAL_PAGE_SIZE);
   const open = cards?.find(c => c.key === openKey) ?? null;
   if (cards === null) return <UnusualActivitySkeleton />;
   if (cards.length === 0 && !failed && !error) return <>{emptyState}</>;
   return (
     <section aria-label="Unusual activity" className={SECTION}>
       <Title />
-      {error && <p role="alert" className="text-sm text-[#b91c1c]">{error}</p>}
-      {failed && cards.length === 0 && <p className="text-sm text-[#71717a]">Couldn&apos;t load</p>}
-      <ul className="flex flex-col gap-2">
-        {cards.map(card => <Card key={card.key} card={card} canDismiss={canDismiss} onDismiss={() => dismiss(card)} onOpen={() => setOpenKey(card.key)} />)}
-      </ul>
+      {error && <p role="alert" className="shrink-0 text-sm text-[#b91c1c]">{error}</p>}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {failed && cards.length === 0 && <p className="text-sm text-[#71717a]">Couldn&apos;t load</p>}
+        <ul className="flex flex-col gap-2">
+          {pagination.pageItems.map(card => <Card key={card.key} card={card} canDismiss={canDismiss} onDismiss={() => dismiss(card)} onOpen={() => setOpenKey(card.key)} />)}
+        </ul>
+      </div>
+      <PanelPager label="Unusual activity pages" pagination={pagination} />
       <AlertDrawer card={open} pending={open ? asking.has(open.key) : false} canDismiss={canDismiss}
         onClose={() => setOpenKey(null)} onDismiss={c => { setOpenKey(null); void dismiss(c); }} />
     </section>
