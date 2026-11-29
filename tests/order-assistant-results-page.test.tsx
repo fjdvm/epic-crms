@@ -16,6 +16,7 @@ vi.mock("@/lib/portal/staff", () => ({
   requireModule: vi.fn(async () => ({ role: role.value })),
 }));
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ back: vi.fn() }),
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`);
   },

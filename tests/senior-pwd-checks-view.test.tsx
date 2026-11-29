@@ -199,8 +199,9 @@ describe("the Senior/PWD check screen", () => {
       expect(screen.getByRole("button", { name: "Override" })).toBeTruthy();
       manager.unmount();
       detail(declined, { readOnly: true, role: null });
-      // Only the Back navigation is left; no decision button.
-      expect(screen.queryAllByRole("button").map((b) => b.textContent)).toEqual(["Approvals"]);
+      // Only the Back navigation (a link) is left; no decision button.
+      expect(screen.queryAllByRole("button")).toEqual([]);
+      expect(screen.getByRole("link", { name: "Back to Approvals" })).toBeTruthy();
     });
     it("lets a Manager revoke an approved ID", () => {
       detail(v({ status: "approved", expiresOn: "2031-03-15", decidedByName: "Ana", photoFileId: null }), { role: "manager" });

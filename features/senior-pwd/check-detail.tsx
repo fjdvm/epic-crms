@@ -289,7 +289,7 @@ export function SeniorPwdCheckDetail({ verification: v, idRead = null, readOnly,
 
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-4 overflow-auto px-8 py-7">
-      <div className="shrink-0 self-start"><BackButton fallbackHref={APPROVALS_ID_CHECKS} label="Approvals" /></div>
+      <BackButton href={APPROVALS_ID_CHECKS} label="Approvals" />
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Review ID · {v.customerName}</h1>

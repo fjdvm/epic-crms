@@ -1,13 +1,13 @@
-import Link from "next/link";
+import { BackButton } from "@/components/shared/back-button";
 
 export default function NotFound() {
   return (
-    <div className="p-md sm:p-lg space-y-sm">
-      <h1 className="text-headline-md text-foreground">Return not found</h1>
-      <p className="text-muted-foreground">There is no Return with this number.</p>
-      <Link href="/returns" className="underline">
-        Back to Returns
-      </Link>
+    <div className="flex flex-col gap-4 px-8 py-7">
+      <BackButton href="/returns" label="Returns" />
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Return not found</h1>
+        <p className="text-sm text-[#6e6680]">There is no Return with this number.</p>
+      </div>
     </div>
   );
 }

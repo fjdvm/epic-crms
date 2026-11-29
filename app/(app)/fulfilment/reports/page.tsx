@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackButton } from "@/components/shared/back-button";
 import { redirect } from "next/navigation";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -24,9 +24,7 @@ export default async function FulfilmentReportsPage({ searchParams }: { searchPa
   return (
     <PeriodNavigation preset={preset} basePath="/fulfilment/reports">
       <div className="flex flex-col gap-4 px-4 py-5 sm:px-8">
-        <p className="text-[13px] font-medium text-[#71717a]">
-          <Link href="/fulfilment">Fulfilment</Link> <span className="text-[#18181b]">/ Reports</span>
-        </p>
+        <BackButton href="/fulfilment" label="Fulfilment" />
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold leading-[normal] text-[#18181b]">Fulfilment reports</h1>
           <p className="text-sm leading-[normal] text-[#71717a]">How fast and how reliably Orders reach Customers.</p>

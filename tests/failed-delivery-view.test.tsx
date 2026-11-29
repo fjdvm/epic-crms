@@ -7,7 +7,7 @@ import { changeFailedDelivery } from "@/features/orders/failed-delivery-actions"
 import { FailedDeliveryView } from "@/features/orders/failed-delivery-view";
 
 const refresh = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, back: vi.fn() }), useParams: () => ({ id: "1042" }) }));
 vi.mock("@/features/orders/failed-delivery-actions", () => ({ changeFailedDelivery: vi.fn() }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));

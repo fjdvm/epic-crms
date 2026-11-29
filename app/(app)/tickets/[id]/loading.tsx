@@ -7,7 +7,7 @@ export default function Loading() {
   return (
     <div role="status" aria-label="Loading Ticket" className="flex flex-col gap-5 px-8 py-7">
       <div className="space-y-2">
-        <div className="self-start"><BackButton fallbackHref="/tickets" label="Tickets" /></div>
+        <BackButton href="/tickets" label="Tickets" />
         <div className="space-y-2">
           <Skeleton className="h-8 w-80 max-w-full" />
           <Skeleton className="h-4 w-72 max-w-full" />
