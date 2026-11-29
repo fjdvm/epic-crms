@@ -84,6 +84,14 @@ export function AdvisorDrawer({ permittedPages, initialLeft }: { permittedPages:
   const busy = status.kind === "thinking" || status.kind === "streaming";
   const capped = left <= 0;
 
+  async function refreshLeft() {
+    try {
+      const res = await fetch(ENDPOINT, { method: "GET", cache: "no-store" });
+      const body = (await res.json().catch(() => null)) as { left?: unknown } | null;
+      if (res.ok && typeof body?.left === "number") setLeft(body.left);
+    } catch { /* the count from the answer's header stays */ }
+  }
+
   async function send(conversation: Turn[]) {
     abort.current?.abort();
     const controller = new AbortController();
@@ -117,6 +125,8 @@ export function AdvisorDrawer({ permittedPages, initialLeft }: { permittedPages:
       text += decoder.decode();
       setTurns([...conversation, { role: "assistant", text }]);
       setStatus({ kind: "idle" });
+      // The server gives a cut-off answer's question back; ask once for the real count (on this action, never on a timer).
+      void refreshLeft();
     } catch {
       if (controller.signal.aborted) return;
       setStatus({ kind: "failed", reason: OFFLINE, retry: true });

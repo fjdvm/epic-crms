@@ -113,6 +113,14 @@ describe.skipIf(!url)("listCustomers (real database)", () => {
     expect(none.matching).toBe(0);
   });
 
+  it("searches names only when asked, so an email or number finds nobody", async () => {
+    const all = (await listCustomers(sql, { pageSize: 1000 })).rows;
+    const target = all.find((r) => r.email && !r.name.toLowerCase().includes(r.email.toLowerCase()));
+    if (!target) return;
+    expect((await listCustomers(sql, { search: target.email, searchNameOnly: true, pageSize: 1000 })).rows.map((r) => r.id)).not.toContain(target.id);
+    expect((await listCustomers(sql, { search: target.name, searchNameOnly: true, pageSize: 1000 })).rows.map((r) => r.id)).toContain(target.id);
+  });
+
   it("paginates without overlap and clamps out-of-range pages", async () => {
     const all = (await listCustomers(sql, { pageSize: 1000 })).rows;
     const seen: string[] = [];

@@ -153,7 +153,7 @@ export function databaseData({ source, crms }: Sources, now = new Date()): Advis
     return { start: new Date(end.getTime() - days * DAY), end };
   };
   return {
-    findCustomers: async (query) => (await listCustomers(source, { search: query, pageSize: LIST_MAX, sort: "totalSpent", now })).rows,
+    findCustomers: async (query) => (await listCustomers(source, { search: query, searchNameOnly: true, pageSize: LIST_MAX, sort: "totalSpent", now })).rows,
     lapsedCustomers: async () => {
       const [atRisk, lost] = await Promise.all((["at-risk", "lost"] as const).map((stage) =>
         listCustomers(source, { stage, pageSize: LAPSED_MAX, sort: "totalSpent", direction: "desc", now })));

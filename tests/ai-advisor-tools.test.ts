@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { advisorTools, type AdvisorData } from "@/features/ai-insights/advisor/tools";
+const list = vi.hoisted(() => vi.fn());
+vi.mock("@/features/customer-profiles/customers", async (original) => ({
+  ...(await original<typeof import("@/features/customer-profiles/customers")>()), listCustomers: list,
+}));
+
+import { advisorTools, databaseData, type AdvisorData } from "@/features/ai-insights/advisor/tools";
 import type { CustomerRow } from "@/features/customer-profiles/customers";
 
 const maria: CustomerRow = {
@@ -76,5 +81,13 @@ describe("the Advisor's look-ups", () => {
   it("report a failed read as unavailable, never as zero", async () => {
     const tools = advisorTools(data({ tickets: async () => { throw new Error("down"); } }), ["Tickets"], []);
     expect(await run(tools, "ticketTrends", {})).toEqual({ unavailable: true });
+  });
+});
+
+describe("the database look-ups", () => {
+  it("search customers by name only, never by email or phone", async () => {
+    list.mockResolvedValue({ rows: [] });
+    await databaseData({ source: {} as never, crms: {} as never }).findCustomers("0917");
+    expect(list.mock.calls[0][1]).toMatchObject({ search: "0917", searchNameOnly: true });
   });
 });

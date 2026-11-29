@@ -97,6 +97,15 @@ describe("Ask AI", () => {
     expect(screen.getByText("0 questions left today")).toBeTruthy();
   });
 
+  it("checks the real count after an answer, so a cut-off answer that was given back shows", async () => {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      init?.method === "POST" ? streamed("Ube\n\n_The answer was cut off. Try again._") : json(200, { left: 40 }));
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Best product right now" }));
+    await waitFor(() => expect(screen.getByText("40 questions left today")).toBeTruthy());
+    expect(fetchMock.mock.calls.at(-1)).toEqual(["/api/dashboard/ai-insights/advisor", expect.objectContaining({ method: "GET" })]);
+  });
+
   it("starts over with New chat", async () => {
     fetchMock.mockReturnValue(streamed("Answer."));
     open();

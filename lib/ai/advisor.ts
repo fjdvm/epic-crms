@@ -23,12 +23,16 @@ export const SYSTEM = [
   "Be brief: short paragraphs or a few bullet points. Money is in Philippine pesos (₱). Reply in the language the person writes in (English, Filipino or Taglish).",
 ].join("\n");
 
-/** The instructions plus who is asking: Staff are pointed to a Manager for Manager-only actions. */
-export function systemFor(role: string): string {
+/** The instructions plus who is asking, and the pages their links may go to: Staff are pointed to a Manager for Manager-only actions. */
+export function systemFor(role: string, pages: readonly string[] = []): string {
   const staff = shopRole(role) === "staff";
-  return `${SYSTEM}\n${staff
+  const who = staff
     ? "The person asking is Staff. Approvals, refunds, write-offs, store credit, cancelling after dispatch, reassigning others' tickets and win-back offers need a Manager: phrase those as \"Request approval from a Manager\"."
-    : "The person asking is a Manager: they may approve refunds, write-offs and other Manager actions themselves, in CREOMS."}`;
+    : "The person asking is a Manager: they may approve refunds, write-offs and other Manager actions themselves, in CREOMS.";
+  const where = pages.length
+    ? `The CREOMS pages this person can open: ${pages.join(", ")}. Link only to these pages or to a record's own path from the data under them. They exist; never add that a page may not exist.`
+    : "";
+  return [SYSTEM, who, where].filter(Boolean).join("\n");
 }
 
 export interface AdvisorTurn { role: "user" | "assistant"; text: string }
@@ -43,19 +47,24 @@ export function trimTurns(turns: AdvisorTurn[]): ModelMessage[] {
 }
 
 const encoder = new TextEncoder();
-/** Shown when a model fails after it started answering; such an answer is not logged or counted. */
+/** Shown when a model fails after it started answering; such an answer is not logged and its question is given back. */
 const CUT_OFF = "\n\n_The answer was cut off. Try again._";
 
 /**
  * Streams one answer. Each model is tried in turn until one produces text; a model that fails first falls through to the
- * next. Returns null when none answers. `onDone` runs once with the whole answer when the stream finishes cleanly.
+ * next, and `beforeAttempt` runs before each try so look-ups made by a failed model aren't kept. Returns null when none
+ * answers. Exactly one of these then runs: `onDone` with the whole answer when it finishes, `onDone` with what was sent
+ * when the person stops it (they got that much), or `onFailed` when the model fails partway.
  * Prompts and provider errors are never logged.
  */
-export async function advisorStream({ models, system, messages, tools, onDone }: {
+export async function advisorStream({ models, system, messages, tools, beforeAttempt, onDone, onFailed }: {
   models: StructuredModel[]; system: string; messages: ModelMessage[]; tools: ToolSet;
-  onDone: (done: { text: string; model: string }) => Promise<void> | void;
+  beforeAttempt?: () => void;
+  onDone: (done: { text: string; model: string; stopped: boolean }) => Promise<void> | void;
+  onFailed: () => Promise<void> | void;
 }): Promise<{ stream: ReadableStream<Uint8Array>; model: string } | null> {
   for (const { name, model } of models) {
+    beforeAttempt?.();
     const result = streamText({
       model, system, messages, tools, stopWhen: isStepCount(MAX_STEPS),
       temperature: 0.2, maxOutputTokens: MAX_OUTPUT_TOKENS, maxRetries: 0, abortSignal: AbortSignal.timeout(TIMEOUT_MS),
@@ -77,6 +86,19 @@ export async function advisorStream({ models, system, messages, tools, onDone }:
       continue;
     }
     let text = first;
+    let settled = false;
+    // A fixed message only: never the question, the answer or the error, which may hold them.
+    const settle = (outcome: () => Promise<void> | void) => {
+      if (settled) return Promise.resolve();
+      settled = true;
+      return Promise.resolve().then(outcome).catch(() => console.error("Ask AI could not log an answer"));
+    };
+    const fail = async (controller: ReadableStreamDefaultController<Uint8Array>) => {
+      controller.enqueue(encoder.encode(CUT_OFF));
+      controller.close();
+      reader.cancel().catch(() => {});
+      await settle(onFailed);
+    };
     const stream = new ReadableStream<Uint8Array>({
       start(controller) { controller.enqueue(encoder.encode(first!)); },
       // Reads until it has text to pass on or the answer ends: a pull that enqueues nothing is never called again.
@@ -86,16 +108,10 @@ export async function advisorStream({ models, system, messages, tools, onDone }:
             const { done, value } = await reader.read();
             if (done) {
               controller.close();
-              // A fixed message only: never the question, the answer or the error, which may hold them.
-              await Promise.resolve().then(() => onDone({ text, model: name })).catch(() => console.error("Ask AI could not log an answer"));
+              await settle(() => onDone({ text, model: name, stopped: false }));
               return;
             }
-            if (value.type === "error" || value.type === "abort") {
-              controller.enqueue(encoder.encode(CUT_OFF));
-              controller.close();
-              reader.cancel().catch(() => {});
-              return;
-            }
+            if (value.type === "error" || value.type === "abort") return await fail(controller);
             if (value.type === "text-delta" && value.text) {
               text += value.text;
               controller.enqueue(encoder.encode(value.text));
@@ -103,11 +119,13 @@ export async function advisorStream({ models, system, messages, tools, onDone }:
             }
           }
         } catch {
-          controller.enqueue(encoder.encode(CUT_OFF));
-          controller.close();
+          await fail(controller);
         }
       },
-      cancel() { reader.cancel().catch(() => {}); },
+      async cancel() {
+        reader.cancel().catch(() => {});
+        await settle(() => onDone({ text, model: name, stopped: true }));
+      },
     });
     return { stream, model: name };
   }

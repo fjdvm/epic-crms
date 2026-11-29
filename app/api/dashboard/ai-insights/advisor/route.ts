@@ -1,4 +1,4 @@
-import { questionsLeftToday, recordAsk, ADVISOR_DAILY_CAP } from "@/features/ai-insights/advisor/log";
+import { ADVISOR_DAILY_CAP, finishAsk, questionsLeftToday, releaseAsk, reserveAsk } from "@/features/ai-insights/advisor/log";
 import { loadSnapshot } from "@/features/ai-insights/advisor/snapshot";
 import { advisorTools, databaseData } from "@/features/ai-insights/advisor/tools";
 import { advisorStream, maskedTurnText, systemFor, trimTurns, type AdvisorTurn } from "@/lib/ai/advisor";
@@ -7,11 +7,12 @@ import { crmsDatabase } from "@/lib/crms-db";
 import { database } from "@/lib/db";
 import { gatewayAuditTrail } from "@/lib/gateway";
 import { DASHBOARD_DATA_MODULES, DASHBOARD_MODULE, PRODUCTS_STOCKS_MODULE } from "@/lib/portal/config";
-import { canSeeAiInsights, heldModules, requireModule } from "@/lib/portal/staff";
+import { canSeeAiInsights, getShell, heldModules, requireModule } from "@/lib/portal/staff";
 
 const headers = { "Cache-Control": "private, no-store" };
 const ADVISOR_MODULES = [...DASHBOARD_DATA_MODULES, PRODUCTS_STOCKS_MODULE];
 const MAX_BODY_TURNS = 60;
+const UNAVAILABLE = "The AI couldn't answer just now. Try again.";
 
 function turns(body: unknown): AdvisorTurn[] | null {
   const messages = (body as { messages?: unknown } | null)?.messages;
@@ -52,24 +53,36 @@ export async function POST(request: Request): Promise<Response> {
   if (!conversation) return Response.json({ ok: false, reason: "Invalid request." }, { status: 400, headers });
 
   const crms = crmsDatabase();
-  const left = await questionsLeftToday(crms, staff.id).catch(() => null);
-  if (left === null) return Response.json({ ok: false, reason: "The AI couldn't answer just now. Try again." }, { status: 503, headers });
-  if (left <= 0) return Response.json({ ok: false, reason: `You've used today's ${ADVISOR_DAILY_CAP} questions. They reset at midnight.` }, { status: 429, headers });
-
-  const sources = { source: database(), crms };
-  const modules = await heldModules(ADVISOR_MODULES);
-  const snapshot = await loadSnapshot(sources, modules).catch(() => "The shop snapshot could not be read just now.");
-  const used: { name: string; input: unknown }[] = [];
   const question = maskedTurnText(conversation.at(-1)!.text.trim());
-  const answer = await advisorStream({
-    models: configuredStructuredModels(),
-    system: `${systemFor(staff.role)}\n\n## Shop snapshot\n${snapshot}`,
-    messages: trimTurns(conversation),
-    tools: advisorTools(databaseData(sources), modules, used),
-    onDone: ({ text, model }) => recordAsk(crms, gatewayAuditTrail, staff, { question, tools: used, answer: text, model }),
-  });
-  if (!answer) return Response.json({ ok: false, reason: "The AI couldn't answer just now. Try again." }, { status: 503, headers });
-  return new Response(answer.stream, {
-    headers: { ...headers, "Content-Type": "text/plain; charset=utf-8", "x-advisor-left": String(left - 1), "x-advisor-model": answer.model },
-  });
+  // The question takes its place in today's cap before anything is asked, so parallel requests can't pass it.
+  const reservation = await reserveAsk(crms, staff, question).catch(() => undefined);
+  if (reservation === undefined) return Response.json({ ok: false, reason: UNAVAILABLE }, { status: 503, headers });
+  if (reservation === null) return Response.json({ ok: false, reason: `You've used today's ${ADVISOR_DAILY_CAP} questions. They reset at midnight.` }, { status: 429, headers });
+  const release = () => releaseAsk(crms, reservation);
+
+  try {
+    const sources = { source: database(), crms };
+    const [modules, shell] = await Promise.all([heldModules(ADVISOR_MODULES), getShell().catch(() => null)]);
+    const snapshot = await loadSnapshot(sources, modules).catch(() => "The shop snapshot could not be read just now.");
+    const used: { name: string; input: unknown }[] = [];
+    const answer = await advisorStream({
+      models: configuredStructuredModels(),
+      system: `${systemFor(staff.role, shell?.permittedPages ?? [])}\n\n## Shop snapshot\n${snapshot}`,
+      messages: trimTurns(conversation),
+      tools: advisorTools(databaseData(sources), modules, used),
+      beforeAttempt: () => { used.length = 0; },
+      onDone: ({ text, model }) => finishAsk(crms, gatewayAuditTrail, staff, reservation, { tools: [...used], answer: text, model }),
+      onFailed: release,
+    });
+    if (!answer) {
+      await release().catch(() => {});
+      return Response.json({ ok: false, reason: UNAVAILABLE }, { status: 503, headers });
+    }
+    return new Response(answer.stream, {
+      headers: { ...headers, "Content-Type": "text/plain; charset=utf-8", "x-advisor-left": String(reservation.left), "x-advisor-model": answer.model },
+    });
+  } catch {
+    await release().catch(() => {});
+    return Response.json({ ok: false, reason: UNAVAILABLE }, { status: 503, headers });
+  }
 }
