@@ -16,6 +16,7 @@ import type { ColumnDef } from "@/lib/table/sort-filter";
 import { cn } from "@/lib/utils";
 
 import type { RefundRow } from "./refunds";
+import { EmptyState } from "@/components/shared/empty-state";
 
 const HEAD = "py-1.5 pr-3 text-left text-xs font-medium text-[#6e6680]";
 const CELL = "py-[11px] pr-3 text-sm leading-[normal] text-[#1f1a2e]";
@@ -49,7 +50,7 @@ export function RefundsTable({ refunds, canOpenReturns }: { refunds: RefundRow[]
   const table = useTableState(refunds ?? [], COLUMNS);
 
   if (refunds === null) return <p className="p-3 text-center text-sm text-[#6e6680]">Refunds could not be loaded. Reload to try again.</p>;
-  if (refunds.length === 0) return <p className="p-3 text-center text-sm text-[#6e6680]">No refunds in the last 30 days.</p>;
+  if (refunds.length === 0) return <EmptyState bare title="No refunds in the last 30 days." description="Refunds approved on Returns show here." />;
 
   return (
     <div className="space-y-3">

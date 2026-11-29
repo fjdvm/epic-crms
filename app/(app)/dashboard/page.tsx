@@ -2,7 +2,6 @@ import { Suspense } from "react";
 
 import { readServiceLevels } from "@/features/tickets/service-level-store";
 import { crmsDatabase } from "@/lib/crms-db";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { CustomersByStageCard, CustomersByStageSkeleton, NewCustomersCard, NewCustomersSkeleton } from "@/features/dashboard/customer-cards";
 import {
   BestSellersCard, BestSellersSkeleton, BuyersCard, BuyersSkeleton, PaymentCard, PaymentSkeleton,
@@ -23,6 +22,7 @@ import { currentUnconfirmedHours, currentPaymentReviewHours } from "@/features/s
 import { shopRole } from "@/lib/portal/roles";
 import { RETURNS_MODULE } from "@/lib/portal/config";
 import { ticketsDatabase } from "@/lib/tickets-db";
+import { EmptyState } from "@/components/shared/empty-state";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -208,10 +208,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           )}
         </>
       ) : (
-        <Alert>
-          <AlertTitle>Nothing to show yet</AlertTitle>
-          <AlertDescription>Your Modules do not include any data the Summary shows.</AlertDescription>
-        </Alert>
+        <EmptyState title="Nothing to show yet" description="Your Modules do not include any data the Summary shows." />
       )}
     </div>
     </PeriodNavigation>

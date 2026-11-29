@@ -1,9 +1,10 @@
+import { StatusTabs } from "@/components/shared/status-tabs";
 import { BackButton } from "@/components/shared/back-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabCard } from "@/features/customer-profiles/tab-card";
 
 const STATS = ["Total spent", "Average order", "Last order", "Feedback given"];
-const TABS = ["Orders", "Cart", "Feedback", "Emails", "Details"];
+const TABS = ["Orders", "Cart", "Feedback", "Notes & tasks", "Details"];
 const HEAD = "py-1.5 text-left text-xs font-medium text-muted-foreground";
 const ORDER_COLUMNS = ["Order", "Date", "Items", "Total", "Payment", "Status"];
 
@@ -33,13 +34,7 @@ export default function Loading() {
         </div>
 
         <div className="space-y-5">
-          <div className="flex flex-wrap gap-1">
-            {TABS.map((tab) => (
-              <span key={tab} className="rounded-lg px-3.5 py-2 text-sm text-muted-foreground">
-                {tab}
-              </span>
-            ))}
-          </div>
+          <StatusTabs label="Customer" active="Orders" tabs={TABS.map((tab) => ({ key: tab, label: tab }))} />
 
           <div className="flex flex-col gap-4 xl:flex-row xl:items-stretch">
             <div className="min-w-0 w-full flex-1">

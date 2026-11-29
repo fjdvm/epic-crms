@@ -1,3 +1,4 @@
+import { StatusTabs } from "@/components/shared/status-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TABS } from "@/features/orders/fulfilment";
 import { BOARD_COLUMNS, COLUMN_FRAME, COLUMNS_FRAME, PAGE_FRAME } from "@/features/orders/fulfilment-layout";
@@ -14,14 +15,11 @@ export default function Loading() {
         </p>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-5">
-        <div className="flex flex-wrap gap-1">
-          {TABS.map(({ key, label }) => (
-            <span key={key} className="flex items-center gap-1.5 rounded-lg px-2.5 py-[7px] text-[13px] font-medium leading-[normal] text-[#52525b]">
-              {label}
-              <Skeleton className="h-4 w-5 rounded-full" />
-            </span>
-          ))}
-        </div>
+        <StatusTabs
+          label="Fulfilment"
+          active={TABS[0].key as string}
+          tabs={TABS.map(({ key, label }) => ({ key: key as string, label, count: <Skeleton className="inline-block h-3 w-3" /> }))}
+        />
         <div className={COLUMNS_FRAME}>
           {BOARD_COLUMNS.map(({ key, label }) => (
             <section key={key} aria-label={label} className={COLUMN_FRAME}>

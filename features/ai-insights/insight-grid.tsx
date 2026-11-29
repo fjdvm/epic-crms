@@ -106,20 +106,20 @@ export function InsightGrid({ initial, days, answers: initialAnswers, enoughData
       </div>
 
       {!enoughData ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-y-auto px-6 text-center">
-          <Sparkles className="size-5 text-[#5b2a86]" aria-hidden />
-          <p className="text-[15px] font-semibold text-[#18181b]">No insights yet</p>
-          <p className="max-w-[28rem] text-sm text-[#71717a]">
-            {waiting
-              ? "Insights are worked out each morning at 6:00 am. Until the first run, the Dashboard shows what needs attention today."
-              : "Insights start once there are at least 30 orders in the period. Until then, the Dashboard shows what needs attention today."}
-          </p>
-          <div className="mt-2 flex flex-wrap justify-center gap-2">
+        <EmptyState
+          bare
+          icon={Sparkles}
+          className="min-h-0 flex-1 justify-center overflow-y-auto"
+          title="No insights yet"
+          description={waiting
+            ? "Insights are worked out each morning at 6:00 am. Until the first run, the Dashboard shows what needs attention today."
+            : "Insights start once there are at least 30 orders in the period. Until then, the Dashboard shows what needs attention today."}
+          action={
             <Link href="/dashboard" prefetch className="flex items-center gap-1.5 rounded-lg bg-[#5b2a86] px-3 py-2 text-sm font-medium text-white">
               <LayoutDashboard className="size-4" aria-hidden /> Open Dashboard
             </Link>
-          </div>
-        </div>
+          }
+        />
       ) : (
         <>
           <StatusTabs plain label="Insight categories" active={tab} onSelect={pick}
@@ -249,7 +249,7 @@ function EvidenceDrawer({ insight, days, answer, error, onClose, onAnswer, onDis
                 )}
                 {records.state === "failed" && <p role="alert" className="text-xs text-[#b91c1c]">{records.reason}</p>}
                 {records.state === "ready" && (records.records.length === 0
-                  ? <p className="text-xs text-[#71717a]">These records are no longer available.</p>
+                  ? <EmptyState bare compact title="These records are no longer available." />
                   : (
                     <ul className="flex flex-col divide-y divide-[#f0edf4] rounded-xl border border-[#ece8f1]">
                       {records.records.map((r) => (

@@ -18,6 +18,7 @@ import { reply as replyAction } from "./actions";
 import { refusalMessage } from "./refusals";
 import { toast } from "sonner";
 import { DraftPanel } from "./draft-panel";
+import { StatusTabs } from "@/components/shared/status-tabs";
 
 const TIME = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
@@ -341,23 +342,13 @@ export function Conversation({
       ) : (
       <div className="flex flex-col gap-3 border-t border-[#e6e1ee] bg-white px-3 pt-2 pb-3">
         {tabs.length > 1 && (
-          <div role="tablist" aria-label="Reply, note or AI suggestion" className="flex gap-4 border-b border-[#e6e1ee]">
-            {tabs.map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="tab"
-                aria-selected={mode === m}
-                onClick={() => setMode(m)}
-                className={cn(
-                  "-mb-px border-b-2 pb-2 text-[15px] font-medium leading-[normal]",
-                  mode === m ? "border-[#5b2a86] text-[#5b2a86]" : "border-transparent text-[#6e6680]",
-                )}
-              >
-                {m === "reply" ? "Reply" : m === "note" ? "Internal note" : "AI suggestion"}
-              </button>
-            ))}
-          </div>
+          <StatusTabs
+            plain
+            label="Reply, note or AI suggestion"
+            active={mode}
+            onSelect={setMode}
+            tabs={tabs.map((m) => ({ key: m, label: m === "reply" ? "Reply" : m === "note" ? "Internal note" : "AI suggestion" }))}
+          />
         )}
         {mode === "note" && canNote ? <NoteBox inline /> : mode === "ai" && draftPanel ? draftPanel : replyArea}
         {mode === "reply" && (

@@ -76,7 +76,7 @@ export function ReturnsTable({
   if (returns === null) {
     return <p className="text-sm text-[#6e6680]">Returns could not be loaded. Reload to try again.</p>;
   }
-  if (returns.length === 0) return <EmptyState icon={PackageOpen} title={empty} description="Returns show here once a Customer asks to send something back." />;
+  if (returns.length === 0) return <EmptyState bare icon={PackageOpen} title={empty} description="Returns show here once a Customer asks to send something back." />;
 
   return (
     <div className="space-y-3">

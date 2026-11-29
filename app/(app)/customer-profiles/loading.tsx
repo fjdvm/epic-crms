@@ -1,3 +1,4 @@
+import { StatusTabs } from "@/components/shared/status-tabs";
 import { Plus, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -33,16 +34,11 @@ export default function Loading() {
           </Button>
         </div>
 
-        <nav aria-label="Stage" className="flex flex-wrap gap-1">
-          {TABS.map((label) => (
-            <span
-              key={label}
-              className="flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground"
-            >
-              {label} <Skeleton className="h-4 w-5" />
-            </span>
-          ))}
-        </nav>
+        <StatusTabs
+          label="Stage"
+          active="All"
+          tabs={TABS.map((label) => ({ key: label, label, count: <Skeleton className="inline-block h-3 w-3" /> }))}
+        />
 
         <div className="space-y-[14px] rounded-xl border border-border bg-card p-5">
           <div className="overflow-x-auto">

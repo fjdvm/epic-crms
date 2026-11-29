@@ -204,7 +204,7 @@ describe("Returns on the Customer Profile", () => {
       />,
     );
 
-    openReturnsTab("Returns (2)");
+    openReturnsTab("Returns 2");
 
     const rows = screen.getAllByRole("row").slice(1);
 
@@ -219,7 +219,7 @@ describe("Returns on the Customer Profile", () => {
   it("does not link to Orders the viewer cannot open", () => {
     render(<CustomerProfileView profile={profile({ returns: [ret({})] })} canViewReturns />);
 
-    openReturnsTab("Returns (1)");
+    openReturnsTab("Returns 1");
 
     expect(screen.queryByRole("link", { name: "#1042" })).toBeNull();
     expect(screen.getByText("#1042")).toBeTruthy();
@@ -235,7 +235,7 @@ describe("Returns on the Customer Profile", () => {
   it("says so for a Customer with no Returns", () => {
     render(<CustomerProfileView profile={profile()} canViewReturns />);
 
-    openReturnsTab("Returns (0)");
+    openReturnsTab("Returns 0");
 
     expect(screen.getByText("This customer has no Returns.")).toBeTruthy();
   });

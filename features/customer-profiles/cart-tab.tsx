@@ -1,14 +1,13 @@
 import { formatPesos } from "./format";
 import { TabCard } from "./tab-card";
 import type { Cart } from "./cart";
+import { EmptyState } from "@/components/shared/empty-state";
 
 export function CartTab({ cart }: { cart: Cart }) {
   if (cart.lines.length === 0) {
     return (
       <TabCard title="Cart">
-        <div className="p-xl text-center text-muted-foreground">
-          This customer&apos;s cart is empty.
-        </div>
+        <EmptyState bare title="This customer's cart is empty." />
       </TabCard>
     );
   }

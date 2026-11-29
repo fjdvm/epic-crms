@@ -1,3 +1,4 @@
+import { StatusTabs } from "@/components/shared/status-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { CELL, COLUMNS, GRID, HEAD, STEPS, TABS } from "@/features/orders/payments-layout";
@@ -34,16 +35,11 @@ export default function Loading() {
           ))}
         </div>
 
-        <div className="flex shrink-0 gap-1">
-          {TABS.map(({ key, label }) => (
-            <span
-              key={key}
-              className="flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium leading-[normal] text-[#71717a]"
-            >
-              {label} <Skeleton className="h-4 w-5" />
-            </span>
-          ))}
-        </div>
+        <StatusTabs
+          label="Payment tabs"
+          active={TABS[0].key as string}
+          tabs={[...TABS, { key: "refunds", label: "Refunds" }].map(({ key, label }) => ({ key: key as string, label, count: <Skeleton className="inline-block h-3 w-3" /> }))}
+        />
 
         <div className="flex min-h-0 flex-1 gap-4">
           <div className="min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-[#e6e1ee] bg-white">
