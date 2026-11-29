@@ -9,6 +9,11 @@ describe("proxy matcher", () => {
     expect(matches("/api/health")).toBe(false);
   });
 
+  it("leaves only the readiness route outside the Portal session, since the Azure probe has no session", () => {
+    expect(matches("/api/ready")).toBe(false);
+    expect(matches("/api/ready-admin")).toBe(true);
+  });
+
   it("leaves the storefront's payment-methods route outside the Portal session, since it authenticates with the service secret", () => {
     expect(matches("/api/payment-methods")).toBe(false);
   });
