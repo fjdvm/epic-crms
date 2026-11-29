@@ -26,6 +26,8 @@ export const STAGES: Stage[] = ["new", "first-order", "repeat", "at-risk", "lost
 
 export interface CustomerListQuery {
   search?: string;
+  /** Match the search against names only, never email or contact number (the AI Advisor's look-up). */
+  searchNameOnly?: boolean;
   /** Only Customers in this Stage. */
   stage?: Stage;
   /** The moment Stage is measured at; defaults to now. */
@@ -87,7 +89,9 @@ export async function listCustomers(
   const searchFilter =
     search === ""
       ? sql`true`
-      : sql`name ilike ${pattern} or email ilike ${pattern} or contact_number ilike ${pattern}
+      : query.searchNameOnly
+        ? sql`name ilike ${pattern}`
+        : sql`name ilike ${pattern} or email ilike ${pattern} or contact_number ilike ${pattern}
           or contact_number = ${normaliseMobile(search) ?? ""}`;
 
   const { atRiskBefore, lostBefore } = stageCutoffs(query.now ?? new Date());

@@ -3,43 +3,50 @@ import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  requireModule: vi.fn(), left: vi.fn(), recordAsk: vi.fn(), models: vi.fn(), snapshot: vi.fn(),
+  requireModule: vi.fn(), left: vi.fn(), reserve: vi.fn(), finish: vi.fn(), release: vi.fn(), models: vi.fn(), snapshot: vi.fn(), shell: vi.fn(),
 }));
 vi.mock("@/lib/portal/staff", async () => {
   const { shopRole } = await import("@/lib/portal/roles");
-  return { requireModule: mocks.requireModule, heldModules: async (m: string[]) => m, canSeeAiInsights: (role: string) => shopRole(role) !== null };
+  return {
+    requireModule: mocks.requireModule, heldModules: async (m: string[]) => m, getShell: mocks.shell,
+    canSeeAiInsights: (role: string) => shopRole(role) !== null,
+  };
 });
 vi.mock("@/lib/crms-db", () => ({ crmsDatabase: () => ({}) }));
 vi.mock("@/lib/db", () => ({ database: () => ({}) }));
 vi.mock("@/lib/gateway", () => ({ gatewayAuditTrail: vi.fn() }));
 vi.mock("@/lib/ai/structured", () => ({ configuredStructuredModels: mocks.models }));
 vi.mock("@/features/ai-insights/advisor/log", async (original) => ({
-  ...(await original<typeof import("@/features/ai-insights/advisor/log")>()), questionsLeftToday: mocks.left, recordAsk: mocks.recordAsk,
+  ...(await original<typeof import("@/features/ai-insights/advisor/log")>()),
+  questionsLeftToday: mocks.left, reserveAsk: mocks.reserve, finishAsk: mocks.finish, releaseAsk: mocks.release,
 }));
 vi.mock("@/features/ai-insights/advisor/snapshot", () => ({ loadSnapshot: mocks.snapshot }));
 
 import { GET, POST } from "@/app/api/dashboard/ai-insights/advisor/route";
 import { SYSTEM, systemFor } from "@/lib/ai/advisor";
 
-const FINISH = { type: "finish", finishReason: { unified: "stop", raw: undefined }, logprobs: undefined,
-  usage: { inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 1, text: 1, reasoning: undefined } } } as const;
-const says = (...parts: string[]) => new MockLanguageModelV4({
-  doStream: async () => ({ stream: simulateReadableStream({ chunks: [
-    { type: "text-start", id: "t" }, ...parts.map((delta) => ({ type: "text-delta" as const, id: "t", delta })), { type: "text-end", id: "t" }, FINISH,
-  ] }) }),
-});
+const USAGE = { inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 1, text: 1, reasoning: undefined } };
+const FINISH = { type: "finish", finishReason: { unified: "stop", raw: undefined }, logprobs: undefined, usage: USAGE } as const;
+const text = (...parts: string[]) => [
+  { type: "text-start" as const, id: "t" }, ...parts.map((delta) => ({ type: "text-delta" as const, id: "t", delta })), { type: "text-end" as const, id: "t" }, FINISH,
+];
+const says = (...parts: string[]) => new MockLanguageModelV4({ doStream: async () => ({ stream: simulateReadableStream({ chunks: text(...parts) }) }) });
 const fails = () => new MockLanguageModelV4({ doStream: async () => { throw new Error("provider down"); } });
 const ask = (body: unknown, headers: Record<string, string> = { "x-creoms-ai-insight": "1" }) =>
   new Request("http://localhost/api/dashboard/ai-insights/advisor", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
 const question = { messages: [{ role: "user", text: "What's the best product right now?" }] };
 const as = (role: string) => mocks.requireModule.mockResolvedValue({ id: "s1", name: "Rhea", role });
+const reservation = { id: 7, question: "What's the best product right now?", operationId: "ai-advisor:s1:x", left: 39 };
 
 beforeEach(() => {
   vi.clearAllMocks();
   as("CREOMS Manager");
   mocks.left.mockResolvedValue(40);
+  mocks.reserve.mockResolvedValue(reservation);
+  mocks.finish.mockResolvedValue(undefined);
+  mocks.release.mockResolvedValue(undefined);
+  mocks.shell.mockResolvedValue({ staff: {}, permittedPages: ["/dashboard", "/orders", "/tickets"] });
   mocks.snapshot.mockResolvedValue("## Last 7 days\nUbe Jam: 30 sold");
-  mocks.recordAsk.mockResolvedValue(undefined);
 });
 
 describe("the Advisor route", () => {
@@ -57,45 +64,81 @@ describe("the Advisor route", () => {
     expect((await POST(ask({ messages: [] }))).status).toBe(400);
     expect((await POST(ask({ messages: [{ role: "assistant", text: "hi" }] }))).status).toBe(400);
     expect((await POST(ask({ messages: [{ role: "user", text: "   " }] }))).status).toBe(400);
+    expect(mocks.reserve).not.toHaveBeenCalled();
   });
 
   it("stops at the daily cap with a plain reason and never calls a model", async () => {
-    mocks.left.mockResolvedValue(0);
+    mocks.reserve.mockResolvedValue(null);
     const res = await POST(ask(question));
     expect(res.status).toBe(429);
     expect((await res.json()).reason).toBe("You've used today's 40 questions. They reset at midnight.");
     expect(mocks.models).not.toHaveBeenCalled();
   });
 
-  it("streams the answer, falling back to the second model, and logs it once with that model", async () => {
+  it("reserves the question first, streams the answer from the second model, and keeps it once", async () => {
     mocks.models.mockReturnValue([{ name: "groq", model: fails() }, { name: "gemini", model: says("Ube ", "Jam") }]);
     const res = await POST(ask(question));
     expect(res.status).toBe(200);
+    expect(mocks.reserve.mock.calls[0][2]).toBe("What's the best product right now?");
     expect(res.headers.get("x-advisor-left")).toBe("39");
     expect(await res.text()).toBe("Ube Jam");
-    await vi.waitFor(() => expect(mocks.recordAsk).toHaveBeenCalledTimes(1));
-    expect(mocks.recordAsk.mock.calls[0][3]).toMatchObject({ question: "What's the best product right now?", answer: "Ube Jam", model: "gemini", tools: [] });
+    await vi.waitFor(() => expect(mocks.finish).toHaveBeenCalledTimes(1));
+    expect(mocks.finish.mock.calls[0][3]).toBe(reservation);
+    expect(mocks.finish.mock.calls[0][4]).toEqual({ answer: "Ube Jam", model: "gemini", tools: [] });
+    expect(mocks.release).not.toHaveBeenCalled();
   });
 
-  it("says the AI is unavailable when every model fails, and does not count the question", async () => {
+  it("gives the question back when every model fails", async () => {
     mocks.models.mockReturnValue([{ name: "groq", model: fails() }, { name: "gemini", model: fails() }]);
     const res = await POST(ask(question));
     expect(res.status).toBe(503);
     expect((await res.json()).reason).toBe("The AI couldn't answer just now. Try again.");
-    expect(mocks.recordAsk).not.toHaveBeenCalled();
+    expect(mocks.release).toHaveBeenCalledWith({}, reservation);
+    expect(mocks.finish).not.toHaveBeenCalled();
   });
 
-  it("marks an answer cut off when the model fails partway, and does not log it", async () => {
+  it("marks an answer cut off when the model fails partway, and gives the question back", async () => {
     const broken = new MockLanguageModelV4({ doStream: async () => ({ stream: simulateReadableStream({ chunks: [
       { type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: "Ube" }, { type: "error", error: new Error("gone") },
     ] }) }) });
     mocks.models.mockReturnValue([{ name: "groq", model: broken }]);
     const res = await POST(ask(question));
     expect(await res.text()).toBe("Ube\n\n_The answer was cut off. Try again._");
-    expect(mocks.recordAsk).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(mocks.release).toHaveBeenCalledTimes(1));
+    expect(mocks.finish).not.toHaveBeenCalled();
   });
 
-  it("sends the shop snapshot and the person's role in the system prompt", async () => {
+  it("keeps what was sent when the person stops the answer", async () => {
+    const slow = new MockLanguageModelV4({ doStream: async () => ({ stream: simulateReadableStream({ chunks: text("Ube ", "Jam ", "sells ", "best."), chunkDelayInMs: 30 }) }) });
+    mocks.models.mockReturnValue([{ name: "groq", model: slow }]);
+    const res = await POST(ask(question));
+    const reader = res.body!.getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("Ube ");
+    await reader.cancel();
+    await vi.waitFor(() => expect(mocks.finish).toHaveBeenCalledTimes(1));
+    expect(mocks.finish.mock.calls[0][4].answer).toBe("Ube ");
+    expect(mocks.release).not.toHaveBeenCalled();
+  });
+
+  it("logs only the look-ups of the model that answered", async () => {
+    let calls = 0;
+    const toolThenFail = new MockLanguageModelV4({
+      doStream: async () => {
+        if (calls++ > 0) throw new Error("provider down");
+        return { stream: simulateReadableStream({ chunks: [
+          { type: "tool-call", toolCallId: "c1", toolName: "orderDetail", input: JSON.stringify({ orderNumber: "abc" }) },
+          { type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, logprobs: undefined, usage: USAGE },
+        ] }) };
+      },
+    });
+    mocks.models.mockReturnValue([{ name: "groq", model: toolThenFail }, { name: "gemini", model: says("No such order.") }]);
+    await (await POST(ask(question))).text();
+    await vi.waitFor(() => expect(mocks.finish).toHaveBeenCalledTimes(1));
+    expect(calls).toBe(2);
+    expect(mocks.finish.mock.calls[0][4].tools).toEqual([]);
+  });
+
+  it("sends the shop snapshot, the person's role and their pages in the system prompt", async () => {
     const model = says("ok");
     mocks.models.mockReturnValue([{ name: "groq", model }]);
     as("Staff / Employee");
@@ -103,6 +146,7 @@ describe("the Advisor route", () => {
     const prompt = JSON.stringify(model.doStreamCalls[0].prompt);
     expect(prompt).toContain("Ube Jam: 30 sold");
     expect(prompt).toContain("Request approval");
+    expect(prompt).toContain("/dashboard, /orders, /tickets");
   });
 
   it("keeps only the last 12 turns, each cut to 2000 characters", async () => {
@@ -123,13 +167,12 @@ describe("the Advisor route", () => {
     const sent = JSON.stringify(model.doStreamCalls[0].prompt);
     expect(sent).not.toContain("maria@example.com");
     expect(sent).not.toMatch(/0917/);
-    await vi.waitFor(() => expect(mocks.recordAsk).toHaveBeenCalledTimes(1));
-    expect(mocks.recordAsk.mock.calls[0][3].question).toMatch(/^Who is \[email\],? \[number\]\?$/);
+    expect(mocks.reserve.mock.calls[0][2]).toMatch(/^Who is \[email\],? \[number\]\?$/);
   });
 
   it("reports an answer it could not log, without the question or the answer", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.recordAsk.mockRejectedValueOnce(new Error("insert failed"));
+    mocks.finish.mockRejectedValueOnce(new Error("insert failed"));
     mocks.models.mockReturnValue([{ name: "groq", model: says("Secret answer") }]);
     await (await POST(ask(question))).text();
     await vi.waitFor(() => expect(error).toHaveBeenCalledWith("Ask AI could not log an answer"));
@@ -153,5 +196,11 @@ describe("the Advisor's instructions", () => {
   it("send Staff to a Manager for Manager-only actions", () => {
     expect(systemFor("Staff / Employee")).toContain("Request approval");
     expect(systemFor("CREOMS Manager")).not.toContain("Request approval");
+  });
+
+  it("name the pages the person can open and forbid hedging about them", () => {
+    const text = systemFor("Staff / Employee", ["/orders", "/tickets"]);
+    expect(text).toContain("The CREOMS pages this person can open: /orders, /tickets.");
+    expect(text).toContain("never add that a page may not exist");
   });
 });
