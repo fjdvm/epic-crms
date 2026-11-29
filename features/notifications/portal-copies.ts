@@ -1,5 +1,6 @@
 import type postgres from "postgres";
-import { SENIOR_PWD_MODULE } from "@/lib/portal/config";
+import { FEEDBACK_MODULE, MANAGER_AREAS, SENIOR_PWD_MODULE } from "@/lib/portal/config";
+import { shopRole } from "@/lib/portal/roles";
 import { describeNotification } from "./describe";
 import { DEFAULT_SCHEMA, schemaIdent, visibleTo, type Notification, type Viewer } from "./notifications";
 
@@ -96,12 +97,14 @@ export async function syncPortalCopies(writer: postgres.Sql, portal: PortalCopie
   }
 }
 
-function staffViewer({ username, modules }: { id: string; username?: string; name?: string; role?: string; modules: string[] }): Viewer {
+function staffViewer({ username, role, modules }: { id: string; username?: string; name?: string; role?: string; modules: string[] }): Viewer {
+  // Feedback and the Senior/PWD ID checks are Manager-only areas inside Overview and Management, not Modules.
+  const manager = shopRole(role ?? "") === "manager";
   return { customerProfiles: modules.includes("Customer Profiles"),
     ticketsStaffId: modules.includes("Tickets") ? username ?? null : null,
-    feedback: modules.includes("Feedback"), returns: modules.includes("Returns"),
+    feedback: manager && modules.includes(MANAGER_AREAS[FEEDBACK_MODULE]), returns: modules.includes("Returns"),
     orders: modules.includes("Orders"), payments: modules.includes("Payments"),
-    seniorPwd: modules.includes(SENIOR_PWD_MODULE) };
+    seniorPwd: manager && modules.includes(MANAGER_AREAS[SENIOR_PWD_MODULE]) };
 }
 
 /** Bound outage delays; unattempted work remains durable for the next poll or scheduler sync. */

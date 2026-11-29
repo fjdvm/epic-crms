@@ -5,9 +5,9 @@ import { accessFor } from "./access";
 import { DEV_ROLE_COOKIE, isDevRole } from "./dev-bypass";
 import type { Staff } from "./client";
 import { LOGIN_PATH, MANAGEMENT_MODULE, NO_ACCESS_PATH, ORDER_DETAIL_MODULES, SESSION_COOKIE, UNAVAILABLE_PATH } from "./config";
-import { AI_INSIGHTS_PAGE, SENIOR_PWD_PAGE } from "./pages";
+import { AI_INSIGHTS_PAGE } from "./pages";
 import { safeReturnTo } from "./return-to";
-import { canManage, shopRole } from "./roles";
+import { shopRole } from "./roles";
 
 /** One access checker per page load, so the Portal is asked once however many callers there are. */
 const requestAccess = cache(async () => {
@@ -50,16 +50,9 @@ export async function requireModule(module: string): Promise<Staff> {
   return result.staff;
 }
 
-/** The Management pages: the Module and a Manager-level Role, refused here and not only hidden. */
+/** The Management pages (Approvals and Commerce Settings): the Module and a Manager-level Role. The access check refuses anyone else. */
 export async function requireManagement(): Promise<Staff> {
-  const staff = await requireModule(MANAGEMENT_MODULE);
-
-  if (!canManage(staff)) {
-    await (await requestAccess()).recordDenial(MANAGEMENT_MODULE);
-    redirect(NO_ACCESS_PATH);
-  }
-
-  return staff;
+  return requireModule(MANAGEMENT_MODULE);
 }
 
 /** Like requireModule, for a page that opens with any one of several Modules. */
@@ -102,15 +95,10 @@ export async function getShell(): Promise<{ staff: Staff; permittedPages: string
   return { staff: result.staff, permittedPages: shellPages(result.pages, result.staff.role) };
 }
 
-/** The Module pages plus the pages that are not Modules of their own: Approvals and AI Insights. */
+/** The Module pages plus AI insights, which is part of Overview rather than a Module of its own. */
 export function shellPages(modulePages: readonly string[], role: string): string[] {
-  const shop = shopRole(role);
   const pages = [...modulePages];
-  // Approvals is not a Module: every Role sees it when it holds a Module whose requests it lists (Returns, Payments,
-  // Fulfilment or Senior/PWD). Staff see the ID checks and their own requests; the Manager and Admin see them all.
-  const lists = ["/returns", "/payments", "/fulfilment", SENIOR_PWD_PAGE].some(page => modulePages.includes(page));
-  if (lists && shop) pages.push("/approvals");
-  // AI Insights is part of the Dashboard Module, for Manager-level Roles and Admin only (Staff never see AI warnings).
+  // AI Insights is part of the Overview (Dashboard) Module, for Manager-level Roles and Admin only (Staff never see AI warnings).
   if (modulePages.includes("/dashboard") && canSeeAiInsights(role)) pages.push(AI_INSIGHTS_PAGE);
   return pages;
 }

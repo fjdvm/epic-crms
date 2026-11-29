@@ -6,19 +6,41 @@ export const SIGNING_IN_PATH = "/signing-in";
 export const LOGOUT_PATH = "/api/portal/logout";
 export const NO_ACCESS_PATH = "/no-access";
 export const UNAVAILABLE_PATH = "/unavailable";
+/*
+ * The Portal's CREOMS Modules mirror the sidebar groups (owner's decision, 2026-11-29): Overview (stored as
+ * "Dashboard"), Customer Profiles, Orders, Products & Stocks, Payments, Fulfilment, Returns, Customer Support
+ * (stored as "Tickets") and Management. The stored names stay; the Portal shows the sidebar labels.
+ */
+/** Overview: Summary, and AI insights for Manager-level Roles. */
 export const DASHBOARD_MODULE = "Dashboard";
 export const CUSTOMER_PROFILES_MODULE = "Customer Profiles";
+/** Customer Support: Tickets and Conversations, and the Ticket reports for Manager-level Roles. */
 export const TICKETS_MODULE = "Tickets";
-export const FEEDBACK_MODULE = "Feedback";
 export const ORDERS_MODULE = "Orders";
-export const SENIOR_PWD_MODULE = "Senior/PWD";
+/** The Products & Stocks page and its product edits. */
+export const PRODUCTS_STOCKS_MODULE = "Products & Stocks";
 export const PAYMENTS_MODULE = "Payments";
 export const FULFILMENT_MODULE = "Fulfilment";
 export const RETURNS_MODULE = "Returns";
-/** Commerce Settings (Payment accounts and the Free delivery threshold). Only a Manager can hold it; the Portal grants it to no one else. */
+/** Management: Approvals and Commerce Settings. Manager-level Roles only (Admin included); Staff never hold it. */
 export const MANAGEMENT_MODULE = "Management";
-/** The Ticket reports page. Manager and Admin; the Portal seeds no Staff default. */
+
+/*
+ * Manager-only areas inside a Module. They are not Portal Modules: each is open to a Manager-level Role holding
+ * the Module in MANAGER_AREAS, and to no one else. Their names stay as the audit and notification labels.
+ */
+/** Feedback, inside AI insights (Overview). */
+export const FEEDBACK_MODULE = "Feedback";
+/** The Senior/PWD ID checks, inside Approvals (Management). */
+export const SENIOR_PWD_MODULE = "Senior/PWD";
+/** The Ticket reports, inside Customer Support. */
 export const REPORTS_MODULE = "Reports";
+/** Each Manager-only area and the Module it lives in. */
+export const MANAGER_AREAS: Readonly<Record<string, string>> = {
+  [FEEDBACK_MODULE]: DASHBOARD_MODULE,
+  [SENIOR_PWD_MODULE]: MANAGEMENT_MODULE,
+  [REPORTS_MODULE]: TICKETS_MODULE,
+};
 /** The Order detail page opens for Staff with any of these. */
 export const ORDER_DETAIL_MODULES = [ORDERS_MODULE, PAYMENTS_MODULE, FULFILMENT_MODULE, RETURNS_MODULE];
 /** Data Modules checked by both the Dashboard page and its PDF export. */

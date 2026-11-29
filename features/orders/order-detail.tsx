@@ -407,9 +407,9 @@ export function OrderDetailView({
             )}
             <p className="mt-2 text-xs text-[#6e6680]">Senior/PWD</p>
             <p data-testid="senior-pwd-status" className="text-sm text-[#1f1a2e]">{seniorPwdLabel(order)}</p>
-            {order.seniorPwd?.status === "pending" && (
-              <Link href="/approvals?type=id-check" className="text-xs font-medium text-[#5b2a86]">Review this ID</Link>
-            )}
+            {order.seniorPwd?.status === "pending" && (role === "manager"
+              ? <Link href="/approvals?type=id-check" className="text-xs font-medium text-[#5b2a86]">Review this ID</Link>
+              : <p className="text-xs text-[#6e6680]">Waiting for a Manager to review the ID.</p>)}
           </section>
 
           <section className={CARD}>

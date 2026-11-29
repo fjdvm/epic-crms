@@ -11,8 +11,8 @@ Always use [this Figma node](https://www.figma.com/design/76nS6Pw2TXA6fWfUvTmzJ1
 ## Roles and permissions (rule)
 
 Roles: Staff / Employee, CREOMS Manager (General Manager, CEO, VP and Admin have the same CREOMS access and permissions), Admin. The full rule is in AGENTS.md under "Roles and permissions"; follow it for every feature and ticket. In short:
-- **Staff** do daily work that is easy to undo; anything needing a Manager shows "Request approval" instead of the button. No Reports or Portal.
-- **Manager** (also General Manager, CEO, VP and Admin) = Staff plus approvals (money, removing stock, overriding an AI warning, moving someone else's work), reports and Management (Commerce Settings). One Manager-level approval is final at any amount; there is no separate CEO step. CEO, VP and Admin are never assigned Tickets.
+- **Staff** do daily work that is easy to undo; anything needing a Manager shows "Request approval" instead of the button. No Management (Approvals, Commerce Settings), AI insights, Feedback, Reports or Portal.
+- **Manager** (also General Manager, CEO, VP and Admin) = Staff plus approvals (money, removing stock, overriding an AI warning, moving someone else's work), AI insights and Feedback, reports and Management (Approvals and Commerce Settings). One Manager-level approval is final at any amount; there is no separate CEO step. CEO, VP and Admin are never assigned Tickets.
 - **Admin** runs the system (Portal: users, logs, health, full control). In CREOMS acts exactly as a Manager (since 2026-11-29) and is never assigned Tickets; Managers do not get the Portal.
 - **Read the Figma notes.** Every CRM prototype screen has a dark note card with who can open it and what each role may do, and the "Roles & access" section (node `577:10412`) has the full guide. Read the notes on a screen before building or changing it. Details in AGENTS.md.
 - **AI never acts on its own.** Anything sent to a customer, or that changes an order, ticket or payment, needs a person; accepted AI suggestions are logged with that person's name.

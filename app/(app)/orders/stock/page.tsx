@@ -5,7 +5,7 @@ import { LiveStock } from "@/features/orders/stock-live";
 import { readPublishedContent, stockMirror } from "@/features/orders/published-content";
 import { loadStockCopy } from "@/features/orders/stock";
 import { StockHeader, StockSkeleton } from "@/features/orders/stock-view";
-import { ORDERS_MODULE } from "@/lib/portal/config";
+import { PRODUCTS_STOCKS_MODULE } from "@/lib/portal/config";
 import { canManage, canWork } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
 import { ticketsDatabase } from "@/lib/tickets-db";
@@ -27,7 +27,7 @@ async function StockData({ searchParams }: { searchParams: Promise<Record<string
   const q = (await searchParams).q;
   const initialQuery = (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 100) ?? "";
   // Orders gates this page for Staff, Manager, and the read-only Admin alike; only Staff and Manager may edit a product.
-  const staff = await requireModule(ORDERS_MODULE);
+  const staff = await requireModule(PRODUCTS_STOCKS_MODULE);
   const result = await loadStockCopy(ticketsDatabase, readPublishedContent, stockMirror);
   if (!result.ok) {
     return (

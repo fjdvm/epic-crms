@@ -10,6 +10,7 @@ import { orderLabel } from "@/features/customer-profiles/rules";
 import { NumericInput } from "@/components/ui/numeric-input";
 import { Label } from "@/components/ui/label";
 import { formatPesos, parsePesos } from "@/features/customer-profiles/format";
+import type { ShopRole } from "@/lib/portal/roles";
 
 import { OrderActionDialog, type ChangeResult } from "./action-dialog";
 import { cancelOrder, quoteDeliveryFee, rejectOrder } from "./actions";
@@ -149,7 +150,7 @@ function QuoteFee({ order, flags }: { order: OrderDetail; flags: readonly CodFla
 }
 
 /** The Orders Module's actions: quote a Delivery fee, and cancel. */
-export function OrdersActions({ order, codFlags = [] }: { order: OrderDetail; codFlags?: readonly CodFlagLine[] }) {
+export function OrdersActions({ order, codFlags = [], role }: { order: OrderDetail; codFlags?: readonly CodFlagLine[]; role?: ShopRole | null }) {
   if (order.status === "dispatched") {
     return <p className="text-sm text-[#6e6680]">A dispatched Order cannot be cancelled.</p>;
   }
@@ -174,8 +175,12 @@ export function OrdersActions({ order, codFlags = [] }: { order: OrderDetail; co
       )}
       {waitingForId && (placed || order.deliveryFee === null) && (
         <p role="note" aria-label="Senior/PWD review first" className="text-sm text-[#8a5a00]">
-          Review the Customer&apos;s Senior/PWD ID before confirming or quoting this Order.{" "}
-          <Link href="/approvals?type=id-check" className="font-medium text-[#5b2a86]">Review the ID</Link>
+          {role === "manager" ? (
+            <>
+              Review the Customer&apos;s Senior/PWD ID before confirming or quoting this Order.{" "}
+              <Link href="/approvals?type=id-check" className="font-medium text-[#5b2a86]">Review the ID</Link>
+            </>
+          ) : "A Manager reviews the Customer's Senior/PWD ID before this Order can be confirmed or quoted."}
         </p>
       )}
       {!waitingForId && order.deliveryFee === null && CANCELLABLE_STATUSES.includes(order.status) && <QuoteFee order={order} flags={codFlags} />}

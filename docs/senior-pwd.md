@@ -67,7 +67,7 @@ Run `docs/db/creoms-senior-pwd-readonly.sql` after the storefront deploys. No CR
 - File storage: the photo address is short-lived and fetched only while the ID waits; the photo is deleted right after a decision (unchanged).
 - Audit: decisions as before, plus `pwd.photo_viewed` when Staff open the photo (module Senior/PWD, who and which ID, never the number), at most one per Staff
   member per ten minutes.
-- Notifications (live): a new upload raises a `senior-pwd-waiting` alert for every Staff member with the Senior/PWD Module (`syncSeniorPwdEvents`, same ledger,
+- Notifications (live): a new upload raises a `senior-pwd-waiting` alert for every Manager-level Role holding the Management Module (`syncSeniorPwdEvents`, same ledger,
   baseline and lock as Return alerts; `crms.notifications.verification_id`, `seen_senior_pwd`, `senior_pwd_sync_state`). It is created by the existing
   notification sync (storefront signal or scheduler, no timer), which nudges the Staff WebSocket, so the bell and toast update at once and the page refreshes.
   The text is "<Customer> uploaded a Senior/PWD ID to review" and leads to the detail page. Apply `docs/db/crms-senior-pwd-notifications.sql` as

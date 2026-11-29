@@ -4,7 +4,7 @@ import { openUpload } from "@/features/files/reference";
 import { directFileStorage, storageUrl } from "@/features/files/storage";
 import { crmsDatabase } from "@/lib/crms-db";
 import { gatewayAuditTrail } from "@/lib/gateway";
-import { ORDERS_MODULE } from "@/lib/portal/config";
+import { ORDERS_MODULE, PRODUCTS_STOCKS_MODULE } from "@/lib/portal/config";
 import { requireModule } from "@/lib/portal/staff";
 import { canWork, READ_ONLY_REASON } from "@/lib/portal/roles";
 import { approvals } from "@/features/approvals/server";
@@ -22,7 +22,7 @@ const tellStorefront = () => nudgeStorefront().catch((error) => console.error("T
  * Not optimistic: the shop shows this to Customers, so the screen waits for this answer.
  */
 export async function publishProductContent(productId: number, description: string, imageReference: string | null, name?: string | null): Promise<ProductContentResult> {
-  const staff = await requireModule(ORDERS_MODULE);
+  const staff = await requireModule(PRODUCTS_STOCKS_MODULE);
   try {
     let image: PublishedImage | undefined;
     if (imageReference !== null) {
@@ -50,7 +50,7 @@ export async function publishProductContent(productId: number, description: stri
  * screen waits for this answer. The Role is checked again inside.
  */
 export async function removeFromStore(productId: number): Promise<ProductContentResult> {
-  const staff = await requireModule(ORDERS_MODULE);
+  const staff = await requireModule(PRODUCTS_STOCKS_MODULE);
   try {
     const result = await removeProductFromStore(crmsDatabase(), gatewayAuditTrail, staff, { productId });
     if (result.ok) await tellStorefront();
@@ -68,7 +68,7 @@ export type ProductPriceResult = ProductContentResult | { ok: false; reason: "Wa
  * send it to a Manager with a reason (`reason`), and it is set when a Manager approves. Never optimistic.
  */
 export async function setProductPrice(productId: number, price: string | number, reason?: string): Promise<ProductPriceResult> {
-  const staff = await requireModule(ORDERS_MODULE);
+  const staff = await requireModule(PRODUCTS_STOCKS_MODULE);
   if (!canWork(staff)) return { ok: false, reason: READ_ONLY_REASON };
   if (!Number.isSafeInteger(productId) || productId < 1) return { ok: false, reason: "That product could not be found." };
   const pesos = parsePrice(price);

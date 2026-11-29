@@ -22,23 +22,18 @@ describe("AI Insights in the shell", () => {
     expect(shellPages(["/orders"], "CREOMS Manager")).not.toContain("/dashboard/ai-insights");
   });
 
-  it("still adds Approvals for a Role holding a Module whose requests it lists", () => {
-    expect(shellPages(["/returns"], "Staff / Employee")).toEqual(["/returns", "/approvals"]);
-    expect(shellPages(["/tickets"], "Staff / Employee")).toEqual(["/tickets"]);
+  it("never adds Approvals: it is a Management page, listed only with that Module", () => {
+    expect(shellPages(["/returns"], "Staff / Employee")).toEqual(["/returns"]);
+    expect(shellPages(["/returns"], "CREOMS Manager")).toEqual(["/returns"]);
   });
 });
 
 describe("the old Feedback page", () => {
-  it("sends Manager-level Roles and Admin to the Feedback cards, and Staff to Customer Profiles", async () => {
-    for (const [role, to] of [
-      ["CREOMS Manager", "/dashboard/ai-insights?category=feedback"], ["CEO", "/dashboard/ai-insights?category=feedback"],
-      ["Admin", "/dashboard/ai-insights?category=feedback"], ["Staff / Employee", "/customer-profiles"],
-    ]) {
-      nav.redirect.mockClear();
-      nav.requireModule.mockResolvedValueOnce({ id: "s1", name: "Rhea", role });
-      await FeedbackPage();
-      expect(nav.requireModule).toHaveBeenLastCalledWith("Feedback");
-      expect(nav.redirect).toHaveBeenCalledWith(to);
-    }
+  it("checks the Feedback area and sends whoever passes to the Feedback cards", async () => {
+    nav.redirect.mockClear();
+    nav.requireModule.mockResolvedValueOnce({ id: "s1", name: "Rhea", role: "CREOMS Manager" });
+    await FeedbackPage();
+    expect(nav.requireModule).toHaveBeenLastCalledWith("Feedback");
+    expect(nav.redirect).toHaveBeenCalledWith("/dashboard/ai-insights?category=feedback");
   });
 });

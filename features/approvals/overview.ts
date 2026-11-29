@@ -1,6 +1,6 @@
 import { database } from "@/lib/db";
 import { FULFILMENT_MODULE, ORDERS_MODULE, PAYMENTS_MODULE, RETURNS_MODULE, SENIOR_PWD_MODULE } from "@/lib/portal/config";
-import { heldModules, requireAnyModule } from "@/lib/portal/staff";
+import { requireManagement } from "@/lib/portal/staff";
 import { crmsDatabase } from "@/lib/crms-db";
 import { loadIdReadFlags } from "@/features/senior-pwd/id-reader";
 import { listVerifications } from "@/features/senior-pwd/verifications";
@@ -12,16 +12,16 @@ import { idCheckToView, toView, type ApprovalView } from "./view";
 export const APPROVAL_MODULES = [RETURNS_MODULE, PAYMENTS_MODULE, FULFILMENT_MODULE, ORDERS_MODULE, SENIOR_PWD_MODULE] as const;
 
 /**
- * Everything the signed-in person may see on Approvals, newest first: the requests raised under each Module they hold
- * (Staff see only their own) and the Senior/PWD ID checks. One Module being unreadable never hides the others.
+ * Everything waiting on Approvals, newest first: the requests raised under every Module and the Senior/PWD ID checks.
+ * Approvals is part of Management, so only a Manager-level Role (Admin included) holding it opens the page, and they
+ * see every type. One type being unreadable never hides the others.
  */
-export async function loadApprovalRows(): Promise<{ staff: Awaited<ReturnType<typeof requireAnyModule>>; rows: ApprovalView[]; unavailable: string[] }> {
-  const staff = await requireAnyModule(APPROVAL_MODULES);
-  const held = await heldModules(APPROVAL_MODULES);
+export async function loadApprovalRows(): Promise<{ staff: Awaited<ReturnType<typeof requireManagement>>; rows: ApprovalView[]; unavailable: string[] }> {
+  const staff = await requireManagement();
   const unavailable: string[] = [];
   const rows: ApprovalView[] = [];
 
-  await Promise.all(held.map(async (module) => {
+  await Promise.all(APPROVAL_MODULES.map(async (module) => {
     try {
       if (module === SENIOR_PWD_MODULE) {
         const { pending, decided } = await listVerifications(database(), new Date());

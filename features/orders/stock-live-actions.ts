@@ -1,6 +1,6 @@
 "use server";
 
-import { ORDERS_MODULE } from "@/lib/portal/config";
+import { PRODUCTS_STOCKS_MODULE } from "@/lib/portal/config";
 import { requireModule } from "@/lib/portal/staff";
 import { ticketsDatabase } from "@/lib/tickets-db";
 
@@ -9,7 +9,7 @@ import { loadStockCopy, loadStockSizeCopy, type StockResult, type StockSizeResul
 
 /** A single-use pass for the Staff stock channel, issued only to Staff who hold the Orders Module. */
 export async function staffStockLiveUrl(): Promise<string | null> {
-  const staff = await requireModule(ORDERS_MODULE);
+  const staff = await requireModule(PRODUCTS_STOCKS_MODULE);
   try {
     const base = process.env.CREOMS_GATEWAY_URL?.replace(/\/$/, "");
     const key = process.env.CREOMS_GATEWAY_CALLER_KEY;
@@ -31,13 +31,13 @@ export async function staffStockLiveUrl(): Promise<string | null> {
 
 /** Everything again from CREOMS's stock count, after a connect or reconnect. */
 export async function refetchStock(): Promise<StockResult> {
-  await requireModule(ORDERS_MODULE);
+  await requireModule(PRODUCTS_STOCKS_MODULE);
   return loadStockCopy(ticketsDatabase, readPublishedContent, stockMirror);
 }
 
 /** One Size again from CREOMS's stock count, after the IMS pushed and announced a change to it. */
 export async function refetchStockSize(sizeId: number): Promise<StockSizeResult> {
-  await requireModule(ORDERS_MODULE);
+  await requireModule(PRODUCTS_STOCKS_MODULE);
   if (!Number.isSafeInteger(sizeId)) return { ok: false };
   return loadStockSizeCopy(ticketsDatabase, sizeId, readPublishedContent, stockMirror);
 }
