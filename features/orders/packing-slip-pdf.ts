@@ -8,20 +8,26 @@ type Slip = Extract<Awaited<ReturnType<typeof loadPackingSlip>>, { ok: true }>["
 /** The packing slip carries no payment evidence: only what Fulfilment needs to pack and hand over. */
 export async function packingSlipPdf(slip: Slip, now: Date = new Date()): Promise<Buffer> {
   const pdf = await createBrandedPdf({ title: "Packing slip", subtitle: `Order #${slip.id}`, now });
-  const { doc, line, heading, table } = pdf;
+  const { doc, line, section, table } = pdf;
   const { address } = slip;
 
-  line(`Placed ${manilaDate.format(slip.createdAt)}`, true);
-  heading("Customer");
-  line(slip.customer.name);
-  heading(orderLabel(slip.fulfillmentMethod));
-  if (address) line(`${address.street}, ${address.barangay}, ${address.city}, ${address.province} ${address.postalCode}, ${address.country}`);
+  pdf.meta([
+    { label: "Order", value: `#${slip.id}` },
+    { label: "Placed", value: manilaDate.format(slip.createdAt) },
+    { label: "Customer", value: slip.customer.name },
+    { label: "Fulfilment", value: orderLabel(slip.fulfillmentMethod) },
+  ]);
 
-  heading("Items");
+  if (address) {
+    section(orderLabel(slip.fulfillmentMethod), "Where the Order goes");
+    line(`${address.street}, ${address.barangay}, ${address.city}, ${address.province} ${address.postalCode}, ${address.country}`);
+  }
+
+  section("Items", "Tick each item as it goes in the box");
   table(
     ["Item", "Size", "Qty", "Packed"],
     [...slip.lines.map((item) => [item.product, item.size, String(item.quantity), "☐"]),
-      ["Total items", "", String(slip.lines.reduce((sum, item) => sum + item.quantity, 0)), ""]],
+      { cells: ["Total items", "", String(slip.lines.reduce((sum, item) => sum + item.quantity, 0)), ""], style: "total" }],
     { widths: [0.55, 0.2, 0.12, 0.13], right: [2] },
   );
 

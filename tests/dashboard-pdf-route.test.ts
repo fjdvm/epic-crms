@@ -3,6 +3,7 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 import type { DashboardFigures } from "@/features/dashboard/figures";
 import { resolvePeriod } from "@/features/dashboard/period";
+import { STAGES_NOTE } from "@/features/dashboard/count-notes";
 
 const mocks = vi.hoisted(() => ({
   requireModule: vi.fn(), heldModules: vi.fn(), figures: vi.fn(),
@@ -42,7 +43,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(now);
-  mocks.requireModule.mockResolvedValue({ role: "Staff/Employee" });
+  mocks.requireModule.mockResolvedValue({ role: "Staff/Employee", name: "Liza B." });
   mocks.heldModules.mockResolvedValue(["Payments"]);
   mocks.figures.mockResolvedValue({ sales: { ok: true, current: 123456, previous: 100000 } });
 });
@@ -59,13 +60,15 @@ describe("Dashboard PDF export", () => {
       period: resolvePeriod("today", now), modules: ["Payments"], now, targets: [], unconfirmedHours: 48, reviewHours: 48, manager: false,
     });
     const text = await readPdf(response);
-    expect(text).toContain("Dashboard");
+    expect(text).toContain("Dashboard Summary");
     expect(text).toContain("Philippine Time (UTC+8)");
+    expect(text).toContain("Liza B.");
+    expect(text).toContain("Oct 24, 2026 – Oct 24, 2026");
     expect(text).toContain("Oct 25, 2026");
     expect(text).toContain("01:30");
     expect(text).toContain("Sales");
-    expect(text).toContain("₱1,235");
-    expect(text).toContain("₱1,000");
+    expect(text).toContain("₱1,234.56");
+    expect(text).toContain("₱1,000.00");
   });
 
   it("includes permitted widgets and leaves out widgets absent from the figures", async () => {
@@ -78,10 +81,11 @@ describe("Dashboard PDF export", () => {
     expect(mocks.figures).toHaveBeenCalledWith(mocks.database, {
       period: resolvePeriod("last-month", now), modules: ["Payments"], now, targets: [], unconfirmedHours: 48, reviewHours: 48, manager: false,
     });
-    expect(text).toContain("Sep 1, 2026 - Sep 30, 2026");
+    expect(text).toContain("Sep 1, 2026 – Sep 30, 2026");
+    expect(text).toContain("Aug 2, 2026 – Aug 31, 2026");
     expect(text).toContain("Average order");
-    expect(text).toContain("₱617");
-    expect(text).toContain("Payment proofs to check: 3");
+    expect(text).toContain("₱617.28");
+    expect(text).toMatch(/Payment proofs to check\s+3\s/);
     expect(text).not.toContain("Returning Buyers");
     expect(text).not.toContain("Customers by Stage");
     expect(text).not.toContain("Delivery fees to quote");
@@ -112,13 +116,13 @@ describe("Dashboard PDF export", () => {
     } satisfies DashboardFigures);
     const text = await readPdf(await GET(request()));
     for (const expected of [
-      "Orders", "No Feedback yet", "4.5 stars - From 2 Feedback", "25% (4 Buyers with Orders counted in Sales)", "8 placed - 6 counted in Sales", "No Orders yet: 1",
-      "2026-10 (so far): ₱1,235", "Ube & Leche Flan: ₱1,000 - 2 units - 80% of Sales",
-      "Other products and Delivery fees: ₱250 (20%)", "3 New / 1 Returning (25%)",
-      "GCash: 4 Orders", "No Orders in this period", "Customers by Stage - As of today",
-      "First order: 2", "4 At risk Customers", "New Customers", "9 Leads (separate from Customers)",
-      "Delivery fees to quote: 0", "COD to collect: 2 - ₱5,200", "Open Tickets: 5 - 2 Overdue",
-      "Orders to pack: 6", "Returns to decide: 1", "Low Feedback to review: 3",
+      "Orders placed   8   4", "Orders counted in Sales   6   4", "No Feedback yet   4.5 (2 Feedback)", "25.0% (4 Buyers with Orders counted in Sales)",
+      "No Orders yet   1", "2026-10 (so far)   ₱1,234.56", "Ube & Leche Flan   2   ₱1,000.00   80.0%",
+      "Other products and Delivery fees   ₱250.00   20.0%", "2026-10 (so far)   3   1   25.0%",
+      "GCash   4   ₱1,234.56", "Customers by Stage", STAGES_NOTE,
+      "First order   2", "At risk Customers   4", "New Customers   7   6", "Unverified Leads (separate from Customers)   9",
+      "Delivery fees to quote   0", "COD to collect   2   ₱5,200.00", "Open Tickets   5   2 Overdue",
+      "Orders to pack   6", "Returns to decide   1", "Low Feedback to review   3",
     ]) expect(text).toContain(expected);
   });
 
@@ -132,10 +136,10 @@ describe("Dashboard PDF export", () => {
     expect(text).toMatch(/Sales\s+Couldn't load/);
     expect(text).toMatch(/Sales - last six months\s+Couldn't load/);
     expect(text).toMatch(/Best-selling products\s+Couldn't load/);
-    expect(text).toMatch(/Customers by Stage - As of today\s+Couldn't load/);
-    expect(text).toContain("Payment proofs to check: Couldn't load");
+    expect(text).toMatch(/Customers by Stage\s+Couldn't load/);
+    expect(text).toMatch(/Payment proofs to check\s+Couldn't load/);
     expect(text).toContain("42");
-    expect(text).toContain("Open Tickets: 2 - 1 Overdue");
+    expect(text).toMatch(/Open Tickets\s+2\s+1 Overdue/);
   });
 
   it("requires the Dashboard Module before reading Modules or figures", async () => {

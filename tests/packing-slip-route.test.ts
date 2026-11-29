@@ -35,7 +35,7 @@ describe("Packing slip PDF", () => {
     expect(response.headers.get("content-type")).toBe("application/pdf");
     expect(response.headers.get("content-disposition")).toBe('inline; filename="packing-slip-order-1042.pdf"');
     const body = await text(response);
-    for (const expected of ["Bren Raphael's", "Bren Raphael's Ube Jam & Halaya · Generated", "Packing slip", "Order #1042", "Maria Santos", "Ube Halaya", "500g", "Packed by Liza B.", "Page 1 of 1"]) {
+    for (const expected of ["Bren Raphael's", "Bren Raphael's · Packing slip · For internal use · Generated", "Packing slip", "Order #1042", "Maria Santos", "Ube Halaya", "500g", "Packed by Liza B.", "Page 1 of 1"]) {
       expect(body).toContain(expected);
     }
     expect(body).not.toMatch(/GCash|reference|proof/i);
