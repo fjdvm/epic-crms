@@ -121,6 +121,7 @@ describe("dispatching from the board", () => {
     }] }} />);
     fireEvent.click(screen.getByRole("button", { name: "Mark as dispatched" }));
     const dialog = screen.getByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "I booked it myself" }));
     const confirm = within(dialog).getByRole("button", { name: "Mark as dispatched" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     fireEvent.click(within(dialog).getByRole("radio", { name: "Grab" }));
@@ -148,9 +149,10 @@ describe("booking Lalamove from the dispatch dialog", () => {
     board();
     fireEvent.click(screen.getByRole("button", { name: "Mark as dispatched" }));
     const dialog = screen.getByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("radio", { name: "Book Lalamove now" }));
+    // Book Lalamove now is the default.
+    expect(within(dialog).getByRole("radio", { name: "Book Lalamove now" }).getAttribute("aria-checked")).toBe("true");
     expect(within(dialog).queryByLabelText("Booking share link (optional)")).toBeNull();
-    expect(within(dialog).getByTestId("lalamove-booking-note").textContent).toContain("fresh quote");
+    expect(within(dialog).getByTestId("lalamove-booking-note").textContent).toContain("tracking link goes to the Customer");
     fireEvent.click(within(dialog).getByRole("button", { name: "Book Lalamove and dispatch" }));
     expect(bookLalamoveAndDispatch).toHaveBeenCalledWith(4);
     expect(dispatchOrder).not.toHaveBeenCalled();
