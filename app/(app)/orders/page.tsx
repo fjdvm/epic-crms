@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -12,6 +13,7 @@ import { FULFILMENT_MODULE, MANAGEMENT_MODULE, ORDERS_MODULE, PRODUCTS_STOCKS_MO
 import { loadCodFlagsForOrders } from "@/features/orders/cod-actions";
 import { shopRole } from "@/lib/portal/roles";
 import { heldModules, requireModule } from "@/lib/portal/staff";
+import { resolveView, VIEW_COOKIES } from "@/features/orders/view-preference";
 import { PageHeader } from "./page-header";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -26,7 +28,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
   const tab = ORDER_TABS.find((t) => t === first(raw.tab)) ?? "all";
   const page = Math.max(1, Number.parseInt(first(raw.page), 10) || 1);
 
-  const view = first(raw.view) === "cards" ? "cards" : "list";
+  // Bare `/orders` (the sidebar, a back link, a reload) opens the view the user last chose. A link to a tab or page
+  // means the table, and a `view` in the URL always wins.
+  const bare = !first(raw.tab) && !first(raw.page);
+  const view = resolveView(raw.view, bare ? (await cookies()).get(VIEW_COOKIES.orders)?.value : undefined);
 
   const params: OrderListParams = { tab, page, view };
 

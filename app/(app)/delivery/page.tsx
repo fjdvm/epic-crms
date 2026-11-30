@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -8,6 +9,7 @@ import { FulfilmentBoardView } from "@/features/orders/fulfilment-board";
 import { DeliveryListView } from "@/features/orders/delivery-list";
 import { DeliveryViewToggle, parseDeliveryView } from "@/features/orders/delivery-view-toggle";
 import { PAGE_FRAME } from "@/features/orders/fulfilment-layout";
+import { VIEW_COOKIES } from "@/features/orders/view-preference";
 import { FULFILMENT_MODULE } from "@/lib/portal/config";
 import { requireModule } from "@/lib/portal/staff";
 import { ticketsDatabase } from "@/lib/tickets-db";
@@ -16,7 +18,8 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function DeliveryPage({ searchParams }: { searchParams: SearchParams }) {
   const staff = await requireModule(FULFILMENT_MODULE);
-  const view = parseDeliveryView((await searchParams).view);
+  // No view in the URL (the sidebar, a back link, a reload of `/delivery`): the one the user last chose.
+  const view = parseDeliveryView((await searchParams).view, (await cookies()).get(VIEW_COOKIES.delivery)?.value);
 
   const result = await loadFulfilmentBoard(ticketsDatabase);
 
