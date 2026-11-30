@@ -128,3 +128,19 @@ it("returns a plain refusal on a failed dismissal and preserves the alert", asyn
   } finally { await db.sql`alter table crms.unavailable_dismissals rename to unusual_activity_dismissals`; }
   expect((await open()).cards).toHaveLength(1);
 });
+
+it("keeps each dismissed metric's high-water value when another metric worsens", async () => {
+  await spike();
+  // An earlier dismissal saw more Returns (5) but a shorter window (3 days) than the card now shows (3 in 7 days).
+  await db.sql`insert into crms.unusual_activity_dismissals (staff_id, alert_key, numbers) values (${staff.id}, 'return-spike:Ube', ${db.sql.json({ count: 5, days: 3 })})`;
+  const card = (await open()).cards[0];
+  expect(card.numbers).toEqual({ count: 3, days: 7 });
+  expect(await dismissUnusualActivity(deps(), staff, modules, card.key, card.numbers, now)).toEqual({ ok: true });
+  const [row] = await db.sql<{ numbers: Record<string, number> }[]>`select numbers from crms.unusual_activity_dismissals where alert_key = 'return-spike:Ube'`;
+  expect(row.numbers).toEqual({ count: 5, days: 7 });
+  await returned("Ube"); await returned("Ube");
+  // 5 is no more than the 5 already dismissed.
+  expect((await open()).cards).toEqual([]);
+  await returned("Ube");
+  expect((await open()).cards[0].numbers).toEqual({ count: 6, days: 7 });
+});
