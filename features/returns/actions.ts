@@ -48,6 +48,19 @@ const DECISION_WORDS = { approved: "approve", declined: "decline", "goods receiv
 const isRefusal = (result: { ok: boolean; reason?: string; approvalId?: string }) => !result.ok && !result.approvalId && !/could not be made Permanent/.test(result.reason ?? "");
 
 /** Identity comes only from the Portal; CREOMS only reads the storefront-owned tables. Every refusal is an Audit Event (#747). */
+/** The status of this Return's refund through Xendit, or null when it has none (or the storefront table is not readable). */
+async function xenditRefundOf(id: number): Promise<string | null> {
+  try {
+    const [table] = await database()<{ present: boolean }[]>`select to_regclass('public.order_refunds') is not null as present`;
+    if (!table?.present) return null;
+    const [row] = await database()<{ status: string }[]>`select status from public.order_refunds where source = 'return' and source_id = ${String(id)}`;
+    return row?.status ?? null;
+  } catch (error) {
+    console.error("The Return's Xendit refund could not be read", error);
+    return null;
+  }
+}
+
 async function decide(id: number, decision: ReturnDecision, form?: FormData, options: ApprovalOptions = {}): Promise<ReturnChangeResult | ApprovalResult> {
   const staff = await requireModule(RETURNS_MODULE);
   const result = await decideChecked(staff, id, decision, form, options);
@@ -102,8 +115,8 @@ async function decideChecked(staff: Staff, id: number, decision: ReturnDecision,
     let corrections: ProofCorrection[] = [];
     if (decision.status === "refunded") {
       // A refund through Xendit already on its way (or sent) must never be paid again by hand.
-      const sent = await database()<{ status: string }[]>`select status from public.order_refunds where source = 'return' and source_id = ${String(id)}`.catch(() => []);
-      if (sent[0] && sent[0].status !== "failed") return { ok: false, reason: "This Return's refund is already going through Xendit. Follow it in Transactions." };
+      const sent = await xenditRefundOf(id);
+      if (sent && sent !== "failed") return { ok: false, reason: "This Return's refund is already going through Xendit. Follow it in Transactions." };
       const facts = await refundFacts(id, orderId);
       if (!facts) return { ok: false, reason: "Return was not found." };
       // The proof and details were saved first (#615), so the Proof reader's findings could be checked before this step.
