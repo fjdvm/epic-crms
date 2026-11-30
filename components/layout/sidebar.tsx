@@ -104,7 +104,8 @@ export function Sidebar() {
 
                         const matches = (to: string) => pathname === to || pathname.startsWith(to + "/");
                         // The most specific entry wins, so /orders/stock does not also light up Orders.
-                        const isActive = matches(href) && !sidebarItems.some((other) => other.href !== null && other.href.length > href.length && matches(other.href));
+                        const isActive = (matches(href) && !sidebarItems.some((other) => other.href !== null && other.href.length > href.length && matches(other.href)))
+                          || (item.also ?? []).some(matches);
 
                         return (
                           <SidebarMenuItem key={item.name}>

@@ -393,6 +393,96 @@ export async function readXenditLedger(range: { from?: Date; to?: Date } = {}): 
   }
 }
 
+/** One Xendit transaction in full, as the storefront reads it for the transaction page. Centavos. */
+export interface XenditTransactionDetail extends XenditTransaction {
+  productId: string | null;
+  accountIdentifier: string | null;
+  netAmountInCentavos: number | null;
+  /** PENDING, EARLY_SETTLED or SETTLED; null for money out. */
+  settlementStatus: string | null;
+  estimatedSettlementAt: Date | null;
+  updatedAt: Date | null;
+  fee: { xenditFeeInCentavos: number; vatInCentavos: number; withholdingTaxInCentavos: number; thirdPartyWithholdingTaxInCentavos: number; status: string | null } | null;
+  paymentRequestId: string | null;
+  captureId: string | null;
+  paymentLinkId: string | null;
+  reusablePaymentLinkId: string | null;
+}
+
+/** What the payment provider reported for the payment: its receipt number and the payer's account, last 4 digits only. */
+export interface XenditPaymentDetail {
+  paymentId: string | null;
+  status: string | null;
+  description: string | null;
+  receiptId: string | null;
+  issuerName: string | null;
+  payerAccountLast4: string | null;
+}
+
+export type XenditTransactionRead =
+  | { ok: true; transaction: XenditTransactionDetail; payment: XenditPaymentDetail | null; testMode: boolean }
+  | { ok: false; reason: "not-found" | "unreachable" };
+
+const when = (value: unknown): Date | null => {
+  const date = typeof value === "string" ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date : null;
+};
+const centavos = (value: unknown): number | null => (Number.isSafeInteger(value) ? (value as number) : null);
+
+/**
+ * Reads one Xendit transaction in full through the storefront, which holds the Xendit key. Read-only; called when
+ * Staff open a transaction, never on a timer. "not-found" when Xendit has no such transaction.
+ */
+export async function readXenditTransaction(id: string): Promise<XenditTransactionRead> {
+  const origin = process.env.CREOMS_STOREFRONT_URL;
+  const secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return { ok: false, reason: "unreachable" };
+  try {
+    const response = await fetch(new URL(`/api/internal/xendit/transactions/${encodeURIComponent(id)}`, origin), {
+      headers: { Authorization: `Bearer ${credential(secret, "xendit")}` },
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000),
+    });
+    if (response.status === 404 || response.status === 400) return { ok: false, reason: "not-found" };
+    if (!response.ok) {
+      console.error(`The storefront Xendit transaction answered ${response.status}`);
+      return { ok: false, reason: "unreachable" };
+    }
+    const body = await response.json();
+    const t = body?.transaction as Record<string, unknown> | undefined;
+    const createdAt = when(t?.createdAt);
+    if (!t || text(t.id) !== id || !text(t.type) || !text(t.status) || !Number.isSafeInteger(t.amountInCentavos) || !createdAt) {
+      console.error("The storefront Xendit transaction answered without a transaction");
+      return { ok: false, reason: "unreachable" };
+    }
+    const fee = t.fee && typeof t.fee === "object" ? t.fee as Record<string, unknown> : null;
+    const p = body.payment && typeof body.payment === "object" ? body.payment as Record<string, unknown> : null;
+    return {
+      ok: true,
+      testMode: body.testMode === true,
+      transaction: {
+        id, type: text(t.type)!, status: text(t.status)!, amountInCentavos: t.amountInCentavos as number,
+        channelCode: text(t.channelCode), channelCategory: text(t.channelCategory), referenceId: text(t.referenceId), createdAt,
+        productId: text(t.productId), accountIdentifier: text(t.accountIdentifier), netAmountInCentavos: centavos(t.netAmountInCentavos),
+        settlementStatus: text(t.settlementStatus), estimatedSettlementAt: when(t.estimatedSettlementAt), updatedAt: when(t.updatedAt),
+        fee: fee ? {
+          xenditFeeInCentavos: centavos(fee.xenditFeeInCentavos) ?? 0, vatInCentavos: centavos(fee.vatInCentavos) ?? 0,
+          withholdingTaxInCentavos: centavos(fee.withholdingTaxInCentavos) ?? 0, thirdPartyWithholdingTaxInCentavos: centavos(fee.thirdPartyWithholdingTaxInCentavos) ?? 0,
+          status: text(fee.status),
+        } : null,
+        paymentRequestId: text(t.paymentRequestId), captureId: text(t.captureId), paymentLinkId: text(t.paymentLinkId), reusablePaymentLinkId: text(t.reusablePaymentLinkId),
+      },
+      payment: p ? {
+        paymentId: text(p.paymentId), status: text(p.status), description: text(p.description), receiptId: text(p.receiptId), issuerName: text(p.issuerName),
+        // Never more than the last four digits, whatever the storefront sends.
+        payerAccountLast4: text(p.payerAccountLast4)?.slice(-4) ?? null,
+      } : null,
+    };
+  } catch (error) {
+    console.error("The storefront Xendit transaction failed", error);
+    return { ok: false, reason: "unreachable" };
+  }
+}
+
 export type VerificationChange =
   | { action: "approve"; expiresOn: string; override?: boolean }
   | { action: "decline"; reason: string }

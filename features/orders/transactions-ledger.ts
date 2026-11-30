@@ -40,6 +40,18 @@ export const LEDGER_TYPE_LABELS: Record<LedgerType, string> = {
   payment: "Online payment", cod: "Cash on delivery", "top-up": "Top up", refund: "Refund", payout: "Payout", other: "Other",
 };
 export const LEDGER_STATUS_LABELS: Record<LedgerStatus, string> = { successful: "Successful", pending: "Pending", failed: "Failed" };
+export const LEDGER_STATUS_STYLE: Record<LedgerStatus, string> = {
+  successful: "border-[#bbf7d0] bg-[#f0fdf4] text-[#15803d]",
+  pending: "border-[#fde68a] bg-[#fffbeb] text-[#8a5a00]",
+  failed: "border-[#fecaca] bg-[#fef2f2] text-[#b91c1c]",
+};
+
+const when = new Intl.DateTimeFormat("en-PH", {
+  timeZone: "Asia/Manila", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+});
+
+/** "30 Nov 2026, 04:17 PM", Philippine time. */
+export const formatWhen = (date: Date) => when.format(date);
 
 export interface LedgerEntry {
   id: string;

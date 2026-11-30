@@ -139,6 +139,15 @@ describe("the sidebar", () => {
     expect(screen.getByRole("link", { name: "Orders" }).closest("[data-active=true]")).toBeNull();
   });
 
+  it("highlights Transactions on a transaction's own page", async () => {
+    path.current = "/transactions/txn_2627632f";
+    renderSidebar(["/orders", "/payments"]);
+
+    const transactions = await screen.findByRole("link", { name: "Transactions" });
+    expect(transactions.closest("[data-active=true]")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Orders" }).closest("[data-active=true]")).toBeNull();
+  });
+
   it("hides Products and the BUSINESS label when no Business page is permitted", async () => {
     renderSidebar(["/tickets"]);
     await screen.findByRole("link", { name: "Tickets" });

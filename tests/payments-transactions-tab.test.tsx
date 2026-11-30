@@ -52,8 +52,10 @@ it("opens on All transactions: Xendit's lines and COD in one list, with the mone
     expect.stringMatching(/Successful.*₱520\.00.*Cash on delivery.*Cash on delivery.*order-4001/),
     expect.stringMatching(/Failed.*₱999\.00.*Online payment.*order-5070/),
   ]);
-  expect(screen.getByRole("link", { name: "order-5074" }).getAttribute("href")).toBe("/orders/5074");
-  expect(screen.queryByRole("link", { name: "topupactivity-f47" })).toBeNull();
+  // Every line opens its own transaction page, top-ups and COD included.
+  expect(screen.getByRole("link", { name: "order-5074" }).getAttribute("href")).toBe("/transactions/txn_1");
+  expect(screen.getByRole("link", { name: "topupactivity-f47" }).getAttribute("href")).toBe("/transactions/txn_3");
+  expect(screen.getByRole("link", { name: "order-4001" }).getAttribute("href")).toBe("/transactions/cod-4001");
 });
 
 it("searches by reference, and the work tabs still open beside it", () => {
