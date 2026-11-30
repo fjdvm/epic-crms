@@ -179,6 +179,96 @@ export async function bookStorefrontLalamove(id: number, staff: { staffId: strin
   }
 }
 
+export type LalamoveLive = {
+  lalamoveOrderId: string;
+  status: string;
+  shareLink: string | null;
+  priceInCentavos: number;
+  checkoutQuoteInCentavos: number | null;
+  price: { base: number | null; extraMileage: number | null; surcharge: number | null; total: number } | null;
+  distanceMeters: number | null;
+  stops: { lat: number | null; lng: number | null; address: string | null; pod: { status: string; image: string | null; deliveredAt: string | null } | null }[];
+  rider: { name: string | null; phone: string | null; plate: string | null; photo: string | null; location: { lat: number; lng: number; updatedAt: string | null } | null } | null;
+  podImageUrl: string | null;
+  bookedByName: string;
+  bookedAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  /** False when Lalamove could not be reached: only what the shop saved. */
+  live: boolean;
+};
+export type LalamoveLiveRead = { ok: true; details: LalamoveLive | null } | { ok: false; reason: string };
+
+const httpsOrNull = (value: unknown) => typeof value === "string" && value.startsWith("https://") ? value : null;
+const numberOrNull = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
+
+/**
+ * Read-only: what Lalamove reports now about the Order's booking (stops, price, proof of delivery, the rider and their last
+ * position), through the storefront, which holds the keys. Asked when someone opens or refreshes the Delivery page, never on a timer.
+ * `details: null` means the Order was never booked in the app.
+ */
+export async function readLalamoveDetails(id: number): Promise<LalamoveLiveRead> {
+  const origin = process.env.CREOMS_STOREFRONT_URL;
+  const secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return { ok: false, reason: "Storefront is not configured." };
+  try {
+    const response = await fetch(new URL(`/api/internal/orders/${id}/lalamove`, origin), {
+      headers: { Authorization: `Bearer ${credential(secret)}` }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8_000),
+    });
+    if (response.status === 404) return { ok: true, details: null };
+    const body = await response.json();
+    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : "Lalamove details could not be read." };
+    if (typeof body?.lalamoveOrderId !== "string" || !Number.isSafeInteger(body.priceInCentavos)) return { ok: false, reason: "Lalamove details could not be read." };
+    const stops = Array.isArray(body.stops) ? body.stops : [];
+    const rider = body.rider && typeof body.rider === "object" ? body.rider : null;
+    const location = rider?.location && numberOrNull(rider.location.lat) !== null && numberOrNull(rider.location.lng) !== null
+      ? { lat: rider.location.lat, lng: rider.location.lng, updatedAt: typeof rider.location.updatedAt === "string" ? rider.location.updatedAt : null } : null;
+    return { ok: true, details: {
+      lalamoveOrderId: body.lalamoveOrderId, status: String(body.status ?? ""), shareLink: httpsOrNull(body.shareLink),
+      priceInCentavos: body.priceInCentavos, checkoutQuoteInCentavos: numberOrNull(body.checkoutQuoteInCentavos),
+      price: body.price && Number.isSafeInteger(body.price.total) ? {
+        base: numberOrNull(body.price.base), extraMileage: numberOrNull(body.price.extraMileage), surcharge: numberOrNull(body.price.surcharge), total: body.price.total,
+      } : null,
+      distanceMeters: numberOrNull(body.distanceMeters),
+      stops: stops.map((stop: Record<string, unknown> & { pod?: Record<string, unknown> | null }) => ({
+        lat: numberOrNull(stop.lat), lng: numberOrNull(stop.lng), address: typeof stop.address === "string" ? stop.address : null,
+        pod: stop.pod && typeof stop.pod.status === "string" ? {
+          status: stop.pod.status, image: httpsOrNull(stop.pod.image), deliveredAt: typeof stop.pod.deliveredAt === "string" ? stop.pod.deliveredAt : null,
+        } : null,
+      })),
+      rider: rider ? {
+        name: typeof rider.name === "string" ? rider.name : null, phone: typeof rider.phone === "string" ? rider.phone : null,
+        plate: typeof rider.plate === "string" ? rider.plate : null, photo: httpsOrNull(rider.photo), location,
+      } : null,
+      podImageUrl: httpsOrNull(body.podImageUrl),
+      bookedByName: String(body.bookedByName ?? ""), bookedAt: String(body.bookedAt ?? ""), updatedAt: String(body.updatedAt ?? ""),
+      completedAt: typeof body.completedAt === "string" ? body.completedAt : null,
+      live: body.live === true,
+    } };
+  } catch {
+    return { ok: false, reason: "Lalamove details could not be read. Try Refresh." };
+  }
+}
+
+/** Staff record the cash collected on a Cash on Delivery Order that Lalamove delivered. Money: the caller waits for this answer. */
+export async function recordStorefrontCodCash(id: number, cash: CodCollection): Promise<{ ok: true; replayed: boolean } | { ok: false; reason: string }> {
+  const origin = process.env.CREOMS_STOREFRONT_URL;
+  const secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return { ok: false, reason: "Storefront is not configured." };
+  try {
+    const response = await fetch(new URL(`/api/internal/orders/${id}/cod-collection`, origin), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${credential(secret)}` },
+      body: JSON.stringify(cash), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+    });
+    const body = await response.json();
+    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : "The store refused the cash record." };
+    return { ok: true, replayed: body?.replayed === true };
+  } catch {
+    return { ok: false, reason: "The store could not confirm the cash record. Refresh the Order before trying again." };
+  }
+}
+
 export type ReturnDecision =
   | { status: "approved"; goodsRequired: boolean; finalResolution?: ReturnResolution }
   | { status: "declined"; declineReason: string }

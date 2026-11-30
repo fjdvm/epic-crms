@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import Loading from "@/app/(app)/payments/loading";
+import Loading from "@/app/(app)/transactions/loading";
 import { PaymentsView } from "@/features/orders/payment-queue";
 import { buildLedger, type LedgerView } from "@/features/orders/transactions-ledger";
 

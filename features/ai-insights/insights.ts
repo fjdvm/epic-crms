@@ -244,7 +244,7 @@ export function buildInsights(facts: InsightFacts): Insight[] {
       ],
       numbers: { orders: expiring.orders },
       records: expiring.orderIds.slice(0, MAX_RECORDS).map((id) => ({ type: "order", id })),
-      action: { label: "Open Payments", href: "/payments" },
+      action: { label: "Open Transactions", href: "/transactions" },
       nextStep: "Message these Customers before the deadline, or let the Orders cancel if they will not pay.",
     });
   }
@@ -351,7 +351,7 @@ export function buildInsights(facts: InsightFacts): Insight[] {
       ],
       numbers: { percent: pct(late / out_), orders: late },
       records: cities.flatMap((c) => ids.get(c.key) ?? []).slice(0, MAX_RECORDS).map((id) => ({ type: "order", id })),
-      action: { label: "Open Fulfilment", href: "/fulfilment" },
+      action: { label: "Open Delivery", href: "/delivery" },
       nextStep: "Check the addresses and the courier used for these Orders, and ask the riders what went wrong.",
     });
   }
@@ -370,7 +370,7 @@ export function buildInsights(facts: InsightFacts): Insight[] {
       ],
       numbers: { percent: pct(c.lateOrFailed / c.wentOut), orders: c.lateOrFailed },
       records: c.orderIds.slice(0, MAX_RECORDS).map((id) => ({ type: "order", id })),
-      action: { label: "Open Fulfilment", href: "/fulfilment" },
+      action: { label: "Open Delivery", href: "/delivery" },
       nextStep: `Look at where the ${c.courier} problems happen, and consider another courier for those areas.`,
     });
   }

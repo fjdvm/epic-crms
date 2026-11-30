@@ -13,6 +13,27 @@ export interface FulfilmentOrder extends OrderRow {
   failedOpen: boolean;
   /** Null until the storefront records a pack, and for legacy Orders. */
   packedBy: { name: string } | null;
+  /** Who carries it, once dispatched: Lalamove or Grab, with the rider when known. */
+  courier: { name: string; trackingUrl: string | null; rider: string | null } | null;
+  /** The latest Lalamove booking made in the app; null for a manual link or an Order not yet booked. */
+  lalamove: { status: string; updatedAt: Date } | null;
+  /** A Cash on Delivery Order delivered (by Lalamove) before Staff recorded the cash. */
+  cashToRecord: boolean;
+}
+
+/** Lalamove's booking statuses in the shop's words. */
+export const LALAMOVE_STATUS_LABELS: Record<string, string> = {
+  ASSIGNING_DRIVER: "Finding a rider",
+  ON_GOING: "Rider on the way",
+  PICKED_UP: "Picked up",
+  COMPLETED: "Delivered by Lalamove",
+  CANCELED: "Booking cancelled",
+  REJECTED: "Booking rejected",
+  EXPIRED: "Booking expired",
+};
+
+export function lalamoveStatusLabel(status: string): string {
+  return LALAMOVE_STATUS_LABELS[status] ?? status.toLowerCase().replace(/_/g, " ");
 }
 
 export const TABS = [
@@ -70,14 +91,21 @@ export async function loadFulfilmentBoard(
     const rows = await sql<{
       id: number; status: string; fulfillment_method: string; payment_method: string;
       completed_at: Date | null; packed_by_name: string | null; failed_open: boolean; created_at: Date; customer_id: string; full_name: string; total: number;
+      courier: string | null; courier_tracking_url: string | null; rider_name: string | null; cod_collected: boolean;
+      lalamove_status: string | null; lalamove_updated_at: Date | null;
     }[]>`
       select o.id, o.status, o.fulfillment_method, o.payment_method,
         o.delivered_at as completed_at,
         to_jsonb(o)->>'packed_by_name' as packed_by_name,
         exists (select 1 from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null) as failed_open,
         o.created_at, o.customer_id, ${sql.unsafe(customerNameSql('c'))} as full_name,
-        o.subtotal_in_centavos - coalesce((to_jsonb(o)->>'discount_in_centavos')::int, 0) + coalesce(o.delivery_fee_in_centavos, 0) as total
+        o.subtotal_in_centavos - coalesce((to_jsonb(o)->>'discount_in_centavos')::int, 0) + coalesce(o.delivery_fee_in_centavos, 0) as total,
+        o.courier, o.courier_tracking_url, o.rider_name, o.cod_collected_at is not null as cod_collected,
+        b.status as lalamove_status, b.updated_at as lalamove_updated_at
       from public.orders o join public.customers c on c.id = o.customer_id
+      left join lateral (
+        select status, updated_at from public.order_lalamove_bookings where order_id = o.id order by created_at desc limit 1
+      ) b on true
       where o.status in ('confirmed', 'paid', 'preparing', 'dispatched')
         or (o.status in ('delivered', 'received')
           and o.delivered_at >= ${completedSince}
@@ -92,6 +120,9 @@ export async function loadFulfilmentBoard(
       packedBy: row.packed_by_name ? { name: row.packed_by_name } : null, createdAt: row.created_at,
       customerId: row.customer_id, customerName: row.full_name, total: row.total,
       paymentLabel: paymentStatusOf(row.status),
+      courier: row.courier ? { name: row.courier, trackingUrl: row.courier_tracking_url, rider: row.rider_name } : null,
+      lalamove: row.lalamove_status && row.lalamove_updated_at ? { status: row.lalamove_status, updatedAt: row.lalamove_updated_at } : null,
+      cashToRecord: row.payment_method === "cash-on-delivery" && COMPLETED.includes(row.status) && !row.cod_collected,
       lines: lines.filter(line => line.order_id === row.id).map(line => ({ product: line.product_name, quantity: line.quantity })),
     }));
     return { ok: true, board: { orders } };

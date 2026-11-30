@@ -67,7 +67,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
           <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Transactions</h1>
           <p className="text-sm leading-[normal] text-[#6e6680]">{PAYMENTS_SUBTITLE}</p>
         </div>
-        <PeriodNavigation preset={period} basePath="/payments">
+        <PeriodNavigation preset={period} basePath="/transactions">
           <PeriodPicker exportable={false} presets={TRANSACTION_PERIODS} labels={TRANSACTION_PERIOD_LABELS} />
         </PeriodNavigation>
       </div>

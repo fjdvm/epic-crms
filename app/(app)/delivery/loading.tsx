@@ -1,0 +1,38 @@
+import { StatusTabs } from "@/components/shared/status-tabs";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TABS } from "@/features/orders/fulfilment";
+import { PAGE_FRAME } from "@/features/orders/fulfilment-layout";
+import { DELIVERY_COLUMNS } from "@/features/orders/delivery-layout";
+
+/** Static chrome renders as-is, in the list's own frame; only the data (counts and rows) is skeleton. */
+export default function Loading() {
+  return (
+    <div role="status" aria-label="Loading Delivery" className={PAGE_FRAME}>
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Delivery</h1>
+        <p className="text-sm leading-[normal] text-[#6e6680]">
+          Every delivery and where it is now. Open one for the map, the rider and the courier&apos;s own status. Lalamove deliveries are marked delivered as soon as Lalamove completes them.
+        </p>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-5">
+        <StatusTabs
+          label="Delivery"
+          active={TABS[0].key as string}
+          tabs={TABS.map(({ key, label }) => ({ key: key as string, label, count: <Skeleton className="inline-block h-3 w-3" /> }))}
+        />
+        <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-[#e6e1ee] bg-white px-4 py-2">
+          <div className="flex w-full gap-2 border-b border-[#efebf4] px-1 py-1.5 text-xs font-medium text-[#6e6680]">
+            {DELIVERY_COLUMNS.map((col) => <div key={col.key} className={`flex ${col.className}`}>{col.header}</div>)}
+          </div>
+          <ul className="space-y-0">
+            {Array.from({ length: 6 }, (_, i) => (
+              <li key={i} className="flex w-full gap-2 border-b border-[#efebf4] px-1 py-[13px]">
+                {DELIVERY_COLUMNS.map((col) => <div key={col.key} className={`flex ${col.className}`}><Skeleton className="h-4 w-3/4" /></div>)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -25,7 +25,7 @@ export function viewerFor(staff: { username: string; role?: string }, permittedP
     ticketsStaffId: permittedPages.includes("/tickets") ? staff.username : null,
     feedback: permittedPages.includes("/feedback"),
     orders: permittedPages.includes("/orders"),
-    payments: permittedPages.includes("/payments"),
+    payments: permittedPages.includes("/transactions"),
     returns: permittedPages.includes("/returns"),
     seniorPwd: permittedPages.includes(SENIOR_PWD_PAGE),
     manager: shopRole(staff.role ?? "") === "manager",

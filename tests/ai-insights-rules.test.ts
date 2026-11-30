@@ -53,7 +53,7 @@ describe("the rules", () => {
 
   it("lists unpaid Orders that will auto-cancel within 24 hours, with each Order linked", () => {
     const [card] = buildInsights(facts({ expiring: { orders: 5, value: 412000, orderIds: [7, 8, 9, 10, 11], soonestHours: 3 } }));
-    expect(card).toMatchObject({ key: "payments:expiring", priority: "high", confidence: "high", action: { label: "Open Payments" } });
+    expect(card).toMatchObject({ key: "payments:expiring", priority: "high", confidence: "high", action: { label: "Open Transactions" } });
     expect(card.headline).toBe("5 unpaid Orders will auto-cancel within 24 hours");
     expect(card.basedOn).toContain("₱4,120");
     expect(card.records).toHaveLength(5);

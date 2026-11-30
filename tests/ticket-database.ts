@@ -126,7 +126,26 @@ const SCHEMA = `
     city text not null,
     province text not null,
     postal_code text not null,
-    country text not null default 'Philippines'
+    country text not null default 'Philippines',
+    latitude double precision,
+    longitude double precision
+  );
+  create table order_lalamove_bookings (
+    id text primary key,
+    order_id integer not null references orders (id) on delete cascade,
+    status text not null,
+    share_link text,
+    price_in_centavos integer not null,
+    driver_id text,
+    driver_name text,
+    driver_plate text,
+    driver_phone text,
+    pod_image_url text,
+    completed_at timestamptz,
+    booked_by_id text not null,
+    booked_by_name text not null,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
   );
   create table order_lines (
     id integer primary key generated always as identity,

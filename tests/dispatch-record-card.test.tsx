@@ -117,7 +117,7 @@ describe("dispatching from the board", () => {
     vi.mocked(dispatchOrder).mockReturnValue(pending.promise);
     render(<FulfilmentBoardView board={{ orders: [{
       id: 3, createdAt: new Date(), customerId: "c1", customerName: "Maria", lines: [], total: 1000, status: "preparing", paymentLabel: "Paid",
-      fulfillmentMethod: "delivery", paymentMethod: "gcash", deliveredAt: null, packedBy: null, failedOpen: false,
+      fulfillmentMethod: "delivery", paymentMethod: "gcash", deliveredAt: null, packedBy: null, failedOpen: false, courier: null, lalamove: null, cashToRecord: false,
     }] }} />);
     fireEvent.click(screen.getByRole("button", { name: "Mark as dispatched" }));
     const dialog = screen.getByRole("alertdialog");
@@ -140,7 +140,7 @@ describe("dispatching from the board", () => {
 describe("booking Lalamove from the dispatch dialog", () => {
   const board = () => render(<FulfilmentBoardView board={{ orders: [{
     id: 4, createdAt: new Date(), customerId: "c1", customerName: "Maria", lines: [], total: 1000, status: "preparing", paymentLabel: "Paid",
-    fulfillmentMethod: "delivery", paymentMethod: "gcash", deliveredAt: null, packedBy: null, failedOpen: false,
+    fulfillmentMethod: "delivery", paymentMethod: "gcash", deliveredAt: null, packedBy: null, failedOpen: false, courier: null, lalamove: null, cashToRecord: false,
   }] }} />);
 
   it("books without courier fields and waits for Lalamove instead of moving the Order at once", async () => {

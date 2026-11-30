@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { startPreparing } from "@/features/orders/actions";
+import { DeliveryListView } from "@/features/orders/delivery-list";
+import { bookingLabel } from "@/features/orders/delivery-layout";
+import type { FulfilmentOrder } from "@/features/orders/fulfilment";
+
+vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn() }));
+vi.mock("@/features/files/actions", () => ({ importDeliveryPhotoLink: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/features/orders/actions", () => ({
+  quoteDeliveryFee: vi.fn(), cancelOrder: vi.fn(), startPreparing: vi.fn(), loadPackingSlip: vi.fn(),
+  dispatchOrder: vi.fn(), deliverOrder: vi.fn(), bookLalamoveAndDispatch: vi.fn(),
+}));
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+const order = (overrides: Partial<FulfilmentOrder>): FulfilmentOrder => ({
+  id: 1042, createdAt: new Date("2026-11-30T00:00:00Z"), customerId: "c1", customerName: "Maria Santos",
+  lines: [{ product: "Halaya", quantity: 2 }], total: 115_000, status: "paid", paymentLabel: "Paid",
+  fulfillmentMethod: "delivery", paymentMethod: "gcash", deliveredAt: null, failedOpen: false, packedBy: null,
+  courier: null, lalamove: null, cashToRecord: false, ...overrides,
+});
+
+const row = (id: number) => screen.getByRole("link", { name: `Delivery of Order #${id}` }).closest("li") as HTMLElement;
+
+describe("the Delivery list", () => {
+  it("shows each delivery's courier, booking, rider and Lalamove status, and opens its details", () => {
+    render(<DeliveryListView board={{ orders: [
+      order({ id: 1, status: "dispatched", courier: { name: "Lalamove", trackingUrl: "https://share.lalamove.com/x", rider: "Juan" },
+        lalamove: { status: "PICKED_UP", updatedAt: new Date() } }),
+      order({ id: 2, status: "dispatched", courier: { name: "Grab", trackingUrl: "https://grab.com/x", rider: null } }),
+    ] }} />);
+    expect(within(row(1)).getByText("Lalamove")).toBeTruthy();
+    expect(within(row(1)).getByText("Booked in CREOMS")).toBeTruthy();
+    expect(within(row(1)).getByText("Juan")).toBeTruthy();
+    expect(within(row(1)).getByText("Picked up")).toBeTruthy();
+    expect(within(row(2)).getByText("Manual link")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Delivery of Order #1" }).getAttribute("href")).toBe("/delivery/1");
+  });
+
+  it("shows a delivered Order as Delivered, flags cash still to record, and filters by tab", () => {
+    render(<DeliveryListView board={{ orders: [
+      order({ id: 5, status: "delivered", paymentMethod: "cash-on-delivery", deliveredAt: new Date(), cashToRecord: true,
+        courier: { name: "Lalamove", trackingUrl: null, rider: null }, lalamove: { status: "COMPLETED", updatedAt: new Date() } }),
+      order({ id: 6, status: "paid" }),
+    ] }} />);
+    expect(screen.queryByRole("link", { name: "Delivery of Order #5" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /Completed/ }));
+    expect(within(row(5)).getByText("Delivered")).toBeTruthy();
+    expect(within(row(5)).getByText("Delivered by Lalamove")).toBeTruthy();
+    expect(within(row(5)).getByText("Cash to record")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Delivery of Order #6" })).toBeNull();
+  });
+
+  it("moves an Order on at once from its status, and rolls it back with the reason on refusal", async () => {
+    let settle!: (value: Awaited<ReturnType<typeof startPreparing>>) => void;
+    vi.mocked(startPreparing).mockReturnValue(new Promise((resolve) => (settle = resolve)));
+    render(<DeliveryListView board={{ orders: [order({})] }} />);
+    fireEvent.click(within(row(1042)).getByRole("button"));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Pack order" }));
+    await waitFor(() => expect(within(row(1042)).getByRole("button").textContent).toContain("Preparing"));
+    await act(async () => settle({ ok: false, reason: "IMS deduction could not be confirmed. Refresh before retrying." }));
+    expect(toast.error).toHaveBeenCalledWith("IMS deduction could not be confirmed. Refresh before retrying.");
+    await waitFor(() => expect(within(row(1042)).getByRole("button").textContent).not.toContain("Preparing"));
+  });
+
+  it("names how each Order is booked", () => {
+    expect(bookingLabel({ courier: null, lalamove: null })).toBe("Not booked yet");
+    expect(bookingLabel({ courier: { name: "Grab", trackingUrl: null, rider: null }, lalamove: null })).toBe("Manual, no link");
+  });
+});

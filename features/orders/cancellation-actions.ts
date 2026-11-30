@@ -98,7 +98,7 @@ export async function settleDispatchedCancellation(id: number, requestId: string
         { request_id: requestId, stock_outcome: stockOutcome, refund_method: prepaid ? order.payment_method : null }, requestId, true);
       return changed;
     });
-    if (result.ok) { revalidatePath(`/orders/${id}`); revalidatePath("/orders"); revalidatePath("/fulfilment"); revalidatePath("/approvals"); return result; }
+    if (result.ok) { revalidatePath(`/orders/${id}`); revalidatePath("/orders"); revalidatePath("/delivery"); revalidatePath("/approvals"); return result; }
     return refused(result);
   } catch { return refused({ ok: false, reason: "Cancellation could not be confirmed. Refresh the Order; do not repeat a refund." }); }
 }

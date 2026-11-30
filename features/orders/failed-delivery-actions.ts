@@ -47,7 +47,7 @@ export async function changeFailedDelivery(id: number, update: FailedDeliveryUpd
       await auditFulfilment(id, staff, FAILED_DELIVERY_EVENTS[kind], `${staff.name} ${FAILED_DELIVERY_DONE[kind]} Order #${id}.`,
         { attempt_id: attemptId, ...(update.action === "record" ? { next_step: update.nextStep } : {}) }, attemptId, kind === "restock" || kind === "write-off");
       revalidatePath(`/orders/${id}`);
-      revalidatePath("/fulfilment");
+      revalidatePath("/delivery");
       revalidatePath("/orders");
       return result;
     }

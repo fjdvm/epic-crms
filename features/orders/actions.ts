@@ -15,7 +15,7 @@ import { canWork, shopRole, READ_ONLY_REASON } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
 import type { ApprovalResult } from "@/features/approvals/workflow";
 import { isOccurrence, isStatusEmailKind, RETURN_REFUNDED_EMAIL, STATUS_EMAILS } from "./status-emails";
-import { cancelStorefrontItems, decideCancelRequest, changeOrderCourier, changeOrderStatus, bookStorefrontLalamove, type LalamoveBooking, resendOrderEmail, type ConfirmedAmounts, type CodCollection, type CourierBooking, type OrderChangeResult } from "@/lib/storefront";
+import { cancelStorefrontItems, decideCancelRequest, changeOrderCourier, changeOrderStatus, bookStorefrontLalamove, recordStorefrontCodCash, type LalamoveBooking, resendOrderEmail, type ConfirmedAmounts, type CodCollection, type CourierBooking, type OrderChangeResult } from "@/lib/storefront";
 import { checkBooking, linkProblem, type CourierInput, type DispatchRecord } from "./dispatch-record";
 import { loadDispatchRecord } from "./dispatch-record-read";
 import { COD_CHOICES, COD_CHOICE_LABELS, type CodChoice } from "./cod-flags";
@@ -88,8 +88,8 @@ async function act<R extends OrderChangeResult | ApprovalResult = OrderChangeRes
     }
     revalidatePath(`/orders/${id}`);
     revalidatePath("/orders");
-    revalidatePath("/payments");
-    revalidatePath("/fulfilment");
+    revalidatePath("/transactions");
+    revalidatePath("/delivery");
     revalidatePath("/customer-profiles", "layout");
   } else if (audit?.attempt && !audit.saved?.()) {
     await refused({ ok: false, reason: result.reason });
@@ -468,6 +468,29 @@ export async function deliverOrder(id: number, form?: FormData, collectedInCenta
     }
     return result;
   }, FULFILMENT_MODULE, { action: "order.delivered", attempt: "mark delivered", saved: () => saved });
+}
+
+/**
+ * Staff record the cash handed over for a Cash on Delivery Order that Lalamove marked delivered (owner's decision, 2026-11-30).
+ * Money: never optimistic, the button waits for the store. Only the saved total is accepted, and it is recorded once.
+ */
+export async function recordCodCash(id: number, collectedInCentavos: number): Promise<OrderChangeResult> {
+  let saved = false;
+  return act(id, async (order, staff) => {
+    if (order.payment_method !== "cash-on-delivery") return { ok: false, reason: "Only a Cash on Delivery Order has cash to record." };
+    if (!["delivered", "received"].includes(order.status)) return { ok: false, reason: "Record the cash once the Order is delivered. Refresh it before trying again." };
+    const checked = codCollection(order, staff, collectedInCentavos);
+    if (!checked.ok || !checked.collection) return checked.ok ? { ok: false, reason: "Only a Cash on Delivery Order has cash to record." } : checked;
+    const collection = checked.collection;
+    const result = await recordStorefrontCodCash(id, collection);
+    if (!result.ok) return result;
+    saved = true;
+    if (!result.replayed) {
+      await auditOrder(id, staff, FULFILMENT_MODULE, "order.cod_collected",
+        `${staff.name} recorded ${pesos(collection.amountInCentavos)} collected on Order #${id}, delivered by Lalamove.`, collectionAudit(collection, order.status, order.status));
+    }
+    return { ok: true, order: { id, status: order.status, deliveryFeeInCentavos: order.delivery_fee_in_centavos } };
+  }, FULFILMENT_MODULE, { action: "order.cod_collected", attempt: "record cash collected", saved: () => saved });
 }
 
 /** Public board read: Fulfilment access is proved on every request, like each move. */

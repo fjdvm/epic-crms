@@ -10,7 +10,7 @@ export default function Loading() {
     <div role="status" aria-label="Loading transaction" className="h-[calc(100vh-4rem)] overflow-hidden px-8 py-7">
       <div className="mx-auto max-w-[1100px] space-y-5">
         <div className="space-y-2">
-          <BackButton href="/payments" label="Transactions" />
+          <BackButton href="/transactions" label="Transactions" />
           <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Transaction</h1>
         </div>
         {CARDS.map(({ title, rows }, i) => (

@@ -107,7 +107,7 @@ describe("the sidebar", () => {
 
   it("lists Overview, Business, Support and Manage in order, with their renamed pages", async () => {
     renderSidebar([
-      "/dashboard", "/dashboard/ai-insights", "/customer-profiles", "/orders", "/orders/stock", "/payments", "/fulfilment",
+      "/dashboard", "/dashboard/ai-insights", "/customer-profiles", "/orders", "/orders/stock", "/transactions", "/delivery",
       "/returns", "/tickets", "/conversations", "/approvals", "/management/commerce-settings",
     ]);
 
@@ -120,8 +120,8 @@ describe("the sidebar", () => {
       ["Clients", "/customer-profiles"],
       ["Orders", "/orders"],
       ["Products", "/orders/stock"],
-      ["Transactions", "/payments"],
-      ["Delivery", "/fulfilment"],
+      ["Transactions", "/transactions"],
+      ["Delivery", "/delivery"],
       ["Returns", "/returns"],
       ["Tickets", "/tickets"],
       ["Conversations", "/conversations"],
@@ -141,7 +141,7 @@ describe("the sidebar", () => {
 
   it("highlights Transactions on a transaction's own page", async () => {
     path.current = "/transactions/txn_2627632f";
-    renderSidebar(["/orders", "/payments"]);
+    renderSidebar(["/orders", "/transactions"]);
 
     const transactions = await screen.findByRole("link", { name: "Transactions" });
     expect(transactions.closest("[data-active=true]")).not.toBeNull();
@@ -181,10 +181,10 @@ describe("the sidebar", () => {
   });
 
   it("links Orders, Transactions and Delivery only for the Modules the Staff member holds", async () => {
-    renderSidebar(["/orders", "/fulfilment"]);
+    renderSidebar(["/orders", "/delivery"]);
 
     expect((await screen.findByRole("link", { name: "Orders" })).getAttribute("href")).toBe("/orders");
-    expect(screen.getByRole("link", { name: "Delivery" }).getAttribute("href")).toBe("/fulfilment");
+    expect(screen.getByRole("link", { name: "Delivery" }).getAttribute("href")).toBe("/delivery");
     expect(screen.queryByText("Transactions")).toBeNull();
   });
 

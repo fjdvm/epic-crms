@@ -87,7 +87,7 @@ describe("Order notifications", () => {
     await db.sql`update orders set status = 'awaiting payment', gcash_reference_number = '1234567890',
       payment_proof_submitted_at = now() where id = ${id}`;
     expect(await sync()).toEqual({ baselined: false, created: 0 });
-    expect((await listNotifications(db.sql, "crms", 20, viewerFor({ username: "ada" }, ["/payments"])!)).unread).toBe(0);
+    expect((await listNotifications(db.sql, "crms", 20, viewerFor({ username: "ada" }, ["/transactions"])!)).unread).toBe(0);
   });
 
   it("says why Staff are needed and opens the Order detail", async () => {
@@ -107,7 +107,7 @@ describe("Order notifications", () => {
       payment_proof_submitted_at = now() where id = ${id}`;
     expect(await sync()).toEqual({ baselined: true, created: 0 });
     expect(await sync()).toEqual({ baselined: false, created: 0 });
-    const viewer = viewerFor(staff, ["/orders", "/payments"])!;
+    const viewer = viewerFor(staff, ["/orders", "/transactions"])!;
     expect(await listNotifications(db.sql, "crms", 20, viewer)).toEqual({ unread: 0, notifications: [] });
   });
 
@@ -132,7 +132,7 @@ describe("Order notifications", () => {
     await db.sql`update orders set payment_method = 'gcash', gcash_reference_number = '123' where id = ${noProof}`;
     await db.sql`update orders set payment_proof_submitted_at = now() where id = ${cod}`;
     expect(await sync()).toEqual({ baselined: false, created: 2 });
-    expect((await listNotifications(db.sql, "crms", 20, viewerFor(staff, ["/payments"])!)).unread).toBe(0);
+    expect((await listNotifications(db.sql, "crms", 20, viewerFor(staff, ["/transactions"])!)).unread).toBe(0);
   });
 
   it("keeps the event once across repeated and concurrent syncs and later Order progress", async () => {
@@ -142,7 +142,7 @@ describe("Order notifications", () => {
     await db.sql`update orders set payment_method = 'gcash', status = 'paid', paid_at = now() where id = ${id}`;
     await Promise.all([sync(), sync(), sync()]);
     await sync();
-    const viewer = viewerFor(staff, ["/orders", "/payments"])!;
+    const viewer = viewerFor(staff, ["/orders", "/transactions"])!;
     const feed = await listNotifications(db.sql, "crms", 20, viewer);
     expect(feed.unread).toBe(1);
     expect(feed.notifications.map((n) => n.kind)).toEqual(["order-delivery-fee"]);
@@ -152,9 +152,9 @@ describe("Order notifications", () => {
     await sync();
     await order();
     await sync();
-    const both = viewerFor(staff, ["/orders", "/payments"])!;
+    const both = viewerFor(staff, ["/orders", "/transactions"])!;
     const feed = await listNotifications(db.sql, "crms", 20, both);
-    for (const pages of [["/fulfilment"], ["/feedback"], ["/tickets"], ["/customer-profiles"], ["/payments"]]) {
+    for (const pages of [["/delivery"], ["/feedback"], ["/tickets"], ["/customer-profiles"], ["/transactions"]]) {
       const viewer = viewerFor(staff, pages) ?? {
         customerProfiles: false, ticketsStaffId: null, feedback: false, orders: false, payments: false, returns: false,
       };
@@ -167,7 +167,7 @@ describe("Order notifications", () => {
     expect(orders.notifications.map((n) => n.kind)).toEqual(["order-delivery-fee"]);
     await markAllRead(db.sql, "crms", ordersViewer());
     expect((await listNotifications(db.sql, "crms", 20, both)).unread).toBe(0);
-    expect(viewerFor(staff, ["/fulfilment"])).toBeNull();
+    expect(viewerFor(staff, ["/delivery"])).toBeNull();
     expect(viewerFor(staff, [])).toBeNull();
   });
 ;
@@ -204,7 +204,7 @@ it.each([
   const feed = await listNotifications(db.sql, "crms", 20, ordersViewer());
   expect(feed.notifications).toMatchObject([{ kind, orderId: 1 }]);
   expect(feed.unread).toBe(1);
-  expect((await listNotifications(db.sql, "crms", 20, viewerFor(staff, ['/payments'])!)).unread).toBe(0);
+  expect((await listNotifications(db.sql, "crms", 20, viewerFor(staff, ['/transactions'])!)).unread).toBe(0);
 });
 
 describe("Overdue Order alerts", () => {
@@ -249,7 +249,7 @@ describe("Overdue Order alerts", () => {
     await placedAgo(60);
     await sync();
     expect(await overdue(viewerFor({ username: "ada", role: "Staff" }, ["/orders"])!)).toHaveLength(0);
-    expect(await overdue(viewerFor({ username: "mia", role: "CREOMS Manager" }, ["/payments"])!)).toHaveLength(0);
+    expect(await overdue(viewerFor({ username: "mia", role: "CREOMS Manager" }, ["/transactions"])!)).toHaveLength(0);
     expect(await overdue()).toHaveLength(1);
   });
 

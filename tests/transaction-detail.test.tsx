@@ -90,5 +90,5 @@ it("shows the page's chrome and a skeleton at once while the transaction loads",
   render(<Loading />);
   expect(screen.getByRole("status", { name: "Loading transaction" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Transaction" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Back to Transactions" }).getAttribute("href")).toBe("/payments");
+  expect(screen.getByRole("link", { name: "Back to Transactions" }).getAttribute("href")).toBe("/transactions");
 });

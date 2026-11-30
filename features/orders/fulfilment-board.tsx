@@ -43,7 +43,7 @@ function FulfilmentCard({ order, moves, ref, ...drag }: { order: FulfilmentOrder
       className={`${CLICKABLE_ROW} flex flex-col gap-1.5 rounded-xl border border-[#e6e1ee] bg-white p-3.5 leading-[normal]`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <RowLink href={`/orders/${order.id}`} draggable={false} className="flex-1 text-sm font-semibold text-[#5b2a86]">
+        <RowLink href={`/delivery/${order.id}`} draggable={false} className="flex-1 text-sm font-semibold text-[#5b2a86]">
           #{order.id}
         </RowLink>
         <span className="rounded-full bg-[#efe6f8] px-2.5 py-[3px] text-xs font-medium text-[#5b2a86]">

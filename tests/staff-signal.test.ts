@@ -75,7 +75,7 @@ it("the poll finds new Orders without any signal, and still applies Module visib
   await db.sql`insert into orders (customer_id, fulfillment_method) values ('c1', 'pickup')`;
   expect(await pollNotifications()).toMatchObject({ unread: 1, notifications: [{ kind: "order-placed", orderId: 1 }] });
   const { getShell } = await import("@/lib/portal/staff");
-  vi.mocked(getShell).mockResolvedValueOnce({ staff: { username: "ana", name: "Ana" }, permittedPages: ["/payments"] } as Awaited<ReturnType<typeof getShell>>);
+  vi.mocked(getShell).mockResolvedValueOnce({ staff: { username: "ana", name: "Ana" }, permittedPages: ["/transactions"] } as Awaited<ReturnType<typeof getShell>>);
   expect(await pollNotifications()).toEqual({ unread: 0, notifications: [] });
 });
 it("a nudge outage does not undo a saved alert", async () => {

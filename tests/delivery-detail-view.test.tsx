@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import Loading from "@/app/(app)/delivery/[id]/loading";
+import { recordCodCash } from "@/features/orders/actions";
+import type { DeliveryDetail } from "@/features/orders/delivery-detail";
+import { DeliveryDetailView, since } from "@/features/orders/delivery-detail-view";
+import type { LalamoveLive } from "@/lib/storefront";
+
+const refresh = vi.fn();
+const map = vi.hoisted(() => ({ pins: null as unknown }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("next/dynamic", () => ({ default: () => (props: { pins: unknown; label: string }) => { map.pins = props.pins; return <div role="img" aria-label={props.label} />; } }));
+vi.mock("@/features/orders/actions", () => ({ recordCodCash: vi.fn() }));
+
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+const now = new Date("2026-11-30T06:10:00Z");
+const delivery = (overrides: Partial<DeliveryDetail> = {}): DeliveryDetail => ({
+  id: 7, status: "dispatched", fulfillmentMethod: "delivery", paymentMethod: "gcash", total: 59300, customerName: "Maria Santos",
+  address: "1 Rizal St, San Roque, Antipolo, Rizal", dropOff: { lat: 14.57, lng: 121.08 }, courier: "Lalamove",
+  trackingUrl: "https://share.lalamove.com/x", rider: { name: "Juan", plate: "ABC 1234", phone: "09181234567" },
+  packedBy: "Liza", packedAt: new Date("2026-11-30T05:00:00Z"), dispatchedAt: new Date("2026-11-30T05:30:00Z"), deliveredAt: null,
+  deliveryPhotoFileId: null, cod: null, failedOpen: false,
+  booking: { id: "LL1", status: "ON_GOING", shareLink: "https://share.lalamove.com/x", price: 10500, bookedBy: "Ana Reyes",
+    bookedAt: new Date("2026-11-30T05:20:00Z"), updatedAt: new Date("2026-11-30T05:40:00Z"), completedAt: null, podImageUrl: null },
+  ...overrides,
+});
+const live = (overrides: Partial<LalamoveLive> = {}): LalamoveLive => ({
+  lalamoveOrderId: "LL1", status: "PICKED_UP", shareLink: "https://share.lalamove.com/x", priceInCentavos: 10500, checkoutQuoteInCentavos: 9300,
+  price: { base: 9000, extraMileage: 1500, surcharge: null, total: 10500 }, distanceMeters: 5200, stops: [],
+  rider: { name: "Juan Dela Cruz", phone: "+639181234567", plate: "ABC 1234", photo: null, location: { lat: 14.58, lng: 121.09, updatedAt: "2026-11-30T06:05:00Z" } },
+  podImageUrl: null, bookedByName: "Ana Reyes", bookedAt: "", updatedAt: "", completedAt: null, live: true, ...overrides,
+});
+
+describe("one delivery's details", () => {
+  it("puts the shop, the Customer's pin and the rider on the map, with Lalamove's own status and a Refresh", () => {
+    render(<DeliveryDetailView delivery={delivery()} live={live()} photoUrl={undefined} now={now} />);
+    expect(map.pins).toEqual({ pickup: expect.any(Object), dropOff: { lat: 14.57, lng: 121.08 }, rider: { lat: 14.58, lng: 121.09 } });
+    expect(screen.getByText("Rider position 5 min ago")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Refresh location" })).toBeTruthy();
+    const courier = screen.getByRole("region", { name: "Courier" });
+    expect(within(courier).getByText("Picked up")).toBeTruthy();
+    expect(within(courier).getByText("Juan Dela Cruz · ABC 1234")).toBeTruthy();
+    expect(within(courier).getByText("5.2 km")).toBeTruthy();
+    expect(within(courier).getByText(/Customer paid ₱93\.00 at checkout/)).toBeTruthy();
+  });
+
+  it("refreshes the rider's position only when asked", () => {
+    render(<DeliveryDetailView delivery={delivery()} live={live()} photoUrl={undefined} now={now} />);
+    expect(refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh location" }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the saved booking when Lalamove is down, and asks while the page is still loading", () => {
+    const { unmount } = render(<DeliveryDetailView delivery={delivery()} live={null} liveProblem="Lalamove details could not be read." photoUrl={undefined} now={now} />);
+    expect(screen.getByText("Lalamove details could not be read. Showing what the shop saved.")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Courier" })).getByText("Juan · ABC 1234")).toBeTruthy();
+    unmount();
+    render(<DeliveryDetailView delivery={delivery()} live={undefined} photoUrl={undefined} now={now} />);
+    expect(screen.getByText("Asking Lalamove for the latest…")).toBeTruthy();
+  });
+
+  it("shows a manual booking in full, without a live rider", () => {
+    render(<DeliveryDetailView delivery={delivery({ booking: null, courier: "Grab", trackingUrl: "https://grab.com/t/1" })} live={null} photoUrl={undefined} now={now} />);
+    expect(map.pins).toMatchObject({ rider: null, dropOff: { lat: 14.57, lng: 121.08 } });
+    expect(screen.getByText(/live position is not available for manual bookings/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Refresh location" })).toBeNull();
+    expect(screen.getByRole("link", { name: /tracking page/ }).getAttribute("href")).toBe("https://grab.com/t/1");
+    expect(within(screen.getByRole("region", { name: "Courier" })).getByText("Juan · ABC 1234")).toBeTruthy();
+  });
+
+  it("shows a Lalamove delivery as delivered by Lalamove, with Lalamove's proof", () => {
+    render(<DeliveryDetailView photoUrl={undefined} now={now}
+      delivery={delivery({ status: "delivered", deliveredAt: new Date("2026-11-30T06:00:00Z"),
+        booking: { ...delivery().booking!, status: "COMPLETED", completedAt: new Date(), podImageUrl: "https://pod.lalamove.com/1.jpg" } })}
+      live={live({ status: "COMPLETED", podImageUrl: "https://pod.lalamove.com/1.jpg" })} />);
+    expect(within(screen.getByRole("region", { name: "Delivery progress" })).getByText(/· by Lalamove/)).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Lalamove proof of delivery for Order #7" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Refresh location" })).toBeNull();
+  });
+
+  it("records a Lalamove-delivered COD Order's cash only once the store confirms, never optimistically, and says why it refused", async () => {
+    let settle!: (value: Awaited<ReturnType<typeof recordCodCash>>) => void;
+    vi.mocked(recordCodCash).mockReturnValue(new Promise((resolve) => (settle = resolve)));
+    render(<DeliveryDetailView photoUrl={undefined} now={now} live={null}
+      delivery={delivery({ status: "delivered", paymentMethod: "cash-on-delivery", deliveredAt: new Date(), booking: null })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Record cash collected" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record ₱593.00" }));
+    expect(recordCodCash).toHaveBeenCalledWith(7, 59300);
+    expect(screen.getByRole("button", { name: "Recording…" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.queryByText(/recorded by/)).toBeNull();
+    await act(async () => settle({ ok: false, reason: "The collected amount must equal the Order total." }));
+    expect(screen.getByRole("alert").textContent).toBe("The collected amount must equal the Order total.");
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("shows the page at once while it loads", () => {
+    render(<Loading />);
+    expect(screen.getByRole("status", { name: "Loading delivery" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Delivery/ }).getAttribute("href")).toBe("/delivery");
+  });
+
+  it("says how long ago the rider was seen", () => {
+    expect(since(null, now)).toBe("time unknown");
+    expect(since("2026-11-30T06:09:50Z", now)).toBe("just now");
+    expect(since("2026-11-30T04:10:00Z", now)).toBe("2 h ago");
+  });
+});
