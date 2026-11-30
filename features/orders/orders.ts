@@ -62,6 +62,10 @@ export interface OrderRow {
   paymentLabel: PaymentLabel;
   /** The Customer asked to cancel and a person has yet to decide. */
   cancelRequested?: boolean;
+  /** How the Customer pays; the status button needs it to know a Cash on Delivery Order is ready to pack. */
+  paymentMethod?: string;
+  /** Centavos the Customer owes after any discount: the cash a Cash on Delivery delivery must collect. */
+  amountDue?: number;
 }
 
 export interface OrderList {
@@ -106,7 +110,9 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
 
   const orders = await sql<Record<string, unknown>[]>`
     select o.id, o.created_at, o.status, o.customer_id, ${sql.unsafe(customerNameSql('c'))} as full_name,
-      o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0) as total
+      o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0) as total,
+      o.payment_method,
+      o.subtotal_in_centavos - coalesce((to_jsonb(o)->>'discount_in_centavos')::int, 0) + coalesce(o.delivery_fee_in_centavos, 0) as amount_due
     from public.orders o
     join public.customers c on c.id = o.customer_id
     ${
@@ -142,6 +148,8 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
       status: o.status as string,
       paymentLabel: paymentStatusOf(o.status as string),
       cancelRequested: waitingIds.has(o.id as number),
+      paymentMethod: o.payment_method as string | undefined,
+      amountDue: o.amount_due as number | undefined,
     })),
     counts,
     page,

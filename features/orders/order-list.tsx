@@ -9,13 +9,11 @@ import { cn } from "@/lib/utils";
 
 import { ORDER_STATUSES, ORDER_TABS, type OrderList, type OrderTab } from "./orders";
 import { OrderTable } from "./order-table";
+import { href, ViewToggle, type OrderListParams } from "./order-view-toggle";
+
+export type { OrderListParams, OrderView } from "./order-view-toggle";
 
 export { CELL, COLUMNS, HEAD, ROW } from "./order-layout";
-
-export interface OrderListParams {
-  tab: OrderTab;
-  page: number;
-}
 
 export const TAB_LABELS: Record<OrderTab, string> = {
   all: "All",
@@ -23,37 +21,28 @@ export const TAB_LABELS: Record<OrderTab, string> = {
   "cancel-requests": "Cancel requests",
 } as Record<OrderTab, string>;
 
-function href(params: OrderListParams, change: Partial<OrderListParams>): string {
-  const next = { ...params, ...change };
-  const query = new URLSearchParams();
-
-  if (next.tab !== "all") query.set("tab", next.tab);
-  if (next.page > 1) query.set("page", String(next.page));
-
-  const text = query.toString();
-
-  return text ? `/orders?${text}` : "/orders";
-}
-
-
 /**
  * The tab bar. Shared with the loading skeleton so the active tab is highlighted, and every tab
  * clickable, before the data arrives. Links prefetch the whole tab, so a tab is usually already there when clicked.
  */
 export function TabNav({ params, count }: { params: OrderListParams; count: (tab: OrderTab) => React.ReactNode }) {
   return (
-    <StatusTabs
-      label="Order tabs"
-      active={params.tab}
-      tabs={ORDER_TABS.map((tab) => ({ key: tab, label: TAB_LABELS[tab], count: count(tab), href: href(params, { tab, page: 1 }) }))}
-    />
+    <div className="flex shrink-0 items-center gap-2">
+      <StatusTabs
+        label="Order tabs"
+        className="min-w-0 flex-1"
+        active={params.tab}
+        tabs={ORDER_TABS.map((tab) => ({ key: tab, label: TAB_LABELS[tab], count: count(tab), href: href(params, { tab, page: 1 }) }))}
+      />
+      <ViewToggle params={params} />
+    </div>
   );
 }
 
 /** Which Cash on Delivery rules fired, by Order number. Only Staff and Managers are given it; rules only, never a score. */
 export type ListCodFlags = Readonly<Record<number, readonly { rule: string; label: string }[]>>;
 
-export function OrderListView({ list, params, codFlags = {} }: { list: OrderList; params: OrderListParams; codFlags?: ListCodFlags }) {
+export function OrderListView({ list, params, codFlags = {}, canMove = false }: { list: OrderList; params: OrderListParams; codFlags?: ListCodFlags; canMove?: boolean }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
       <TabNav params={params} count={(tab) => list.counts[tab]} />
@@ -62,7 +51,7 @@ export function OrderListView({ list, params, codFlags = {} }: { list: OrderList
         {list.rows.length === 0 ? (
           <EmptyState bare title="No Orders here." description="Nothing in this tab right now. Try another tab." />
         ) : (
-          <OrderTable rows={list.rows} codFlags={codFlags} statusOrder={ORDER_STATUSES} />
+          <OrderTable rows={list.rows} codFlags={codFlags} statusOrder={ORDER_STATUSES} canMove={canMove} />
         )}
         {list.totalPages > 1 && (
           <div className="flex shrink-0 items-center justify-between text-sm text-muted-foreground">
