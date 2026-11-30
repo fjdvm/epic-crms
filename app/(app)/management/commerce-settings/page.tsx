@@ -3,8 +3,6 @@ import { FreeDeliveryForm } from "@/features/management/free-delivery-form";
 import { loadFreeDeliveryThreshold } from "@/features/management/free-delivery-threshold";
 import { SeniorPwdDiscountForm } from "@/features/management/senior-pwd-discount-form";
 import { loadSeniorPwdDiscount } from "@/features/management/senior-pwd-discount";
-import { PaymentAccountList } from "@/features/management/payment-account-list";
-import { listDisabledMethods, listPaymentAccounts } from "@/features/management/payment-accounts";
 import { CommerceSettingsFrame } from "@/features/management/commerce-settings-frame";
 import { PaymentWindowForm } from "@/features/management/payment-window-form";
 import { loadPaymentWindow } from "@/features/management/payment-window";
@@ -15,13 +13,13 @@ import { loadAutomaticChecks } from "@/features/settings/automatic-checks";
 import { currentTargets } from "@/features/tickets/service-level-store";
 import { requireManagement } from "@/lib/portal/staff";
 
+// Payment accounts and the method switches are hidden (owner's decision, 2026-12-01): GCash, Maya and bank Orders are paid on
+// Xendit's page from checkout, so nothing a Customer sees reads them. Their code and saved rows are kept.
 // The server refuses anyone but a Manager-level Role (CEO and VP included) holding the Management Module; hiding the link is not the gate.
 export default async function CommerceSettingsPage() {
   await requireManagement();
   const db = crmsDatabase();
-  const [accounts, disabled, threshold, discount, targets, checks, paymentWindow] = await Promise.all([
-    listPaymentAccounts(db).catch(() => null),
-    listDisabledMethods(db).catch(() => []),
+  const [threshold, discount, targets, checks, paymentWindow] = await Promise.all([
     loadFreeDeliveryThreshold(db).catch(() => null),
     loadSeniorPwdDiscount(db).catch(() => null),
     currentTargets(db).catch(() => null),
@@ -31,15 +29,16 @@ export default async function CommerceSettingsPage() {
 
   return (
     <CommerceSettingsFrame>
-      <SettingsGroup title="Payments">
-        <PaymentAccountList accounts={accounts ?? []} failed={accounts === null} disabledMethods={disabled} />
-      </SettingsGroup>
-      <SettingsGroup title="Orders and tickets">
-        {/* Equal-height cards in a 2×2 grid, so each row's Save buttons sit level. */}
+      {/* Two equal-height cards per row, so each row's Save buttons sit level. */}
+      <SettingsGroup title="Orders">
         <div className="grid grid-cols-2 gap-5">
           <FreeDeliveryForm currentInCentavos={threshold} />
-          <SeniorPwdDiscountForm current={discount} />
           <PaymentWindowForm currentHours={paymentWindow} />
+        </div>
+      </SettingsGroup>
+      <SettingsGroup title="Discounts and tickets">
+        <div className="grid grid-cols-2 gap-5">
+          <SeniorPwdDiscountForm current={discount} />
           <ServiceLevelsForm current={targets} />
         </div>
       </SettingsGroup>

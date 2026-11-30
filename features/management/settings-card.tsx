@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import { cn } from "@/lib/utils";
 
 /**
@@ -40,11 +42,12 @@ export function SettingsCard({
   );
 }
 
-/** A small heading over a group of cards. */
+/** A small heading over a group of cards, named by that heading. */
 export function SettingsGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  const id = useId();
   return (
-    <div className="space-y-3">
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-[#6e6680]">{title}</h2>
+    <div role="group" aria-labelledby={id} className="space-y-3">
+      <h2 id={id} className="text-xs font-semibold uppercase tracking-wide text-[#6e6680]">{title}</h2>
       {children}
     </div>
   );

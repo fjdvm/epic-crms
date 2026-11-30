@@ -14,9 +14,10 @@ describe("the Settings loading state", () => {
     expect(screen.queryByText("Payment Management")).toBeNull();
   });
 
-  it("mirrors the page: one wide card for Payment accounts and a 2×2 grid of setting cards", () => {
+  it("mirrors the page: two rows of two setting cards, then the wide Automatic checks card, and no Payment accounts", () => {
     render(<CommerceSettingsLoading />);
 
     expect(screen.getAllByTestId("settings-card-skeleton")).toHaveLength(5);
+    expect(screen.queryByText(/payment accounts/i)).toBeNull();
   });
 });

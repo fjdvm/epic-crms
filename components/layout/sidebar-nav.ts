@@ -13,7 +13,7 @@ import {
   Users2,
   Package,
   ClipboardCheck,
-  Landmark,
+  Settings,
   Sparkles,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -126,7 +126,7 @@ export const commerceSettingsItem: NavItem = {
   group: "MANAGE",
   name: "Settings",
   href: "/management/commerce-settings",
-  icon: Landmark,
+  icon: Settings,
 };
 
 /** The sidebar, top to bottom: Overview, Business, Support and Manage (owner's decision, 2026-11-30). Labels only; URLs and Module names are unchanged. */

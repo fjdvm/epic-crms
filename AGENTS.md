@@ -57,12 +57,12 @@ Everything Staff can do, plus approvals and reports. Dashboard shows the whole t
 - **Customers and feedback:** merge duplicate customers, send win-back offers, publish or hide reviews. (Complaint themes are open to Staff too since 2026-11-30.)
 - **Reports:** view the fulfilment and ticket reports.
 - **Overview:** AI insights, with Feedback inside it, as Staff have since 2026-11-30; replying to customers and publishing or hiding reviews stay Manager actions.
-- **Management:** Approvals (every request type, Senior/PWD ID checks included) and Commerce Settings: Payment accounts, free-delivery threshold, Payment window, Automatic checks and Service levels. Only Manager-level Roles (General Manager, CREOMS Manager, CEO, VP and Admin) open Management, and only while they hold the Management Module; Staff cannot. The Portal is not for Managers (the CEO's Portal access is decided in the Portal repo).
+- **Management:** Approvals (every request type, Senior/PWD ID checks included) and Commerce Settings: free-delivery threshold, Payment window, Senior/PWD discount, Service levels and Automatic checks. Payment accounts and the method switches are hidden from Commerce Settings (owner's decision, 2026-12-01): online Orders pay on Xendit's page, so nothing a Customer sees reads them; their code and saved rows are kept. Only Manager-level Roles (General Manager, CREOMS Manager, CEO, VP and Admin) open Management, and only while they hold the Management Module; Staff cannot. The Portal is not for Managers (the CEO's Portal access is decided in the Portal repo).
 
 ### Admin
 
 Runs the system, and in CREOMS acts as a Manager (owner's decision, 2026-11-29).
-- **Portal:** full control of User management and user account requests (every account and role is created by an Admin); full control of Activity logs, System logs and System health. The Portal has no Settings screen: the Automatic checks and Service levels live in Commerce Settings under Management, with the Payment accounts.
+- **Portal:** full control of User management and user account requests (every account and role is created by an Admin); full control of Activity logs, System logs and System health. The Portal has no Settings screen: the Automatic checks and Service levels live in Commerce Settings under Management.
 - **CREOMS:** exactly a Manager's access and permissions: daily work, approvals (refunds, write-offs, ID checks), reassigning Tickets, reports and Management. Like the CEO and VP, never assigned a Ticket. Approvals and audit entries carry the Admin's own name. Managers gain no Portal access in return.
 
 ### For everyone
