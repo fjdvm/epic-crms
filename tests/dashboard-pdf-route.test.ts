@@ -57,7 +57,7 @@ describe("Dashboard PDF export", () => {
     expect(response.headers.get("content-disposition")).toBe('attachment; filename="dashboard-today-2026-10-25.pdf"');
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(mocks.figures).toHaveBeenCalledWith(mocks.database, {
-      period: resolvePeriod("today", now), modules: ["Payments"], now, targets: [], unconfirmedHours: 48, reviewHours: 48, manager: false,
+      period: resolvePeriod("today", now), modules: ["Payments"], now, targets: [], unconfirmedHours: 48, manager: false,
     });
     const text = await readPdf(response);
     expect(text).toContain("Dashboard Summary");
@@ -75,20 +75,20 @@ describe("Dashboard PDF export", () => {
     mocks.figures.mockResolvedValue({
       sales: { ok: true, current: 123456, previous: 100000 },
       averageOrder: { ok: true, current: 61728, previous: 50000 },
-      attention: { paymentProofs: { ok: true, count: 3, oldest: new Date("2026-10-24T15:30:00Z") } },
+      attention: { deliveryFees: { ok: true, count: 3, oldest: new Date("2026-10-24T15:30:00Z") } },
     } satisfies DashboardFigures);
     const text = await readPdf(await GET(request("last-month")));
     expect(mocks.figures).toHaveBeenCalledWith(mocks.database, {
-      period: resolvePeriod("last-month", now), modules: ["Payments"], now, targets: [], unconfirmedHours: 48, reviewHours: 48, manager: false,
+      period: resolvePeriod("last-month", now), modules: ["Payments"], now, targets: [], unconfirmedHours: 48, manager: false,
     });
     expect(text).toContain("Sep 1, 2026 – Sep 30, 2026");
     expect(text).toContain("Aug 2, 2026 – Aug 31, 2026");
     expect(text).toContain("Average order");
     expect(text).toContain("₱617.28");
-    expect(text).toMatch(/Payment proofs to check\s+3\s/);
+    expect(text).toMatch(/Delivery fees to quote\s+3\s/);
     expect(text).not.toContain("Returning Buyers");
     expect(text).not.toContain("Customers by Stage");
-    expect(text).not.toContain("Delivery fees to quote");
+    expect(text).not.toContain("Payment proofs to check");
     expect(text).not.toContain("Open Tickets");
     expect(text).not.toContain("Average rating");
     expect(text).not.toContain("Best-selling products");
@@ -130,14 +130,14 @@ describe("Dashboard PDF export", () => {
     mocks.figures.mockResolvedValue({
       sales: { ok: false }, orders: { ok: true, current: { placed: 42, counted: 40 }, previous: { placed: 30, counted: 30 } },
       monthlySales: { ok: false }, bestSellers: { ok: false }, customersByStage: { ok: false },
-      attention: { paymentProofs: { ok: false }, openTickets: { ok: true, count: 2, oldest: null, overdue: 1 } },
+      attention: { deliveryFees: { ok: false }, openTickets: { ok: true, count: 2, oldest: null, overdue: 1 } },
     } satisfies DashboardFigures);
     const text = await readPdf(await GET(request()));
     expect(text).toMatch(/Sales\s+Couldn't load/);
     expect(text).toMatch(/Sales - last six months\s+Couldn't load/);
     expect(text).toMatch(/Best-selling products\s+Couldn't load/);
     expect(text).toMatch(/Customers by Stage\s+Couldn't load/);
-    expect(text).toMatch(/Payment proofs to check\s+Couldn't load/);
+    expect(text).toMatch(/Delivery fees to quote\s+Couldn't load/);
     expect(text).toContain("42");
     expect(text).toMatch(/Open Tickets\s+2\s+1 Overdue/);
   });
@@ -155,7 +155,7 @@ describe("Dashboard PDF export", () => {
     await GET(request(value));
     const preset = value === "this-month" || value === "90-days" ? value : "7-days";
     expect(mocks.figures).toHaveBeenCalledWith(mocks.database, {
-      period: resolvePeriod(preset, now), modules: ["Payments"], now, targets: [], unconfirmedHours: 48, reviewHours: 48, manager: false,
+      period: resolvePeriod(preset, now), modules: ["Payments"], now, targets: [], unconfirmedHours: 48, manager: false,
     });
   });
 

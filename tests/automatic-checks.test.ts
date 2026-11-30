@@ -3,7 +3,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { loadUnusualActivity } from "@/features/dashboard/unusual-activity";
 import { codFlags } from "@/features/orders/cod-flags";
-import { paymentProofChecksForOrders, reusedReferenceOrderIds } from "@/features/orders/payment-proof-checks";
 import { frequentReturnsFlag } from "@/features/returns/return-flags";
 import {
   DEFAULT_AUTOMATIC_CHECKS, loadAutomaticChecks, resolveAutomaticChecks, validateAutomaticChecks, type AutomaticChecks,
@@ -40,15 +39,14 @@ beforeEach(async () => {
 describe("defaults", () => {
   it("equal today's behaviour, with every rule on", () => {
     expect(DEFAULT_AUTOMATIC_CHECKS).toEqual({
-      paymentProof: { reference: { enabled: true }, amount: { enabled: true }, date: { enabled: true }, recipient: { enabled: true } },
       cod: {
         firstOrder: { enabled: true }, firstOrderOverAmount: { enabled: true, amountInCentavos: 150000 },
         earlierRefusal: { enabled: true }, earlierFailedDelivery: { enabled: true },
       },
       returns: { frequentReturns: { enabled: true, count: 3, days: 90 }, reusedPhoto: { enabled: true } },
       dashboard: {
-        unverifiedPayments: { enabled: true, count: 5, waitHours: 24 }, returnSpike: { enabled: true, count: 3, days: 7 },
-        unresolvedFailedDeliveries: { enabled: true, count: 3 }, unconfirmedOrders: { enabled: true, hours: 48 }, paymentReviews: { enabled: true, hours: 48 },
+        returnSpike: { enabled: true, count: 3, days: 7 },
+        unresolvedFailedDeliveries: { enabled: true, count: 3 }, unconfirmedOrders: { enabled: true, hours: 48 },
       },
     });
   });
@@ -117,33 +115,6 @@ describe("the evaluators read the settings", () => {
     expect(frequentReturnsFlag(self, same, { count: 4, days: 20 })).toBeNull();
   });
 
-  describe("proof checks", () => {
-    async function twoOrdersSharingAReference() {
-      const ids: number[] = [];
-      for (let i = 0; i < 2; i++) {
-        const [o] = await db.sql`insert into orders (customer_id, subtotal_in_centavos, payment_method, status, gcash_reference_number)
-          values ('c1', 100, 'gcash', 'awaiting payment', 'REF1') returning id`;
-        await db.sql`insert into order_payment_proofs (order_id, reference, confirmed_amount_in_centavos) values (${o.id}, 'REF1', 5)`;
-        ids.push(o.id);
-      }
-      return ids;
-    }
-
-    it("flag reference reuse and a wrong amount by default, and stop when switched off", async () => {
-      const [first, second] = await twoOrdersSharingAReference();
-      const on = [...(await paymentProofChecksForOrders(db.sql, [second])).values()][0].checks;
-      expect(on.reference).toMatchObject({ pass: false, otherOrderIds: [first] });
-      expect(on.amount.pass).toBe(false);
-
-      const off = edit(c => { c.paymentProof.reference.enabled = false; c.paymentProof.amount.enabled = false; });
-      const checks = [...(await paymentProofChecksForOrders(db.sql, [second], off)).values()][0].checks;
-      expect(checks.reference).toMatchObject({ pass: true, otherOrderIds: [] });
-      expect(checks.amount.pass).toBe(true);
-      expect(await reusedReferenceOrderIds(db.sql, second, off)).toEqual([]);
-      expect(await reusedReferenceOrderIds(db.sql, second)).toEqual([first]);
-    });
-  });
-
   describe("dashboard counts", () => {
     const staff = { id: "s1", name: "Rhea", username: "rhea", email: "r@example.com", role: "CREOMS Manager" };
     const open = () => loadUnusualActivity({ source: db.sql, crms: db.sql }, staff, ["Payments", "Fulfilment"], now);
@@ -152,12 +123,8 @@ describe("the evaluators read the settings", () => {
         await db.sql`insert into orders (customer_id, status, payment_method, payment_proof_submitted_at) values ('c1', 'awaiting payment', 'gcash', ${now})`;
     };
 
-    it("uses an edited number and is silent when switched off", async () => {
-      await unverified(3);
-      expect((await open()).cards).toEqual([]);
-      await saveAutomaticChecks(db.sql, audit, admin, edit(c => { c.dashboard.unverifiedPayments.count = 2; }));
-      expect((await open()).cards[0]).toMatchObject({ key: "unverified-payments", numbers: { count: 3 } });
-      await saveAutomaticChecks(db.sql, audit, admin, edit(c => { c.dashboard.unverifiedPayments.count = 2; c.dashboard.unverifiedPayments.enabled = false; }));
+    it("raises no payment card for proofs: manual payment proofs are retired (#826)", async () => {
+      await unverified(10);
       expect((await open()).cards).toEqual([]);
     });
 

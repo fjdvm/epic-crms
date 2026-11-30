@@ -165,17 +165,18 @@ describe("Approvals by type", () => {
   const list = (requests: ApprovalView[], role: "staff" | "manager" | null = "manager", initialKind?: "id-check") =>
     render(<ApprovalsList requests={requests} role={role} now={NOW} initialKind={initialKind} />);
   const idCheck = idCheckToView({ id: 7, customerName: "Maria Santos", idType: "senior", status: "pending", submittedAt: new Date(NOW - 3_600_000), decidedByName: null, declineReason: null });
-  const payment = request({ id: "p1", action: "payment.approve-anyway", module: "Payments", targetId: "1046", amountInCentavos: 0 });
+  // Manual payment proofs are retired (#826): a cancellation stands in for an Order-targeted request under another Module.
+  const payment = request({ id: "p1", action: "order.cancel-after-dispatch", module: "Fulfilment", targetId: "1046", amountInCentavos: 0 });
 
   it("sorts each action into its type", () => {
-    expect(["return.refund", "payment.approve-anyway", "order.cancel-after-dispatch", "order.cancel-settle", "write-off", "return.replace", "id-check", "product.price"].map(a => kindOf(a as never)))
-      .toEqual(["refund", "payment", "cancellation", "cancellation", "write-off", "return", "id-check", "price"]);
+    expect(["return.refund", "order.cancel-after-dispatch", "order.cancel-settle", "write-off", "return.replace", "id-check", "product.price"].map(a => kindOf(a as never)))
+      .toEqual(["refund", "cancellation", "cancellation", "write-off", "return", "id-check", "price"]);
   });
 
   it("groups rows under a heading per type, with counts on the type filter", () => {
     list([request(), payment, idCheck]);
     expect(screen.getByRole("region", { name: "Refunds" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Payments" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Cancellations" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "ID checks" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: /ID checks 1/ })).toBeTruthy();
     expect(screen.getByRole("radio", { name: /All types 3/ })).toBeTruthy();
@@ -183,8 +184,8 @@ describe("Approvals by type", () => {
 
   it("narrows to one type", () => {
     list([request(), payment, idCheck]);
-    fireEvent.click(screen.getByRole("radio", { name: /Payments/ }));
-    expect(screen.getByRole("region", { name: "Payments" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Cancellations/ }));
+    expect(screen.getByRole("region", { name: "Cancellations" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Refunds" })).toBeNull();
   });
 
@@ -194,7 +195,7 @@ describe("Approvals by type", () => {
     expect(screen.queryByRole("region", { name: "Refunds" })).toBeNull();
   });
 
-  it("links a payment to its Order and an ID check to its review page, and Staff get Review", () => {
+  it("links an Order request to its Order and an ID check to its review page, and Staff get Review", () => {
     list([payment, idCheck], "staff");
     expect(screen.getByRole("link", { name: "BR-1046" }).getAttribute("href")).toBe("/orders/1046");
     expect(screen.getByRole("link", { name: "ID check #7" }).getAttribute("href")).toBe("/customer-profiles/senior-pwd/7");
@@ -204,12 +205,12 @@ describe("Approvals by type", () => {
     expect(screen.getByRole("link", { name: "Review" }).className).toContain("z-10");
   });
 
-  it("decides a payment under its own Module, not Returns", async () => {
+  it("decides an Order request under its own Module, not Returns", async () => {
     vi.mocked(decideApproval).mockResolvedValue({ ok: true } as never);
     list([payment]);
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Approve request" }));
-    await waitFor(() => expect(decideApproval).toHaveBeenCalledWith("Payments", "p1", "approve"));
+    await waitFor(() => expect(decideApproval).toHaveBeenCalledWith("Fulfilment", "p1", "approve"));
   });
 
   it("gives an unknown Role View, not Review, on an ID check", () => {

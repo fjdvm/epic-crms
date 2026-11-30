@@ -6,7 +6,7 @@ import { startTestDatabase, type TestDatabase } from "./ticket-database";
 let db: TestDatabase;
 const now = new Date("2026-11-16T08:00:00Z");
 const staff = { id: "s1", name: "Rhea", username: "rhea", email: "rhea@example.com", role: "CREOMS Manager" };
-const modules = ["Payments", "Returns", "Fulfilment"];
+const modules = ["Returns", "Fulfilment"];
 const open = (person = staff, held = modules, at = now) => loadUnusualActivity({ source: db.sql, crms: db.sql }, person, held, at);
 beforeAll(async () => {
   db = await startTestDatabase();
@@ -24,26 +24,9 @@ async function order(ageHours = 0, rejections = 0) {
     values ('c1', 'awaiting payment', 'gcash', ${new Date(+now - ageHours * 3600000)}, ${rejections}) returning id`;
   return row.id;
 }
-it("fires above five unverified proofs, or at 24 hours, with real numbers and links", async () => {
-  for (let i = 0; i < 5; i++) await order();
-  expect((await open()).cards).toEqual([]);
-  const id = await order();
-  expect((await open()).cards[0]).toMatchObject({ key: "unverified-payments", numbers: { count: 6, oldestHours: 0 }, links: expect.arrayContaining([{ label: `Order #${id}`, href: `/orders/${id}` }]) });
-  await db.sql`delete from orders where id = ${id}`;
-  await db.sql`update orders set payment_proof_submitted_at = ${new Date(+now - 24 * 3600000 + 1)}`;
-  expect((await open()).cards).toEqual([]);
-  await db.sql`update orders set payment_proof_submitted_at = ${new Date(+now - 24 * 3600000)}`;
-  expect((await open()).cards[0].numbers).toEqual({ count: 5, oldestHours: 24 });
-});
-
-it("excludes rejected, settled, missing and future proofs from the waiting queue", async () => {
-  for (let i = 0; i < 6; i++) await order(25);
-  await db.sql`update orders set payment_proof_rejected_at = ${now} where id = 1`;
-  await db.sql`update orders set status = 'paid' where id = 2`;
-  await db.sql`update orders set payment_proof_submitted_at = null where id = 3`;
-  await db.sql`update orders set payment_proof_submitted_at = ${new Date(+now + 3600000)} where id = 4`;
-  await db.sql`update orders set payment_method = 'cash-on-delivery' where id = 5`;
-  expect((await open()).cards[0].numbers).toEqual({ count: 1, oldestHours: 25 });
+it("raises no Payments card: manual payment proofs are retired (#826)", async () => {
+  for (let i = 0; i < 10; i++) await order(48, 3);
+  expect(await open(staff, ["Payments", ...modules])).toEqual({ cards: [], unavailable: [] });
 });
 
 async function returned(product = "Ube", at = now, status = "requested", sizes = 1) {
@@ -85,99 +68,79 @@ it("fires at three unresolved delivery Orders, excluding duplicate attempts, reb
   await failed(ids[2], "g");
   expect((await open(staff, ["Fulfilment"])).cards[0]).toMatchObject({ key: "failed-deliveries", numbers: { count: 3 }, links: expect.arrayContaining([{ label: `Order #${ids[2]}`, href: `/orders/${ids[2]}/failed-delivery` }]) });
 });
-it("warns at two rejected proofs, increases at three, and uses the highest per-Order count per Customer", async () => {
-  const id = await order(0, 1);
-  expect((await open()).cards).toEqual([]);
-  await db.sql`update orders set payment_proof_rejections = 2 where id = ${id}`;
-  expect((await open()).cards[0]).toMatchObject({ key: "rejected-proofs:c1", numbers: { count: 2 }, links: [{ label: "Customer", href: "/customer-profiles/c1" }, { label: `Order #${id}`, href: `/orders/${id}` }] });
-  await order(0, 3);
-  expect((await open()).cards[0].numbers).toEqual({ count: 3 });
-  await db.sql`update orders set status = 'paid'`;
-  expect((await open()).cards).toEqual([]);
-});
+const spike = async (product = "Ube", count = 3) => { for (let i = 0; i < count; i++) await returned(product); };
+const deps = () => ({ source: db.sql, crms: db.sql });
+
 it("gates Staff and Managers (Admin included) by Module and fails closed for unknown Roles (Staff since 2026-11-30)", async () => {
-  await order(24); await returned(); await returned(); await returned();
+  await spike();
   expect((await open(staff, [])).cards).toEqual([]);
+  expect((await open(staff, ["Payments"])).cards).toEqual([]);
   expect((await open(staff, ["Returns"])).cards.map(c => c.module)).toEqual(["Returns"]);
-  expect((await open({ ...staff, role: "CREOMS Manager" }, ["Payments"])).cards.map(c => c.module)).toEqual(["Payments"]);
-  expect((await open({ ...staff, role: "Admin" }, ["Payments"])).cards.map(c => c.module)).toEqual(["Payments"]);
-  for (const role of ["Auditor"]) {
-    expect((await open({ ...staff, role }, [])).cards).toEqual([]);
-    expect(await dismissUnusualActivity({ source: db.sql, crms: db.sql }, { ...staff, role }, modules, "unverified-payments", { count: 1, oldestHours: 24 }, now)).toMatchObject({ ok: false });
+  expect((await open({ ...staff, role: "CREOMS Manager" }, ["Returns"])).cards.map(c => c.module)).toEqual(["Returns"]);
+  expect((await open({ ...staff, role: "Admin" }, ["Returns"])).cards.map(c => c.module)).toEqual(["Returns"]);
+  for (const role of ["Auditor", "Customer"]) {
+    expect((await open({ ...staff, role })).cards).toEqual([]);
+    expect(await dismissUnusualActivity(deps(), { ...staff, role }, modules, "return-spike:Ube", { count: 3, days: 7 }, now)).toMatchObject({ ok: false });
   }
   for (const role of ["Staff", "Staff/Employee"]) {
     const person = { ...staff, id: `staff-${role}`, role };
-    const [card] = (await open(person, ["Payments"])).cards;
-    expect(card.module).toBe("Payments");
-    expect(await dismissUnusualActivity({ source: db.sql, crms: db.sql }, person, ["Payments"], card.key, card.numbers, now)).toEqual({ ok: true });
-  }
-  for (const role of ["Customer"]) {
-    expect((await open({ ...staff, role })).cards).toEqual([]);
-    expect(await dismissUnusualActivity({ source: db.sql, crms: db.sql }, { ...staff, role }, modules,
-      "unverified-payments", { count: 1, oldestHours: 24 }, now)).toMatchObject({ ok: false });
+    const [card] = (await open(person, ["Returns"])).cards;
+    expect(card.module).toBe("Returns");
+    expect(await dismissUnusualActivity(deps(), person, ["Returns"], card.key, card.numbers, now)).toEqual({ ok: true });
   }
 });
 it("returns at most five cards by descending urgency with a stable tie break", async () => {
-  for (let i = 0; i < 7; i++) {
-    await db.sql`insert into customers (id, full_name, email) values (${`c${i + 2}`}, 'Name', 'x@example.com')`;
-    const id = await order(0, i + 2);
-    await db.sql`update orders set customer_id = ${`c${i + 2}`} where id = ${id}`;
-  }
-  const cards = (await open()).cards;
+  for (let i = 0; i < 7; i++) await spike(`P${i}`, 3 + i);
+  const cards = (await open(staff, ["Returns"])).cards;
   expect(cards).toHaveLength(5);
-  expect(cards.map(c => c.key)).toEqual(["rejected-proofs:c8", "rejected-proofs:c7", "rejected-proofs:c6", "rejected-proofs:c5", "rejected-proofs:c4"]);
+  expect(cards.map(c => c.key)).toEqual(["return-spike:P6", "return-spike:P5", "return-spike:P4", "return-spike:P3", "return-spike:P2"]);
 });
 it("dismisses per person, stays hidden on equal or improved numbers and returns only on worsening", async () => {
-  const id = await order(24);
+  await spike();
   const card = (await open()).cards[0];
-  expect(await dismissUnusualActivity({ source: db.sql, crms: db.sql }, staff, modules, card.key, card.numbers, now)).toEqual({ ok: true });
+  expect(await dismissUnusualActivity(deps(), staff, modules, card.key, card.numbers, now)).toEqual({ ok: true });
   expect((await open()).cards).toEqual([]);
   expect((await open({ ...staff, id: "s2" })).cards).toHaveLength(1);
-  await db.sql`update orders set payment_proof_submitted_at = ${now} where id = ${id}`;
-  expect((await open()).cards).toEqual([]);
-  await db.sql`update orders set payment_proof_submitted_at = ${new Date(+now - 24 * 3600000)} where id = ${id}`;
-  expect((await open()).cards).toEqual([]);
-  expect((await open(staff, modules, new Date(+now + 3600000))).cards[0].numbers.oldestHours).toBe(25);
-  await order();
-  expect((await open()).cards[0].numbers.count).toBe(2);
+  await returned("Ube");
+  expect((await open()).cards[0]).toMatchObject({ key: "return-spike:Ube", numbers: { count: 4 } });
 });
 it("refuses stale, fabricated or unauthorized dismissals without suppressing current cards", async () => {
-  await order(24);
-  const deps = { source: db.sql, crms: db.sql };
-  for (const [held, numbers] of [[modules, { count: 1000, oldestHours: 9999 }], [[], { count: 1, oldestHours: 24 }]] as const) {
-    expect(await dismissUnusualActivity(deps, staff, held, "unverified-payments", numbers, now)).toMatchObject({ ok: false, reason: expect.any(String) });
+  await spike();
+  for (const [held, numbers] of [[modules, { count: 1000, days: 7 }], [[], { count: 3, days: 7 }]] as const) {
+    expect(await dismissUnusualActivity(deps(), staff, held, "return-spike:Ube", numbers, now)).toMatchObject({ ok: false, reason: expect.any(String) });
   }
   expect((await open()).cards).toHaveLength(1);
 });
 it("reports a failed source Module while keeping other Modules usable", async () => {
-  await order(24);
-  await db.sql`alter table order_return_items rename to unavailable_items`;
+  await spike();
+  await db.sql`alter table failed_deliveries rename to unavailable_deliveries`;
   try {
-    expect(await open()).toMatchObject({ cards: [expect.objectContaining({ key: "unverified-payments" })], unavailable: ["Returns"] });
-  } finally { await db.sql`alter table unavailable_items rename to order_return_items`; }
+    expect(await open()).toMatchObject({ cards: [expect.objectContaining({ key: "return-spike:Ube" })], unavailable: ["Fulfilment"] });
+  } finally { await db.sql`alter table unavailable_deliveries rename to failed_deliveries`; }
 });
 it("returns a plain refusal on a failed dismissal and preserves the alert", async () => {
-  await order(24);
+  await spike();
   const card = (await open()).cards[0];
   await db.sql`alter table crms.unusual_activity_dismissals rename to unavailable_dismissals`;
   try {
-    expect(await dismissUnusualActivity({ source: db.sql, crms: db.sql }, staff, modules, card.key, card.numbers, now)).toEqual({ ok: false, reason: "Could not dismiss this Unusual activity card. Please try again." });
+    expect(await dismissUnusualActivity(deps(), staff, modules, card.key, card.numbers, now)).toEqual({ ok: false, reason: "Could not dismiss this Unusual activity card. Please try again." });
     expect(await open()).toEqual({ cards: [], unavailable: modules });
   } finally { await db.sql`alter table crms.unavailable_dismissals rename to unusual_activity_dismissals`; }
   expect((await open()).cards).toHaveLength(1);
 });
 
 it("keeps each dismissed metric's high-water value when another metric worsens", async () => {
-  for (let i = 0; i < 7; i++) await order(24);
-  const deps = { source: db.sql, crms: db.sql };
-  let card = (await open()).cards[0];
-  await dismissUnusualActivity(deps, staff, modules, card.key, card.numbers, now);
-  await db.sql`delete from orders where id = 7`;
-  const later = new Date(+now + 3600000);
-  card = (await open(staff, modules, later)).cards[0];
-  expect(card.numbers).toEqual({ count: 6, oldestHours: 25 });
-  expect(await dismissUnusualActivity(deps, staff, modules, card.key, card.numbers, later)).toEqual({ ok: true });
-  await order(24);
-  // Neither metric exceeds what this person already dismissed (7, 25).
+  await spike();
+  // An earlier dismissal saw more Returns (5) but a shorter window (3 days) than the card now shows (3 in 7 days).
+  await db.sql`insert into crms.unusual_activity_dismissals (staff_id, alert_key, numbers) values (${staff.id}, 'return-spike:Ube', ${db.sql.json({ count: 5, days: 3 })})`;
+  const card = (await open()).cards[0];
+  expect(card.numbers).toEqual({ count: 3, days: 7 });
+  expect(await dismissUnusualActivity(deps(), staff, modules, card.key, card.numbers, now)).toEqual({ ok: true });
+  const [row] = await db.sql<{ numbers: Record<string, number> }[]>`select numbers from crms.unusual_activity_dismissals where alert_key = 'return-spike:Ube'`;
+  expect(row.numbers).toEqual({ count: 5, days: 7 });
+  await returned("Ube"); await returned("Ube");
+  // 5 is no more than the 5 already dismissed.
   expect((await open()).cards).toEqual([]);
+  await returned("Ube");
+  expect((await open()).cards[0].numbers).toEqual({ count: 6, days: 7 });
 });

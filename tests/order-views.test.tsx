@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
-import { proofOutcome } from "@/features/orders/proof-account";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { cancelOrder, cancelPaymentOrder, markPaid, quoteDeliveryFee, rejectOrder, rejectPaymentProof, resendStatusEmail } from "@/features/orders/actions";
+import { cancelOrder, quoteDeliveryFee, rejectOrder, resendStatusEmail } from "@/features/orders/actions";
 import { OrderDetailView } from "@/features/orders/order-detail";
 import { OrderListView } from "@/features/orders/order-list";
 import type { OrderDetail, OrderList, OrderRow } from "@/features/orders/orders";
@@ -17,9 +16,6 @@ vi.mock("@/features/orders/actions", () => ({
   quoteDeliveryFee: vi.fn(),
   cancelOrder: vi.fn(),
   rejectOrder: vi.fn(),
-  cancelPaymentOrder: vi.fn(),
-  markPaid: vi.fn(),
-  rejectPaymentProof: vi.fn(),
   resendStatusEmail: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
@@ -153,7 +149,6 @@ describe("the Orders list", () => {
 });
 
 const detail = (overrides: Partial<OrderDetail>): OrderDetail => ({
-  paymentProofs: [],
   proofRejections: 0,
   deliveryPhotoFileId: null,
   deliveryPhotoRemovedAt: null,
@@ -274,26 +269,6 @@ describe("an Order's detail", () => {
     expect(screen.getByText("Delivery fee").nextElementSibling?.textContent).toBe("Pending");
   });
 
-  it("shows the GCash Payment proof", () => {
-    render(
-      <OrderDetailView
-        order={detail({
-          status: "awaiting payment",
-          paymentProof: {
-            reference: "1234567890",
-            screenshot: "https://files.test/proof.png",
-            submittedAt: new Date("2026-10-20T01:00:00Z"),
-            rejectedAt: null,
-          },
-          paymentProofs: [{ id: 1, reference: "1234567890", screenshot: "https://files.test/proof.png", submittedAt: new Date("2026-10-20T01:00:00Z"), rejection: null }],
-        })}
-      />,
-    );
-
-    expect(screen.getByText(/1234567890/)).toBeTruthy();
-    expect(screen.getByRole("img", { name: /Payment proof/ }).getAttribute("src")).toBe("https://files.test/proof.png");
-  });
-
   it("shows the payment method, amount and who verified the payment", () => {
     render(
       <OrderDetailView
@@ -324,12 +299,6 @@ describe("an Order's detail", () => {
     render(<OrderDetailView order={detail({ status: "awaiting payment" })} />);
 
     expect(screen.queryByText("Verified by")).toBeNull();
-  });
-
-  it("says no proof has been submitted yet for a GCash Order awaiting payment", () => {
-    render(<OrderDetailView order={detail({ status: "awaiting payment" })} />);
-
-    expect(screen.getByText("No Payment proof submitted yet.")).toBeTruthy();
   });
 
   it("shows the progress with the current status, using the storefront's statuses", () => {
@@ -658,294 +627,53 @@ const PAYMENTS = ["Payments"];
 
 const NOW = new Date("2026-10-19T13:02:00Z");
 
-const queued = (overrides: Partial<PaymentRow> = {}): PaymentRow => ({
-  proofRejectedAt: null,
-  rejections: 0,
+const payment = (overrides: Partial<PaymentRow> = {}): PaymentRow => ({
   id: 1046,
   customer: { id: "c1", name: "Grace Lim" },
   method: "gcash",
-  status: "awaiting payment",
+  status: "paid",
   total: 119_700,
-  proof: {
-    reference: "5012334812",
-    screenshot: "https://files.test/receipt.png",
-    submittedAt: new Date("2026-10-19T12:52:00Z"),
-  },
+  paid: { at: new Date("2026-10-19T12:52:00Z"), online: true },
   ...overrides,
 });
 
 const cod = (overrides: Partial<PaymentRow> = {}): PaymentRow =>
-  queued({ id: 2001, method: "cash-on-delivery", status: "dispatched", proof: null, total: 50_000, ...overrides });
+  payment({ id: 2001, method: "cash-on-delivery", status: "dispatched", paid: null, total: 50_000, ...overrides });
 
-/** These tests work the proof queue, so they open on For verification rather than All transactions. */
-const renderPayments = (rows: PaymentRow[]) => render(<PaymentsView rows={rows} now={NOW} initialTab="verify" />);
-
-const paidResult = (id: number) => ({ ok: true as const, order: { id, status: "paid", deliveryFeeInCentavos: null } });
-
-describe("the Payments page", () => {
-  it("shows each Order's receipt, GCash reference and amount due side by side, with a link to the Order", () => {
-    renderPayments([queued()]);
-
-    const row = screen.getByRole("link", { name: "#1046" }).closest("[data-payment-row]") as HTMLElement;
-    expect(screen.getByRole("link", { name: "#1046" }).getAttribute("href")).toBe("/orders/1046");
-    expect(within(row).getByText("Grace Lim")).toBeTruthy();
-    expect(within(row).getByText("GCash")).toBeTruthy();
-    expect(within(row).getByText("5012334812")).toBeTruthy();
-    expect(within(row).getByText("₱1,197.00")).toBeTruthy();
-    expect(within(row).getByText("10 min ago")).toBeTruthy();
-    // The receipt is not in the row: it appears only after the dropdown is opened.
-    expect(screen.queryByRole("img", { name: "Receipt for Order #1046" })).toBeNull();
-    const toggle = within(row).getByRole("button", { name: "Show details for Order #1046" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(within(row).getByRole("img", { name: "Receipt for Order #1046" }).getAttribute("src")).toBe(
-      "https://files.test/receipt.png",
-    );
-    fireEvent.click(within(row).getByRole("button", { name: "Hide details for Order #1046" }));
-    expect(screen.queryByRole("img", { name: "Receipt for Order #1046" })).toBeNull();
+describe("the Payments page after manual proofs were retired (#826)", () => {
+  it("has only All transactions, COD to collect, Paid and Refunds: no proof tabs", () => {
+    render(<PaymentsView rows={[payment(), cod()]} now={NOW} />);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent?.replace(/\d+$/, "").trim())).toEqual(["All transactions", "COD to collect", "Paid", "Refunds"]);
+    for (const gone of ["For verification", "Anomalies", "Manager review", "Rejected"]) expect(screen.queryByRole("tab", { name: new RegExp(gone) })).toBeNull();
   });
 
-  it("lists proofs oldest first", () => {
-    const at = (h: number) => ({ reference: null, screenshot: null, submittedAt: new Date(`2026-10-19T0${h}:00:00Z`) });
-    renderPayments([queued({ id: 7, proof: at(3) }), queued({ id: 9, proof: at(1) }), queued({ id: 8, proof: at(2) })]);
-
-    expect(screen.getAllByRole("link", { name: /^#\d+$/ }).map((a) => a.textContent)).toEqual(["#9", "#8", "#7"]);
+  it("lists paid Orders with how they were paid, and offers no way to mark one paid or review a proof", () => {
+    render(<PaymentsView rows={[payment(), payment({ id: 1047, paid: { at: new Date("2026-10-18T12:00:00Z"), online: false } })]} now={NOW} initialTab="paid" />);
+    const rows = [...document.querySelectorAll("[data-payment-row]")].map((r) => r.textContent);
+    expect(rows).toEqual([expect.stringMatching(/#1047.*Staff \(before online payment\)/), expect.stringMatching(/#1046.*Xendit.*₱1,197\.00/)]);
+    expect(screen.getAllByRole("link", { name: "View" })[0].getAttribute("href")).toBe("/orders/1047");
+    for (const name of ["Review", "Mark paid", "Reject receipt", "Approve anyway", "Request approval…"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
-  it("shows a reference-only proof without a receipt picture, and a missing reference as a dash", () => {
-    renderPayments([queued({ proof: { reference: null, screenshot: null, submittedAt: new Date("2026-10-19T12:52:00Z") } })]);
-
-    expect(screen.queryByRole("img")).toBeNull();
-    expect(screen.queryByText("No receipt")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Show details for Order/ }));
-    expect(screen.getByText("No receipt")).toBeTruthy();
-    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+  it("lists Cash on Delivery still out with couriers under its own tab", () => {
+    render(<PaymentsView rows={[payment(), cod()]} now={NOW} initialTab="cod" />);
+    expect([...document.querySelectorAll("[data-payment-row]")].map((r) => r.textContent)).toEqual([expect.stringMatching(/#2001.*Cash on delivery.*₱500\.00/)]);
   });
 
-  it("says so when nothing is waiting", () => {
-    renderPayments([]);
-
-    expect(screen.getByText("No GCash Orders are waiting for a payment check.")).toBeTruthy();
-  });
-
-  it("counts what is waiting, paid, collected and rejected", () => {
-    renderPayments([
-      queued({ id: 1 }),
-      queued({ id: 2, status: "paid", total: 20_000 }),
-      queued({ id: 3, status: "cancelled", total: 30_000 }),
-      cod({ id: 4 }),
-      cod({ id: 5, status: "delivered", total: 70_000 }),
-    ]);
-
-    expect(screen.getByRole("tab", { name: "For verification 1" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "COD to collect 1" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Paid 2" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Rejected 1" })).toBeTruthy();
-    // The COD card adds what is still out with couriers to the period's collected cash.
-    expect(screen.getByText("0 orders collected · ₱500 to collect")).toBeTruthy();
-  });
-
-  it("lists Cash on Delivery Orders under their own tab, without a Review button", () => {
-    renderPayments([cod()]);
-    fireEvent.click(screen.getByRole("tab", { name: "COD to collect 1" }));
-
-    expect(screen.getByRole("link", { name: "#2001" })).toBeTruthy();
-    expect(screen.getByText("Cash on delivery", { selector: "div" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Review" })).toBeNull();
-  });
-
-  it("tints a queued row pastel red when the proof reader found a mismatch, and leaves clean rows plain", () => {
-    const read = { status: "read" as const, flags: { reusedReferenceOrderIds: [], reusedImageProofIds: [] }, corrections: [],
-      findings: { amount: { finding: "Mismatch" as const, read: "90.00", expected: "₱900.00" } } as never };
-    const { container } = renderPayments([queued({ id: 1, proofRead: read }), queued({ id: 2 })]);
-    const [bad, ok] = Array.from(container.querySelectorAll("[data-payment-row]"));
-    expect(bad.getAttribute("data-anomaly")).toBe("true");
-    expect(ok.getAttribute("data-anomaly")).toBeNull();
-  });
-
-  it("opens the verify dialog with the proof beside the amount due, offering Mark paid and Cancel order", () => {
-    renderPayments([queued()]);
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
-
-    const dialog = screen.getByRole("dialog", { name: "Verify payment · Order #1046" });
-    expect(within(dialog).getByText(/order total ₱1,197.00/)).toBeTruthy();
-    expect(within(dialog).getByRole("img", { name: "Receipt for Order #1046" })).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Zoom Receipt for Order #1046" }));
-    expect(within(dialog).queryByRole("button", { name: "View image" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Zoom in" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(within(dialog).getByText(/Reading the screenshot never marks an Order paid/)).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Mark paid" })).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Cancel order" })).toBeTruthy();
-    expect(markPaid).not.toHaveBeenCalled();
-  });
-
-  it("asks before marking paid, then moves the Order to Paid at once, before the server answers", async () => {
-    const pending = deferred<Awaited<ReturnType<typeof markPaid>>>();
-    vi.mocked(markPaid).mockReturnValue(pending.promise);
-    renderPayments([queued()]);
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Mark paid" }));
-
-    const confirm = screen.getByRole("alertdialog", { name: "Mark Order #1046 as paid?" });
-    expect(markPaid).not.toHaveBeenCalled();
-    fireEvent.click(within(confirm).getByRole("button", { name: "Mark paid" }));
-
-    expect(markPaid).toHaveBeenCalledWith(1046);
-    await waitFor(() => expect(screen.queryByRole("link", { name: "#1046" })).toBeNull());
-    expect(screen.getByRole("tab", { name: "For verification 0" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Paid 1" })).toBeTruthy();
-    expect(toast.success).not.toHaveBeenCalled();
-
-    await act(async () => pending.settle(paidResult(1046)));
-
-    expect(toast.success).toHaveBeenCalledWith("Order #1046 marked paid.");
-    expect(refresh).toHaveBeenCalled();
-  });
-
-  it("puts the Order back and says why when the server refuses", async () => {
-    vi.mocked(markPaid).mockResolvedValue({ ok: false, reason: "Order already changed; refresh it before trying again." });
-    renderPayments([queued()]);
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Mark paid" }));
-    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Mark paid" }));
-
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Order already changed; refresh it before trying again."));
-    expect(toast.success).not.toHaveBeenCalled();
-    expect(refresh).toHaveBeenCalled();
-    await waitFor(() => expect(screen.getByRole("tab", { name: "For verification 1" })).toBeTruthy());
-  });
-
-  it("cancels through the Payments Module's own action, after asking", async () => {
-    vi.mocked(cancelPaymentOrder).mockResolvedValue({ ok: true, order: { id: 1046, status: "cancelled", deliveryFeeInCentavos: null } });
-    renderPayments([queued()]);
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel order" }));
-
-    const confirm = screen.getByRole("alertdialog", { name: "Cancel Order #1046?" });
-    expect(cancelPaymentOrder).not.toHaveBeenCalled();
-    fireEvent.click(within(confirm).getByRole("button", { name: "Cancel order" }));
-
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Order #1046 cancelled."));
-    expect(cancelPaymentOrder).toHaveBeenCalledWith(1046);
-    expect(cancelOrder).not.toHaveBeenCalled();
+  it("explains that Xendit confirms online payments and there is no proof to check", () => {
+    render(<PaymentsView rows={[]} now={NOW} initialTab="paid" />);
+    expect(screen.getByText("Xendit confirms")).toBeTruthy();
+    expect(screen.getByText(/No proof to check: manual payment proofs are retired/)).toBeTruthy();
   });
 });
 
-const reused = (checks: Partial<PaymentRow["proofChecks"] & object> = {}): PaymentRow["proofChecks"] => ({
-  confirmed: { amountInCentavos: 119_700, paidAt: new Date("2026-10-19T12:50:00Z"), recipient: "09171234567" },
-  expected: { amountInCentavos: 119_700, placedAt: new Date("2026-10-19T12:40:00Z"), recipient: "09171234567" },
-  checks: {
-    amount: { pass: true, reason: "Amount matches the Order total." },
-    date: { pass: true, reason: "Payment date is after the Order was placed." },
-    recipient: { pass: true, reason: "Recipient matches the shop account." },
-    reference: { pass: false, reason: "Reference also used on Order #42.", otherOrderIds: [42] },
-  },
-  ...checks,
-});
-
-describe("the proof check dialog by Role", () => {
-  const open = () => fireEvent.click(screen.getByRole("button", { name: "Review" }));
-
-  it("shows a reused reference with both Orders and no Mark paid", () => {
-    render(<PaymentsView rows={[queued({ proofChecks: reused() })]} now={NOW} initialTab="verify" role="staff" />);
-    open();
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("alert").textContent).toContain("Order #42");
-    expect(within(dialog).getAllByRole("link", { name: "Order #42" }).length).toBeGreaterThan(0);
-    expect(within(dialog).queryByRole("button", { name: "Mark paid" })).toBeNull();
-    expect(within(dialog).getByRole("button", { name: "Request approval…" })).toHaveProperty("disabled", true);
-    fireEvent.click(within(dialog).getByRole("checkbox"));
-    expect(within(dialog).getByRole("button", { name: "Request approval…" })).toHaveProperty("disabled", false);
-  });
-
-  it("gives a Manager Approve anyway instead", () => {
-    render(<PaymentsView rows={[queued({ proofChecks: reused() })]} now={NOW} initialTab="verify" role="manager" />);
-    open();
-    fireEvent.click(screen.getByRole("checkbox"));
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: "Approve anyway" })).toBeTruthy();
-    expect(within(dialog).queryByRole("button", { name: "Request approval…" })).toBeNull();
-  });
-
-  it("keeps Mark paid disabled until the GCash history is ticked, and never calls the server from reading alone", () => {
-    render(<PaymentsView rows={[queued({ proofChecks: reused({ checks: { ...reused()!.checks, reference: { pass: true, reason: "Reference is not used on another Order.", otherOrderIds: [] } } }) })]} now={NOW} initialTab="verify" role="staff" />);
-    open();
-    expect(screen.getByRole("button", { name: "Mark paid" })).toHaveProperty("disabled", true);
-    expect(markPaid).not.toHaveBeenCalled();
-  });
-
-  it.each([null])("is view only for an unknown Role (%s)", (role) => {
-    render(<PaymentsView rows={[queued({ proofChecks: reused() })]} now={NOW} initialTab="verify" role={role} />);
-    open();
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).queryByRole("button", { name: /Mark paid|Approve anyway|Request approval|Reject receipt|Cancel order/ })).toBeNull();
-    expect(within(dialog).getByRole("checkbox")).toHaveProperty("disabled", true);
-  });
-
-  it("shows Waiting for approval to Staff whose request is pending", () => {
-    render(<PaymentsView rows={[queued({ proofChecks: reused() })]} now={NOW} initialTab="verify" role="staff" approvals={{ 1046: { waiting: true } }} />);
-    open();
-    fireEvent.click(screen.getByRole("checkbox"));
-    expect(within(screen.getByRole("dialog")).getByText("Waiting for approval")).toBeTruthy();
-  });
-});
-
-describe("the Payments Module's actions on an Order's detail", () => {
-  const awaiting = (overrides: Partial<OrderDetail> = {}) =>
-    detail({
-      status: "awaiting payment",
-      paymentProof: { reference: "1234567890", screenshot: null, submittedAt: new Date("2026-10-20T01:00:00Z"), rejectedAt: null },
-      ...overrides,
-    });
-
-  it("offers Mark paid and Cancel order for a GCash Order awaiting payment, and nothing from the Orders Module", () => {
-    render(<OrderDetailView order={awaiting()} modules={PAYMENTS} />);
-
-    expect(actionButtons().map((b) => b.textContent)).toEqual(["Cancel order", "Reject receipt", "Mark paid"]);
-  });
-
-  it("marks paid through the dialog, and cancels through the Payments action", async () => {
-    vi.mocked(markPaid).mockResolvedValue(paidResult(1042));
-    vi.mocked(cancelPaymentOrder).mockResolvedValue({ ok: true, order: { id: 1042, status: "cancelled", deliveryFeeInCentavos: null } });
-    render(<OrderDetailView order={awaiting()} modules={PAYMENTS} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Mark paid" }));
-    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Mark Order #1042 as paid?" })).getByRole("button", { name: "Mark paid" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Order #1042 marked paid."));
-    expect(markPaid).toHaveBeenCalledWith(1042);
-
-    fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
-    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel order" }));
-    await waitFor(() => expect(cancelPaymentOrder).toHaveBeenCalledWith(1042));
-  });
-
-  it("offers no Mark paid before proof is submitted, or once the Order has moved on", () => {
-    const { unmount } = render(<OrderDetailView order={detail({ status: "awaiting payment" })} modules={PAYMENTS} />);
-    expect(screen.queryByRole("button", { name: "Mark paid" })).toBeNull();
-    unmount();
-
-    for (const status of ["confirmed", "paid", "preparing", "dispatched", "delivered", "cancelled"]) {
-      const view = render(<OrderDetailView order={awaiting({ status })} modules={PAYMENTS} />);
+describe("an Order's payment for a Payments holder", () => {
+  it("offers no payment actions: Xendit marks online Orders paid", () => {
+    for (const status of ["awaiting payment", "confirmed", "paid"]) {
+      const view = render(<OrderDetailView order={detail({ status })} modules={PAYMENTS} />);
       expect(actionButtons()).toHaveLength(0);
       view.unmount();
     }
-  });
-
-  it("offers no Mark paid for a Cash on Delivery Order", () => {
-    render(<OrderDetailView order={awaiting({ paymentMethod: "cash-on-delivery" })} modules={PAYMENTS} />);
-
-    expect(screen.queryByRole("button", { name: "Mark paid" })).toBeNull();
-  });
-
-  it("shows one Cancel order, not two, to Staff with both the Orders and Payments Modules", () => {
-    render(<OrderDetailView order={awaiting()} modules={[...ORDERS, ...PAYMENTS]} />);
-
-    expect(screen.getAllByRole("button", { name: "Cancel order" })).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Mark paid" })).toBeTruthy();
   });
 
   it("shows who marked an Order paid and when", () => {
@@ -980,122 +708,6 @@ describe("received Orders", () => {
     const current = within(progress).getAllByRole("listitem").find(item => item.getAttribute("aria-current") === "step");
     expect(current?.textContent).toBe("Received");
     expect(actionButtons().map(b => b.textContent)).toEqual(["Print packing slip"]);
-  });
-});
-
-describe("payment proof history, reject and approve anyway", () => {
-  const proof = (id: number, rejection: OrderDetail["paymentProofs"][number]["rejection"] = null) =>
-    ({ id, reference: `REF${id}`, screenshot: null, submittedAt: new Date("2026-10-20T01:00:00Z"), rejection });
-  const awaiting = (overrides: Partial<OrderDetail> = {}) =>
-    detail({
-      status: "awaiting payment",
-      paymentProof: { reference: "REF1", screenshot: null, submittedAt: new Date("2026-10-20T01:00:00Z"), rejectedAt: null },
-      ...overrides,
-    });
-  const capped = () => awaiting({
-    proofRejections: 3,
-    paymentProofs: [1, 2, 3].map((n) => proof(n, { at: new Date("2026-10-21T01:00:00Z"), by: { id: "a", name: "Ana" }, reason: `Blurry ${n}` })),
-  });
-
-  const reused = () => awaiting({
-    paymentProofs: [{ ...proof(1, null), checks: { reference: { pass: false, reason: "Reference also used on Order #7.", otherOrderIds: [7] } } } as never],
-  });
-
-  it("a reused reference swaps Mark paid for Request approval (Staff) or Approve anyway (Manager)", () => {
-    const staff = render(<OrderDetailView order={reused()} modules={PAYMENTS} role="staff" />);
-    expect(screen.queryByRole("button", { name: "Mark paid" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Request approval…" })).toBeTruthy();
-    staff.unmount();
-    const manager = render(<OrderDetailView order={reused()} modules={PAYMENTS} role="manager" />);
-    expect(screen.queryByRole("button", { name: "Mark paid" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Approve anyway" })).toBeTruthy();
-    manager.unmount();
-    render(<OrderDetailView order={reused()} modules={PAYMENTS} role={null} />);
-    expect(screen.queryByRole("button", { name: "Approve anyway" })).toBeNull();
-  });
-
-  it("a Manager on a reused reference names which Order the transfer pays", async () => {
-    vi.mocked(markPaid).mockResolvedValue({ ok: false, reason: "Transfer allocated to Order #7. It does not pay this Order: reject the proof or ask for a new one." });
-    render(<OrderDetailView order={reused()} modules={PAYMENTS} role="manager" />);
-    fireEvent.click(screen.getByRole("button", { name: "Approve anyway" }));
-    const dialog = screen.getByRole("alertdialog");
-    expect(within(dialog).getByLabelText("Order #1042 (this Order)")).toHaveProperty("checked", true);
-    fireEvent.click(within(dialog).getByLabelText("Order #7"));
-    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "It belongs to the first order" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Approve anyway" }));
-
-    await waitFor(() => expect(markPaid).toHaveBeenCalledWith(1042, { reason: "It belongs to the first order", approvalId: undefined, allocateToOrderId: 7 }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Transfer allocated to Order #7")));
-  });
-
-  it("lists every proof with who rejected it and why", () => {
-    render(<OrderDetailView order={capped()} modules={PAYMENTS} role="manager" />);
-
-    expect(screen.getByText("Proof 3")).toBeTruthy();
-    expect(screen.getByText(/Rejected by Ana on .*Blurry 2/)).toBeTruthy();
-    expect(screen.getByText(/only a Manager can approve/)).toBeTruthy();
-  });
-
-  it("rejects with a required reason, waits for the server, and rolls back with its reason", async () => {
-    const pending = deferred<Awaited<ReturnType<typeof rejectPaymentProof>>>();
-    vi.mocked(rejectPaymentProof).mockReturnValue(pending.promise);
-    render(<OrderDetailView order={awaiting()} modules={PAYMENTS} />);
-    fireEvent.click(screen.getByRole("button", { name: "Reject receipt" }));
-    const dialog = screen.getByRole("alertdialog");
-    const confirm = within(dialog).getByRole("button", { name: "Reject receipt" });
-    expect((confirm as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Blurry" } });
-    fireEvent.click(confirm);
-
-    expect(rejectPaymentProof).toHaveBeenCalledWith(1042, "Blurry");
-    expect(within(dialog).getByRole("button", { name: "Rejecting…" })).toBeTruthy();
-    expect(toast.success).not.toHaveBeenCalled();
-    await act(async () => pending.settle({ ok: false, reason: "Order already changed; refresh it before trying again." }));
-    expect(toast.error).toHaveBeenCalledWith("Order already changed; refresh it before trying again.");
-  });
-
-  it("has no separate Ask for a new proof button; Reject receipt already asks", () => {
-    render(<OrderDetailView order={awaiting()} modules={PAYMENTS} />);
-    expect(screen.queryByRole("button", { name: "Ask for a new proof" })).toBeNull();
-  });
-
-  it("after 3 rejections a Manager approves anyway with a reason, and nothing else offers Mark paid", async () => {
-    vi.mocked(markPaid).mockResolvedValue(paidResult(1042));
-    render(<OrderDetailView order={capped()} modules={PAYMENTS} role="manager" />);
-    expect(screen.queryByRole("button", { name: "Mark paid" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Reject receipt" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Approve anyway" }));
-    const dialog = screen.getByRole("alertdialog");
-    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Seen it in the bank app" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Approve anyway" }));
-
-    await waitFor(() => expect(markPaid).toHaveBeenCalledWith(1042, { reason: "Seen it in the bank app", approvalId: undefined }));
-  });
-
-  it("shows Staff Request approval, which counts Waiting for approval as sent, not refused", async () => {
-    vi.mocked(markPaid).mockResolvedValue({ ok: false, reason: "Waiting for approval" });
-    render(<OrderDetailView order={capped()} modules={PAYMENTS} role="staff" />);
-    expect(screen.queryByRole("button", { name: "Approve anyway" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Request approval…" }));
-    const dialog = screen.getByRole("alertdialog");
-    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Customer called" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
-
-    await waitFor(() => expect(toast.success).toHaveBeenCalled());
-    expect(toast.error).not.toHaveBeenCalled();
-  });
-
-  it("lets Staff carry out an approved request, and shows Waiting while it is pending", () => {
-    const { unmount } = render(<OrderDetailView order={capped()} modules={PAYMENTS} role="staff" approvalId="req-1" />);
-    expect(screen.getByRole("button", { name: "Approve anyway" })).toBeTruthy();
-    unmount();
-    render(<OrderDetailView order={capped()} modules={PAYMENTS} role="staff" waitingApproval />);
-    expect(screen.getByText("Waiting for approval")).toBeTruthy();
-  });
-
-  it("gives an unknown Role no payment buttons", () => {
-    render(<OrderDetailView order={awaiting()} modules={PAYMENTS} role={null} />);
-    expect(screen.queryByRole("button", { name: "Mark paid" })).toBeNull();
   });
 });
 
@@ -1156,41 +768,5 @@ describe("Email not sent notice", () => {
     render(<OrderDetailView order={failed()} modules={ORDERS} role={null} />);
     expect(screen.getByTestId("email-not-sent")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Resend confirmation email" })).toBeNull();
-  });
-});
-
-describe("the proof review panel", () => {
-  const account = { method: "gcash", label: "Shop GCash", bankName: null, name: "Bren Raphael", number: "09171234567" };
-  const review = (overrides: Partial<PaymentRow> = {}, role: "staff" | "manager" = "staff") => {
-    render(<PaymentsView rows={[queued(overrides)]} now={NOW} initialTab="verify" role={role} />);
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
-    return screen.getByRole("dialog");
-  };
-
-  it("shows the saved account snapshot beside the proof", () => {
-    const dialog = review({ proof: { ...queued().proof!, account } });
-    const panel = within(dialog).getByRole("region", { name: "Account paid" });
-    expect(within(panel).getByText("Shop GCash")).toBeTruthy();
-    expect(within(panel).getByText("Bren Raphael")).toBeTruthy();
-    expect(within(panel).getByText("09171234567")).toBeTruthy();
-  });
-
-  it("says so when the proof has no account", () => {
-    const dialog = review();
-    expect(within(dialog).getByText("The Customer did not pick an account with this proof.")).toBeTruthy();
-  });
-
-  it("badges a waiting proof Pending and reminds Staff to verify the real transfer", () => {
-    const dialog = review();
-    expect(dialog.querySelector("[data-proof-badge]")?.textContent).toBe("Pending");
-    expect(within(dialog).getByRole("note").textContent).toContain("Verify the real transfer with the payment provider");
-  });
-});
-
-describe("the proof badge", () => {
-  it("is Verified once the Order is past awaiting payment, Rejected when turned down, Pending otherwise", () => {
-    expect(proofOutcome({ rejected: false }, "paid")).toBe("Verified");
-    expect(proofOutcome({ rejected: true }, "awaiting payment")).toBe("Rejected");
-    expect(proofOutcome({ rejected: false }, "awaiting payment")).toBe("Pending");
   });
 });

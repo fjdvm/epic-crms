@@ -1,4 +1,3 @@
-import { currentAutomaticChecks } from "@/features/settings/automatic-checks-server";
 import { notFound } from "next/navigation";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -10,17 +9,11 @@ import { loadOrder } from "@/features/orders/orders";
 import { matchingPaymentAccounts } from "@/features/orders/payment-account-options";
 import { loadCancellationState } from "@/features/orders/cancellation-state";
 import { loadCancelRequest } from "@/features/orders/cancel-request-state";
-import { proofReadsOrEmpty } from "@/features/orders/proof-read";
-import { loadPaymentReview } from "@/features/orders/payment-review";
-import { crmsDatabase } from "@/lib/crms-db";
-import { currentPaymentReviewHours } from "@/features/settings/automatic-checks-server";
 import { loadLineReservations } from "@/features/orders/stock";
 import { loadEmbeddedReturns } from "@/features/returns/returns";
 import { loadOrderReturnSummary } from "@/features/returns/outcome";
 import { gatewayFileStorage } from "@/lib/gateway";
-import { FULFILMENT_MODULE, ORDERS_MODULE, ORDER_DETAIL_MODULES, PAYMENTS_MODULE, RETURNS_MODULE } from "@/lib/portal/config";
-import { approvals } from "@/features/approvals/server";
-import { toView, WAITING } from "@/features/approvals/view";
+import { FULFILMENT_MODULE, ORDERS_MODULE, ORDER_DETAIL_MODULES, RETURNS_MODULE } from "@/lib/portal/config";
 import { shopRole } from "@/lib/portal/roles";
 import { heldModules, requireAnyModule } from "@/lib/portal/staff";
 import { ticketsDatabase } from "@/lib/tickets-db";
@@ -32,7 +25,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (!/^\d{1,9}$/.test(id)) notFound();
 
   const [result, modules] = await Promise.all([
-    loadOrder(ticketsDatabase, Number(id), await currentAutomaticChecks()),
+    loadOrder(ticketsDatabase, Number(id)),
     heldModules(ORDER_DETAIL_MODULES),
   ]);
 
@@ -85,28 +78,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     ? await loadDispatchRecord(ticketsDatabase(), order.id, role === "staff" || role === "manager").catch(() => null)
     : null;
   const codFlags = codResult?.ok ? codResult.flags[order.id] ?? [] : [];
-  const requests = modules.includes(PAYMENTS_MODULE)
-    ? (await approvals().list(staff, PAYMENTS_MODULE).catch(() => []))
-        .map((row) => toView(row as unknown as Record<string, unknown>))
-        .filter((r) => r.action === "payment.approve-anyway" && r.targetId === String(order.id))
-    : [];
-  const approvalId = requests.find((r) => r.status === "approved")?.id;
-  const waitingApproval = requests.some((r) => WAITING.includes(r.status));
-
-  // A review is read for anyone who can see Payments; a failure hides the panel rather than the Order.
-  const paymentReview = modules.includes(PAYMENTS_MODULE) && order.status === "awaiting payment"
-    ? await loadPaymentReview(ticketsDatabase(), crmsDatabase(), order.id, await currentPaymentReviewHours()).catch(() => null)
-    : null;
 
   return (
     <>
       <BackgroundRefresh />
       <OrderDetailView
-        paymentReview={paymentReview}
-        proofReads={modules.includes(PAYMENTS_MODULE) ? await proofReadsOrEmpty(crmsDatabase(), order.paymentProofs.map(p => p.id)) : {}}
         role={role}
-        approvalId={approvalId}
-        waitingApproval={waitingApproval}
         cancellation={cancellation}
         cancelRequest={cancelRequest}
         order={order}

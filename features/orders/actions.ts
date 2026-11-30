@@ -13,22 +13,17 @@ import { FULFILMENT_MODULE, ORDERS_MODULE, PAYMENTS_MODULE } from "@/lib/portal/
 import type { Staff } from "@/lib/portal/client";
 import { canWork, shopRole, READ_ONLY_REASON } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
-import { approvals } from "@/features/approvals/server";
 import type { ApprovalResult } from "@/features/approvals/workflow";
 import { isOccurrence, isStatusEmailKind, RETURN_REFUNDED_EMAIL, STATUS_EMAILS } from "./status-emails";
-import { cancelStorefrontItems, decideCancelRequest, changeOrderCourier, changeOrderStatus, bookStorefrontLalamove, type LalamoveBooking, resendOrderEmail, type ConfirmedAmounts, rejectStorefrontProof, type CodCollection, type CourierBooking, type OrderChangeResult } from "@/lib/storefront";
+import { cancelStorefrontItems, decideCancelRequest, changeOrderCourier, changeOrderStatus, bookStorefrontLalamove, type LalamoveBooking, resendOrderEmail, type ConfirmedAmounts, type CodCollection, type CourierBooking, type OrderChangeResult } from "@/lib/storefront";
 import { checkBooking, linkProblem, type CourierInput, type DispatchRecord } from "./dispatch-record";
 import { loadDispatchRecord } from "./dispatch-record-read";
 import { COD_CHOICES, COD_CHOICE_LABELS, type CodChoice } from "./cod-flags";
 import { accountFitsMethod } from "./payment-account-options";
-import { isPrepaid, MANAGER_AFTER_REJECTIONS } from "./payment-methods";
 
 import { CANCELLABLE_STATUSES, failedEmails, loadOrder } from "./orders";
-import { currentAutomaticChecks } from "@/features/settings/automatic-checks-server";
 import { feeRefusal, freeDeliveryRule, type FreeDeliveryRule } from "./free-delivery";
-import { reusedReferenceOrderIds } from "./payment-proof-checks";
-import { alreadyFundedOrderIds, allocateReference, latestProofReference, releaseReference } from "./payment-allocations";
-import { paymentQueue, paymentRows, type PaymentQueueResult, type PaymentsResult } from "./payments";
+import { paymentRows, type PaymentsResult } from "./payments";
 import { loadFulfilmentBoard, type FulfilmentBoardResult, readyToPrepare } from "./fulfilment";
 
 interface CurrentOrder {
@@ -145,13 +140,6 @@ async function auditOrderDenied(id: number, staff: Staff, module: string, action
   const key = createHash("sha256").update(`${attempt}\n${reason}`).digest("hex").slice(0, 16);
   await recordAudit(gatewayAuditTrail, orderEvent(id, staff, module, action, `${staff.name} could not ${attempt} Order #${id}: ${reason}`,
     { reason }, "failure", `order:${id}:${action}:denied:${staff.id}:${key}`));
-}
-
-/** A refused or failed "approve anyway" attempt, with the reason; the same attempt by the same person keeps one identity. */
-async function auditApproveAnywayDenied(id: number, staff: Staff, attempt: string, reason: string, metadata: Record<string, unknown>) {
-  const key = createHash("sha256").update(attempt).digest("hex").slice(0, 16);
-  await recordAudit(gatewayAuditTrail, orderEvent(id, staff, PAYMENTS_MODULE, "payment.approved_anyway",
-    `${staff.name} could not approve Order #${id} anyway: ${reason}`, metadata, "failure", `order:${id}:payment.approved_anyway:denied:${staff.id}:${key}`));
 }
 
 /** What Staff chose on a flagged Cash on Delivery Order, worded for the log; nothing when there was none. */
@@ -319,145 +307,15 @@ export async function cancelOrder(id: number): Promise<OrderChangeResult> {
   return cancel(id, ORDERS_MODULE);
 }
 
-export async function cancelPaymentOrder(id: number): Promise<OrderChangeResult> {
-  return cancel(id, PAYMENTS_MODULE);
-}
-
-/** Queue reads are authorized too, even when called without opening the Payments page. */
-export async function loadPaymentQueue(): Promise<PaymentQueueResult> {
-  await requireModule(PAYMENTS_MODULE);
-  try {
-    return { ok: true, orders: await paymentQueue(database()) };
-  } catch {
-    return { ok: false, reason: "Payments are temporarily unavailable." };
-  }
-}
-
 /** Everything the Payments page counts and lists, authorized like the queue. */
 export async function loadPayments(): Promise<PaymentsResult> {
   await requireModule(PAYMENTS_MODULE);
   try {
     const now = new Date();
-    return { ok: true, rows: await paymentRows(database(), now, await currentAutomaticChecks(), crmsDatabase()), now };
+    return { ok: true, rows: await paymentRows(database(), now), now };
   } catch {
     return { ok: false, reason: "Payments are temporarily unavailable." };
   }
-}
-
-/** The Reason Staff or a Manager typed; blank counts as missing. */
-const clean = (text: string | undefined) => (typeof text === "string" ? text.trim() : "");
-
-/**
- * Marks a prepaid Order paid. Only the Portal may supply the identity; the storefront records the time.
- * After 3 rejected proofs this is "approve anyway": a Manager gives a reason, and Staff can only request approval.
- */
-export async function markPaid(id: number, options: { reason?: string; approvalId?: string; allocateToOrderId?: number } = {}): Promise<OrderChangeResult | ApprovalResult> {
-  let approvedAnyway: string | null = null;
-  let reusedOn: number[] = [];
-  let allocatedTo: number | null = null;
-  let allocatedBy: { id: string; name: string } | null = null;
-  // A refused approve-anyway attempt is audited by `denied` below; every other refusal is audited by act (#745).
-  let denialAudited = false;
-  return act<OrderChangeResult | ApprovalResult>(id, async (order, staff) => {
-    if (order.status !== "awaiting payment") return { ok: false, reason: ALREADY_CHANGED };
-    if (!isPrepaid(order.payment_method) || !order.payment_proof_submitted_at) {
-      return { ok: false, reason: "Only an Order paid by GCash, Maya or bank transfer with submitted Payment proof can be marked paid." };
-    }
-    const rejections = Number(order.payment_proof_rejections ?? 0);
-    // A reference already used on another Order stops Mark paid for everyone but a Manager, read on the server each time.
-    reusedOn = await reusedReferenceOrderIds(database(), id, await currentAutomaticChecks());
-    if (rejections < MANAGER_AFTER_REJECTIONS && reusedOn.length === 0) {
-      if (order.payment_proof_rejected_at) return { ok: false, reason: "This proof was rejected. Wait for the Customer to send another." };
-      return changeOrderStatus(id, { status: "paid", staffId: staff.username, staffName: staff.name });
-    }
-    const attempt = JSON.stringify([staff.id, options.reason ?? "", options.approvalId ?? "", options.allocateToOrderId ?? null]);
-    const denied = async <T extends { ok: boolean }>(result: T): Promise<T> => {
-      if (!result.ok) denialAudited = true;
-      // Allocating the transfer to another Order is audited as its own change, not as a refusal.
-      if (!result.ok && !(allocatedTo !== null && allocatedTo !== id)) {
-        await auditApproveAnywayDenied(id, staff, attempt, (result as { reason?: string }).reason ?? "Refused.", { rejections, reusedReferenceOrderIds: reusedOn });
-      }
-      return result;
-    };
-    if (rejections < MANAGER_AFTER_REJECTIONS && order.payment_proof_rejected_at) return denied({ ok: false, reason: "This proof was rejected. Wait for the Customer to send another." });
-    const reason = clean(options.reason);
-    // The reason is needed to request, to approve anyway, and is checked again against the approved request.
-    if (!options.approvalId && !reason) return denied({ ok: false, reason: "Enter a reason to approve this payment anyway." });
-    // A reused reference must say which Order the transfer pays: this one or one that already used it.
-    const chosen = options.allocateToOrderId;
-    if (reusedOn.length > 0 && (chosen === undefined || ![id, ...reusedOn].includes(chosen))) {
-      return denied({ ok: false, reason: "Choose which Order this transfer pays." });
-    }
-    return denied(await approvals().run(staff, { module: PAYMENTS_MODULE, action: "payment.approve-anyway", targetId: String(id),
-      payload: { rejections, reusedReferenceOrderIds: reusedOn, ...(reusedOn.length ? { allocateToOrderId: chosen } : {}) }, amountInCentavos: 0 },
-    { reason, approvalId: options.approvalId }, async () => {
-      // A Staff retry names only the approval; the reason is the one they gave when they asked.
-      if (!reason && options.approvalId) {
-        const [asked] = await crmsDatabase()<{ reason: string }[]>`select reason from crms.approval_requests where id = ${options.approvalId}`;
-        approvedAnyway = asked?.reason ?? "";
-      } else approvedAnyway = reason;
-      if (!approvedAnyway) return { ok: false, reason: "Enter a reason to approve this payment anyway." };
-      let claimed: string | null = null;
-      if (reusedOn.length > 0 && chosen !== undefined) {
-        // The Manager who approved names the Order; a Staff retry carries the request's approver.
-        allocatedBy = { id: staff.username, name: staff.name };
-        if (options.approvalId) {
-          const [approver] = await crmsDatabase()<{ manager_id: string | null; manager_name: string | null }[]>`select manager_id, manager_name from crms.approval_requests where id = ${options.approvalId}`;
-          if (approver?.manager_id && approver.manager_name) allocatedBy = { id: approver.manager_id, name: approver.manager_name };
-        }
-        const reference = await latestProofReference(database(), id);
-        if (!reference) return { ok: false, reason: "This proof has no reference to allocate." };
-        // One transfer funds one Order: an Order that already moved past payment on it cannot be joined by another.
-        const funded = (await alreadyFundedOrderIds(database(), reusedOn)).filter(n => n !== chosen);
-        if (chosen === id && funded.length > 0) return { ok: false, reason: `This transfer already paid Order #${funded[0]}. It cannot fund a second Order.` };
-        const holder = await allocateReference(crmsDatabase(), reference, { orderId: chosen, reason: approvedAnyway, by: allocatedBy });
-        if (holder !== null) return { ok: false, reason: `This transfer was already allocated to Order #${holder}. It cannot fund a second Order.` };
-        allocatedTo = chosen;
-        if (chosen !== id) {
-          await auditOrder(id, staff, PAYMENTS_MODULE, "payment.reference_allocated",
-            `${allocatedBy.name} allocated the transfer on Order #${id} to Order #${chosen}: ${approvedAnyway}`,
-            { reason: approvedAnyway, allocatedToOrderId: chosen, allocatedBy: allocatedBy.name, reusedReferenceOrderIds: reusedOn });
-          return { ok: false, reason: `Transfer allocated to Order #${chosen}. It does not pay this Order: reject the proof or ask for a new one.` };
-        }
-        claimed = reference;
-      }
-      const paid = await changeOrderStatus(id, { status: "paid", staffId: staff.username, staffName: staff.name, approvedAnyway: { reason: approvedAnyway } });
-      if (!paid.ok && claimed) await releaseReference(crmsDatabase(), claimed, id);
-      return paid;
-    }));
-  }, PAYMENTS_MODULE, {
-    get attempt() { return denialAudited ? undefined : approvedAnyway ? "approve anyway" : "mark paid"; },
-    // Approving anyway is a money and Manager decision: its Audit Event is kept as a pending record until delivered.
-    get durable() { return approvedAnyway !== null; },
-    get action() { return approvedAnyway ? "payment.approved_anyway" : "payment.marked_paid"; },
-    description: staff => approvedAnyway
-      ? `${staff.name} approved Order #${id} anyway: ${approvedAnyway}`
-      : `${staff.name} marked Order #${id} paid.`,
-    get metadata() {
-      return approvedAnyway ? { reason: approvedAnyway, ...(reusedOn.length ? { reusedReferenceOrderIds: reusedOn } : {}),
-        ...(allocatedTo !== null && allocatedBy ? { allocatedToOrderId: allocatedTo, allocatedBy: allocatedBy.name } : {}) } : undefined;
-    },
-  });
-}
-
-/** Staff reject a proof with a reason. The storefront keeps the proof and reason, and emails the Customer a re-upload link once. */
-export async function rejectPaymentProof(id: number, reason: string): Promise<OrderChangeResult> {
-  const text = clean(reason);
-  let rejections = 0;
-  return act(id, async (order, staff) => {
-    if (!text) return { ok: false, reason: "Enter a reason for rejecting the proof." };
-    if (order.status !== "awaiting payment" || !isPrepaid(order.payment_method) || !order.payment_proof_submitted_at || order.payment_proof_rejected_at) {
-      return { ok: false, reason: ALREADY_CHANGED };
-    }
-    const result = await rejectStorefrontProof(id, { reason: text, staffId: staff.username, staffName: staff.name });
-    if (result.ok) rejections = result.rejections ?? 0;
-    return result;
-  }, PAYMENTS_MODULE, {
-    attempt: "reject the Payment proof",
-    action: "payment_proof.rejected",
-    description: staff => `${staff.name} rejected the Payment proof on Order #${id}: ${text}`,
-    get metadata() { return { reason: text, rejections }; },
-  });
 }
 
 /** Preparation uses the same readiness rule as the board; the storefront still owns the write. */
@@ -640,7 +498,7 @@ export async function reconcileDeliveryPhoto(id: number): Promise<{ ok: true } |
 export async function loadPackingSlip(id: number) {
   await requireModule(FULFILMENT_MODULE);
   if (!Number.isSafeInteger(id) || id < 1) return { ok: false as const, reason: "Invalid Order number." };
-  const result = await loadOrder(database, id, await currentAutomaticChecks());
+  const result = await loadOrder(database, id);
   if (!result.ok) return { ok: false as const, reason: "Packing slip is temporarily unavailable." };
   if (!result.order) return { ok: false as const, reason: "Order was not found." };
   const { id: orderId, createdAt, customer, fulfillmentMethod, lines, address } = result.order;

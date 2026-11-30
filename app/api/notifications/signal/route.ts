@@ -3,7 +3,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import { crmsDatabase } from "@/lib/crms-db";
 import { signalNotifications } from "@/features/notifications/signal";
 import { syncNotifications, syncNotificationCopies } from "@/features/notifications/sync";
-import { startPaymentProofRead } from "@/features/orders/payment-proof-start";
 import { startIdRead } from "@/features/senior-pwd/id-read-start";
 import { nudgeStaff } from "@/features/notifications/staff-live";
 
@@ -16,9 +15,7 @@ export async function POST(request: NextRequest) {
   if (!secret || secret.length < 32 || given.length !== wanted.length || !timingSafeEqual(given, wanted)) {
     return new NextResponse(null, { status: 401 });
   }
-  // Read any new payment proof in the background; this never waits and never changes the reply.
-  startPaymentProofRead();
-  // Likewise any newly sent Senior/PWD ID, while its photo is still there.
+  // Read any newly sent Senior/PWD ID in the background, while its photo is still there; this never waits and never changes the reply.
   startIdRead();
   // Ignore every body field and query parameter: signals cannot manufacture or select events.
   try {

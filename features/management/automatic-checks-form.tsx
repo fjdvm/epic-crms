@@ -24,10 +24,9 @@ function draftOf(checks: AutomaticChecks): Draft {
     amount: centavosToPesos(checks.cod.firstOrderOverAmount.amountInCentavos),
     text: {
       "returns.count": String(returns.frequentReturns.count), "returns.days": String(returns.frequentReturns.days),
-      "unverified.count": String(dashboard.unverifiedPayments.count), "unverified.waitHours": String(dashboard.unverifiedPayments.waitHours),
       "spike.count": String(dashboard.returnSpike.count), "spike.days": String(dashboard.returnSpike.days),
       "failed.count": String(dashboard.unresolvedFailedDeliveries.count),
-      "unconfirmed.hours": String(dashboard.unconfirmedOrders.hours), "reviews.hours": String(dashboard.paymentReviews.hours),
+      "unconfirmed.hours": String(dashboard.unconfirmedOrders.hours),
     },
   };
 }
@@ -37,21 +36,18 @@ export function buildChecks(draft: Draft): AutomaticChecks | null {
   const n = (key: string, max: number) => toWhole(draft.text[key], max);
   const amountInCentavos = pesosToCentavos(draft.amount);
   const rc = n("returns.count", LIMITS.count), rd = n("returns.days", LIMITS.days);
-  const uc = n("unverified.count", LIMITS.count), uw = n("unverified.waitHours", LIMITS.hours);
   const sc = n("spike.count", LIMITS.count), sd = n("spike.days", LIMITS.days);
-  const fc = n("failed.count", LIMITS.count), oh = n("unconfirmed.hours", LIMITS.hours), ph = n("reviews.hours", LIMITS.hours);
-  if ([amountInCentavos, rc, rd, uc, uw, sc, sd, fc, oh, ph].some((value) => value === null)) return null;
+  const fc = n("failed.count", LIMITS.count), oh = n("unconfirmed.hours", LIMITS.hours);
+  if ([amountInCentavos, rc, rd, sc, sd, fc, oh].some((value) => value === null)) return null;
   const { cod, returns, dashboard } = draft.checks;
   return {
     ...draft.checks,
     cod: { ...cod, firstOrderOverAmount: { ...cod.firstOrderOverAmount, amountInCentavos: amountInCentavos! } },
     returns: { ...returns, frequentReturns: { ...returns.frequentReturns, count: rc!, days: rd! } },
     dashboard: {
-      unverifiedPayments: { ...dashboard.unverifiedPayments, count: uc!, waitHours: uw! },
       returnSpike: { ...dashboard.returnSpike, count: sc!, days: sd! },
       unresolvedFailedDeliveries: { ...dashboard.unresolvedFailedDeliveries, count: fc! },
       unconfirmedOrders: { ...dashboard.unconfirmedOrders, hours: oh! },
-      paymentReviews: { ...dashboard.paymentReviews, hours: ph! },
     },
   };
 }
@@ -94,8 +90,7 @@ export function AutomaticChecksForm({ initial, overdueUrl = null }: { initial: A
     </div>
   );
 
-  const { paymentProof: proof, cod, returns, dashboard: dash } = checks;
-  const setProof = (key: keyof typeof proof) => (on: boolean) => edit((c) => ({ ...c, paymentProof: { ...c.paymentProof, [key]: { enabled: on } } }));
+  const { cod, returns, dashboard: dash } = checks;
 
   return (
     <SettingsCard
@@ -127,13 +122,6 @@ export function AutomaticChecksForm({ initial, overdueUrl = null }: { initial: A
     >
       <div className="grid grid-cols-2 gap-4">
         <div className={panel}>
-          <h4 className={panelTitle}>GCash payment proof</h4>
-          {rule("Reference already used", proof.reference.enabled, setProof("reference"), "Flag a reference number already used on another order")}
-          {rule("Amount mismatch", proof.amount.enabled, setProof("amount"), "Flag when the amount doesn't match the order total")}
-          {rule("Date before the order", proof.date.enabled, setProof("date"), "Flag when the date is before the order was placed")}
-          {rule("Recipient mismatch", proof.recipient.enabled, setProof("recipient"), "Flag when the recipient isn't the shop's GCash number")}
-        </div>
-        <div className={panel}>
           <h4 className={panelTitle}>Cash on delivery flags</h4>
           <p className="pb-1 text-xs text-[#6e6680]">Shown to staff when confirming an order.</p>
           {rule("First order", cod.firstOrder.enabled, (on) => edit((c) => ({ ...c, cod: { ...c.cod, firstOrder: { enabled: on } } })), "First order")}
@@ -161,9 +149,6 @@ export function AutomaticChecksForm({ initial, overdueUrl = null }: { initial: A
         </div>
         <div className={`${panel} col-span-2`}>
           <h4 className={panelTitle}>Dashboard alerts</h4>
-          {rule("Unverified payments", dash.unverifiedPayments.enabled,
-            (on) => edit((c) => ({ ...c, dashboard: { ...c.dashboard, unverifiedPayments: { ...c.dashboard.unverifiedPayments, enabled: on } } })),
-            <span className={inline}>Unverified payments: {number("unverified.count", "Unverified payments to alert", "+")} or waiting over {number("unverified.waitHours", "Hours a proof may wait", "h")}</span>)}
           {rule("Returns on one product", dash.returnSpike.enabled,
             (on) => edit((c) => ({ ...c, dashboard: { ...c.dashboard, returnSpike: { ...c.dashboard.returnSpike, enabled: on } } })),
             <span className={inline}>Returns on one product: {number("spike.count", "Returns on one product", "+")} in {number("spike.days", "Days for returns on one product", "days")}</span>)}
@@ -173,9 +158,6 @@ export function AutomaticChecksForm({ initial, overdueUrl = null }: { initial: A
           {rule("Orders not confirmed in time", dash.unconfirmedOrders.enabled,
             (on) => edit((c) => ({ ...c, dashboard: { ...c.dashboard, unconfirmedOrders: { ...c.dashboard.unconfirmedOrders, enabled: on } } })),
             <span className={inline}>Orders not confirmed within {number("unconfirmed.hours", "Hours to confirm an order", "h")}</span>)}
-          {rule("Payment reviews not settled in time", dash.paymentReviews.enabled,
-            (on) => edit((c) => ({ ...c, dashboard: { ...c.dashboard, paymentReviews: { ...c.dashboard.paymentReviews, enabled: on } } })),
-            <span className={inline}>Manager payment reviews not settled within {number("reviews.hours", "Hours to settle a payment review", "h")}</span>)}
           <p className="flex min-h-9 items-center pl-6.5 text-sm text-[#6e6680]">
             Tickets breaching SLA: any{overdueUrl ? <> · <a className="ml-1 underline" href={overdueUrl}>View overdue tickets</a></> : null}
           </p>

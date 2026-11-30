@@ -37,18 +37,17 @@ export function inTab(status: string, tab: ApprovalTab): boolean {
 }
 
 /** What kind of approval a request is, so the list can be grouped and filtered by it. */
-export type ApprovalKind = "id-check" | "refund" | "payment" | "cancellation" | "write-off" | "return" | "price";
+export type ApprovalKind = "id-check" | "refund" | "cancellation" | "write-off" | "return" | "price";
 export type KindFilter = "all" | ApprovalKind;
 
 export const KIND_LABELS: Record<ApprovalKind, string> = {
-  "id-check": "ID checks", refund: "Refunds", payment: "Payments", cancellation: "Cancellations", "write-off": "Write-offs", return: "Returns", price: "Shop prices",
+  "id-check": "ID checks", refund: "Refunds", cancellation: "Cancellations", "write-off": "Write-offs", return: "Returns", price: "Shop prices",
 };
 export const KINDS = Object.keys(KIND_LABELS) as ApprovalKind[];
 
 export function kindOf(action: ApprovalListAction): ApprovalKind {
   if (action === "id-check") return "id-check";
   if (action === "return.refund") return "refund";
-  if (action === "payment.approve-anyway") return "payment";
   if (action === "order.cancel-after-dispatch" || action === "order.cancel-settle") return "cancellation";
   if (action === "write-off") return "write-off";
   if (action === "product.price") return "price";
@@ -76,7 +75,6 @@ export function actionLabel(action: ApprovalListAction): string {
 export const ACTION_LABELS: Record<ApprovalAction, string> = {
   "order.cancel-after-dispatch": "Cancel after dispatch",
   "order.cancel-settle": "Cancellation refund and stock",
-  "payment.approve-anyway": "Approve payment anyway",
   "return.approve": "Approve return",
   "return.decline": "Reject return",
   "return.refund": "Refund",

@@ -1,7 +1,4 @@
-import { DEFAULT_AUTOMATIC_CHECKS, type AutomaticChecks } from "@/features/settings/automatic-checks";
 import { customerNameSql } from "@/lib/deleted-customer";
-import { proofAccount, type ProofAccount, type ProofAccountRow } from "./proof-account";
-import { paymentProofChecksForOrders, type PaymentProofChecks } from "./payment-proof-checks";
 import type postgres from "postgres";
 
 import { getOrderById, type CustomerOrder } from "@/features/customer-profiles/orders";
@@ -10,7 +7,6 @@ import { currentStatus, type IdType, type VerificationStatus } from "@/features/
 import { safeReason } from "./placement-audit";
 import { isOccurrence, isStatusEmailKind, type FailedEmail, type StatusEmailKind } from "./status-emails";
 import { freeDeliveryRule, type FreeDeliveryRule } from "./free-delivery";
-import { paymentScreenshotSource } from "./payment-screenshot";
 
 export const ORDERS_PAGE_SIZE = 25;
 
@@ -171,38 +167,7 @@ export async function loadOrders(connect: () => postgres.Sql, query: OrderQuery)
   }
 }
 
-/** One submitted proof, kept for good; a rejected one carries who rejected it and why. */
-export interface PaymentProofEntry {
-  confirmed?: PaymentProofChecks["confirmed"];
-  expected?: PaymentProofChecks["expected"];
-  checks?: PaymentProofChecks["checks"];
-  id: number;
-  reference: string | null;
-  screenshot: string | null;
-  submittedAt: Date;
-  account?: ProofAccount | null;
-  rejection: { at: Date; by: { id: string; name: string }; reason: string } | null;
-}
-
-/** Every proof the Customer submitted, oldest first, so the history reads in the order it happened. */
-export async function paymentProofHistory(sql: postgres.Sql, orderId: number, settings: AutomaticChecks = DEFAULT_AUTOMATIC_CHECKS): Promise<PaymentProofEntry[]> {
-  const rows = await sql<({
-    id: number; reference: string | null; screenshot_file_id: string | null; screenshot_pathname: string | null; submitted_at: Date;
-    rejected_at: Date | null; rejected_by_id: string | null; rejected_by_name: string | null; rejection_reason: string | null;
-  } & ProofAccountRow)[]>`select id, reference, screenshot_file_id, screenshot_pathname, submitted_at, rejected_at, rejected_by_id, rejected_by_name, rejection_reason,
-    account_id, account_method, account_bank_name, account_label, account_name, account_number
-    from public.order_payment_proofs where order_id = ${orderId} order by submitted_at, id`;
-  const checks = await paymentProofChecksForOrders(sql, [orderId], settings);
-  return rows.map(p => ({
-    ...checks.get(p.id),
-    id: p.id, reference: p.reference, screenshot: paymentScreenshotSource(orderId, p.screenshot_file_id, p.screenshot_pathname, p.id), submittedAt: p.submitted_at, account: proofAccount(p),
-    rejection: p.rejected_at ? { at: p.rejected_at, by: { id: p.rejected_by_id ?? "", name: p.rejected_by_name ?? "" }, reason: p.rejection_reason ?? "" } : null,
-  }));
-}
-
 export interface OrderDetail extends CustomerOrder {
-  /** Every proof and rejection, oldest first. */
-  paymentProofs: PaymentProofEntry[];
   paymentLabel: PaymentLabel;
   /** `deleted` is true once the storefront has soft-deleted the Customer: no profile link, no contact details. */
   customer: { id: string; name: string; deleted?: boolean };
@@ -308,7 +273,7 @@ async function orderVerification(sql: postgres.Sql, orderId: number): Promise<Or
 }
 
 /** One Order with its Customer, or `order: null` if there is no such Order. */
-export async function loadOrder(connect: () => postgres.Sql, orderId: number, settings: AutomaticChecks = DEFAULT_AUTOMATIC_CHECKS): Promise<OrderResult> {
+export async function loadOrder(connect: () => postgres.Sql, orderId: number): Promise<OrderResult> {
   try {
     const sql = connect();
     const order = await getOrderById(sql, orderId);
@@ -334,7 +299,6 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number, se
       ok: true,
       order: {
         ...order,
-        paymentProofs: await paymentProofHistory(sql, orderId, settings),
         paymentLabel: paymentStatusOf(order.status),
         packedBy: customer.packed_by_id && customer.packed_by_name && customer.packed_at
           ? { id: customer.packed_by_id, name: customer.packed_by_name, at: new Date(customer.packed_at) }

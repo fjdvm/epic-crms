@@ -53,19 +53,19 @@ it("says the proof is still being read when there is no result, and shows nothin
   expect(container.textContent).toBe("");
 });
 
-vi.mock("@/features/orders/proof-read-actions", () => ({ correctProofReading: vi.fn(), proceedDespiteFlag: vi.fn() }));
+const changes = { correct: vi.fn(async () => ({ ok: true as const })), proceed: vi.fn(async () => ({ ok: true as const })) };
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 it("offers Correct and Proceed anyway only to Staff and Managers; Admin and the CEO only view", () => {
   for (const role of ["staff", "manager"] as const) {
-    const { unmount } = render(<ProofReadFindings read={read} role={role} proofId={7} />);
+    const { unmount } = render(<ProofReadFindings read={read} role={role} changes={changes} />);
     expect(screen.getAllByRole("button", { name: "Correct" })).toHaveLength(5);
     // Only the three flagged details can be proceeded past.
     expect(screen.getAllByRole("button", { name: "Proceed anyway" })).toHaveLength(3);
     unmount();
   }
   for (const role of [null]) {
-    const { unmount } = render(<ProofReadFindings read={read} role={role} proofId={7} />);
+    const { unmount } = render(<ProofReadFindings read={read} role={role} changes={changes} />);
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     unmount();
   }
@@ -73,7 +73,7 @@ it("offers Correct and Proceed anyway only to Staff and Managers; Admin and the 
 
 it("shows a correction beside the preserved original, re-judged, and a recorded override", () => {
   const at = new Date();
-  render(<ProofReadFindings role="staff" proofId={7} read={{ ...read, corrections: [
+  render(<ProofReadFindings role="staff" changes={changes} read={{ ...read, corrections: [
     { kind: "correction", field: "amount", value: "1250", originalValue: "1000", originalFinding: "Mismatch", reason: "2 was cut off", by: "Ana", at },
     { kind: "override", field: "reference", value: null, originalValue: null, originalFinding: "Missing", reason: "Checked with GCash", by: "Ana", at },
   ] }} />);

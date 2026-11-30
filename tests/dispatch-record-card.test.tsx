@@ -84,7 +84,7 @@ describe("the Dispatch card", () => {
 const detail = (overrides: Partial<OrderDetail>): OrderDetail => ({
   id: 7, status: "dispatched", createdAt: new Date("2026-10-20T00:00:00Z"), fulfillmentMethod: "delivery", paymentMethod: "gcash",
   lines: [{ product: "Halaya", size: "500g", quantity: 2, price: 50_000 }], subtotal: 100_000, discount: 0, deliveryFee: 15_000, total: 115_000,
-  paymentProofs: [], proofRejections: 0, deliveryPhotoFileId: null, deliveryPhotoRemovedAt: null, paidBy: null, codCollection: null, packedBy: null,
+  proofRejections: 0, deliveryPhotoFileId: null, deliveryPhotoRemovedAt: null, paidBy: null, codCollection: null, packedBy: null,
   address: null, feedback: null, paymentProof: null, paymentLabel: "Paid", customer: { id: "c1", name: "Maria Santos" },
   ...overrides,
 } as OrderDetail);

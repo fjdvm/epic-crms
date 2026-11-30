@@ -79,38 +79,15 @@ describe("Order notifications", () => {
     }
   });
 
-  it("alerts Payments Staff when a Customer submits proof on an existing GCash Order", async () => {
+  it("raises no alert when an older Order carries a payment proof: manual proofs are retired (#826)", async () => {
     const id = await order();
     await db.sql`update orders set payment_method = 'gcash', status = 'confirmed' where id = ${id}`;
     await sync();
+    await db.sql`insert into order_payment_proofs (order_id, reference) values (${id}, 'REF-1')`;
     await db.sql`update orders set status = 'awaiting payment', gcash_reference_number = '1234567890',
       payment_proof_submitted_at = now() where id = ${id}`;
-    expect(await sync()).toEqual({ baselined: false, created: 1 });
-
-    for (const username of ["ada", "ben"]) {
-      const viewer = viewerFor({ username }, ["/payments"])!;
-      const feed = await listNotifications(db.sql, "crms", 20, viewer);
-      expect(feed.unread).toBe(1);
-      expect(feed.notifications).toMatchObject([{ kind: "order-payment-proof", orderId: id }]);
-    }
-    expect((await listNotifications(db.sql, "crms", 20, ordersViewer())).notifications).toEqual([]);
-  });
-
-  it("alerts again when a Customer resubmits after a rejection, once per proof, for Maya too", async () => {
-    const id = await order();
-    await db.sql`update orders set payment_method = 'maya', status = 'confirmed' where id = ${id}`;
-    await sync();
-    const submit = async (reference: string) => {
-      await db.sql`insert into order_payment_proofs (order_id, reference) values (${id}, ${reference})`;
-      await db.sql`update orders set status = 'awaiting payment', gcash_reference_number = ${reference}, payment_proof_submitted_at = now() where id = ${id}`;
-    };
-    await submit("REF-1");
-    expect(await sync()).toEqual({ baselined: false, created: 1 });
-    await db.sql`update order_payment_proofs set rejected_at = now() where order_id = ${id}`;
-    await submit("REF-2");
-    await Promise.all([sync(), sync()]);
-    const feed = await listNotifications(db.sql, "crms", 20, viewerFor({ username: "ada" }, ["/payments"])!);
-    expect(feed.notifications.map((n) => n.kind)).toEqual(["order-payment-proof", "order-payment-proof"]);
+    expect(await sync()).toEqual({ baselined: false, created: 0 });
+    expect((await listNotifications(db.sql, "crms", 20, viewerFor({ username: "ada" }, ["/payments"])!)).unread).toBe(0);
   });
 
   it("says why Staff are needed and opens the Order detail", async () => {
@@ -158,31 +135,26 @@ describe("Order notifications", () => {
     expect((await listNotifications(db.sql, "crms", 20, viewerFor(staff, ["/payments"])!)).unread).toBe(0);
   });
 
-  it("keeps both events once across repeated and concurrent syncs and later Order progress", async () => {
+  it("keeps the event once across repeated and concurrent syncs and later Order progress", async () => {
     await sync();
     const id = await order();
     await Promise.all([sync(), sync(), sync()]);
-    await db.sql`update orders set payment_method = 'gcash', status = 'paid',
-      payment_proof_submitted_at = now() where id = ${id}`;
+    await db.sql`update orders set payment_method = 'gcash', status = 'paid', paid_at = now() where id = ${id}`;
     await Promise.all([sync(), sync(), sync()]);
     await sync();
     const viewer = viewerFor(staff, ["/orders", "/payments"])!;
     const feed = await listNotifications(db.sql, "crms", 20, viewer);
-    expect(feed.unread).toBe(2);
-    expect(feed.notifications.map((n) => n.kind).sort()).toEqual(["order-delivery-fee", "order-payment-proof"]);
-    expect(describeNotification(feed.notifications[0])).toEqual({
-      text: `Jane Doe submitted Payment proof for Order #${id}`, href: `/orders/${id}`,
-    });
+    expect(feed.unread).toBe(1);
+    expect(feed.notifications.map((n) => n.kind)).toEqual(["order-delivery-fee"]);
   });
 
   it("never shows or clears Order alerts for Staff without the matching Module", async () => {
     await sync();
-    const id = await order();
-    await db.sql`update orders set payment_method = 'gcash', payment_proof_submitted_at = now() where id = ${id}`;
+    await order();
     await sync();
     const both = viewerFor(staff, ["/orders", "/payments"])!;
     const feed = await listNotifications(db.sql, "crms", 20, both);
-    for (const pages of [["/fulfilment"], ["/feedback"], ["/tickets"], ["/customer-profiles"]]) {
+    for (const pages of [["/fulfilment"], ["/feedback"], ["/tickets"], ["/customer-profiles"], ["/payments"]]) {
       const viewer = viewerFor(staff, pages) ?? {
         customerProfiles: false, ticketsStaffId: null, feedback: false, orders: false, payments: false, returns: false,
       };
@@ -190,18 +162,15 @@ describe("Order notifications", () => {
       await markRead(db.sql, feed.notifications[0].id, "crms", viewer);
       await markAllRead(db.sql, "crms", viewer);
     }
-    expect((await listNotifications(db.sql, "crms", 20, both)).unread).toBe(2);
+    expect((await listNotifications(db.sql, "crms", 20, both)).unread).toBe(1);
     const orders = await listNotifications(db.sql, "crms", 20, ordersViewer());
     expect(orders.notifications.map((n) => n.kind)).toEqual(["order-delivery-fee"]);
-    await markRead(db.sql, orders.notifications[0].id, "crms", viewerFor(staff, ["/payments"])!);
-    expect((await listNotifications(db.sql, "crms", 20, both)).unread).toBe(2);
     await markAllRead(db.sql, "crms", ordersViewer());
-    expect((await listNotifications(db.sql, "crms", 20, both)).unread).toBe(1);
-    await markRead(db.sql, feed.notifications.find((n) => n.kind === "order-payment-proof")!.id, "crms", viewerFor(staff, ["/payments"])!);
     expect((await listNotifications(db.sql, "crms", 20, both)).unread).toBe(0);
     expect(viewerFor(staff, ["/fulfilment"])).toBeNull();
     expect(viewerFor(staff, [])).toBeNull();
   });
+;
 });
 
 it("upgrades the legacy ledger without replaying Delivery alerts or flooding historical Pickup Orders", async () => {

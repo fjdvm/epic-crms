@@ -43,7 +43,7 @@ describe('Customer Profile Total spent', () => {
     const cod = await order('received');
     const gcash = await order('received');
     await db.sql`update orders set delivered_at = '2026-10-22T12:00:00Z' where id in (${cod}, ${gcash})`;
-    await db.sql`update orders set payment_method = 'gcash', payment_proof_submitted_at = '2026-10-21T00:00:00Z' where id = ${gcash}`;
+    await db.sql`update orders set payment_method = 'gcash', paid_by_id = 'xendit', paid_at = '2026-10-21T00:00:00Z' where id = ${gcash}`;
     const payments = summarize(await paymentRows(db.sql, now), now);
     expect(payments.paid).toEqual({ count: 2, centavos: 230000 });
     expect(payments.collected).toEqual({ count: 1, centavos: 115000 });
@@ -55,7 +55,7 @@ describe('Customer Profile Total spent', () => {
     const id = await order('paid', 21900, 13600);
     await db.sql`update orders set payment_method = 'gcash', total_in_centavos = 35000, paid_by_id = 'xendit', paid_by_name = 'Xendit', paid_at = '2026-10-22T01:00:00Z' where id = ${id}`;
     const rows = await paymentRows(db.sql, now);
-    expect(rows.find(row => row.id === id)).toMatchObject({ total: 35000, proof: null, paidOnline: { at: new Date('2026-10-22T01:00:00Z') } });
+    expect(rows.find(row => row.id === id)).toMatchObject({ total: 35000, paid: { at: new Date('2026-10-22T01:00:00Z'), online: true } });
     expect(summarize(rows, now).paid).toEqual({ count: 1, centavos: 35000 });
   });
   it.each(['requested', 'approved', 'goods received', 'replaced', 'declined', 'cancelled'])('%s Returns leave Total spent unchanged', async status => {
