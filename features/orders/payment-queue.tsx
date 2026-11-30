@@ -212,7 +212,7 @@ function Row({ order, tab, now, role, approval, onMarkPaid }: { order: PaymentRo
       )}
     </span>,
     METHOD[order.method],
-    <span key="r" className="truncate pr-3">{order.proof ? (order.proof.reference ?? "—") : "—"}</span>,
+    <span key="r" className="truncate pr-3">{order.proof ? (order.proof.reference ?? "—") : order.paidOnline ? "Paid via Xendit" : "—"}</span>,
     <span key="a" className="flex items-center gap-1.5">
       {formatPesos(order.total)}
       {tab === "paid" && <Check aria-label="Paid" className="size-3.5 text-[#16a34a]" />}
@@ -224,7 +224,7 @@ function Row({ order, tab, now, role, approval, onMarkPaid }: { order: PaymentRo
         <span>Rejected {ago(order.review.startedAt, now)}</span>
       </span>
     ) : (
-      <span key="u" className="text-[13px] text-[#71717a]">{order.proof ? ago(order.proof.submittedAt, now) : "—"}</span>
+      <span key="u" className="text-[13px] text-[#71717a]">{order.proof ? ago(order.proof.submittedAt, now) : order.paidOnline ? ago(order.paidOnline.at, now) : "—"}</span>
     ),
     tab === "verify" || tab === "anomalies" ? (
       <VerifyDialog order={order} role={role} approval={approval} onMarkPaid={onMarkPaid} />

@@ -162,8 +162,16 @@ export function OrdersActions({ order, codFlags = [], role }: { order: OrderDeta
   const placed = order.status === "placed";
   const waitingForId = order.seniorPwd?.status === "pending";
 
+  // Pay first (online through Xendit): the Customer fixed the amounts at checkout, so there is nothing to confirm or quote.
+  const waitingForXendit = order.status === "confirmed" && order.onlinePayment != null && order.paidBy === null && !order.onlinePayment.needsManagerReview;
+
   return (
     <>
+      {waitingForXendit && (
+        <p role="note" aria-label="Waiting for Xendit payment" className="text-sm text-[#6e6680]">
+          Waiting for the Customer to pay through Xendit. Nothing to confirm: the Order moves to packing once Xendit confirms the money.
+        </p>
+      )}
       {CANCELLABLE_STATUSES.includes(order.status) && !(placed && !waitingForId && order.deliveryFee === null) && (
         <OrderActionDialog
           trigger="Cancel order"

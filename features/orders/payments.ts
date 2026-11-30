@@ -67,6 +67,8 @@ export interface PaymentRow {
   proofRead?: ProofReadView;
   /** Set when the Order is in Manager payment review (third rejected proof, still awaiting payment). */
   review?: PaymentRowReview;
+  /** Paid online through Xendit at checkout (pay first): no proof to check, Xendit confirmed the money. */
+  paidOnline?: { at: Date } | null;
 }
 
 /** What the Manager review tab shows about one Order in review. */
@@ -93,13 +95,15 @@ export async function paymentRows(sql: postgres.Sql, now: Date = new Date(), set
     id: number; customer_id: string; full_name: string; payment_method: PaymentMethod; status: string; total: number;
     gcash_reference_number: string | null; payment_proof_screenshot_pathname: string | null; payment_proof_file_id: string | null;
     payment_proof_submitted_at: Date | null; payment_proof_rejected_at: Date | null; payment_proof_rejections: number;
+    paid_by_id: string | null; paid_at: Date | null;
   }[]>`
     select o.id, o.customer_id, ${sql.unsafe(customerNameSql('c'))} as full_name, o.payment_method, o.status,
-      o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0) as total,
+      case when o.paid_by_id = 'xendit' then coalesce(o.total_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0))
+        else o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0) end as total,
       o.gcash_reference_number, o.payment_proof_screenshot_pathname, o.payment_proof_file_id, o.payment_proof_submitted_at,
-      o.payment_proof_rejected_at, o.payment_proof_rejections
+      o.payment_proof_rejected_at, o.payment_proof_rejections, o.paid_by_id, o.paid_at
     from public.orders o join public.customers c on c.id = o.customer_id
-    where ((o.payment_method in ${sql(PREPAID_METHODS)} and o.payment_proof_submitted_at is not null)
+    where ((o.payment_method in ${sql(PREPAID_METHODS)} and (o.payment_proof_submitted_at is not null or o.paid_by_id = 'xendit'))
         or o.payment_method = 'cash-on-delivery')
       and (o.status in ${sql(ACTIVE)} or o.created_at >= ${since})
     order by o.id`;
@@ -133,6 +137,7 @@ export async function paymentRows(sql: postgres.Sql, now: Date = new Date(), set
       ? { reference: o.gcash_reference_number, screenshot: paymentScreenshotSource(o.id, o.payment_proof_file_id, o.payment_proof_screenshot_pathname), submittedAt: o.payment_proof_submitted_at, account: accounts.get(o.id) ?? null }
       : null,
     proofRejectedAt: o.payment_proof_rejected_at, rejections: o.payment_proof_rejections,
+    paidOnline: o.paid_by_id === "xendit" && o.paid_at ? { at: o.paid_at } : null,
   }));
 }
 
