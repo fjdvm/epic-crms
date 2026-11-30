@@ -2,7 +2,8 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { BackgroundRefresh } from "@/features/orders/background-refresh";
-const { refresh, liveUrl } = vi.hoisted(() => ({ refresh: vi.fn(), liveUrl: vi.fn() }));
+const { refresh, liveUrl, toast } = vi.hoisted(() => ({ refresh: vi.fn(), liveUrl: vi.fn(), toast: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/features/orders/live-actions", () => ({ staffOrdersLiveUrl: liveUrl }));
 class Socket {
@@ -57,4 +58,13 @@ it("retries unavailable tickets and stops all work on unmount", async () => {
   await elapse(120_000);
   expect(liveUrl).toHaveBeenCalledTimes(2);
   expect(refresh).not.toHaveBeenCalled();
+});
+it("stops reconnecting and offers a Refresh when the tab is from before a deploy", async () => {
+  liveUrl.mockRejectedValue(Object.assign(new Error('Server Action "00e4" was not found on the server.'), { name: "UnrecognizedActionError" }));
+  render(<BackgroundRefresh />); await elapse();
+  await elapse(120_000);
+  expect(liveUrl).toHaveBeenCalledTimes(1);
+  expect(Socket.all).toHaveLength(0);
+  expect(vi.getTimerCount()).toBe(0);
+  expect(toast).toHaveBeenCalledWith("A new version of CREOMS is available.", expect.objectContaining({ id: "stale-build" }));
 });

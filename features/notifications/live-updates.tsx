@@ -200,6 +200,8 @@ export function LiveUpdatesProvider({
       try {
         url = await liveUrlRef.current();
       } catch (error) {
+        // A tab from before a deploy can never get an address from the new server: offer the refresh and stop retrying.
+        if (offerRefreshIfStale(error)) return;
         console.error("Live connection could not be issued", error);
       }
       if (stopped) return;

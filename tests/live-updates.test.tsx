@@ -321,6 +321,18 @@ describe("the live connection", () => {
     expect(poll).toHaveBeenCalledTimes(1);
   });
 
+  it("stops reconnecting and offers a Refresh when the tab is from before a deploy", async () => {
+    const poll = vi.fn().mockResolvedValue(feedOf(ada));
+    const stale = Object.assign(new Error('Server Action "00e4" was not found on the server.'), { name: "UnrecognizedActionError" });
+    const issue = vi.fn().mockRejectedValue(stale);
+    mount(poll, true, { liveUrl: issue });
+    await elapse(120_000);
+    // One try: the old build's Server Action can never succeed, so the tab asks for a refresh instead of retrying forever.
+    expect(issue).toHaveBeenCalledTimes(1);
+    expect(FakeSocket.all).toHaveLength(0);
+    expect(toast).toHaveBeenCalledWith("A new version of CREOMS is available.", expect.objectContaining({ id: "stale-build" }));
+  });
+
   it("reconnects with exponential backoff and jitter", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.5);
     const socket = await connected(vi.fn().mockResolvedValue(feedOf(ada)));
