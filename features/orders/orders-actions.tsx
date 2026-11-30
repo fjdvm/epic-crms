@@ -89,7 +89,10 @@ function RejectOrder({ order }: { order: OrderDetail }) {
 }
 
 function QuoteFee({ order, flags }: { order: OrderDetail; flags: readonly CodFlagLine[] }) {
-  const [text, setText] = useState("");
+  // The Customer saw a live Lalamove fee at checkout: Staff confirm with exactly that, so the total never surprises them.
+  const quoted = typeof order.lalamoveQuote === "number" ? order.lalamoveQuote : null;
+  const [typed, setText] = useState("");
+  const text = quoted !== null ? (quoted / 100).toFixed(2) : typed;
   const accounts = order.paymentAccounts ?? [];
   const [picked, setAccountId] = useState<string>("");
   // One account needs no choice; with several, Staff pick.
@@ -102,7 +105,7 @@ function QuoteFee({ order, flags }: { order: OrderDetail; flags: readonly CodFla
     <OrderActionDialog
       trigger={<><Check aria-hidden className="size-4" />{free ? "Confirm free delivery" : "Confirm"}</>}
       title={`Confirm Order #${order.id}?`}
-      description={free ? "This Order qualifies for free delivery. Confirming it charges no Delivery fee." : "Enter the Delivery fee. Confirming sends the Customer an email with the total to pay."}
+      description={free ? "This Order qualifies for free delivery. Confirming it charges no Delivery fee." : quoted !== null ? "The Delivery fee is the Lalamove quote the Customer saw at checkout. Confirming sends the Customer an email with the total to pay." : "Enter the Delivery fee. Confirming sends the Customer an email with the total to pay."}
       confirm={cod.asking ? "Save" : cod.flagged ? "Save & continue" : "Confirm order"}
       busy={cod.asking ? "Saving…" : "Confirming…"}
       disabled={cod.disabled || (!cod.asking && (fee === null || (accounts.length > 0 && !accountId)))}
@@ -133,8 +136,8 @@ function QuoteFee({ order, flags }: { order: OrderDetail; flags: readonly CodFla
           autoComplete="off"
           placeholder="0.00"
           value={free ? "0.00" : text}
-          readOnly={free}
-          disabled={free}
+          readOnly={free || quoted !== null}
+          disabled={free || quoted !== null}
           onChange={(e) => setText(e.target.value)}
           aria-invalid={!free && text !== "" && fee === null}
         />
@@ -142,7 +145,8 @@ function QuoteFee({ order, flags }: { order: OrderDetail; flags: readonly CodFla
         {!free && text !== "" && fee === null && (
           <p className="text-xs text-[#b91c1c]">Enter an amount in pesos, like 150 or 150.50.</p>
         )}
-        {!free && <p className="text-xs text-[#71717a]">Customers see this as the final delivery fee.</p>}
+        {!free && quoted !== null && <p className="text-xs font-medium text-[#4a2373]" data-testid="lalamove-quote">Live Lalamove quote from checkout · locked at {formatPesos(quoted)}.</p>}
+        {!free && quoted === null && <p className="text-xs text-[#71717a]">Customers see this as the final delivery fee.</p>}
       </div>
       <TotalFormula order={order} fee={fee} />
     </OrderActionDialog>

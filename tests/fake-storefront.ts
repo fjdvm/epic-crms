@@ -13,6 +13,10 @@ export class FakeStorefront {
   packedEvents: { action: string; actor: { id: string; name: string }; at: string }[] = [];
   /** Courier bookings the fake storefront has recorded, by Order id. */
   couriers = new Map<number, Record<string, string>>();
+  /** Lalamove bookings the fake storefront made, by Order id; a repeat returns the same one. */
+  lalamoveBookings = new Map<number, { lalamoveOrderId: string; staffName: string }>();
+  /** Set to make the next Lalamove booking fail with this message. */
+  lalamoveRefusal: string | null = null;
   resentEmails: { orderId: number; kind: string; occurrence: string | null; staffName: string }[] = [];
   /** Emails (`kind` or `kind:occurrence`) Notification already accepted: a resend reconciles them and sends nothing. */
   acceptedEmails = new Set<string>();
@@ -480,6 +484,18 @@ export class FakeStorefront {
           where id = ${id} returning *`;
         return Response.json({ id, status: updated.status, deliveryFeeInCentavos: updated.delivery_fee_in_centavos });
       });
+    }
+    const lalamove = new URL(request.url).pathname.match(/^\/api\/internal\/orders\/(\d+)\/lalamove$/);
+    if (lalamove && request.method === "POST") {
+      if (this.lalamoveRefusal) return Response.json({ error: this.lalamoveRefusal }, { status: 502 });
+      const id = Number(lalamove[1]), { staffId, staffName } = await request.json();
+      if (!staffId || !staffName) return Response.json({ error: "Staff attribution is required." }, { status: 400 });
+      const [order] = await this.sql`select status, fulfillment_method from orders where id = ${id}`;
+      const existing = this.lalamoveBookings.get(id);
+      if (!existing && (!order || order.status !== "preparing" || order.fulfillment_method !== "delivery")) return Response.json({ error: "Pack the Order before booking a rider." }, { status: 409 });
+      const booking = existing ?? { lalamoveOrderId: `LL${id}`, staffName };
+      this.lalamoveBookings.set(id, booking);
+      return Response.json({ lalamoveOrderId: booking.lalamoveOrderId, status: "ASSIGNING_DRIVER", shareLink: `https://share.sandbox.lalamove.com/${booking.lalamoveOrderId}`, priceInCentavos: 10500, checkoutQuoteInCentavos: 9300, replayed: Boolean(existing) });
     }
     const courierEdit = new URL(request.url).pathname.match(/^\/api\/internal\/orders\/(\d+)\/courier$/);
     if (courierEdit && request.method === "POST") {

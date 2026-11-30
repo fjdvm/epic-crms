@@ -13,7 +13,7 @@ import { requiredMark } from "@/lib/required";
 import { cn } from "@/lib/utils";
 
 import { OrderActionDialog } from "./action-dialog";
-import { deliverOrder, dispatchOrder, startPreparing } from "./actions";
+import { bookLalamoveAndDispatch, deliverOrder, dispatchOrder, startPreparing } from "./actions";
 import { CourierFields, useCourierForm } from "./courier-fields";
 import { DeliveryPhotoPicker } from "./delivery-photo-picker";
 import { LINK_MAX, linkProblem } from "./dispatch-record";
@@ -135,8 +135,12 @@ function MarkDelivered({ id, cod, total, triggerClassName, onMove, ...control }:
  * A Delivery Order needs the courier; the booking's https share link and rider details are optional and can be added later.
  * Dispatching shows the move at once and rolls back with the reason if the server refuses.
  */
+type BookingMode = "lalamove" | "manual";
+
 function DispatchDelivery({ id, triggerClassName, onMove, ...control }: DialogControl & { id: number; triggerClassName?: string; onMove?: (status: MoveStatus) => void }) {
   const form = useCourierForm();
+  const [mode, setMode] = useState<BookingMode>("manual");
+  const booking = mode === "lalamove";
 
   return (
     <OrderActionDialog
@@ -144,15 +148,24 @@ function DispatchDelivery({ id, triggerClassName, onMove, ...control }: DialogCo
       trigger="Mark as dispatched"
       triggerClassName={cn(DISPATCH_COLOUR, triggerClassName)}
       title={`Mark Order #${id} as dispatched?`}
-      description="Record the courier booking. The Customer is emailed once, with the tracking link if you add one. A dispatched Order can no longer be cancelled."
-      confirm="Mark as dispatched"
-      busy="Dispatching…"
-      disabled={!form.valid}
-      run={() => dispatchOrder(id, form.input)}
-      onOptimistic={onMove && (() => onMove("dispatched"))}
-      successMessage={`Order #${id} dispatched.`}
+      description="Book Lalamove here, or record a booking you made yourself. The Customer is emailed once, with the tracking link. A dispatched Order can no longer be cancelled."
+      confirm={booking ? "Book Lalamove and dispatch" : "Mark as dispatched"}
+      busy={booking ? "Booking Lalamove…" : "Dispatching…"}
+      disabled={!booking && !form.valid}
+      run={() => booking ? bookLalamoveAndDispatch(id) : dispatchOrder(id, form.input)}
+      // Booking a rider is an outside effect: it waits for Lalamove instead of showing the move at once.
+      onOptimistic={booking ? undefined : onMove && (() => onMove("dispatched"))}
+      successMessage={booking ? `Lalamove booked. Order #${id} dispatched.` : `Order #${id} dispatched.`}
     >
-      <CourierFields form={form} />
+      <ToggleGroup type="single" variant="chip" aria-label="How the rider is booked" value={mode} onValueChange={(value) => { if (value) setMode(value as BookingMode); }} className="gap-2">
+        <ToggleGroupItem value="manual" className="flex-1 text-[13px]">I booked it myself</ToggleGroupItem>
+        <ToggleGroupItem value="lalamove" className="flex-1 text-[13px]">Book Lalamove now</ToggleGroupItem>
+      </ToggleGroup>
+      {booking ? (
+        <p className="text-xs text-[#71717a]" data-testid="lalamove-booking-note">
+          Lalamove gets a fresh quote for the Customer&apos;s pin and books a rider now. The shop pays any difference from the fee quoted at checkout. The tracking link and rider details fill in by themselves. Test keys: no real rider comes.
+        </p>
+      ) : <CourierFields form={form} />}
     </OrderActionDialog>
   );
 }

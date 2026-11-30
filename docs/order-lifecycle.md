@@ -7,8 +7,11 @@ Returns, refunds and Tickets start after delivery and are not covered here.
 
 - The storefront owns the Order and sends every email. CREOMS asks the storefront to make each change and never
   sends an email itself; a failed email never undoes the change, CREOMS shows "Email not sent" and Staff can Resend.
-- There is no payment gateway. The Customer pays outside the shop (GCash, Maya or bank transfer) and Staff check
-  the proof by hand. CREOMS never takes money.
+- Online payment goes through Xendit (test keys in this project). After Staff confirm a GCash, Maya or bank Order, the
+  Customer presses Pay now, pays on Xendit's page, and Xendit's webhook marks the Order paid. The storefront holds the
+  keys; CREOMS never takes money. The manual proof flow below is kept for Orders without Xendit.
+- The Delivery fee is the live Lalamove quote the Customer saw at checkout for their pin, locked when Staff confirm.
+  Without a quote, Staff quote it by hand. Staff can book Lalamove from the dispatch dialog.
 - Payment accounts (number and QR), the Free delivery threshold, the payment window and the Approval limit are
   Commerce Settings under Management (Manager-level Roles, CEO and VP included), never values in code.
 
@@ -16,17 +19,19 @@ Returns, refunds and Tickets start after delivery and are not covered here.
 
 ```mermaid
 flowchart TD
-  A([Customer checks out<br/>items, address, GCash / Maya / Bank or COD<br/>Senior/PWD discount · free delivery if over threshold]) --> P[Placed<br/>stock reserved]
+  A([Customer checks out<br/>items, address and map pin, GCash / Maya / Bank or COD<br/>live Lalamove fee · Senior/PWD discount · free delivery if over threshold]) --> P[Placed<br/>stock reserved]
   P -. "✉ Order received" .-> C1((Customer))
   P -->|"not confirmed in 48 h"| OD[Overdue on Dashboard<br/>Managers alerted, never auto-cancelled]
   P -->|"Staff reject, with reason"| X1[Cancelled<br/>stock released]
   X1 -. "✉ We couldn't accept your Order + reason" .-> C1
-  P -->|"Staff quote Delivery fee and confirm<br/>₱0 locked if free"| M{Payment method}
+  P -->|"Staff confirm with the Lalamove quote<br/>(by hand if none) · ₱0 locked if free"| M{Payment method}
   M -->|COD| CF[Confirmed]
   CF -. "✉ Confirmed: pay the rider ₱X" .-> C1
   M -->|GCash / Maya / Bank| AP[Awaiting payment]
   AP -. "✉ Pay your Order: amount, deadline,<br/>every active account number + QR,<br/>write Order # in the transfer note" .-> C1
-  AP -->|"Customer pays outside the shop and uploads<br/>reference number + screenshot"| PV[Pending Verification<br/>deadline paused · Proof reader runs]
+  AP -->|"Customer pays on Xendit (Pay now)"| XP[Xendit webhook]
+  XP -->|"paid, right amount"| PD
+  AP -->|"no Xendit: Customer pays outside the shop and uploads<br/>reference number + screenshot"| PV[Pending Verification<br/>deadline paused · Proof reader runs]
   AP -->|"no proof by the deadline"| X2[Cancelled · Expired<br/>stock released]
   X2 -. "✉ Payment window expired" .-> C1
   AP -->|"Customer cancels, with reason"| X3[Cancelled<br/>stock released]
@@ -42,7 +47,7 @@ flowchart TD
   PD -->|"Staff pack"| PR[Preparing]
   CF -->|"Staff pack"| PR
   PR -. "✉ Preparing your Order" .-> C1
-  PR -->|"Staff dispatch: Lalamove / Grab<br/>optional tracking link and rider"| DS[Out for delivery<br/>IMS deducts stock]
+  PR -->|"Staff dispatch: Book Lalamove now,<br/>or Lalamove / Grab booked by hand"| DS[Out for delivery<br/>IMS deducts stock]
   DS -. "✉ Out for delivery + Track Your Order" .-> C1
   DS -->|"failed delivery, with reason"| FD[Failed tab<br/>stays Out for delivery]
   FD -->|"rebook courier"| DS

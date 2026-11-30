@@ -538,6 +538,19 @@ describe("the Orders Module's actions on an Order's detail", () => {
     expect(quoteDeliveryFee).toHaveBeenCalledWith(1042, 0, 100_000, undefined, undefined);
   });
 
+  it("locks the fee to the live Lalamove quote the Customer saw at checkout", async () => {
+    vi.mocked(quoteDeliveryFee).mockResolvedValue(confirmed(1042, 9_350));
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, total: 100_000, lalamoveQuote: 9_350, freeDelivery: { qualifies: false, thresholdInCentavos: 200_000 } })} modules={ORDERS} />);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Confirm Order #1042?" });
+    const fee = within(dialog).getByLabelText(/Delivery fee to charge/) as HTMLInputElement;
+    expect(fee.value).toBe("93.50");
+    expect(fee.disabled).toBe(true);
+    expect(within(dialog).getByTestId("lalamove-quote").textContent).toContain("₱93.50");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirm order" }));
+    expect(quoteDeliveryFee).toHaveBeenCalledWith(1042, 9_350, expect.any(Number), undefined, undefined);
+  });
+
   it("keeps the fee editable for a Delivery Order that does not qualify", () => {
     render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, total: 100_000, freeDelivery: { qualifies: false, thresholdInCentavos: 200_000 } })} modules={ORDERS} />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
