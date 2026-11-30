@@ -290,20 +290,17 @@ it("requires a Manager decision before COD cancellation and records stock withou
   expect(await settleDispatchedCancellation(1, id, "restock")).toMatchObject({ ok: false });
 });
 
-it.each(["gcash", "maya", "bank-transfer"])("refunds a prepaid %s cancellation using its own method and confirmed proof", async method => {
+it.each(["gcash", "maya", "bank-transfer"])("refunds a prepaid %s cancellation through Xendit with no proof", async method => {
   const id = await cancellation(500000, method);
   await signIn("mario"); await decideApproval("Fulfilment", id, "approve");
-  expect(await settleDispatchedCancellation(1, id, "restock")).toMatchObject({ ok: false, reason: "Choose exactly one refund proof screenshot." });
-  expect(await settleDispatchedCancellation(1, id, "restock", cancellationProof("ana"))).toMatchObject({ ok: false });
-  expect(await settleDispatchedCancellation(1, id, "restock", cancellationProof())).toMatchObject({ ok: true, status: "cancelled" });
-  expect(await loadDispatchedCancellations()).toMatchObject({ ok: true, requests: [expect.objectContaining({ refundMethod: method, refundProofFileId: expect.any(String), stockOutcome: "restock" })] });
-  expect([...storage.files.values()].some(file => file.orderId === 1 && file.retentionType === "permanent")).toBe(true);
+  expect(await settleDispatchedCancellation(1, id, "restock")).toMatchObject({ ok: true, status: "cancelled" });
+  expect(await loadDispatchedCancellations()).toMatchObject({ ok: true, requests: [expect.objectContaining({ refundMethod: method, refundProofFileId: null, stockOutcome: "restock" })] });
 });
 
 it.each([["gcash", "restock"], ["cash-on-delivery", "write-off"]] as const)("settles %s/%s above the saved limit once a Manager approves, with no CEO step", async (method, outcome) => {
   const id = await cancellation(500001, method);
   await signIn("mario"); await decideApproval("Fulfilment", id, "approve");
-  expect(await settleDispatchedCancellation(1, id, outcome, method === "gcash" ? cancellationProof() : undefined)).toMatchObject({ ok: true, status: "cancelled" });
+  expect(await settleDispatchedCancellation(1, id, outcome)).toMatchObject({ ok: true, status: "cancelled" });
   expect((await db.sql`select status from crms.approval_requests where status = 'waiting-ceo'`)).toHaveLength(0);
 });
 
@@ -332,25 +329,15 @@ it("discovers a Customer's own cancellation request as a Manager approval, witho
   expect(await settleDispatchedCancellation(1, request.requestId, "restock")).toMatchObject({ ok: false });
 });
 
-it("resumes an interrupted prepaid settlement from stored proof after the browser reference is gone", async () => {
+it("resumes an interrupted prepaid settlement with the same stock outcome and method", async () => {
   const id = await cancellation(500000, "maya");
   await signIn("mario"); await decideApproval("Fulfilment", id, "approve");
   storefront.interruptCancellation = true;
-  expect(await settleDispatchedCancellation(1, id, "restock", cancellationProof())).toMatchObject({ ok: false, reason: expect.stringContaining("IMS did not confirm") });
-  expect(await loadDispatchedCancellations()).toMatchObject({ ok: true, requests: [expect.objectContaining({ refundProofFileId: expect.any(String), stockOutcome: "restock" })] });
-  expect([...storage.files.values()].some(file => file.orderId === 1 && file.retentionType === "permanent")).toBe(true);
+  expect(await settleDispatchedCancellation(1, id, "restock")).toMatchObject({ ok: false, reason: expect.stringContaining("IMS did not confirm") });
+  expect(await settleDispatchedCancellation(1, id, "write-off")).toMatchObject({ ok: false, reason: "Resume the recorded stock outcome and refund method." });
   storefront.interruptCancellation = false;
   expect(await settleDispatchedCancellation(1, id, "restock")).toMatchObject({ ok: true, status: "cancelled" });
   expect(await loadDispatchedCancellations()).toMatchObject({ ok: true, requests: [expect.objectContaining({ status: "cancelled", refundMethod: "maya" })] });
-});
-
-it("keeps an above-limit settlement retryable when proof preparation fails before any cancellation", async () => {
-  const id = await cancellation(500001, "gcash");
-  await signIn("mario"); await decideApproval("Fulfilment", id, "approve");
-  storage.failPromote = true;
-  expect(await settleDispatchedCancellation(1, id, "restock", cancellationProof())).toMatchObject({ ok: false, reason: expect.stringContaining("No cancellation was sent") });
-  storage.failPromote = false;
-  expect(await settleDispatchedCancellation(1, id, "restock", cancellationProof())).toMatchObject({ ok: true, status: "cancelled" });
 });
 
 const eventsOf = (outcome: "success" | "failure") => audit.mock.calls.map(([event]) => event).filter(event => event.outcome === outcome && /^(failed_delivery|order\.cancel)/.test(event.action));

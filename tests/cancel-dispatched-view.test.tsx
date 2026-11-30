@@ -60,7 +60,7 @@ it("the Manager's decline needs a reason and waits for the server", async () => 
   vi.mocked(decideApproval).mockImplementation(never);
   view("manager", state("waiting-manager"));
   fireEvent.click(screen.getByRole("button", { name: "Review cancellation…" }));
-  expect(screen.getByText(/Refund ₱1,150.00/)).toBeTruthy();
+  expect(screen.getByText(/Xendit refunds ₱1,150.00/)).toBeTruthy();
   fireEvent.click(screen.getByLabelText(/Decline/));
   const decline = screen.getByRole("button", { name: "Decline" }) as HTMLButtonElement;
   expect(decline.disabled).toBe(true);
@@ -70,16 +70,16 @@ it("the Manager's decline needs a reason and waits for the server", async () => 
   expect(decideApproval).toHaveBeenCalledWith("Fulfilment", "r1", "decline", "Parcel is at the door");
 });
 
-it("settling a prepaid Order needs refund proof; Cash on Delivery needs none", async () => {
+it("settling a prepaid Order refunds it through Xendit with no proof; Cash on Delivery has no refund", async () => {
   vi.mocked(settleDispatchedCancellation).mockResolvedValue({ ok: false, reason: "IMS did not confirm" });
   view("manager", state("approved"));
   fireEvent.click(screen.getByRole("button", { name: "Refund and settle stock…" }));
-  expect((screen.getByRole("button", { name: "Cancel order" }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText("Refund proof"), { target: { files: [new File(["x"], "p.png", { type: "image/png" })] } });
+  expect(screen.queryByLabelText("Refund proof")).toBeNull();
+  expect(screen.getByText(/Xendit refunds ₱1,150.00/)).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Cancel order" }) as HTMLButtonElement).disabled).toBe(false);
   fireEvent.click(screen.getByLabelText(/Write off/));
   fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
-  await waitFor(() => expect(settleDispatchedCancellation).toHaveBeenCalled());
-  expect(vi.mocked(settleDispatchedCancellation).mock.calls[0].slice(0, 3)).toEqual([7, "r1", "write-off"]);
+  await waitFor(() => expect(settleDispatchedCancellation).toHaveBeenCalledWith(7, "r1", "write-off"));
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith("IMS did not confirm"));
   cleanup();
   view("manager", state("approved"), "cash-on-delivery");

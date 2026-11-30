@@ -42,9 +42,11 @@ describe("Staff Request approval", () => {
     const dialog = screen.getByRole("alertdialog");
     expect(within(dialog).getByText("Requested within the Refund window")).toBeTruthy();
     fireEvent.click(within(dialog).getByLabelText("Yes, the photo shows it"));
+    fireEvent.click(within(dialog).getByLabelText(/Batch code visible and matches/));
+    fireEvent.click(within(dialog).getByLabelText(/Product fault/));
     fireEvent.change(within(dialog).getByLabelText(/Note for the Manager/), { target: { value: "Photos match" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
-    await waitFor(() => expect(requestReturnDecision).toHaveBeenCalledWith(15, { photoSupportsReason: true, note: "Photos match" }));
+    await waitFor(() => expect(requestReturnDecision).toHaveBeenCalledWith(15, { photoSupportsReason: true, note: "Photos match", batchCodeMatches: true, expiryMatches: false, cause: "product-fault" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     expect(approveReturn).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
@@ -65,6 +67,8 @@ describe("Staff Request approval", () => {
     fireEvent.change(within(dialog).getByLabelText(/Note for the Manager/), { target: { value: "Photos match" } });
     expect(send.disabled).toBe(true);
     fireEvent.click(within(dialog).getByLabelText("No, or it is unclear"));
+    expect(send.disabled).toBe(true);
+    fireEvent.click(within(dialog).getByLabelText(/Courier damage/));
     expect(send.disabled).toBe(false);
   });
 
@@ -74,6 +78,7 @@ describe("Staff Request approval", () => {
     fireEvent.click(screen.getByRole("button", { name: "Request approval · decide return" }));
     const dialog = screen.getByRole("alertdialog");
     fireEvent.click(within(dialog).getByLabelText("Yes, the photo shows it"));
+    fireEvent.click(within(dialog).getByLabelText(/Product fault/));
     fireEvent.change(within(dialog).getByLabelText(/Note for the Manager/), { target: { value: "Photos match" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());

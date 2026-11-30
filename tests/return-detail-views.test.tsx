@@ -132,10 +132,10 @@ describe("the Return detail", () => {
   });
 
   it.each([
-    ["requested", null, ["Decide return"]],
+    ["requested", null, ["Decide return", "Courier damage…"]],
     ["approved", true, ["Mark goods received"]],
-    ["approved", false, ["Save refund proof"]],
-    ["goods received", true, ["Save refund proof", "Save inspection"]],
+    ["approved", false, ["Refund through Xendit", "Save refund proof"]],
+    ["goods received", true, ["Refund through Xendit", "Save refund proof", "Save inspection"]],
     ["refunded", true, []],
     ["replaced", true, []],
     ["declined", null, []],
@@ -317,14 +317,14 @@ describe("deciding a Return", () => {
 describe("a refund over the Approval limit", () => {
   it("has no CEO step: a Manager goes straight to the refund steps, and an approved request is carried out", () => {
     render(<ReturnDetailView detail={detail({ status: "approved", goodsRequired: false, finalResolution: "refund" })} imageUrls={[]} />);
-    expect(buttons()).toEqual(["Save refund proof"]);
+    expect(buttons()).toEqual(["Refund through Xendit", "Save refund proof"]);
     expect(screen.queryByText(/CEO/)).toBeNull();
     cleanup();
 
     const approved = { id: "a1", action: "return.refund" as const, targetId: "15", amountInCentavos: 600000, limitInCentavos: 500000, reason: "Whole order spoiled",
       requesterId: "mario", requesterName: "Mario", status: "approved", requestedAt: new Date().toISOString(), managerName: "Mario", ceoName: "Owner", declineReason: null };
     render(<ReturnDetailView detail={detail({ status: "approved", goodsRequired: false, finalResolution: "refund" })} imageUrls={[]} requests={[approved]} />);
-    expect(buttons()).toEqual(["Save refund proof"]);
+    expect(buttons()).toEqual(["Refund through Xendit", "Save refund proof"]);
   });
 });
 

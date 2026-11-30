@@ -133,6 +133,7 @@ export function ReturnDetailView({
             inWindow={detail.refundWindowEndsAt !== null && detail.requestedAt < detail.refundWindowEndsAt}
             stock={stock}
             reasonLabel={orderLabel(detail.reason)}
+            label={{ batchCode: detail.batchCode ?? null, expiryDate: detail.expiryDate ?? null }}
             refund={{ customerName: detail.customer.name, amount: detail.amount, paymentMethod: detail.paymentMethod, destinationMethod: detail.refundDestination?.method ?? null, saved: savedProof, deliveryFee: detail.deliveryFeeRefundable ? detail.orderDeliveryFee : 0, items: detail.items.map((item) => ({ name: `${item.product} · ${item.size}`, quantity: item.quantity })) }}
           />
         </div>
@@ -182,6 +183,9 @@ export function ReturnDetailView({
 
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Video</h2>
+            {(detail.batchCode || detail.expiryDate) && (
+              <p className="mb-2 text-sm text-[#1f1a2e]">Label: batch code {detail.batchCode ?? "–"} · expires {detail.expiryDate ?? "–"}</p>
+            )}
             {!detail.videoFileId ? (
               <p className="text-sm text-[#6e6680]">No video.</p>
             ) : videoUrl ? (

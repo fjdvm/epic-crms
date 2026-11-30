@@ -4,7 +4,8 @@ import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { PaymentsView } from "@/features/orders/payment-queue";
 import { PAYMENTS_MODULE, RETURNS_MODULE } from "@/lib/portal/config";
 import { database } from "@/lib/db";
-import { loadRefunds } from "@/features/orders/refunds";
+import { loadRefundRows } from "@/features/orders/refunds";
+import { shopRole } from "@/lib/portal/roles";
 import { heldModules, requireModule } from "@/lib/portal/staff";
 import { readXenditLedger } from "@/lib/storefront";
 import { codCollections } from "@/features/orders/cod-collections";
@@ -17,14 +18,14 @@ import {
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function PaymentsPage({ searchParams }: { searchParams: SearchParams }) {
-  await requireModule(PAYMENTS_MODULE);
+  const staff = await requireModule(PAYMENTS_MODULE);
   const period = parseTransactionPeriod((await searchParams).period);
   const range = transactionRange(period, new Date());
 
   const [result, refunds, held, xendit, cod] = await Promise.all([
     loadPayments(),
-    // A refund is settled on its Return; Payments only records it. A read failure leaves the other tabs working.
-    loadRefunds(database()).catch((error) => {
+    // Every refund (Returns and cancelled paid Orders), from the storefront. A read failure leaves the other tabs working.
+    loadRefundRows(database(), range).catch((error) => {
       console.error("Refunds could not be read", error);
       return null;
     }),
@@ -72,7 +73,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
         </PeriodNavigation>
       </div>
       <PaymentsView rows={result.rows} now={result.now}
-        refunds={refunds} canOpenReturns={held.includes(RETURNS_MODULE)} ledger={ledger} />
+        refunds={refunds} canOpenReturns={held.includes(RETURNS_MODULE)} canManage={shopRole(staff.role) === "manager"} ledger={ledger} />
     </div>
   );
 }

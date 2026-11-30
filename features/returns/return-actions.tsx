@@ -21,6 +21,8 @@ import { REFUND_FIELDS, REFUND_METHODS, refundMethodLabel, TRANSFER_VERIFIED, to
 import { saveRefundProof } from "./refund-proof-actions";
 import type { ShopRole } from "@/lib/portal/roles";
 import { approveReturn, declineReturn, decideReturn, markReturnGoodsReceived, markReturnRefunded, markReturnReplaced, type ReturnOutcome } from "./actions";
+import { refundReturnThroughXendit } from "./xendit-refund-actions";
+import { declineAsCourierDamage } from "./courier-damage-actions";
 import type { ReplacementStock } from "./replacement-stock";
 import { RequestApproval, RequestDecision } from "./request-approval";
 import type { ReturnResolution, ReturnStatus } from "./returns";
@@ -301,6 +303,44 @@ function MarkRefunded({ id, number, approvalId, context, showRefunded }: { id: n
   );
 }
 
+/**
+ * The refund itself: Xendit sends the money back to how the Customer paid. Money moves, so it waits for the server
+ * (no optimistic update); the Return becomes Refunded when Xendit confirms. Refunding by hand stays as the fallback.
+ */
+function RefundThroughXendit({ id, number, approvalId, context, canIncludeFee }: { id: number; number: string; approvalId?: string; context?: RefundContext; canIncludeFee?: boolean }) {
+  const [includeFee, setIncludeFee] = useState(false);
+  const [feeReason, setFeeReason] = useState("");
+  const fee = canIncludeFee ? context?.deliveryFee ?? 0 : 0;
+  const amount = (context?.amount ?? 0) + (includeFee ? fee : 0);
+  return (
+    <OrderActionDialog
+      trigger="Refund through Xendit"
+      title={`Refund ${number} through Xendit?`}
+      description={`Xendit sends ${formatPesos(amount)} back to how the Customer paid. The Customer is emailed, and ${number} becomes Refunded once Xendit confirms the money arrived.`}
+      confirm={`Refund ${formatPesos(amount)}`}
+      busy="Refunding…"
+      disabled={includeFee && !feeReason.trim()}
+      run={() => refundReturnThroughXendit(id, includeFee ? feeReason : undefined, approvalId ? { approvalId } : {})}
+      successMessage={`${formatPesos(amount)} is on its way back to the Customer. Follow it in Transactions.`}
+    >
+      {fee > 0 && (
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={includeFee} onChange={(event) => setIncludeFee(event.target.checked)} />
+            Also refund the Delivery fee ({formatPesos(fee)})
+          </label>
+          {includeFee && (
+            <div className="space-y-1.5">
+              <Label required htmlFor={`xendit-fee-reason-${id}`} className="text-[13px] font-medium text-foreground">Why the Delivery fee comes back</Label>
+              <Textarea id={`xendit-fee-reason-${id}`} aria-required value={feeReason} maxLength={500} rows={2} onChange={(event) => setFeeReason(event.target.value)} className="resize-none" />
+            </div>
+          )}
+        </div>
+      )}
+    </OrderActionDialog>
+  );
+}
+
 /** Both refund steps: Save the proof first; Mark refunded appears once a proof is saved. */
 function RefundSteps({ id, number, approvalId, context, canIncludeFee, showRefunded }: { id: number; number: string; approvalId?: string; context?: RefundContext; canIncludeFee?: boolean; showRefunded?: () => void }) {
   const proof = context?.saved ?? null;
@@ -323,6 +363,9 @@ function StaffCheck({ request }: { request: ApprovalView }) {
         <>
           <p>{check.inWindow ? "✓ Requested within the Refund window" : "✗ Requested after the Refund window closed"}</p>
           <p>{check.photoSupportsReason ? "✓ The photo supports the reason" : "✗ The photo does not clearly support the reason"}</p>
+          {check.batchCodeMatches !== undefined && <p>{check.batchCodeMatches ? "✓ Batch code visible and matches" : "✗ Batch code missing or different"}</p>}
+          {check.expiryMatches !== undefined && <p>{check.expiryMatches ? "✓ Expiry date visible and matches" : "✗ Expiry date missing or different"}</p>}
+          {check.cause && <p className="font-medium">{check.cause === "courier-damage" ? "Cause: courier damage after handover (not covered)" : "Cause: product fault (covered)"}</p>}
         </>
       )}
       {request.reason && <p className="text-[#52525b]">“{request.reason}”</p>}
@@ -412,6 +455,7 @@ export function ReturnActions({
   inWindow = true,
   stock,
   reasonLabel = "",
+  label,
 }: {
   id: number;
   number: string;
@@ -430,6 +474,8 @@ export function ReturnActions({
   stock?: ReplacementStock;
   /** The Customer's reason, as Staff read it. */
   reasonLabel?: string;
+  /** The batch code and expiry date from the label, for Staff's QA check. */
+  label?: { batchCode: string | null; expiryDate: string | null };
 }) {
   const { show } = useShownStatus(status);
   // Only a refund whose approval is already decided shows at once. A Manager's own decision waits for the server.
@@ -449,7 +495,7 @@ export function ReturnActions({
         <div className="flex items-center gap-2">
           {finishable.includes("approve") && <Approve id={id} number={number} preferred={preferredResolution} approvalId={ready("return.approve")} />}
           {finishable.includes("decline") && <Decline id={id} number={number} approvalId={ready("return.decline")} />}
-          {!waiting && finishable.length === 0 && <RequestDecision id={id} number={number} inWindow={inWindow} reason={reasonLabel} />}
+          {!waiting && finishable.length === 0 && <RequestDecision id={id} number={number} inWindow={inWindow} reason={reasonLabel} label={label} />}
         </div>
       </div>
     );
@@ -464,6 +510,7 @@ export function ReturnActions({
             <OrderActionDialog trigger="Mark goods received" title={`Mark goods received for ${number}?`} description="Confirm the returned goods have reached the store."
               confirm="Mark received" busy="Saving…" run={() => markReturnGoodsReceived(id)} successMessage={`${number} marked goods received.`} />
           )}
+          {finishable.includes("refund") && <RefundThroughXendit id={id} number={number} approvalId={ready("return.refund")} context={refund} />}
           {finishable.includes("refund") && <RefundSteps id={id} number={number} approvalId={ready("return.refund")} context={refund} showRefunded={ready("return.refund") ? showRefunded : undefined} />}
           {finishable.includes("approve") && <Approve id={id} number={number} preferred={preferredResolution} approvalId={ready("return.approve")} />}
           {finishable.includes("decline") && <Decline id={id} number={number} approvalId={ready("return.decline")} />}
@@ -483,6 +530,21 @@ export function ReturnActions({
     <div className="flex flex-wrap items-center justify-end gap-2">
       {decideRequest && <span className="rounded-full bg-[#fdf1d8] px-3 py-1 text-xs font-medium text-[#8a5a00]">{decideRequest.requesterName} asked you to decide</span>}
       {status === "requested" && <DecideReturn id={id} number={number} preferred={preferredResolution} paymentMethod={refund?.paymentMethod} stock={stock} request={decideRequest} />}
+      {status === "requested" && (
+        <OrderActionDialog
+          trigger="Courier damage…"
+          triggerVariant="outline"
+          title={`Decline ${number} as courier damage?`}
+          description="Use this when the damage happened in the courier's hands after a proper handover. The Customer is told it is not covered, with our policy, and a Support Ticket opens so the team helps them raise it with the courier."
+          confirm="Decline and open Ticket"
+          busy="Saving…"
+          run={async () => {
+            const result = await declineAsCourierDamage(id);
+            return result.ok && result.ticketError ? { ok: false as const, reason: result.ticketError } : result;
+          }}
+          successMessage={`${number} declined as courier damage. A Ticket is open to help the Customer.`}
+        />
+      )}
       {steps.includes("receive") && (
         <OrderActionDialog
           trigger="Mark goods received"
@@ -494,6 +556,7 @@ export function ReturnActions({
           successMessage={`${number} marked goods received.`}
         />
       )}
+      {steps.includes("refund") && <RefundThroughXendit id={id} number={number} approvalId={refundApproved} context={refund} canIncludeFee />}
       {steps.includes("refund") && <RefundSteps id={id} number={number} approvalId={refundApproved} context={refund} canIncludeFee showRefunded={refundApproved ? showRefunded : undefined} />}
       {steps.includes("replace") && (
         <OrderActionDialog

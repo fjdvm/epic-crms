@@ -2,7 +2,7 @@ import type { ReturnResolution } from "@/features/returns/returns";
 import { createHmac } from "node:crypto";
 
 export interface CourierBooking {
-  name: "Lalamove" | "Grab";
+  name: "Lalamove" | "Grab" | "J&T Express";
   /** An https share link; optional, and can be added or fixed later while the Order is dispatched. */
   trackingUrl?: string;
   riderName?: string;
@@ -19,18 +19,34 @@ export interface CodCollection { amountInCentavos: number; staffId: string; staf
 export type OrderStatusUpdate =
   | { status: "preparing"; staffId: string; staffName: string; courier?: never }
   | { status: "confirmed"; amounts: ConfirmedAmounts; deliveryFeeInCentavos?: number; /** The Payment account Staff chose; the Pay your Order email shows only it. */ paymentAccountId?: string; courier?: never }
-  | { status: "cancelled"; /** Why Staff rejected the Order; the Customer is shown it. */ reason?: string; deliveryFeeInCentavos?: never; courier?: never; amounts?: never }
+  | { status: "cancelled"; /** Why Staff rejected the Order; the Customer is shown it. */ reason?: string; /** Who cancelled (or approved cancelling) it; a paid Order's refund is named after them. */ staffId?: string; staffName?: string; deliveryFeeInCentavos?: never; courier?: never; amounts?: never }
   | { status: "dispatched"; courier?: CourierBooking; deliveryFeeInCentavos?: never }
   | { status: "delivered"; deliveryPhotoFileId: string; codCollection?: CodCollection; deliveryFeeInCentavos?: never; courier?: never }
   | { status: "paid"; staffId: string; staffName: string; approvedAnyway?: { reason: string }; deliveryFeeInCentavos?: never; courier?: never };
+/** One refund as the storefront keeps it (`order_refunds`). Xendit sends the money; its webhook settles it. */
+export interface StorefrontRefund {
+  id: string; orderId: number; source: "cancellation" | "dispatched-cancellation" | "return"; sourceId: string; amountInCentavos: number;
+  rail: "xendit-refund" | "xendit-payout" | "manual"; status: "waiting-destination" | "pending" | "succeeded" | "failed" | "manual-done";
+  xenditId: string | null; destinationMethod: "gcash" | "maya" | "bank-transfer" | null; destinationMasked: string | null; failureReason: string | null;
+  approvedByName: string; createdAt: string; settledAt: string | null;
+}
+const REFUND_STATUSES = ["waiting-destination", "pending", "succeeded", "failed", "manual-done"];
+/** A refund the storefront sent back, checked field by field; null when it is not one. */
+export function parseRefund(value: unknown): StorefrontRefund | null {
+  const r = value as Record<string, unknown> | null;
+  if (!r || typeof r !== "object" || typeof r.id !== "string" || !Number.isSafeInteger(r.orderId) || !Number.isSafeInteger(r.amountInCentavos) ||
+    typeof r.status !== "string" || !REFUND_STATUSES.includes(r.status) || typeof r.rail !== "string" || typeof r.approvedByName !== "string") return null;
+  return r as unknown as StorefrontRefund;
+}
+
 export type OrderChangeResult =
-  | { ok: true; order: { id: number; status: string; deliveryFeeInCentavos: number | null } }
+  | { ok: true; order: { id: number; status: string; deliveryFeeInCentavos: number | null }; refund?: StorefrontRefund; refundError?: string }
   | { ok: false; reason: string };
 
 /** Mint the storefront's scoped, five-minute HS256 credential for this request. Never sent to a browser. */
-const READ_SCOPES: Partial<Record<string, string>> = { stock: "stock:read", xendit: "xendit:read" };
+const READ_SCOPES: Partial<Record<string, string>> = { stock: "stock:read", xendit: "xendit:read", refunds: "refunds:write" };
 
-function credential(secret: string, resource: "orders" | "returns" | "stock" | "senior-pwd" | "xendit" = "orders"): string {
+function credential(secret: string, resource: "orders" | "returns" | "stock" | "senior-pwd" | "xendit" | "refunds" = "orders"): string {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const iat = Math.floor(Date.now() / 1000);
   const input = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
@@ -118,7 +134,11 @@ async function orderRequest(id: number, update: OrderStatusUpdate | { lineIds: n
       }
       return { ok: true, order: { id: body.id, status: body.status, deliveryFeeInCentavos: body.deliveryFeeInCentavos }, rejections: body.rejections };
     }
-    return { ok: true, order: { id: body.id, status: body.status, deliveryFeeInCentavos: body.deliveryFeeInCentavos } };
+    const refund = parseRefund(body.refund);
+    return {
+      ok: true, order: { id: body.id, status: body.status, deliveryFeeInCentavos: body.deliveryFeeInCentavos },
+      ...(refund ? { refund } : {}), ...(typeof body.refundError === "string" ? { refundError: body.refundError } : {}),
+    };
   } catch {
     return { ok: false, reason: "Storefront could not confirm the change. Refresh the Order before trying again." };
   }
@@ -759,4 +779,73 @@ export async function changeStorefrontRefundDestination(returnId: number, change
     if (body?.returnId !== returnId || typeof body.changedAt !== "string" || !Number.isFinite(Date.parse(body.changedAt))) return { ok: false, reason: uncertain };
     return { ok: true, changedAt: new Date(body.changedAt) };
   } catch { return { ok: false, reason: uncertain }; }
+}
+
+
+export type RefundResult = { ok: true; refund: StorefrontRefund } | { ok: false; reason: string };
+
+/**
+ * One refund call to the storefront, which holds the Xendit key. Money moves, so it is never retried on its own: the
+ * storefront makes the same refund at most once per source, and an unclear answer tells Staff to check before repeating.
+ */
+async function refundRequest(path: string, body: unknown, resource: "refunds" | "returns" | "orders" = "refunds"): Promise<RefundResult> {
+  const origin = process.env.CREOMS_STOREFRONT_URL;
+  const secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return { ok: false, reason: "Storefront is not configured." };
+  try {
+    const response = await fetch(new URL(path, origin), {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${credential(secret, resource)}` },
+      body: JSON.stringify(body), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000),
+    });
+    const answer = await response.json().catch(() => null);
+    if (!response.ok) return { ok: false, reason: typeof answer?.error === "string" ? answer.error : "The store refused the refund." };
+    const refund = parseRefund(answer?.refund);
+    return refund ? { ok: true, refund } : { ok: false, reason: "The store did not confirm the refund. Open Transactions before trying again." };
+  } catch {
+    return { ok: false, reason: "The store did not confirm the refund. Open Transactions and check it before trying again." };
+  }
+}
+
+/** A Manager refunds a Return: Xendit sends the money; the Return becomes Refunded when Xendit confirms it. */
+export function refundStorefrontReturn(returnId: number, input: { staffId: string; staffName: string; deliveryFeeReason?: string }) {
+  return refundRequest(`/api/internal/returns/${returnId}/refund`, input, "returns");
+}
+/** Starts the refund of a paid Order that was cancelled while its refund could not start. */
+export function restartOrderRefund(orderId: number, approvedByName: string) {
+  return refundRequest(`/api/internal/orders/${orderId}/refund`, { approvedByName });
+}
+/** Sends again a refund Xendit clearly refused. */
+export function retryStorefrontRefund(id: string) {
+  return refundRequest(`/api/internal/refunds/${encodeURIComponent(id)}/retry`, {});
+}
+/** Asks Xendit about a pending refund it has not confirmed; never sends twice. */
+export function checkStorefrontRefund(id: string) {
+  return refundRequest(`/api/internal/refunds/${encodeURIComponent(id)}/check`, {});
+}
+/** Records a refund Xendit could not send as sent by hand, with its proof and transfer reference. */
+export function recordStorefrontManualRefund(id: string, input: { proofFileId: string; reference: string; recordedByName: string }) {
+  return refundRequest(`/api/internal/refunds/${encodeURIComponent(id)}/manual`, input);
+}
+
+/** Every refund created in [from, to), newest first; null when the store could not be read, so the page says so. */
+export async function listStorefrontRefunds(range: { from?: Date; to?: Date } = {}): Promise<StorefrontRefund[] | null> {
+  const origin = process.env.CREOMS_STOREFRONT_URL;
+  const secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return null;
+  try {
+    const url = new URL("/api/internal/refunds", origin);
+    if (range.from) url.searchParams.set("from", range.from.toISOString());
+    if (range.to) url.searchParams.set("to", range.to.toISOString());
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${credential(secret, "refunds")}` }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000) });
+    if (!response.ok) {
+      console.error(`The storefront refunds answered ${response.status}`);
+      return null;
+    }
+    const body = await response.json();
+    if (!Array.isArray(body?.refunds)) return null;
+    return (body.refunds as unknown[]).flatMap((item) => { const refund = parseRefund(item); return refund ? [refund] : []; });
+  } catch (error) {
+    console.error("The storefront refunds could not be read", error);
+    return null;
+  }
 }

@@ -265,6 +265,13 @@ The live two-way chat inside one Ticket, between its Customer and Staff. Every C
 _Avoid_: Chat thread, inbox message, Messenger or Instagram chat
 
 
+**Refund**:
+Money going back to a Customer, recorded once by the storefront (`order_refunds`) whatever caused it: a cancelled paid Order, a cancellation after dispatch, or a Return. A Manager approves it; Xendit sends it (a refund against the GCash or Maya invoice, or a payout to the Customer's account for a bank payment or a Cash on Delivery Return); Xendit's webhook settles it. Its statuses are Waiting for the Customer's account, On its way, Sent, Failed and Sent by hand. Transactions lists every refund; a Manager can Check, Retry or record one sent by hand.
+_Avoid_: Reimbursement, store credit
+
+**Courier damage**:
+Damage a courier (Lalamove, Grab or J&T Express) caused after a proper handover. Not covered by the return policy: a Manager declines the Return as courier damage, and a Support Ticket opens so the team helps the Customer raise it with the courier.
+
 **Return**:
 A Customer's request to have one or more whole Order line items refunded or replaced. The storefront owns it; CREOMS reads it and asks the storefront to make Staff decisions. It has a Return number (`RMA-` followed by its number) and is Requested, Approved, Goods received, Refunded, Replaced, Declined or cancelled by the Customer while Requested. Refunded, Replaced and Declined are final. A Return never changes its Order's status. On screen, **Pending Review** is `Requested`, **Rejected** is `Declined` (the Customer sees the reason), **Awaiting Return** is `Approved` once every required approval is in, **Returned** is `Goods received`, **Completed · Refunded** is `Refunded`, and a `Replaced` Return shows **Replacement in progress** until its Replacement Order is delivered, then **Completed · Replaced** (**Replacement cancelled** if that Order was cancelled); these are labels only, and APIs and stored records keep the existing status names. Return instructions and the final approval email go out only after the Manager and, over the Approval limit, the CEO have signed off. Only whole line items are requested; the quantities recorded when goods arrive document what came back and do not make a part-quantity request. Unsellable goods go through the existing write-off process and its approvals.
 

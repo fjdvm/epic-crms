@@ -78,9 +78,14 @@ export function RequestApproval({ id, number, steps, preferred }: { id: number; 
  * Staff check a Requested Return and ask a Manager to pick its outcome. The window line comes from the server; Staff say
  * whether the photo supports the reason and leave a note. Never optimistic: a Manager decides.
  */
-export function RequestDecision({ id, number, inWindow, reason }: { id: number; number: string; inWindow: boolean; reason: string }) {
+export function RequestDecision({ id, number, inWindow, reason, label }: { id: number; number: string; inWindow: boolean; reason: string;
+  /** The batch code and expiry date the Customer read off the label; null on an older Return. */
+  label?: { batchCode: string | null; expiryDate: string | null } }) {
   const [supports, setSupports] = useState<boolean | null>(null);
   const [note, setNote] = useState("");
+  const [batchMatches, setBatchMatches] = useState(false);
+  const [expiryMatches, setExpiryMatches] = useState(false);
+  const [cause, setCause] = useState<"product-fault" | "courier-damage" | null>(null);
 
   return (
     <OrderActionDialog
@@ -88,9 +93,9 @@ export function RequestDecision({ id, number, inWindow, reason }: { id: number; 
       title={`Ask a Manager to decide ${number}`}
       description="Check the request first. A Manager picks the outcome: reject, refund or replacement."
       confirm="Send request" busy="Sending…"
-      disabled={supports === null || !note.trim()}
+      disabled={supports === null || !note.trim() || cause === null}
       run={async () => {
-        const result = await requestReturnDecision(id, { photoSupportsReason: supports as boolean, note });
+        const result = await requestReturnDecision(id, { photoSupportsReason: supports as boolean, note, batchCodeMatches: batchMatches, expiryMatches, cause: cause! });
         return result.ok ? { ok: true as const } : result;
       }}
       successMessage="Sent to a Manager. The Return shows Waiting for approval until they decide."
@@ -107,6 +112,25 @@ export function RequestDecision({ id, number, inWindow, reason }: { id: number; 
         {([[true, "Yes, the photo shows it"], [false, "No, or it is unclear"]] as const).map(([value, label]) => (
           <label key={label} className="flex items-center gap-2 text-[#1f1a2e]">
             <input type="radio" name={`photo-supports-${id}`} checked={supports === value} onChange={() => setSupports(value)} />{label}
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="space-y-2">
+        <legend className="text-[13px] font-medium text-foreground">QA check of the photos and video</legend>
+        <label className="flex items-center gap-2 text-[#1f1a2e]">
+          <input type="checkbox" checked={batchMatches} onChange={(e) => setBatchMatches(e.target.checked)} />
+          Batch code visible and matches{label?.batchCode ? ` (${label.batchCode})` : ""}
+        </label>
+        <label className="flex items-center gap-2 text-[#1f1a2e]">
+          <input type="checkbox" checked={expiryMatches} onChange={(e) => setExpiryMatches(e.target.checked)} />
+          Expiry date visible and matches{label?.expiryDate ? ` (${label.expiryDate})` : ""}
+        </label>
+      </fieldset>
+      <fieldset className="space-y-2">
+        <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>What caused it?</legend>
+        {([["product-fault", "Product fault: damaged, defective or spoiled (covered)"], ["courier-damage", "Courier damage after a proper handover (not covered)"]] as const).map(([value, text]) => (
+          <label key={value} className="flex items-center gap-2 text-[#1f1a2e]">
+            <input type="radio" name={`cause-${id}`} checked={cause === value} onChange={() => setCause(value)} />{text}
           </label>
         ))}
       </fieldset>

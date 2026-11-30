@@ -10,6 +10,10 @@ export class FakeStorefront {
   refusal: string | null = null;
   unavailable = false;
   requests = 0;
+  /** Each Return refund CREOMS asked the storefront to send through Xendit. */
+  returnRefunds: { id: number; staffId: string; staffName: string; deliveryFeeReason?: string }[] = [];
+  /** Each Order cancellation the storefront received, with who it names. */
+  cancellations: { id: number; staffId?: string; staffName?: string }[] = [];
   packedEvents: { action: string; actor: { id: string; name: string }; at: string }[] = [];
   /** Courier bookings the fake storefront has recorded, by Order id. */
   couriers = new Map<number, Record<string, string>>();
@@ -375,7 +379,7 @@ export class FakeStorefront {
     if (returnRequest && request.method === "POST") return this.requestReturn(request, Number(returnRequest[1]));
     const returnDecision = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/status$/);
     const verificationDecision = new URL(request.url).pathname.match(/^\/api\/internal\/senior-pwd\/(\d+)\/(approve|decline|revoke)$/);
-    const resource = returnDecision || /^\/api\/internal\/returns\/\d+\/(inspection|replacement-order)$/.test(new URL(request.url).pathname) || /^\/api\/internal\/orders\/\d+\/refund-window\/extend$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund-destination$/.test(new URL(request.url).pathname) ? "returns" : verificationDecision ? "senior-pwd" : "orders";
+    const resource = returnDecision || /^\/api\/internal\/returns\/\d+\/(inspection|replacement-order)$/.test(new URL(request.url).pathname) || /^\/api\/internal\/orders\/\d+\/refund-window\/extend$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund-destination$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund$/.test(new URL(request.url).pathname) ? "returns" : verificationDecision ? "senior-pwd" : "orders";
     const parts = request.headers.get("authorization")?.replace(/^Bearer /, "").split(".");
     if (!parts || parts.length !== 3) return Response.json({ error: "Unauthorized" }, { status: 401 });
     const [header, payload, signature] = parts;
@@ -392,6 +396,17 @@ export class FakeStorefront {
     if (verificationDecision && request.method === "POST") return this.decideVerification(request, Number(verificationDecision[1]), verificationDecision[2]);
     const replacement = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/replacement-order$/);
     if (replacement && request.method === "POST") return this.createReplacementOrder(request, Number(replacement[1]));
+    const returnRefund = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/refund$/);
+    if (returnRefund && request.method === "POST") {
+      if (this.refusal) return Response.json({ error: this.refusal }, { status: 409 });
+      const id = Number(returnRefund[1]), input = await request.json();
+      const [r] = await this.sql`select * from order_returns where id = ${id}`;
+      const ready = r && r.final_resolution === "refund" && ((r.status === "approved" && r.goods_required === false) || r.status === "goods received");
+      if (!ready) return Response.json({ error: "This Return is not waiting for a refund." }, { status: 409 });
+      this.returnRefunds.push({ id, ...input });
+      return Response.json({ refund: { id: `ref_return_${id}`, orderId: r.order_id, source: "return", sourceId: String(id), amountInCentavos: r.amount_in_centavos, rail: "xendit-refund",
+        status: "pending", xenditId: "rfd_fake", destinationMethod: "gcash", destinationMasked: null, failureReason: null, approvedByName: input.staffName, createdAt: new Date().toISOString(), settledAt: null } });
+    }
     const destination = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/refund-destination$/);
     if (destination && request.method === "POST") return this.changeDestination(request, Number(destination[1]));
     const extension = new URL(request.url).pathname.match(/^\/api\/internal\/orders\/(\d+)\/refund-window\/extend$/);
@@ -430,14 +445,19 @@ export class FakeStorefront {
           return Response.json({ id, requestId: r.id, status: input.decision });
         }
         if (!r) return Response.json({ error: "Request was not found." }, { status: 409 });
-        if (order.payment_method !== "cash-on-delivery" && this.files?.files.get(input.refundProofFileId)?.orderId !== id) return Response.json({ error: "Link refund proof first." }, { status: 400 });
+        // Like the storefront: a prepaid Order is refunded through Xendit after settling; a proof is only an older, hand-sent refund.
+        if (order.payment_method !== "cash-on-delivery" && input.refundProofFileId && this.files?.files.get(input.refundProofFileId)?.orderId !== id) return Response.json({ error: "Link refund proof first." }, { status: 400 });
         if (this.interruptCancellation) {
           await tx`update order_cancellations set status = 'settling', stock_outcome = ${input.stockOutcome}, refund_method = ${input.refundMethod}, refund_proof_file_id = ${input.refundProofFileId} where id = ${r.id}`;
           return Response.json({ error: "IMS did not confirm the restock. Resume the same cancellation." }, { status: 503 });
         }
         await tx`update orders set status = 'cancelled' where id = ${id}`;
         await tx`update order_cancellations set status = 'cancelled', stock_outcome = ${input.stockOutcome}, refund_method = ${input.refundMethod}, refund_proof_file_id = ${input.refundProofFileId} where id = ${r.id}`;
-        return Response.json({ id, status: "cancelled", ...input });
+        const refund = order.payment_method !== "cash-on-delivery" && !input.refundProofFileId
+          ? { id: `ref_cancel_${r.id}`, orderId: id, source: "dispatched-cancellation", sourceId: r.id, amountInCentavos: 1, rail: "xendit-refund", status: "pending",
+            xenditId: "rfd_fake", destinationMethod: input.refundMethod, destinationMasked: null, failureReason: null, approvedByName: input.staffName, createdAt: new Date().toISOString(), settledAt: null }
+          : undefined;
+        return Response.json({ id, status: "cancelled", ...input, ...(refund ? { refund } : {}) });
       });
     }
     const inspection = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/inspection$/);
@@ -502,7 +522,7 @@ export class FakeStorefront {
       if (this.refusal) return Response.json({ error: this.refusal }, { status: 409 });
       const id = Number(courierEdit[1]), { courier, staffId, staffName } = await request.json();
       if (!staffId || !staffName) return Response.json({ error: "Staff attribution is required." }, { status: 400 });
-      if (!["Lalamove", "Grab"].includes(courier?.name) || (courier.trackingUrl !== undefined && !/^https:\/\/\S{1,2040}$/.test(courier.trackingUrl))) {
+      if (!["Lalamove", "Grab", "J&T Express"].includes(courier?.name) || (courier.trackingUrl !== undefined && !/^https:\/\/\S{1,2040}$/.test(courier.trackingUrl))) {
         return Response.json({ error: "Choose Lalamove or Grab; a booking link must be https." }, { status: 400 });
       }
       const [order] = await this.sql`select status, fulfillment_method from orders where id = ${id}`;
@@ -543,7 +563,7 @@ export class FakeStorefront {
     if (mayDeliver && (!update.deliveryPhotoFileId || order.delivery_photo_file_id)) {
       return Response.json({ error: "Exactly one permanent Delivery photo is required." }, { status: 400 });
     }
-    if (mayDispatch && (!["Lalamove", "Grab"].includes(update.courier?.name) ||
+    if (mayDispatch && (!["Lalamove", "Grab", "J&T Express"].includes(update.courier?.name) ||
       (update.courier?.trackingUrl !== undefined && !/^https:\/\/\S{1,2040}$/.test(update.courier.trackingUrl)))) {
       return Response.json({ error: "Dispatching a Delivery Order needs the courier, and any tracking link must be https." }, { status: 400 });
     }
@@ -596,12 +616,22 @@ export class FakeStorefront {
         paid_at = ${mayMarkPaid ? new Date() : order.paid_at}
       where id = ${id} and status = ${order.status} returning id, status, delivery_fee_in_centavos, delivery_photo_file_id, packed_by_id, packed_by_name, packed_at`;
     if (!changed) return Response.json({ error: "Order already changed." }, { status: 409 });
+    // Like the storefront: a paid Order that is cancelled is refunded at once, named after whoever cancelled it.
+    let refund: Record<string, unknown> | undefined;
+    if (mayCancel) {
+      this.cancellations.push({ id, staffId: update.staffId, staffName: update.staffName });
+      if (order.paid_at) {
+        refund = { id: `ref_${id}`, orderId: id, source: "cancellation", sourceId: `order-${id}`, amountInCentavos: order.subtotal_in_centavos - (order.discount_in_centavos ?? 0) + (order.delivery_fee_in_centavos ?? 0),
+          rail: "xendit-refund", status: "pending", xenditId: "rfd_fake", destinationMethod: order.payment_method === "maya" ? "maya" : "gcash", destinationMasked: null, failureReason: null,
+          approvedByName: update.staffName ?? "CREOMS", createdAt: new Date().toISOString(), settledAt: null };
+      }
+    }
     if (mayPrepare) this.packedEvents.push({ action: "order.packed", actor: { id: changed.packed_by_id, name: changed.packed_by_name }, at: changed.packed_at.toISOString() });
     if (mayDispatch && update.courier) {
       this.couriers.set(id, update.courier);
       await this.saveCourier(id, update.courier);
     }
-    return Response.json({ id: changed.id, status: changed.status, ...(changed.packed_at ? { packedBy: { id: changed.packed_by_id, name: changed.packed_by_name, at: changed.packed_at.toISOString() } } : {}), ...(this.couriers.has(id) ? { courier: this.couriers.get(id) } : {}), deliveryFeeInCentavos: changed.delivery_fee_in_centavos, deliveryPhotoFileId: changed.delivery_photo_file_id });
+    return Response.json({ id: changed.id, status: changed.status, ...(changed.packed_at ? { packedBy: { id: changed.packed_by_id, name: changed.packed_by_name, at: changed.packed_at.toISOString() } } : {}), ...(this.couriers.has(id) ? { courier: this.couriers.get(id) } : {}), deliveryFeeInCentavos: changed.delivery_fee_in_centavos, deliveryPhotoFileId: changed.delivery_photo_file_id, ...(refund ? { refund } : {}) });
   };
 }
 

@@ -1,6 +1,6 @@
 /** The courier booking recorded when a Delivery Order is dispatched. Rules shared by the form and the server action. */
 
-export const COURIERS = ["Lalamove", "Grab"] as const;
+export const COURIERS = ["Lalamove", "Grab", "J&T Express"] as const;
 export type CourierName = (typeof COURIERS)[number];
 
 export const LINK_MAX = 2048;

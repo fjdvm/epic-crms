@@ -21,7 +21,7 @@ export type ApprovalView = {
   ceoName: string | null;
   declineReason: string | null;
   /** What Staff checked when they asked a Manager to decide a Return; only on `return.decide`. */
-  check?: { inWindow: boolean; photoSupportsReason: boolean };
+  check?: { inWindow: boolean; photoSupportsReason: boolean; batchCodeMatches?: boolean; expiryMatches?: boolean; cause?: "product-fault" | "courier-damage" };
 };
 
 export type ApprovalTab = "waiting" | "approved" | "declined" | "all";
@@ -48,7 +48,7 @@ export const KINDS = Object.keys(KIND_LABELS) as ApprovalKind[];
 export function kindOf(action: ApprovalListAction): ApprovalKind {
   if (action === "id-check") return "id-check";
   if (action === "return.refund") return "refund";
-  if (action === "order.cancel-after-dispatch" || action === "order.cancel-settle") return "cancellation";
+  if (action === "order.cancel-paid" || action === "order.cancel-after-dispatch" || action === "order.cancel-settle") return "cancellation";
   if (action === "write-off") return "write-off";
   if (action === "product.price") return "price";
   return "return";
@@ -73,6 +73,7 @@ export function actionLabel(action: ApprovalListAction): string {
 }
 
 export const ACTION_LABELS: Record<ApprovalAction, string> = {
+  "order.cancel-paid": "Cancel and refund paid order",
   "order.cancel-after-dispatch": "Cancel after dispatch",
   "order.cancel-settle": "Cancellation refund and stock",
   "return.approve": "Approve return",
@@ -88,7 +89,7 @@ export const ACTION_LABELS: Record<ApprovalAction, string> = {
 
 /** Refunds and write-offs move money or stock, so their approval waits for the server. */
 export function isMoneyDecision(action: ApprovalListAction): boolean {
-  return action === "return.refund" || action === "write-off" || action === "product.price" || action === "order.cancel-after-dispatch" || action === "order.cancel-settle";
+  return action === "order.cancel-paid" || action === "return.refund" || action === "write-off" || action === "product.price" || action === "order.cancel-after-dispatch" || action === "order.cancel-settle";
 }
 
 export const pesos = (centavos: number) =>
@@ -142,7 +143,12 @@ export function toView(row: Record<string, unknown>): ApprovalView {
 
 function checkOf(payload: unknown): ApprovalView["check"] {
   const p = (payload ?? {}) as Record<string, unknown>;
-  return { inWindow: p.inWindow === true, photoSupportsReason: p.photoSupportsReason === true };
+  return {
+    inWindow: p.inWindow === true, photoSupportsReason: p.photoSupportsReason === true,
+    ...(typeof p.batchCodeMatches === "boolean" ? { batchCodeMatches: p.batchCodeMatches } : {}),
+    ...(typeof p.expiryMatches === "boolean" ? { expiryMatches: p.expiryMatches } : {}),
+    ...(p.cause === "product-fault" || p.cause === "courier-damage" ? { cause: p.cause } : {}),
+  };
 }
 
 /** An ID check as a row of the list: waiting until reviewed, then approved or declined (revoked and expired count as declined). */
