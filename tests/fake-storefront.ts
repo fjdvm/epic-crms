@@ -432,14 +432,19 @@ export class FakeStorefront {
           return Response.json({ id, requestId: r.id, status: input.decision });
         }
         if (!r) return Response.json({ error: "Request was not found." }, { status: 409 });
-        if (order.payment_method !== "cash-on-delivery" && this.files?.files.get(input.refundProofFileId)?.orderId !== id) return Response.json({ error: "Link refund proof first." }, { status: 400 });
+        // Like the storefront: a prepaid Order is refunded through Xendit after settling; a proof is only an older, hand-sent refund.
+        if (order.payment_method !== "cash-on-delivery" && input.refundProofFileId && this.files?.files.get(input.refundProofFileId)?.orderId !== id) return Response.json({ error: "Link refund proof first." }, { status: 400 });
         if (this.interruptCancellation) {
           await tx`update order_cancellations set status = 'settling', stock_outcome = ${input.stockOutcome}, refund_method = ${input.refundMethod}, refund_proof_file_id = ${input.refundProofFileId} where id = ${r.id}`;
           return Response.json({ error: "IMS did not confirm the restock. Resume the same cancellation." }, { status: 503 });
         }
         await tx`update orders set status = 'cancelled' where id = ${id}`;
         await tx`update order_cancellations set status = 'cancelled', stock_outcome = ${input.stockOutcome}, refund_method = ${input.refundMethod}, refund_proof_file_id = ${input.refundProofFileId} where id = ${r.id}`;
-        return Response.json({ id, status: "cancelled", ...input });
+        const refund = order.payment_method !== "cash-on-delivery" && !input.refundProofFileId
+          ? { id: `ref_cancel_${r.id}`, orderId: id, source: "dispatched-cancellation", sourceId: r.id, amountInCentavos: 1, rail: "xendit-refund", status: "pending",
+            xenditId: "rfd_fake", destinationMethod: input.refundMethod, destinationMasked: null, failureReason: null, approvedByName: input.staffName, createdAt: new Date().toISOString(), settledAt: null }
+          : undefined;
+        return Response.json({ id, status: "cancelled", ...input, ...(refund ? { refund } : {}) });
       });
     }
     const inspection = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/inspection$/);

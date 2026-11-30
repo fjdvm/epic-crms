@@ -11,7 +11,6 @@ import type { ApprovalOptions, ApprovalResult } from "@/features/approvals/workf
 import { auditFulfilment, auditFulfilmentDenied } from "./fulfilment-audit";
 import { syncCancellationRequests } from "./cancellation-sync";
 import { changeDispatchedCancellation, type CancellationResult } from "@/lib/storefront";
-import { recordUpload } from "@/features/files/server";
 import { gatewayFileStorage } from "@/lib/gateway";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -76,14 +75,8 @@ export async function settleDispatchedCancellation(id: number, requestId: string
         const [intent] = await database()`select status, stock_outcome, refund_method, refund_proof_file_id from public.order_cancellations where id = ${requestId} and order_id = ${id}`;
         if (intent?.status === "settling") {
           if (intent.stock_outcome !== stockOutcome || intent.refund_method !== (prepaid ? order.payment_method : null)) return { ok: false, reason: "Resume the recorded stock outcome and refund method." };
+          // An older settlement may carry a proof of a refund sent by hand; a new one is refunded through Xendit.
           proofId = intent.refund_proof_file_id;
-          if (prepaid && !proofId) return { ok: false, reason: "The recorded refund proof needs reconciliation." };
-        } else if (prepaid) {
-          if (!(form instanceof FormData) || form.getAll("proof").length !== 1) return { ok: false, reason: "Choose exactly one refund proof screenshot." };
-          const upload = await recordUpload(FULFILMENT_MODULE, form.get("proof"), staff.username);
-          if (!upload) return { ok: false, reason: "Choose a confirmed refund proof uploaded by you." };
-          proofId = upload.fileId;
-          await gatewayFileStorage.linkOrderRefundProof(proofId, id);
         }
         // Keep approved, linked evidence before potentially interrupted IMS work.
         // Recovery uses persisted proof, never an expiring browser reference.

@@ -7,14 +7,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { decideApproval } from "@/features/approvals/actions";
 import { orderLabel } from "@/features/customer-profiles/rules";
 import { formatPesos } from "@/features/customer-profiles/format";
-import { uploadFile } from "@/features/files/client";
 import type { ShopRole } from "@/lib/portal/roles";
 import { requiredMark } from "@/lib/required";
 
 import { OrderActionDialog } from "./action-dialog";
 import { requestDispatchedCancellation, settleDispatchedCancellation } from "./cancellation-actions";
 import type { CancellationState } from "./cancellation-state";
-import { DeliveryPhotoPicker } from "./delivery-photo-picker";
 import { isPrepaid } from "./payment-methods";
 
 const PILL = "rounded-full bg-[#fdf1d8] px-3 py-1 text-xs font-medium text-[#8a5a00]";
@@ -89,7 +87,7 @@ function Decide({ id, state, paymentMethod, total }: { id: number; state: Cancel
     >
       <Steps />
       <p className="rounded-[10px] bg-[#f5f0ff] p-3 text-[13px] text-[#3f3f46]">
-        {prepaid ? `Refund ${formatPesos(total)} to the Customer's ${orderLabel(paymentMethod)}, with proof, after you approve.` : "Cash on Delivery: nothing was paid, so there is nothing to refund."}
+        {prepaid ? `After you approve, Xendit refunds ${formatPesos(total)} to how the Customer paid.` : "Cash on Delivery: nothing was paid, so there is nothing to refund."}
       </p>
       <fieldset className="space-y-2">
         <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Your decision</legend>
@@ -110,10 +108,9 @@ function Decide({ id, state, paymentMethod, total }: { id: number; state: Cancel
   );
 }
 
-/** After approval the Manager picks the stock outcome and, for prepaid Orders, uploads the refund proof. */
+/** After approval the Manager picks the stock outcome; a prepaid Order is refunded through Xendit when it is cancelled. */
 function Settle({ id, state, paymentMethod, total }: { id: number; state: CancellationState; paymentMethod: string; total: number }) {
   const [outcome, setOutcome] = useState<"restock" | "write-off">("restock");
-  const [proof, setProof] = useState<File | null>(null);
   const prepaid = isPrepaid(paymentMethod);
   return (
     <OrderActionDialog
@@ -123,17 +120,8 @@ function Settle({ id, state, paymentMethod, total }: { id: number; state: Cancel
       description="The Order is cancelled, the stock system is updated and the Customer is emailed. This waits for the server."
       confirm="Cancel order" busy="Cancelling…"
       keepLabel="Keep order"
-      disabled={prepaid && proof === null}
-      run={async () => {
-        const form = new FormData();
-        if (prepaid) {
-          const uploaded = await uploadFile("Fulfilment", proof as File);
-          if (!uploaded.ok) return uploaded;
-          form.set("proof", uploaded.reference);
-        }
-        return settleDispatchedCancellation(id, state.requestId, outcome, prepaid ? form : undefined);
-      }}
-      successMessage={`Order #${id} is cancelled.`}
+      run={() => settleDispatchedCancellation(id, state.requestId, outcome)}
+      successMessage={prepaid ? `Order #${id} is cancelled. ${formatPesos(total)} is on its way back to the Customer; follow it in Transactions.` : `Order #${id} is cancelled.`}
     >
       <fieldset className="space-y-2">
         <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>What happens to the stock?</legend>
@@ -146,8 +134,7 @@ function Settle({ id, state, paymentMethod, total }: { id: number; state: Cancel
       </fieldset>
       {prepaid ? (
         <div className="space-y-2">
-          <p className="text-[13px] text-[#3f3f46]">Refund {formatPesos(total)} through {orderLabel(paymentMethod)}, the way it was paid.</p>
-          <DeliveryPhotoPicker photo={proof} onChange={setProof} label="Refund proof" />
+          <p className="text-[13px] text-[#3f3f46]">Xendit refunds {formatPesos(total)} to the Customer&apos;s {orderLabel(paymentMethod)}, the way it was paid. No proof needed.</p>
         </div>
       ) : (
         <p className="text-[13px] text-[#3f3f46]">Cash on Delivery: no refund and no proof needed.</p>
