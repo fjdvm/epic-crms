@@ -1,21 +1,18 @@
 import type postgres from "postgres";
 import { DEFAULT_AUTOMATIC_CHECKS, loadAutomaticChecks, type AutomaticChecks } from "@/features/settings/automatic-checks";
-import { MANAGER_AFTER_REJECTIONS } from "@/features/orders/payment-methods";
 import type { Staff } from "@/lib/portal/client";
 import { shopRole } from "@/lib/portal/roles";
-import { PAYMENTS_MODULE, RETURNS_MODULE, FULFILMENT_MODULE } from "@/lib/portal/config";
+import { RETURNS_MODULE, FULFILMENT_MODULE } from "@/lib/portal/config";
 
 /** The thresholds are Admin settings (Automatic checks); these are the defaults, which are today's behaviour. */
-export const UNVERIFIED_PAYMENT_LIMIT = DEFAULT_AUTOMATIC_CHECKS.dashboard.unverifiedPayments.count;
-export const UNVERIFIED_PAYMENT_WAIT_HOURS = DEFAULT_AUTOMATIC_CHECKS.dashboard.unverifiedPayments.waitHours;
 export const RETURN_SPIKE_COUNT = DEFAULT_AUTOMATIC_CHECKS.dashboard.returnSpike.count;
 export const RETURN_SPIKE_DAYS = DEFAULT_AUTOMATIC_CHECKS.dashboard.returnSpike.days;
 export const FAILED_DELIVERY_COUNT = DEFAULT_AUTOMATIC_CHECKS.dashboard.unresolvedFailedDeliveries.count;
-export const REJECTED_PROOF_WARNING = 2;
 export const UNUSUAL_ACTIVITY_CARD_LIMIT = 5;
 const HOUR = 3_600_000;
 
-export const UNUSUAL_ACTIVITY_MODULES = [PAYMENTS_MODULE, RETURNS_MODULE, FULFILMENT_MODULE];
+/** Payments has no card since manual payment proofs were retired (#826). */
+export const UNUSUAL_ACTIVITY_MODULES = [RETURNS_MODULE, FULFILMENT_MODULE];
 type Numbers = Record<string, number>;
 export interface UnusualActivityCard {
   key: string;
@@ -35,43 +32,8 @@ export interface UnusualActivity { cards: UnusualActivityCard[]; unavailable: st
 function visibleModules(staff: Staff, modules: readonly string[]) {
   return shopRole(staff.role) !== null ? UNUSUAL_ACTIVITY_MODULES.filter(m => modules.includes(m)) : [];
 }
-const orderLink = (id: number) => ({ label: `Order #${id}`, href: `/orders/${id}` });
 
 type Dashboard = AutomaticChecks["dashboard"];
-
-async function paymentCards(sql: postgres.Sql, now: Date, rules: Dashboard): Promise<UnusualActivityCard[]> {
-  const { count: limit, waitHours } = rules.unverifiedPayments;
-  const rows = await sql<{ id: number; payment_proof_submitted_at: Date }[]>`
-    select id, payment_proof_submitted_at from public.orders
-    where status = 'awaiting payment' and payment_method in ('gcash', 'maya', 'bank-transfer')
-      and payment_proof_submitted_at <= ${now} and payment_proof_rejected_at is null
-    order by payment_proof_submitted_at, id`;
-  const cards: UnusualActivityCard[] = [];
-  const oldestHours = rows.length ? Math.floor((+now - +rows[0].payment_proof_submitted_at) / HOUR) : 0;
-  if (rules.unverifiedPayments.enabled && rows.length > 0 && (rows.length > limit || oldestHours >= waitHours)) {
-    cards.push({ key: "unverified-payments", module: PAYMENTS_MODULE,
-      rule: `More than ${limit} unverified payments or a proof waiting at least ${waitHours} hours`,
-      numbers: { count: rows.length, oldestHours },
-      urgency: Math.max(rows.length / (limit + 1), oldestHours / waitHours),
-      links: rows.map(r => orderLink(r.id)) });
-  }
-  // The approval limit is per Order. Do not add unrelated Orders into a fictitious approval limit.
-  const rejected = await sql<{ id: number; customer_id: string; payment_proof_rejections: number }[]>`
-    select id, customer_id, payment_proof_rejections from public.orders
-    where status = 'awaiting payment' and payment_method in ('gcash', 'maya', 'bank-transfer')
-      and payment_proof_rejections >= ${REJECTED_PROOF_WARNING}
-    order by customer_id, id`;
-  const customers = new Map<string, (typeof rejected)[number][]>();
-  for (const row of rejected) customers.set(row.customer_id, [...(customers.get(row.customer_id) ?? []), row]);
-  for (const [customer, orders] of customers) {
-    const count = Math.max(...orders.map(o => o.payment_proof_rejections));
-    cards.push({ key: `rejected-proofs:${customer}`, module: PAYMENTS_MODULE,
-      rule: `A Customer has an Order with at least ${REJECTED_PROOF_WARNING} rejected Payment proofs (Manager approval at ${MANAGER_AFTER_REJECTIONS})`,
-      numbers: { count }, urgency: count / REJECTED_PROOF_WARNING,
-      links: [{ label: "Customer", href: `/customer-profiles/${encodeURIComponent(customer)}` }, ...orders.map(o => orderLink(o.id))] });
-  }
-  return cards;
-}
 
 async function returnCards(sql: postgres.Sql, now: Date, rules: Dashboard): Promise<UnusualActivityCard[]> {
   const { count: spikeCount, days: spikeDays } = rules.returnSpike;
@@ -116,7 +78,6 @@ async function compute({ source, crms }: Dependencies, staff: Staff, modules: re
   const held = visibleModules(staff, modules);
   const rules = (await loadAutomaticChecks(crms)).dashboard;
   const readers = [
-    { module: PAYMENTS_MODULE, read: () => paymentCards(source, now, rules) },
     { module: RETURNS_MODULE, read: () => returnCards(source, now, rules) },
     { module: FULFILMENT_MODULE, read: () => deliveryCards(source, rules) },
   ].filter(r => held.includes(r.module));

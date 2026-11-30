@@ -6,9 +6,6 @@ import { PAYMENTS_MODULE, RETURNS_MODULE } from "@/lib/portal/config";
 import { database } from "@/lib/db";
 import { loadRefunds } from "@/features/orders/refunds";
 import { heldModules, requireModule } from "@/lib/portal/staff";
-import { approvals } from "@/features/approvals/server";
-import { toView, WAITING } from "@/features/approvals/view";
-import { shopRole } from "@/lib/portal/roles";
 import { readXenditLedger } from "@/lib/storefront";
 import { codCollections } from "@/features/orders/cod-collections";
 import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navigation";
@@ -20,7 +17,7 @@ import {
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function PaymentsPage({ searchParams }: { searchParams: SearchParams }) {
-  const staff = await requireModule(PAYMENTS_MODULE);
+  await requireModule(PAYMENTS_MODULE);
   const period = parseTransactionPeriod((await searchParams).period);
   const range = transactionRange(period, new Date());
 
@@ -62,16 +59,6 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
     );
   }
 
-  const requests = (await approvals().list(staff, PAYMENTS_MODULE).catch(() => []))
-    .map((row) => toView(row as unknown as Record<string, unknown>))
-    .filter((r) => r.action === "payment.approve-anyway");
-  const approvalsByOrder: Record<number, { approvalId?: string; waiting?: boolean }> = {};
-  for (const r of requests) {
-    const entry = (approvalsByOrder[Number(r.targetId)] ??= {});
-    if (r.status === "approved") entry.approvalId ??= r.id;
-    if (WAITING.includes(r.status)) entry.waiting = true;
-  }
-
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
       <BackgroundRefresh />
@@ -84,7 +71,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
           <PeriodPicker exportable={false} presets={TRANSACTION_PERIODS} labels={TRANSACTION_PERIOD_LABELS} />
         </PeriodNavigation>
       </div>
-      <PaymentsView rows={result.rows} now={result.now} role={shopRole(staff.role)} approvals={approvalsByOrder}
+      <PaymentsView rows={result.rows} now={result.now}
         refunds={refunds} canOpenReturns={held.includes(RETURNS_MODULE)} ledger={ledger} />
     </div>
   );

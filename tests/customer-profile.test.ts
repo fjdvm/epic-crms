@@ -101,9 +101,8 @@ describe.skipIf(!url)("getCustomerProfile (real database)", () => {
         const src = allOrders.find((x) => x.id === o.id)!;
         expect(o.fulfillmentMethod).toBe(src.fulfillment_method);
         expect(o.paymentMethod).toBe(src.payment_method);
-        expect(o.paymentProof?.screenshot ?? null).toBe(
-          src.payment_method === "gcash" ? (src.payment_proof_screenshot_pathname ?? null) : null,
-        );
+        // Proof screenshots are no longer shown (#826); only the reference stays as history.
+        expect(o.paymentProof).not.toHaveProperty("screenshot");
         expect(o.lines.map((l) => [l.product, l.size, l.quantity, l.price])).toEqual(
           lines.filter((l) => l.order_id === o.id).sort((a, b) => a.id - b.id)
             .map((l) => [l.product_name, l.size_label, l.quantity, l.price_in_centavos]),

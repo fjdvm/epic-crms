@@ -88,7 +88,7 @@ export async function dashboardPdf(
   };
 
   const queueLabels: Record<keyof Attention, string> = {
-    paymentProofs: "Payment proofs to check", deliveryFees: "Delivery fees to quote", overdueOrders: "Orders Overdue to confirm", cancelRequests: "Cancel requests to decide", paymentReviews: "Payment reviews for a Manager",
+    deliveryFees: "Delivery fees to quote", overdueOrders: "Orders Overdue to confirm", cancelRequests: "Cancel requests to decide",
     ordersToPack: "Orders to pack", codToCollect: "COD to collect", openTickets: "Open Tickets",
     returns: "Returns to decide", lowFeedback: "Low Feedback to review",
   };

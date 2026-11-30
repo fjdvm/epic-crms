@@ -11,7 +11,6 @@ const now = new Date("2026-10-25T12:00:00Z");
 const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 60 * 60 * 1000);
 
 const full: Attention = {
-  paymentProofs: { ok: true, count: 4, oldest: hoursAgo(3) },
   deliveryFees: { ok: true, count: 2, oldest: hoursAgo(26) },
   ordersToPack: { ok: true, count: 5, oldest: hoursAgo(1) },
   codToCollect: { ok: true, count: 3, oldest: hoursAgo(50), centavos: 1_250_000 },
@@ -39,7 +38,6 @@ describe("the Needs attention card", () => {
     const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
 
     expect(hrefs).toEqual([
-      "/payments",
       "/orders?tab=placed",
       "/fulfilment",
       "/fulfilment",
@@ -52,10 +50,11 @@ describe("the Needs attention card", () => {
   it("uses glossary wording and shows each count and the oldest age", () => {
     render(<NeedsAttention attention={full} now={now} />);
 
-    const proofs = within(row("Payment proofs to check"));
+    const fees = within(row("Delivery fees to quote"));
 
-    expect(proofs.getByText("Oldest is 3 hours old")).toBeTruthy();
-    expect(proofs.getByText("4")).toBeTruthy();
+    expect(fees.getByText("Oldest is 1 day old")).toBeTruthy();
+    expect(fees.getByText("2")).toBeTruthy();
+    expect(screen.queryByText("Payment proofs to check")).toBeNull();
     expect(row("Low Feedback to review")).toBeTruthy();
   });
 
@@ -77,9 +76,9 @@ describe("the Needs attention card", () => {
   });
 
   it("keeps a zero count visible but greyed", () => {
-    render(<NeedsAttention attention={{ paymentProofs: { ok: true, count: 0, oldest: null } }} now={now} />);
+    render(<NeedsAttention attention={{ deliveryFees: { ok: true, count: 0, oldest: null } }} now={now} />);
 
-    const zero = row("Payment proofs to check");
+    const zero = row("Delivery fees to quote");
 
     expect(within(zero).getByText("0")).toBeTruthy();
     expect(within(zero).getByText("Nothing waiting")).toBeTruthy();
@@ -87,9 +86,9 @@ describe("the Needs attention card", () => {
   });
 
   it("marks a row that could not load, leaving the others standing", () => {
-    render(<NeedsAttention attention={{ paymentProofs: { ok: false }, returns: full.returns }} now={now} />);
+    render(<NeedsAttention attention={{ deliveryFees: { ok: false }, returns: full.returns }} now={now} />);
 
-    expect(within(row("Payment proofs to check")).getByText("Couldn't load")).toBeTruthy();
+    expect(within(row("Delivery fees to quote")).getByText("Couldn't load")).toBeTruthy();
     expect(within(row("Returns to decide")).getByText("1")).toBeTruthy();
   });
 

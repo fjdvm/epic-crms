@@ -10,9 +10,6 @@ export interface CourierBooking {
   riderPhone?: string;
 }
 
-/** What Staff say when they reject a proof; the storefront keeps it, emails the Customer once and asks for another proof. */
-export interface ProofRejection { reason: string; staffId: string; staffName: string }
-
 /** The final amounts Staff saw when confirming, in centavos; the storefront checks them against its own figures. */
 export interface ConfirmedAmounts { subtotalInCentavos: number; discountInCentavos: number; deliveryFeeInCentavos: number; totalInCentavos: number; staffId: string; staffName: string }
 
@@ -45,10 +42,6 @@ function credential(secret: string, resource: "orders" | "returns" | "stock" | "
 /** The storefront owns all Order writes and Customer emails. Never retry an uncertain write automatically. */
 export async function changeOrderStatus(id: number, update: OrderStatusUpdate, responseStatus: string = update.status): Promise<OrderChangeResult> {
   return orderRequest(id, update, "status", responseStatus);
-}
-
-export async function rejectStorefrontProof(id: number, rejection: ProofRejection): Promise<OrderChangeResult & { rejections?: number }> {
-  return orderRequest(id, rejection, "payment-proof/reject");
 }
 
 export async function cancelStorefrontItems(id: number, lineIds: number[], staff: { id: string; name: string }, expectedStatus: string): Promise<OrderChangeResult> {
@@ -96,7 +89,7 @@ function wireBody(update: object): object {
   };
 }
 
-async function orderRequest(id: number, update: OrderStatusUpdate | ProofRejection | { lineIds: number[]; staffId: string; staffName: string; expectedStatus: string }, path = "status", responseStatus?: string): Promise<OrderChangeResult & { rejections?: number }> {
+async function orderRequest(id: number, update: OrderStatusUpdate | { lineIds: number[]; staffId: string; staffName: string; expectedStatus: string }, path = "status", responseStatus?: string): Promise<OrderChangeResult & { rejections?: number }> {
   const origin = process.env.CREOMS_STOREFRONT_URL;
   const secret = process.env.CREOMS_SERVICE_SECRET;
   if (!origin || !secret || secret.length < 32) return { ok: false, reason: "Storefront is not configured." };

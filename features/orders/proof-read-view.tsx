@@ -44,7 +44,7 @@ export function explain(field: Field, f: { finding: Finding; read: string | null
  * there is no control here, so no role (Admin included) can start a read by looking.
  * Findings are evidence, never proof of payment: Staff still verify the real transfer.
  */
-export function ProofReadFindings({ read, role, proofId, subject = "order", changes }: { read: ProofReadView | null | undefined; role: ShopRole | null; proofId?: number; subject?: "order" | "refund"; changes?: ProofChanges }) {
+export function ProofReadFindings({ read, role, subject = "order", changes }: { read: ProofReadView | null | undefined; role: ShopRole | null; subject?: "order" | "refund"; changes?: ProofChanges }) {
   if (!role) return null;
   const heading = <h3 className="font-semibold">Proof reader findings</h3>;
   const shell = "space-y-2 rounded-lg border border-[#e4e4e7] px-4 py-3 text-sm";
@@ -91,8 +91,8 @@ export function ProofReadFindings({ read, role, proofId, subject = "order", chan
                       : <>{latest.by} proceeded despite {latest.originalFinding}. Reason: {latest.reason}</>}
                   </span>
                 )}
-                {(proofId !== undefined || changes) && (role === "staff" || role === "manager") && (
-                  <ProofReadControls proofId={proofId ?? 0} changes={changes} field={field} label={LABEL[field]} flagged={shownFinding !== "Match" && latest?.kind !== "override"} />
+                {changes && (role === "staff" || role === "manager") && (
+                  <ProofReadControls changes={changes} field={field} label={LABEL[field]} flagged={shownFinding !== "Match" && latest?.kind !== "override"} />
                 )}
               </li>
             );

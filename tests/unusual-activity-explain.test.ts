@@ -9,7 +9,7 @@ let db: TestDatabase;
 const now = new Date("2026-11-16T08:00:00Z");
 const person = (role: string) => ({ id: "s1", name: "Rhea", username: "rhea", email: "rhea@example.com", role });
 const manager = person("CREOMS Manager");
-const modules = ["Payments", "Returns", "Fulfilment"];
+const modules = ["Returns", "Fulfilment"];
 const deps = () => ({ source: db.sql, crms: db.sql });
 const models = () => [{ name: "m", model: {} as never }];
 let spy: ReturnType<typeof vi.spyOn>;
@@ -25,10 +25,19 @@ beforeEach(async () => {
   spy = vi.spyOn(structured, "structuredOutput");
   await db.sql`truncate crms.unusual_activity_explanations, crms.unusual_activity_dismissals, customers restart identity cascade`;
   await db.sql`insert into customers (id, full_name, email) values ('c1', 'Maria', 'maria@example.com')`;
-  for (let i = 0; i < 6; i++) await db.sql`insert into orders (customer_id, status, payment_method, payment_proof_submitted_at)
-    values ('c1', 'awaiting payment', 'gcash', ${now})`;
+  for (let i = 0; i < 6; i++) await returned();
 });
-const explain = (who = manager, at = now) => explainUnusualActivity(deps(), who, modules, "unverified-payments", models, at);
+// Manual payment proofs are retired (#826): a returns spike on one product is the example alert.
+async function returned() {
+  const [o] = await db.sql<{ id: number }[]>`insert into orders (customer_id, status, payment_method) values ('c1', 'delivered', 'gcash') returning id`;
+  const [r] = await db.sql<{ id: number }[]>`insert into order_returns (order_id, reason, amount_in_centavos, requested_at, status)
+    values (${o.id}, 'damaged', 100, ${now}, 'requested') returning id`;
+  const [line] = await db.sql<{ id: number }[]>`insert into order_lines (order_id, product_name) values (${o.id}, 'Ube') returning id`;
+  await db.sql`insert into order_return_items (return_id, order_line_id, product_name, size_label, quantity, price_in_centavos)
+    values (${r.id}, ${line.id}, 'Ube', '1', 1, 100)`;
+  return r.id;
+}
+const explain = (who = manager, at = now) => explainUnusualActivity(deps(), who, modules, "return-spike:Ube", models, at);
 
 it("makes the explanation once on first sight, keeps it, and sends only masked rule text and numbers", async () => {
   reply("Six proofs are waiting.", "Check the proofs today.");
@@ -37,19 +46,19 @@ it("makes the explanation once on first sight, keeps it, and sends only masked r
   expect(spy).toHaveBeenCalledTimes(1);
   const [row] = await db.sql`select * from crms.unusual_activity_explanations`;
   expect(row.sent_text).toContain("count=6");
-  expect(row.sent_text).not.toMatch(/Order #|maria|\/orders/i);
-  expect(row.numbers).toEqual({ count: 6, oldestHours: 0 });
+  expect(row.sent_text).not.toMatch(/Return #|maria|\/returns/i);
+  expect(row.numbers).toEqual({ count: 6, days: 7 });
   const cards = (await loadUnusualActivity(deps(), manager, modules, now)).cards;
-  expect((await keptExplanations(db.sql, cards)).get("unverified-payments")?.why).toBe("Six proofs are waiting.");
+  expect((await keptExplanations(db.sql, cards)).get("return-spike:Ube")?.why).toBe("Six proofs are waiting.");
 });
 
 it("makes it again only when the numbers get worse", async () => {
   reply("Six proofs.", "Check them.");
   await explain();
-  await db.sql`delete from orders where id = 1`;
+  await db.sql`delete from order_returns where id = 1`;
   await explain();
   expect(spy).toHaveBeenCalledTimes(1);
-  await db.sql`insert into orders (customer_id, status, payment_method, payment_proof_submitted_at) values ('c1', 'awaiting payment', 'gcash', ${now}), ('c1', 'awaiting payment', 'gcash', ${now})`;
+  await returned(); await returned();
   reply("Seven proofs.", "Check them now.");
   expect((await explain())?.why).toBe("Seven proofs.");
   expect(spy).toHaveBeenCalledTimes(2);

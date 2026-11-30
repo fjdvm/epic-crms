@@ -84,13 +84,13 @@ describe("OrdersTab", () => {
     expect(screen.queryByText(/payment proof/i)).toBeNull();
   });
 
-  it("shows GCash payment proof on the Order that has it", () => {
+  it("shows no payment proof, even on an older Order that sent one (#826)", () => {
     render(
       <OrdersTab
         orders={[
           order({
             paymentMethod: "gcash",
-            paymentProof: { reference: "REF123", screenshot: "proofs/a.png", submittedAt: null, rejectedAt: null },
+            paymentProof: { reference: "REF123", submittedAt: null, rejectedAt: null },
           }),
         ]}
         expanded={open}
@@ -98,28 +98,9 @@ describe("OrdersTab", () => {
       />,
     );
 
-    expect(screen.getByText(/REF123/)).toBeTruthy();
-  });
-
-  it("shows a file-storage screenshot as an image through the Staff route, and a legacy pathname as text", () => {
-    const { container, rerender } = render(
-      <OrdersTab
-        orders={[order({ paymentMethod: "gcash", paymentProof: { reference: "R", screenshot: "/api/orders/1/payment-proof", submittedAt: null, rejectedAt: null } })]}
-        expanded={open}
-        onToggle={() => {}}
-      />,
-    );
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("/api/orders/1/payment-proof");
-
-    rerender(
-      <OrdersTab
-        orders={[order({ paymentMethod: "gcash", paymentProof: { reference: "R", screenshot: "proofs/a.png", submittedAt: null, rejectedAt: null } })]}
-        expanded={open}
-        onToggle={() => {}}
-      />,
-    );
-    expect(container.querySelector("img")).toBeNull();
-    expect(screen.getByText(/proofs\/a\.png/)).toBeTruthy();
+    // Manual payment proofs are retired (#826): the Orders tab shows no proof block, reference or screenshot.
+    expect(screen.queryByText(/REF123/)).toBeNull();
+    expect(screen.queryByText("Payment proof")).toBeNull();
   });
 });
 

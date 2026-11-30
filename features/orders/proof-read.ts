@@ -1,5 +1,3 @@
-import type postgres from "postgres";
-
 import type { Field, Finding, Findings, ReadFlags } from "./proof-reader";
 
 /** One recorded change to a reading. The original stays in the Proof reader's row; these only add to it (#597). */
@@ -25,8 +23,6 @@ export interface ProofReadView {
   corrections: ProofCorrection[];
 }
 
-interface CorrectionRow { proof_id: number; kind: "correction" | "override"; field: Field; original_value: string | null; corrected_value: string | null; original_finding: Finding; reason: string; by_name: string; created_at: Date }
-
 /** Compares a typed correction with what the Order expects, in the same words the reader used. */
 export function rejudge(field: Field, value: string, expected: string | null): Finding {
   const v = value.trim();
@@ -47,33 +43,4 @@ export function rejudge(field: Field, value: string, expected: string | null): F
     return a.length < 4 || b.length < 4 ? "Needs Review" : a.slice(-4) === b.slice(-4) ? "Match" : "Mismatch";
   }
   return norm(v) === norm(expected) ? "Match" : "Mismatch";
-}
-
-interface Row { proof_id: number; status: "reading" | "read" | "needs-review"; findings: Findings | null; flags: Partial<ReadFlags> | null }
-
-/** One query for many proofs. A proof with no row has not been read yet. Read-only. */
-export async function proofReadsFor(crms: postgres.Sql, proofIds: number[]): Promise<Record<number, ProofReadView>> {
-  if (proofIds.length === 0) return {};
-  const rows = await crms<Row[]>`select proof_id, status, findings, flags from crms.payment_proof_reads where proof_id in ${crms(proofIds)}`;
-  const changes = await crms<CorrectionRow[]>`select proof_id, kind, field, original_value, corrected_value, original_finding, reason, by_name, created_at
-    from crms.payment_proof_corrections where proof_id in ${crms(proofIds)} order by id`;
-  const out: Record<number, ProofReadView> = {};
-  for (const r of rows) {
-    out[r.proof_id] = {
-      status: r.status === "reading" ? "pending" : r.status,
-      findings: r.findings,
-      flags: { reusedReferenceOrderIds: r.flags?.reusedReferenceOrderIds ?? [], reusedImageProofIds: r.flags?.reusedImageProofIds ?? [] },
-      corrections: changes.filter(c => c.proof_id === r.proof_id).map(c => ({ kind: c.kind, field: c.field, value: c.corrected_value, originalValue: c.original_value,
-        originalFinding: c.original_finding, reason: c.reason, by: c.by_name, at: c.created_at })),
-    };
-  }
-  return out;
-}
-
-/** A failed read must never take the Order page down: Staff just see that nothing was read. */
-export async function proofReadsOrEmpty(crms: postgres.Sql, proofIds: number[]): Promise<Record<number, ProofReadView>> {
-  try { return await proofReadsFor(crms, proofIds); } catch (error) {
-    console.error("Proof reader findings could not be read", error);
-    return {};
-  }
 }

@@ -18,7 +18,7 @@ const order = {
   address: { label: "Home", street: "1 Secret St", barangay: "B", city: "Quezon City", province: "Metro Manila", postalCode: "1100", country: "PH" },
   feedback: { rating: 2, comment: "Late. Call me on 0917 123 4567", createdAt: new Date("2026-11-29T02:00:00Z"), sentiment: null },
   paymentProof: { reference: "REF-998877", screenshot: "x", submittedAt: new Date("2026-11-28T03:00:00Z"), rejectedAt: null }, proofRejections: 0,
-  paymentProofs: [], paymentLabel: "Paid", customer: { id: "c1", name: "Maria Santos" },
+  paymentLabel: "Paid", customer: { id: "c1", name: "Maria Santos" },
   paidBy: { id: "s1", name: "Rhea", at: new Date("2026-11-28T04:00:00Z") }, codCollection: null,
   packedBy: { id: "s2", name: "Ben", at: new Date("2026-11-29T04:00:00Z") }, deliveryPhotoFileId: null, deliveryPhotoRemovedAt: null,
 };

@@ -7,8 +7,6 @@ import { PaymentsView } from "@/features/orders/payment-queue";
 import { buildLedger, type LedgerView } from "@/features/orders/transactions-ledger";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("@/features/orders/actions", () => ({ markPaid: vi.fn(), cancelPaymentOrder: vi.fn(), rejectPaymentProof: vi.fn() }));
-vi.mock("@/features/orders/payment-review-actions", () => ({ claimPaymentReview: vi.fn(), loadReviewManagers: vi.fn(), reassignPaymentReview: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 afterEach(cleanup);
@@ -62,8 +60,8 @@ it("searches by reference, and the work tabs still open beside it", () => {
   render(<PaymentsView rows={[]} now={NOW} ledger={view()} />);
   fireEvent.change(screen.getByLabelText("Search transactions"), { target: { value: "order-4001" } });
   expect(document.querySelectorAll("[data-ledger-row]")).toHaveLength(1);
-  fireEvent.click(screen.getByRole("tab", { name: /For verification/ }));
-  expect(screen.getByText("No GCash Orders are waiting for a payment check.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: /COD to collect/ }));
+  expect(screen.getByText("No Cash on Delivery Orders are waiting to be delivered.")).toBeTruthy();
 });
 
 it("says Xendit could not be reached and still lists COD when the storefront read fails", () => {

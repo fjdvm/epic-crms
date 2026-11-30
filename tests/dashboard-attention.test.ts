@@ -46,21 +46,6 @@ async function attention(modules: string[]) {
 
 const ALL = ["Payments", "Orders", "Fulfilment", "Tickets", "Returns", "Feedback"];
 
-describe("Payment proofs to check", () => {
-  it("counts GCash Orders awaiting a check, with the oldest proof's time", async () => {
-    await order({ status: "awaiting payment", payment: "gcash", proofAt: "2026-10-24T02:00:00Z" });
-    await order({ status: "awaiting payment", payment: "gcash", proofAt: "2026-10-23T02:00:00Z" });
-    await order({ status: "awaiting payment", payment: "gcash", proofAt: null });
-    await order({ status: "paid", payment: "gcash", proofAt: "2026-10-01T02:00:00Z" });
-
-    expect((await attention(ALL))?.paymentProofs).toEqual({ ok: true, count: 2, oldest: new Date("2026-10-23T02:00:00Z") });
-  });
-
-  it("is zero with no oldest when the queue is clear", async () => {
-    expect((await attention(ALL))?.paymentProofs).toEqual({ ok: true, count: 0, oldest: null });
-  });
-});
-
 describe("Delivery fees to quote", () => {
   it("counts placed Delivery Orders only", async () => {
     await order({ status: "placed", at: "2026-10-22T00:00:00Z" });
@@ -137,7 +122,8 @@ describe("Low Feedback to review", () => {
 describe("Needs attention", () => {
   it("withholds each queue from Staff without its Module", async () => {
     expect(await attention([])).toEqual({});
-    expect(Object.keys((await attention(["Payments"]))!)).toEqual(["paymentProofs"]);
+    // Manual payment proofs are retired (#826): Payments has no queue of its own any more.
+    expect(await attention(["Payments"])).toEqual({});
     expect(Object.keys((await attention(["Orders"]))!)).toEqual(["deliveryFees", "cancelRequests", "overdueOrders"]);
     expect(Object.keys((await attention(["Fulfilment"]))!).sort()).toEqual(["codToCollect", "ordersToPack"]);
     expect(Object.keys((await attention(["Tickets"]))!)).toEqual(["openTickets"]);
@@ -216,29 +202,3 @@ describe("Orders Overdue to confirm", () => {
   });
 });
 
-describe("Payment reviews for a Manager", () => {
-  // `now` is 2026-10-25T07:00Z, so the default 48 hour target falls at 2026-10-23T07:00Z.
-  const reviews = async (opts: { manager?: boolean; hours?: number | null } = {}) =>
-    (await loadAttention(connect, { modules: ["Payments"], now, targets: undefined, manager: opts.manager ?? true, reviewHours: opts.hours === undefined ? 48 : opts.hours })).paymentReviews;
-  const inReview = async (rejectedAt: string, rejections = 3, status = "awaiting payment") => {
-    const id = await order({ status, payment: "gcash", proofAt: "2026-10-20T00:00:00Z" });
-    await db.sql`update orders set payment_proof_rejections = ${rejections}, payment_proof_rejected_at = ${new Date(rejectedAt)} where id = ${id}`;
-  };
-
-  it("lists Orders after the third rejection and counts the Overdue ones; the others are left out", async () => {
-    await inReview("2026-10-23T06:00:00Z");
-    await inReview("2026-10-24T06:00:00Z");
-    await inReview("2026-10-20T00:00:00Z", 2);
-    await inReview("2026-10-20T00:00:00Z", 3, "cancelled");
-    await inReview("2026-10-20T00:00:00Z", 3, "paid");
-
-    expect(await reviews()).toEqual({ ok: true, count: 2, oldest: new Date("2026-10-23T06:00:00Z"), overdue: 1 });
-  });
-
-  it("stays listed without an Overdue count when the rule is off, and is hidden from non-Managers", async () => {
-    await inReview("2026-10-20T00:00:00Z");
-
-    expect(await reviews({ hours: null })).toMatchObject({ count: 1, overdue: 0 });
-    expect(await reviews({ manager: false })).toBeUndefined();
-  });
-});

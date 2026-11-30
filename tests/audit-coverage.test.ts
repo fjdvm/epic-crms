@@ -13,13 +13,11 @@ const exempt: Record<string, string> = {
   "features/customer-profiles/task-actions.ts#listTaskOwners": "read-only: lists Staff to assign",
   "features/notifications/actions.ts#staffNotificationsLiveUrl": "read-only: returns a socket URL",
   "features/orders/actions.ts#loadCancellableOrderItems": "read-only",
-  "features/orders/actions.ts#loadPaymentQueue": "read-only",
   "features/orders/actions.ts#loadPayments": "read-only",
   "features/orders/actions.ts#getFulfilmentBoard": "read-only",
   "features/orders/cod-actions.ts#loadCodFlagsForOrders": "read-only",
   "features/orders/failed-delivery-actions.ts#loadFailedDeliveryHistory": "read-only",
   "features/orders/live-actions.ts#staffOrdersLiveUrl": "read-only: returns a socket URL",
-  "features/orders/payment-review-actions.ts#loadReviewManagers": "read-only: lists Managers",
   "features/orders/stock-live-actions.ts#staffStockLiveUrl": "read-only: returns a socket URL",
   "features/orders/stock-live-actions.ts#refetchStock": "read-only",
   "features/orders/stock-live-actions.ts#refetchStockSize": "read-only",
@@ -64,10 +62,10 @@ const ids = units.map((u) => u.id);
 describe("audit coverage of write actions", () => {
   it("scans the real source (guards the guard)", () => {
     expect(units.length).toBeGreaterThan(100);
-    expect(ids).toContain("features/orders/actions.ts#markPaid");
+    expect(ids).toContain("features/orders/actions.ts#cancelOrder");
     expect(ids).toContain("app/api/cron/proof-reader/route.ts#GET");
     expect(ids).not.toContain("app/api/health/route.ts#GET");
-    expect(units.find((u) => u.id === "features/orders/actions.ts#markPaid")?.audited).toBe(true);
+    expect(units.find((u) => u.id === "features/orders/actions.ts#cancelOrder")?.audited).toBe(true);
     expect(units.find((u) => u.id === "features/orders/actions.ts#loadPayments")?.audited).toBe(false);
   });
 

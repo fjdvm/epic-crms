@@ -1,5 +1,5 @@
 import { loadDashboardFigures } from "@/features/dashboard/figures";
-import { currentPaymentReviewHours, currentUnconfirmedHours } from "@/features/settings/automatic-checks-server";
+import { currentUnconfirmedHours } from "@/features/settings/automatic-checks-server";
 import { shopRole } from "@/lib/portal/roles";
 import { readServiceLevels } from "@/features/tickets/service-level-store";
 import { crmsDatabase } from "@/lib/crms-db";
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
   try {
     const modules = await heldModules(DASHBOARD_DATA_MODULES);
     const targets = (await readServiceLevels(crmsDatabase))?.history ?? null;
-    const figures = await loadDashboardFigures(ticketsDatabase, { period, modules, now, targets, unconfirmedHours: await currentUnconfirmedHours(), reviewHours: await currentPaymentReviewHours(), manager: shopRole(staff.role) === "manager" });
+    const figures = await loadDashboardFigures(ticketsDatabase, { period, modules, now, targets, unconfirmedHours: await currentUnconfirmedHours(), manager: shopRole(staff.role) === "manager" });
     pdf = await dashboardPdf(figures, { period, preset, now, preparedBy: staff.name });
   } catch (error) {
     console.error("Dashboard PDF could not be made", error);

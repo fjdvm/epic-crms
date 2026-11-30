@@ -1,6 +1,5 @@
 import type postgres from "postgres";
 
-import { paymentScreenshotSource } from "@/features/orders/payment-screenshot";
 import { isPrepaid } from "@/features/orders/payment-methods";
 import type { Sentiment } from "@/features/feedback/analysis";
 
@@ -44,8 +43,8 @@ export interface CustomerOrder {
   /** The Address as it was at checkout, not the Customer's current one. */
   address: OrderAddress | null;
   feedback: { rating: number; comment: string | null; createdAt: Date; sentiment: Sentiment | null } | null;
-  /** The latest proof, only for prepaid Orders that have submitted one. */
-  paymentProof: { reference: string | null; screenshot: string | null; submittedAt: Date | null; rejectedAt: Date | null } | null;
+  /** The latest manual proof, kept as history for Orders from before online payment (proofs are retired, #826). */
+  paymentProof: { reference: string | null; submittedAt: Date | null; rejectedAt: Date | null } | null;
   /** Proofs rejected so far; at 3 only a Manager can approve the Order. */
   proofRejections: number;
 }
@@ -93,11 +92,6 @@ async function fetchOrders(sql: postgres.Sql, where: postgres.PendingQuery<postg
     const deliveryFee = (o.delivery_fee_in_centavos as number | null) ?? null;
     const discount = (o.discount_in_centavos as number | null) ?? 0;
     const reference = (o.gcash_reference_number as string | null) ?? null;
-    const screenshot = paymentScreenshotSource(
-      o.id as number,
-      (o.payment_proof_file_id as string | null) ?? null,
-      (o.payment_proof_screenshot_pathname as string | null) ?? null,
-    );
     const submittedAt = (o.payment_proof_submitted_at as Date | null) ?? null;
 
     return {
@@ -141,8 +135,8 @@ async function fetchOrders(sql: postgres.Sql, where: postgres.PendingQuery<postg
               sentiment: (o.f_sentiment as Sentiment | null) ?? null,
             },
       paymentProof:
-        isPrepaid(o.payment_method as string) && (reference || screenshot || submittedAt)
-          ? { reference, screenshot, submittedAt, rejectedAt: (o.payment_proof_rejected_at as Date | null) ?? null }
+        isPrepaid(o.payment_method as string) && (reference || submittedAt)
+          ? { reference, submittedAt, rejectedAt: (o.payment_proof_rejected_at as Date | null) ?? null }
           : null,
       proofRejections: (o.payment_proof_rejections as number | null) ?? 0,
     };

@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { createContext, useContext, useOptimistic } from "react";
 
 import { orderLabel } from "@/features/customer-profiles/rules";
-import { FULFILMENT_MODULE, ORDERS_MODULE, PAYMENTS_MODULE } from "@/lib/portal/config";
+import { FULFILMENT_MODULE, ORDERS_MODULE } from "@/lib/portal/config";
 import type { ShopRole } from "@/lib/portal/roles";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +12,6 @@ import { FulfilmentMove } from "./fulfilment-moves";
 import type { OrderDetail } from "./orders";
 import { PrintPackingSlip } from "./packing-slip";
 import { OrdersActions } from "./orders-actions";
-import { PaymentsActions } from "./payments-actions";
 import { StatusPill } from "./status-pill";
 
 const LiveStatusContext = createContext<{ status: string; move: (status: string) => void } | null>(null);
@@ -119,20 +118,17 @@ export function LiveProgress({ order }: { order: OrderDetail }) {
 }
 
 /** The actions the viewer's Modules allow, shown against the live status. */
-export function LiveActions({ order, modules, role, approvalId, waiting, codFlags }: { codFlags?: readonly { rule: string; label: string; reason: string }[]; order: OrderDetail; modules: readonly string[]; role?: ShopRole | null; approvalId?: string; waiting?: boolean }) {
+export function LiveActions({ order, modules, role, codFlags }: { codFlags?: readonly { rule: string; label: string; reason: string }[]; order: OrderDetail; modules: readonly string[]; role?: ShopRole | null }) {
   const { status, move } = useLiveStatus();
   const live = { ...order, status };
 
-  if (!modules.includes(ORDERS_MODULE) && !modules.includes(PAYMENTS_MODULE) && !modules.includes(FULFILMENT_MODULE)) {
+  if (!modules.includes(ORDERS_MODULE) && !modules.includes(FULFILMENT_MODULE)) {
     return null;
   }
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       {modules.includes(ORDERS_MODULE) && <OrdersActions order={live} codFlags={codFlags} role={role} />}
-      {modules.includes(PAYMENTS_MODULE) && (
-        <PaymentsActions order={live} withCancel={!modules.includes(ORDERS_MODULE)} role={role} approvalId={approvalId} waiting={waiting} />
-      )}
       {modules.includes(FULFILMENT_MODULE) && <PrintPackingSlip id={order.id} />}
       {modules.includes(FULFILMENT_MODULE) && <FulfilmentMove order={live} onMove={move} />}
     </div>

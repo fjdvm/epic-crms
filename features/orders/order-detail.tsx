@@ -1,10 +1,6 @@
 import { BackButton } from "@/components/shared/back-button";
 import { CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
 import { cn } from "@/lib/utils";
-import { ProofAccountView, ProofBadge, proofOutcome } from "./proof-account";
-import { PaymentProofChecksView } from "./payment-proof-checks-view";
-import { ProofReadFindings } from "./proof-read-view";
-import type { ProofReadView } from "./proof-read";
 import Link from "next/link";
 import { FULFILMENT_MODULE, ORDERS_MODULE, RETURNS_MODULE } from "@/lib/portal/config";
 
@@ -19,10 +15,6 @@ import { CARD, CARD_TITLE } from "@/features/tickets/ticket-detail";
 import { SENIOR_PWD_WEEKLY_CAP, type OrderDetail } from "./orders";
 import type { LineReservation } from "./stock";
 import { LiveActions, LiveProgress, LiveStatus, LiveWhen, OrderLiveProvider } from "./order-live";
-import { isPrepaid, MANAGER_AFTER_REJECTIONS } from "./payment-methods";
-import { PaymentReviewPanel } from "./payment-review-panel";
-import type { PaymentReview } from "./payment-review";
-import { isViewableScreenshot } from "./payment-screenshot";
 import { PaymentPill } from "./status-pill";
 import { EmailNotSent } from "./email-not-sent";
 import { CancelDispatched, CancellationNote } from "./cancel-dispatched";
@@ -32,7 +24,6 @@ import type { CancelRequestState } from "./cancel-request-state";
 import { DispatchRecordCard } from "./dispatch-record-card";
 import type { DispatchRecord } from "./dispatch-record";
 import { ZoomableImage } from "@/components/zoomable-image";
-import { EmptyState } from "@/components/shared/empty-state";
 
 /** A Delivery Order whose entered Delivery fee is ₱0 ships free, whatever the subtotal. */
 export function hasFreeDelivery(order: OrderDetail): boolean {
@@ -97,45 +88,6 @@ function DeliveryFee({ order }: { order: OrderDetail }) {
   );
 }
 
-function Screenshot({ source, alt }: { source: string | null; alt: string }) {
-  if (!source) return null;
-  return isViewableScreenshot(source) ? <ZoomableImage src={source} alt={alt} className="max-h-64 rounded-md border border-[#e6e1ee]" /> : <p className="text-xs text-[#6e6680]">Screenshot: {source}</p>;
-}
-
-/** Every proof the Customer sent, oldest first, with who rejected each and why. */
-function PaymentProof({ order, reads, role }: { order: OrderDetail; reads: Record<number, ProofReadView>; role: ShopRole | null }) {
-  const method = orderLabel(order.paymentMethod);
-  if (!isPrepaid(order.paymentMethod)) return <p className="text-sm text-[#6e6680]">Cash on delivery: no proof needed.</p>;
-  const history = order.paymentProofs;
-  if (history.length === 0) return <EmptyState bare compact title="No Payment proof submitted yet." />;
-
-  return (
-    <ol className="space-y-3 text-sm text-[#1f1a2e]">
-      {history.map((proof, index) => (
-        <li key={proof.id} className="space-y-2 rounded-lg border border-[#efebf4] p-3">
-          <p className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">Proof {index + 1}</span>
-            <span>{method} reference: {proof.reference ?? "—"} · submitted {formatDate(proof.submittedAt)}</span>
-            <ProofBadge outcome={proofOutcome({ rejected: proof.rejection !== null }, order.status)} />
-          </p>
-          {proof.account && <ProofAccountView account={proof.account} method={order.paymentMethod} />}
-          {proof.confirmed && proof.expected && proof.checks && <PaymentProofChecksView confirmed={proof.confirmed} expected={proof.expected} checks={proof.checks} />}
-          <Screenshot source={proof.screenshot} alt={`Payment proof ${index + 1} for order ${order.id}`} />
-          <ProofReadFindings read={reads[proof.id]} role={role} proofId={proof.id} />
-          {proof.rejection && (
-            <p className="text-xs text-[#6e6680]">
-              Rejected by {proof.rejection.by.name || "Staff"} on {formatDate(proof.rejection.at)}: {proof.rejection.reason}
-            </p>
-          )}
-        </li>
-      ))}
-      {order.proofRejections >= MANAGER_AFTER_REJECTIONS && order.status === "awaiting payment" && (
-        <li className="rounded-lg bg-[#fdf1d8] p-3 text-xs text-[#8a5a00]">{order.proofRejections} receipts rejected: only a Manager can approve this Order now.</li>
-      )}
-    </ol>
-  );
-}
-
 /** Delivered Orders show the photo; legacy ones never had one. */
 function DeliveryPhoto({ order, url }: { order: OrderDetail; url: string | null | undefined }) {
   return (
@@ -164,13 +116,9 @@ export function OrderDetailView({
   returns = [],
   reservations = new Map(),
   role,
-  approvalId,
-  waitingApproval,
   cancellation = null,
   cancelRequest = null,
   codFlags = [],
-  paymentReview = null,
-  proofReads = {},
   dispatch = null,
   returnSummary = null,
 }: {
@@ -178,10 +126,6 @@ export function OrderDetailView({
   returnSummary?: OrderReturnSummary | null;
   /** The viewer's role; omitted means Staff, so the buttons that need a Manager read "Request approval". */
   role?: ShopRole | null;
-  /** An approved "approve anyway" request Staff can now carry out. */
-  approvalId?: string;
-  /** Staff asked and a Manager has not decided yet. */
-  waitingApproval?: boolean;
   /** The cancel-after-dispatch request on this Order, if any. */
   cancellation?: CancellationState | null;
   /** A Customer's cancellation request on this Order; while it waits, every other action is paused. */
@@ -196,10 +140,6 @@ export function OrderDetailView({
   deliveryPhotoUrl?: string | null;
   /** This Order's Returns, shown read-only to Staff with the Returns Module; null when CREOMS could not read them. */
   returns?: ReturnRow[] | null;
-  /** The Manager payment review when the Order has one (3 rejected proofs, still awaiting payment). */
-  paymentReview?: PaymentReview | null;
-  /** The Proof reader's stored findings by proof id (#596); read-only. */
-  proofReads?: Record<number, ProofReadView>;
   /** The courier booking of a Delivery Order; its rider details are present only for Staff and Managers. */
   dispatch?: DispatchRecord | null;
 }) {
@@ -254,7 +194,7 @@ export function OrderDetailView({
             {cancelRequest?.status === "waiting" ? (
               <CancelRequestAction id={order.id} state={cancelRequest} role={role} canDecide={modules.includes(ORDERS_MODULE)} />
             ) : (
-              <LiveActions order={order} modules={modules} role={role} approvalId={approvalId} waiting={waitingApproval} codFlags={codFlags} />
+              <LiveActions order={order} modules={modules} role={role} codFlags={codFlags} />
             )}
           </div>
         </div>
@@ -395,8 +335,6 @@ export function OrderDetailView({
                 </div>
               )}
             </dl>
-            {paymentReview && <PaymentReviewPanel id={order.id} review={paymentReview} role={role ?? null} />}
-            <PaymentProof order={order} reads={proofReads} role={role ?? "staff"} />
             {codFlags.length > 0 && (
               <div data-testid="cod-flags" className="space-y-1 rounded-lg bg-[#fdf1d8] p-3 text-xs text-[#8a5a00]">
                 <p className="font-medium">Double-check before confirming</p>

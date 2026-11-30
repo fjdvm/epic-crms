@@ -15,15 +15,6 @@ const count = (def: number, label: string): Field => ({ min: 1, max: 1000, defau
 const days = (def: number, label: string): Field => ({ min: 1, max: 3650, default: def, label });
 
 export const AUTOMATIC_CHECK_GROUPS: Record<string, { label: string; rules: Record<string, Rule> }> = {
-  paymentProof: {
-    label: "GCash proof checks",
-    rules: {
-      reference: { label: "Reference already used on another Order", fields: {} },
-      amount: { label: "Amount matches the Order total", fields: {} },
-      date: { label: "Payment date is after the Order was placed", fields: {} },
-      recipient: { label: "Recipient matches the shop account", fields: {} },
-    },
-  },
   cod: {
     label: "Cash on Delivery rules",
     rules: {
@@ -46,19 +37,11 @@ export const AUTOMATIC_CHECK_GROUPS: Record<string, { label: string; rules: Reco
   dashboard: {
     label: "Dashboard counts",
     rules: {
-      unverifiedPayments: {
-        label: "Unverified payments",
-        fields: { count: count(5, "Payments"), waitHours: { min: 1, max: 8760, default: 24, label: "Hours a proof may wait" } },
-      },
       returnSpike: { label: "Returns on one product", fields: { count: count(3, "Returns"), days: days(7, "Days") } },
       unresolvedFailedDeliveries: { label: "Unresolved failed deliveries", fields: { count: count(3, "Deliveries") } },
       unconfirmedOrders: {
         label: "Orders not confirmed in time",
         fields: { hours: { min: 1, max: 8760, default: 48, label: "Hours after placement" } },
-      },
-      paymentReviews: {
-        label: "Manager payment reviews not settled in time",
-        fields: { hours: { min: 1, max: 8760, default: 48, label: "Hours after the third rejection" } },
       },
     },
   },
@@ -66,7 +49,6 @@ export const AUTOMATIC_CHECK_GROUPS: Record<string, { label: string; rules: Reco
 
 type Switch = { enabled: boolean };
 export interface AutomaticChecks {
-  paymentProof: Record<"reference" | "amount" | "date" | "recipient", Switch>;
   cod: {
     firstOrder: Switch;
     firstOrderOverAmount: Switch & { amountInCentavos: number };
@@ -75,11 +57,9 @@ export interface AutomaticChecks {
   };
   returns: { frequentReturns: Switch & { count: number; days: number }; reusedPhoto: Switch };
   dashboard: {
-    unverifiedPayments: Switch & { count: number; waitHours: number };
     returnSpike: Switch & { count: number; days: number };
     unresolvedFailedDeliveries: Switch & { count: number };
     unconfirmedOrders: Switch & { hours: number };
-    paymentReviews: Switch & { hours: number };
   };
 }
 

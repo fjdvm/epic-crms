@@ -8,10 +8,8 @@ import { Badge, type BadgeProps } from "@/components/ui/badge";
 
 import { Field } from "./field";
 import { formatDate, formatPesos } from "./format";
-import { isViewableScreenshot } from "@/features/orders/payment-screenshot";
 import { orderAnchor, type CustomerOrder } from "./orders";
 import { orderLabel as label, paymentStatusOf } from "./rules";
-import { ZoomableImage } from "@/components/zoomable-image";
 import {
   NoMatches,
   StateSortHeader,
@@ -66,7 +64,6 @@ const ORDER_COLUMNS: (ColumnDef<CustomerOrder> & { width: string; right?: boolea
 
 function OrderDetails({ order }: { order: CustomerOrder }) {
   const address = order.address;
-  const proof = order.paymentProof;
 
   return (
     <div className="space-y-md rounded-lg bg-secondary p-md">
@@ -118,22 +115,6 @@ function OrderDetails({ order }: { order: CustomerOrder }) {
           <span className="text-xs font-medium text-muted-foreground">Delivery address at checkout: </span>
           {address.label} — {address.street}, {address.barangay}, {address.city}, {address.province} {address.postalCode}, {address.country}
         </p>
-      )}
-
-      {proof && (
-        <div className="space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">Payment proof</p>
-          <p className="text-sm text-foreground">
-            Reference: {proof.reference ?? "—"}
-            {proof.submittedAt && ` · submitted ${formatDate(proof.submittedAt)}`}
-          </p>
-          {proof.screenshot &&
-            (isViewableScreenshot(proof.screenshot) ? (
-              <ZoomableImage src={proof.screenshot} alt={`Payment proof for order ${order.id}`} className="max-h-64 rounded-md border border-border" />
-            ) : (
-              <p className="text-xs text-muted-foreground">Screenshot: {proof.screenshot}</p>
-            ))}
-        </div>
       )}
 
       {order.feedback && (

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  cancelOrder, cancelOrderItems, rejectOrder, approveCancelRequest, declineCancelRequest, loadCancellableOrderItems, cancelPaymentOrder, loadPaymentQueue, markPaid, quoteDeliveryFee as realQuote,
+  cancelOrder, cancelOrderItems, rejectOrder, approveCancelRequest, declineCancelRequest, loadCancellableOrderItems, quoteDeliveryFee as realQuote,
   resendStatusEmail, loadPackingSlip, startPreparing, dispatchOrder, bookLalamoveAndDispatch, updateDispatchRecord, deliverOrder, getFulfilmentBoard, reconcileDeliveryPhoto,
 } from "@/features/orders/actions";
 import { loadOrder, loadOrders } from "@/features/orders/orders";
@@ -761,175 +761,17 @@ describe("Fulfilment Order actions", () => {
   });
 });
 
-describe("the Payments queue", () => {
-  it("lists only submitted GCash proofs awaiting payment, oldest proof first, with amount due", async () => {
-    const newer = await order("delivery", "awaiting payment");
-    const older = await order("delivery", "awaiting payment");
-    const textOnly = await order("delivery", "awaiting payment");
-    for (const [id, submitted, screenshot] of [
-      [newer, "2026-10-22T10:00:00Z", "receipts/new.png"],
-      [older, "2026-10-21T10:00:00Z", "receipts/old.png"],
-      [textOnly, "2026-10-23T10:00:00Z", null],
-    ] as const) {
-      await db.sql`update orders set payment_method = 'gcash', gcash_reference_number = ${`ref-${id}`},
-        payment_proof_screenshot_pathname = ${screenshot}, payment_proof_submitted_at = ${new Date(submitted)},
-        subtotal_in_centavos = 100000, delivery_fee_in_centavos = 15000 where id = ${id}`;
-    }
-    const paid = await order("delivery", "paid");
-    const confirmed = await order("delivery", "confirmed");
-    const noProof = await order("delivery", "awaiting payment");
-    await db.sql`update orders set payment_method = 'gcash' where id in ${db.sql([paid, confirmed, noProof])}`;
-    const cod = await order("delivery", "awaiting payment");
-    await db.sql`update orders set gcash_reference_number = 'not-in-queue', payment_proof_submitted_at = now()
-      where id in ${db.sql([paid, confirmed, cod])}`;
-
-    const result = await loadPaymentQueue();
-    expect(result).toMatchObject({ ok: true });
-    if (!result.ok) throw new Error("expected the Payments queue to load");
-    expect(result.orders.map(o => o.id)).toEqual([older, newer, textOnly]);
-    expect(result.orders[0]).toMatchObject({
-      customer: { id: "c1", name: "Maria Santos" }, total: 115000,
-      paymentProof: { reference: `ref-${older}`, screenshot: "receipts/old.png", submittedAt: new Date("2026-10-21T10:00:00Z") },
-    });
-    expect(result.orders[2].paymentProof.screenshot).toBeNull();
-    await db.sql`update orders set payment_proof_file_id = 'file-1' where id = ${newer}`;
-    const withFile = await loadPaymentQueue();
-    if (!withFile.ok) throw new Error("expected the Payments queue to load");
-    expect(withFile.orders.find(o => o.id === newer)!.paymentProof.screenshot).toBe(`/api/orders/${newer}/payment-proof`);
-    expect(withFile.orders.find(o => o.id === older)!.paymentProof.screenshot).toBe("receipts/old.png");
-    expect(requireModule).toHaveBeenCalledWith("Payments");
+describe("the Payments Module after manual proofs were retired (#826)", () => {
+  it("offers no action that marks an Order paid, rejects a proof or cancels from Payments", async () => {
+    const actions = await import("@/features/orders/actions");
+    for (const name of ["markPaid", "rejectPaymentProof", "cancelPaymentOrder", "loadPaymentQueue"]) expect(name in actions).toBe(false);
   });
 });
-
-
-describe("checking a Payment proof", () => {
-  it("marks paid with the signed-in Staff identity, then exposes who and when on the Order", async () => {
-    const id = await order("delivery", "awaiting payment");
-    await db.sql`update orders set payment_method = 'gcash', gcash_reference_number = '1234567890',
-      payment_proof_submitted_at = now() where id = ${id}`;
-    expect(await markPaid(id)).toMatchObject({ ok: true, order: { id, status: "paid" } });
-    const result = await loadOrder(() => db.sql, id);
-    expect(result).toMatchObject({ ok: true, order: {
-      status: "paid", paidBy: { id: "ana", name: "Ana", at: expect.any(Date) },
-    } });
-    expect(await loadPaymentQueue()).toEqual({ ok: true, orders: [] });
-    expect(requireModule).toHaveBeenCalledWith("Payments");
-  });
-});
-
-
-describe("cancelling from Payments", () => {
-  it("lets Payments Staff cancel through preparing and refuses later Orders", async () => {
-    for (const status of ["placed", "confirmed", "awaiting payment", "paid", "preparing"]) {
-      const id = await order("delivery", status, status === "dispatched" ? "gcash" : "cash-on-delivery");
-      expect(await cancelPaymentOrder(id)).toMatchObject({ ok: true, order: { id, status: "cancelled" } });
-    }
-    for (const status of ["dispatched", "delivered", "cancelled"]) {
-      expect(await cancelPaymentOrder(await order("delivery", status, status === "dispatched" ? "gcash" : "cash-on-delivery"))).toEqual({
-        ok: false, reason: "Order already changed; refresh it before trying again.",
-      });
-    }
-    expect(vi.mocked(requireModule).mock.calls.every(([module]) => module === "Payments")).toBe(true);
-  });
-});
-
-
-describe("Payments refusals", () => {
-  async function proof() {
-    const id = await order("delivery", "awaiting payment");
-    await db.sql`update orders set payment_method = 'gcash', gcash_reference_number = '1234567890',
-      payment_proof_submitted_at = now() where id = ${id}`;
-    return id;
-  }
-
-  it("preserves storefront reasons for marking paid and cancelling, without reporting a change", async () => {
-    const id = await proof();
-    storefront.refusal = "The Customer has already cancelled this Order.";
-    for (const action of [markPaid, cancelPaymentOrder]) {
-      expect(await action(id)).toEqual({ ok: false, reason: storefront.refusal });
-    }
-    expect(revalidatePath).not.toHaveBeenCalled();
-    expect(await loadOrder(() => db.sql, id)).toMatchObject({ ok: true, order: { status: "awaiting payment", paidBy: null } });
-  });
-
-  it("settles simultaneous payment checks without overwriting the first Staff attribution", async () => {
-    const id = await proof();
-    vi.mocked(requireModule)
-      .mockResolvedValueOnce({ id: "ana", username: "ana", name: "Ana", email: "ana@example.com", role: "Staff" })
-      .mockResolvedValueOnce({ id: "ben", username: "ben", name: "Ben", email: "ben@example.com", role: "Staff" });
-    const results = await Promise.all([markPaid(id), markPaid(id)]);
-    expect(results.filter(r => r.ok)).toHaveLength(1);
-    expect(results.find(r => !r.ok)).toMatchObject({ ok: false, reason: expect.stringMatching(/already changed/) });
-    const result = await loadOrder(() => db.sql, id);
-    const winner = results[0].ok ? { id: "ana", name: "Ana" } : { id: "ben", name: "Ben" };
-    expect(result).toMatchObject({ ok: true, order: { paidBy: winner } });
-    await cancelPaymentOrder(id);
-    expect(await loadOrder(() => db.sql, id)).toMatchObject({ ok: true, order: { status: "cancelled", paidBy: winner } });
-  });
-
-  it("refuses stale, non-GCash and unsubmitted proofs", async () => {
-    const moved = await proof();
-    expect((await markPaid(moved)).ok).toBe(true);
-    expect(await markPaid(moved)).toEqual({ ok: false, reason: "Order already changed; refresh it before trying again." });
-    for (const method of ["cash-on-delivery", "gcash"]) {
-      const id = await order("delivery", "awaiting payment");
-      await db.sql`update orders set payment_method = ${method} where id = ${id}`;
-      expect(await markPaid(id)).toEqual({ ok: false, reason: "Only an Order paid by GCash, Maya or bank transfer with submitted Payment proof can be marked paid." });
-    }
-  });
-
-  it("reports uncertainty without retrying or reporting paid", async () => {
-    const id = await proof();
-    storefront.unavailable = true;
-    expect(await markPaid(id)).toMatchObject({ ok: false, reason: expect.stringContaining("Refresh the Order") });
-    expect(storefront.requests).toBe(1);
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("reports unavailable queue data separately from an empty queue", async () => {
-    expect(await loadPaymentQueue()).toEqual({ ok: true, orders: [] });
-    vi.mocked(database).mockImplementationOnce(() => { throw new Error("Database offline"); });
-    expect(await loadPaymentQueue()).toEqual({ ok: false, reason: "Payments are temporarily unavailable." });
-  });
-
-  it("refuses invalid and missing Order numbers for Payments actions", async () => {
-    for (const action of [markPaid, cancelPaymentOrder]) {
-      expect(await action(0)).toEqual({ ok: false, reason: "Invalid Order number." });
-      expect(await action(999)).toEqual({ ok: false, reason: "Order was not found." });
-    }
-    expect(storefront.requests).toBe(0);
-  });
-});
-
-
-describe("Payments Module access", () => {
-  it("refuses Orders-only direct calls and rechecks a revoked Payments grant", async () => {
-    const id = await order("delivery", "awaiting payment", "gcash");
-    await db.sql`update orders set gcash_reference_number = '1234567890', payment_proof_submitted_at = now() where id = ${id}`;
-    const portal = await signInWithModules(["Orders", "Fulfilment"]);
-    for (const action of [loadPaymentQueue, () => markPaid(id), () => cancelPaymentOrder(id)]) {
-      await expect(action()).rejects.toMatchObject({ digest: expect.stringContaining("/no-access") });
-    }
-    expect(storefront.requests).toBe(0);
-    portal.grant("ben", "Payments");
-    expect(await loadPaymentQueue()).toMatchObject({ ok: true, orders: [{ id }] });
-    expect(await markPaid(id)).toMatchObject({ ok: true, order: { id, status: "paid" } });
-    expect(await loadOrder(() => db.sql, id)).toMatchObject({ ok: true, order: { paidBy: { id: "ben", name: "Ben" } } });
-    portal.revoke("ben", "Payments");
-    for (const action of [loadPaymentQueue, () => markPaid(id), () => cancelPaymentOrder(id)]) {
-      await expect(action()).rejects.toMatchObject({ digest: expect.stringContaining("/no-access") });
-    }
-    expect(storefront.requests).toBe(1);
-  });
-});
-
 
 describe("Order and Payment Audit Events", () => {
   const cases = [
     { action: "order.confirmed", module: "Orders", method: "delivery", status: "placed", run: (id: number) => quoteDeliveryFee(id, 15000), description: "Ana quoted a Delivery fee of ₱150.00 and confirmed Order #" },
     { action: "order.cancelled", module: "Orders", method: "delivery", status: "confirmed", run: cancelOrder, description: "Ana cancelled Order #" },
-    { action: "order.cancelled", module: "Payments", method: "delivery", status: "awaiting payment", run: cancelPaymentOrder, description: "Ana cancelled Order #" },
-    { action: "payment.marked_paid", module: "Payments", method: "delivery", status: "awaiting payment", run: markPaid, description: "Ana marked Order #" },
   ];
   async function ready(test: typeof cases[number]) {
     const id = await order(test.method, test.status, "gcash");
@@ -975,10 +817,6 @@ describe("Order and Payment Audit Events", () => {
     const results = await Promise.all([quoteDeliveryFee(id, 15000), quoteDeliveryFee(id, 20000)]);
     expect(results.filter(result => result.ok)).toHaveLength(1);
     expect(events("success")).toHaveLength(1);
-  });
-  it("does not audit Payment queue reads", async () => {
-    await loadPaymentQueue();
-    expect(audit).not.toHaveBeenCalled();
   });
 
 });
@@ -1282,11 +1120,10 @@ describe("Orders denied-attempt Audit Events (#744)", () => {
     expect(new Set(denied().map(event => event.operationId)).size).toBe(2);
   });
 
-  it("records a refused cancellation, in Orders and in Payments", async () => {
+  it("records a refused cancellation in Orders", async () => {
     const id = await order("delivery", "delivered");
     expect((await cancelOrder(id)).ok).toBe(false);
-    expect((await cancelPaymentOrder(id)).ok).toBe(false);
-    expect(denied().map(event => [event.action, event.module])).toEqual([["order.cancelled", "Orders"], ["order.cancelled", "Payments"]]);
+    expect(denied().map(event => [event.action, event.module])).toEqual([["order.cancelled", "Orders"]]);
     expect(denied()[0].description).toBe(`Ana could not cancel Order #${id}: Order already changed; refresh it before trying again.`);
   });
 
