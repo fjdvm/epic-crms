@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Loader2, X } from "lucide-react";
+import { FileText, Loader2, Paperclip, SendHorizontal, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
@@ -295,11 +295,26 @@ export function Composer({
           </button>
         </div>
       )}
-      <div
-        className={cn(
-          "flex items-end gap-2 rounded-[10px] border border-[#e6e1ee] bg-white py-1.5 pr-1.5 pl-[14px]",
-        )}
-      >
+      <div className="flex items-end gap-2 rounded-full border border-[#e6e1ee] bg-white py-1.5 pr-1.5 pl-2 focus-within:ring-2 focus-within:ring-[#b794d6]">
+        <input
+          ref={picker}
+          type="file"
+          accept={ACCEPT}
+          aria-label="Attach a file"
+          className="sr-only"
+          tabIndex={-1}
+          onChange={(e) => choose(e.target.files?.[0])}
+        />
+        <button
+          type="button"
+          aria-label="Attach file"
+          title="Attach file"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full text-[#6e6680] transition-colors hover:bg-[#f3f1f6] hover:text-[#5b2a86] disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={pending}
+          onClick={() => picker.current?.click()}
+        >
+          <Paperclip aria-hidden className="size-[18px]" />
+        </button>
         <textarea
           id="reply"
           rows={1}
@@ -312,34 +327,18 @@ export function Composer({
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !pending && (text.trim() || file)) send();
           }}
-          className="my-1 max-h-40 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent text-sm leading-[normal] text-[#1f1a2e] outline-none placeholder:text-[#9a93a8]"
-        />
-        <input
-          ref={picker}
-          type="file"
-          accept={ACCEPT}
-          aria-label="Attach a file"
-          className="sr-only"
-          tabIndex={-1}
-          onChange={(e) => choose(e.target.files?.[0])}
+          className="my-1.5 max-h-40 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent text-sm leading-[1.6] text-[#1f1a2e] outline-none placeholder:text-[#9a93a8]"
         />
         <button
           type="button"
-          className={OUTLINE}
-          disabled={pending}
-          onClick={() => picker.current?.click()}
-        >
-          Attach file
-        </button>
-        <button
-          type="button"
-          className={cn(PRIMARY, "inline-flex items-center gap-1.5")}
+          aria-label={pending ? "Sending…" : "Send"}
+          title="Send"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#5b2a86] text-white transition-colors hover:bg-[#4a2270] disabled:cursor-not-allowed disabled:opacity-60"
           disabled={pending || (!text.trim() && !file)}
           aria-busy={pending}
           onClick={send}
         >
-          {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
-          {pending ? "Sending…" : "Send"}
+          {pending ? <Loader2 aria-hidden className="size-[18px] animate-spin" /> : <SendHorizontal aria-hidden className="size-[18px]" />}
         </button>
       </div>
     </div>

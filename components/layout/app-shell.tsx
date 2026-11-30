@@ -44,6 +44,16 @@ function MainContent({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * The Copilot stays mounted everywhere so its chat survives navigation, but is hidden on Conversations,
+ * where its floating button would sit over the reply field's Send button.
+ */
+export function CopilotSlot({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname() ?? "";
+  const hidden = pathname === "/conversations" || pathname.startsWith("/conversations/");
+  return <div hidden={hidden} data-copilot-slot>{children}</div>;
+}
+
 export function AppShell({
   staff,
   permittedPages,
@@ -75,7 +85,7 @@ export function AppShell({
           <div className="flex min-h-screen w-full bg-background text-foreground relative">
             <Sidebar />
             <MainContent>{children}</MainContent>
-            {copilot}
+            {copilot && <CopilotSlot>{copilot}</CopilotSlot>}
           </div>
         </SidebarProvider>
       </LiveUpdatesProvider>
