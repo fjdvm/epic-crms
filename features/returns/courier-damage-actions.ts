@@ -13,6 +13,7 @@ import { requireModule } from "@/lib/portal/staff";
 import { ticketsDatabase, ticketsWriterDatabase } from "@/lib/tickets-db";
 
 import { declineReturn } from "./actions";
+import { COURIER_DAMAGE_REASON } from "./courier-damage";
 import type { ReturnChangeResult } from "@/lib/storefront";
 import type { ApprovalResult } from "@/features/approvals/workflow";
 
@@ -28,8 +29,6 @@ async function lalamoveOrderOf(orderId: number): Promise<string | null> {
   }
 }
 
-/** The shop's published policy, word for word where it matters to the Customer. */
-export const COURIER_DAMAGE_REASON = "Damage caused by the courier after a proper handover is not covered by our return policy. We will help you raise it with the courier.";
 
 /**
  * A Manager decides the damage happened in the courier's hands after a proper handover (shop policy, 2026-11-30): the

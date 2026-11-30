@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { refundReturnThroughXendit } from "@/features/returns/xendit-refund-actions";
-import { COURIER_DAMAGE_REASON, declineAsCourierDamage } from "@/features/returns/courier-damage-actions";
+import { declineAsCourierDamage } from "@/features/returns/courier-damage-actions";
+import { COURIER_DAMAGE_REASON } from "@/features/returns/courier-damage";
 import { requestReturnDecision } from "@/features/returns/actions";
 import { decideApproval, getApprovalRequests } from "@/features/approvals/actions";
 

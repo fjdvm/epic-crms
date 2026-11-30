@@ -212,7 +212,7 @@ export async function quoteDeliveryFee(id: number, deliveryFeeInCentavos: number
 /** What the Customer paid for an Order, in centavos: the amount a cancellation refunds. */
 const paidTotal = (order: CurrentOrder) => order.subtotal_in_centavos - (order.discount_in_centavos ?? 0) + (order.delivery_fee_in_centavos ?? 0);
 
-export const CANCEL_PAID_NEEDS_MANAGER = "Cancelling a paid Order refunds the Customer, so a Manager decides. Request approval with a reason.";
+const CANCEL_PAID_NEEDS_MANAGER = "Cancelling a paid Order refunds the Customer, so a Manager decides. Request approval with a reason.";
 
 /**
  * Cancels an Order. A paid one is refunded by the storefront at once, so it is a Manager's decision: a Manager cancels it
