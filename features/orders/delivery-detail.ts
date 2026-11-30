@@ -68,7 +68,7 @@ export async function loadDelivery(sql: postgres.Sql, orderId: number, withRider
       ${withRider ? sql`o.rider_plate` : sql`null`} as rider_plate,
       ${withRider ? sql`o.rider_phone` : sql`null`} as rider_phone,
       to_jsonb(o)->>'packed_by_name' as packed_by_name, to_jsonb(o)->>'packed_at' as packed_at,
-      o.dispatched_at, o.delivered_at, o.delivery_photo_file_id,
+      (to_jsonb(o)->>'dispatched_at')::timestamptz as dispatched_at, o.delivered_at, o.delivery_photo_file_id,
       o.cod_collected_amount_in_centavos as cod_amount, o.cod_collected_at as cod_at, o.cod_collected_by_name as cod_by,
       exists (select 1 from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null) as failed_open,
       b.id as booking_id, b.status as booking_status, b.share_link, b.price_in_centavos as booking_price, b.booked_by_name as booked_by,
