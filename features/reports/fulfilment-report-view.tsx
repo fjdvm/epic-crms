@@ -43,7 +43,7 @@ export function FulfilmentReportView({ figures }: { figures: FulfilmentFigures }
 
 export function FulfilmentReportSkeleton() {
   return (
-    <div role="status" aria-label="Loading Fulfilment reports" className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div role="status" aria-label="Loading Delivery reports" className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {["Placed → dispatched", "Dispatched → delivered", "Cancellation rate", "Return rate"].map((title) => (
         <section key={title} className={CARD}>
           <h2 className="text-[13px] font-medium text-[#71717a]">{title}</h2>

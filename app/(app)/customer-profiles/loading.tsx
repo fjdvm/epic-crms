@@ -16,7 +16,7 @@ export default function Loading() {
   return (
     <div role="status" aria-label="Loading customers" className="space-y-5 px-xl py-7">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold leading-[normal] text-foreground">Customer Profiles</h1>
+        <h1 className="text-2xl font-semibold leading-[normal] text-foreground">Clients</h1>
         <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Skeleton className="h-4 w-8" />
           <span>customers · one profile per person, matched by email or phone at checkout</span>

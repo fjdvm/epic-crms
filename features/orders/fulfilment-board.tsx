@@ -182,7 +182,7 @@ export function FulfilmentBoardView({ board: served }: { board: FulfilmentBoard 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
       <StatusTabs
-        label="Fulfilment"
+        label="Delivery"
         active={tab}
         onSelect={setTab}
         tabs={TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}

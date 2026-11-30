@@ -9,14 +9,14 @@ export default function Loading() {
   return (
     <div role="status" aria-label="Loading Fulfilment" className={PAGE_FRAME}>
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Fulfilment</h1>
+        <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Delivery</h1>
         <p className="text-sm leading-[normal] text-[#6e6680]">
           Pick a tab to see what needs packing, what is out with a courier and what failed. Each move updates the Order&apos;s status on the store.
         </p>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-5">
         <StatusTabs
-          label="Fulfilment"
+          label="Delivery"
           active={TABS[0].key as string}
           tabs={TABS.map(({ key, label }) => ({ key: key as string, label, count: <Skeleton className="inline-block h-3 w-3" /> }))}
         />

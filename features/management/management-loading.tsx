@@ -15,11 +15,11 @@ export function ManagementLoading() {
   return (
     <div
       role="status"
-      aria-label="Loading Commerce Settings"
+      aria-label="Loading Settings"
       className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7"
     >
       <div className="shrink-0 space-y-1">
-        <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Commerce Settings</h1>
+        <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Settings</h1>
         <p className="text-sm leading-[normal] text-[#6e6680]">Shop rules for payment accounts, delivery, approvals, service levels and automatic checks.</p>
       </div>
       <div className="min-h-0 flex-1 space-y-8 overflow-hidden">

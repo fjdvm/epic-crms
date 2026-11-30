@@ -5,12 +5,12 @@ import CommerceSettingsLoading from "@/app/(app)/management/commerce-settings/lo
 
 afterEach(cleanup);
 
-describe("the Commerce Settings loading state", () => {
+describe("the Settings loading state", () => {
   it("shows the skeleton at once, with the title and no tabs", () => {
     render(<CommerceSettingsLoading />);
 
-    expect(screen.getByRole("status", { name: "Loading Commerce Settings" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Commerce Settings" })).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Loading Settings" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
     expect(screen.queryByText("Payment Management")).toBeNull();
   });
 

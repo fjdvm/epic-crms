@@ -55,9 +55,9 @@ const detailLoadings = [
 
 /** These pages keep their static chrome and skeleton only the data. */
 const chromeLoadings = [
-  ["Customer Profiles", CustomerProfilesLoading, "Customer Profiles"],
+  ["Customer Profiles", CustomerProfilesLoading, "Clients"],
   ["Tickets", TicketsLoading, "Tickets"],
-  ["Fulfilment", FulfilmentLoading, "Fulfilment"],
+  ["Fulfilment", FulfilmentLoading, "Delivery"],
 ] as const;
 
 describe("the page navigation skeleton", () => {
