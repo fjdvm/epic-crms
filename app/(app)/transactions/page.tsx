@@ -1,7 +1,8 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { loadPayments } from "@/features/orders/actions";
 import { BackgroundRefresh } from "@/features/orders/background-refresh";
-import { PaymentsView } from "@/features/orders/payment-queue";
+import { TransactionsView } from "@/features/orders/payment-queue";
+import { codToCollect, summarize } from "@/features/orders/payments";
 import { PAYMENTS_MODULE, RETURNS_MODULE } from "@/lib/portal/config";
 import { database } from "@/lib/db";
 import { loadRefundRows } from "@/features/orders/refunds";
@@ -37,8 +38,10 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
       return null;
     }),
   ]);
+  // Cash on Delivery still out with couriers shows under Payment as Pending, whatever the period.
+  const toCollect = result.ok ? result.rows.filter(codToCollect).map((r) => ({ orderId: r.id, createdAt: r.createdAt, amount: r.total })) : [];
   const ledger: LedgerView = {
-    entries: buildLedger(xendit, cod),
+    entries: buildLedger(xendit, cod, refunds, toCollect),
     period,
     xendit: xendit && { balanceInCentavos: xendit.balanceInCentavos, testMode: xendit.testMode, truncated: xendit.truncated },
     codRead: cod !== null,
@@ -72,8 +75,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
           <PeriodPicker exportable={false} presets={TRANSACTION_PERIODS} labels={TRANSACTION_PERIOD_LABELS} />
         </PeriodNavigation>
       </div>
-      <PaymentsView rows={result.rows} now={result.now}
-        refunds={refunds} canOpenReturns={held.includes(RETURNS_MODULE)} canManage={shopRole(staff.role) === "manager"} ledger={ledger} />
+      <TransactionsView ledger={ledger} toCollect={summarize(result.rows, result.now).toCollect.centavos} refundsRead={refunds !== null}
+        canOpenReturns={held.includes(RETURNS_MODULE)} canManage={shopRole(staff.role) === "manager"} />
     </div>
   );
 }

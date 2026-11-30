@@ -16,6 +16,7 @@ export interface PaymentRow {
   status: string;
   /** Centavos, including the Delivery fee. */
   total: number;
+  createdAt: Date;
   /** When it was paid: by Xendit, or (for Orders from before online payment) by Staff. Null while unpaid and for Cash on Delivery. */
   paid: { at: Date; online: boolean } | null;
 }
@@ -32,19 +33,19 @@ export async function paymentRows(sql: postgres.Sql, now: Date = new Date()): Pr
   const since = new Date(now.getTime() - PAYMENTS_WINDOW_DAYS * 24 * 60 * 60 * 1000);
   const rows = await sql<{
     id: number; customer_id: string; full_name: string; payment_method: PaymentMethod; status: string; total: number;
-    paid_by_id: string | null; paid_at: Date | null;
+    paid_by_id: string | null; paid_at: Date | null; created_at: Date;
   }[]>`
     select o.id, o.customer_id, ${sql.unsafe(customerNameSql('c'))} as full_name, o.payment_method, o.status,
       case when o.paid_by_id = 'xendit' then coalesce(o.total_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0))
         else o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0) end as total,
-      o.paid_by_id, o.paid_at
+      o.paid_by_id, o.paid_at, o.created_at
     from public.orders o join public.customers c on c.id = o.customer_id
     where ((o.payment_method in ${sql(PREPAID_METHODS)} and o.paid_at is not null) or o.payment_method = 'cash-on-delivery')
       and (o.status in ${sql(ACTIVE)} or o.created_at >= ${since})
     order by o.id`;
 
   return rows.map(o => ({
-    id: o.id, customer: { id: o.customer_id, name: o.full_name }, method: o.payment_method, status: o.status, total: o.total,
+    id: o.id, customer: { id: o.customer_id, name: o.full_name }, method: o.payment_method, status: o.status, total: o.total, createdAt: o.created_at,
     paid: o.paid_at ? { at: o.paid_at, online: o.paid_by_id === "xendit" } : null,
   }));
 }

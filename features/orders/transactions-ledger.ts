@@ -1,9 +1,12 @@
 import { resolvePeriod } from "@/features/dashboard/period";
 import type { XenditLedger, XenditTransaction } from "@/lib/storefront";
 
+import type { RefundRow } from "./refunds";
+
 /**
- * The Transactions page's ledger: the shop's Xendit transactions (online payments, top-ups, refunds, payouts)
- * and the Cash on Delivery collected on delivery, newest first. Read-only; nothing here changes money.
+ * The Transactions page's ledger: the shop's Xendit transactions (online payments, top-ups, refunds, payouts),
+ * the Cash on Delivery collected or still to collect, and every refund (joined to its Xendit line when Xendit has
+ * one), newest first. Read-only; nothing here changes money.
  */
 
 export const TRANSACTION_PERIODS = ["today", "7-days", "30-days", "all"] as const;
@@ -36,6 +39,24 @@ export function transactionRange(period: TransactionPeriod, now: Date): { from?:
 export type LedgerType = "payment" | "cod" | "top-up" | "refund" | "payout" | "other";
 export type LedgerStatus = "successful" | "pending" | "failed";
 
+/** The page's tabs, besides All. */
+export type LedgerTab = "payment" | "payout" | "refund" | "other";
+export const LEDGER_TABS: { key: LedgerTab; label: string; empty: string }[] = [
+  { key: "payment", label: "Payment", empty: "No payments in this period." },
+  { key: "payout", label: "Payout", empty: "No payouts in this period." },
+  { key: "refund", label: "Refund", empty: "No refunds in this period." },
+  { key: "other", label: "Others", empty: "No top-ups or other Xendit lines in this period." },
+];
+const TAB_OF: Record<LedgerType, LedgerTab> = { payment: "payment", cod: "payment", payout: "payout", refund: "refund", "top-up": "other", other: "other" };
+export const ledgerTab = (entry: Pick<LedgerEntry, "type">): LedgerTab => TAB_OF[entry.type];
+
+/** How the money moved, for the method filter and the logo. */
+export type LedgerMethod = "gcash" | "maya" | "grabpay" | "shopeepay" | "bank" | "card" | "cod" | "xendit" | "other";
+export const LEDGER_METHOD_LABELS: Record<LedgerMethod, string> = {
+  gcash: "GCash", maya: "Maya", grabpay: "GrabPay", shopeepay: "ShopeePay", bank: "Bank", card: "Card",
+  cod: "Cash on delivery", xendit: "Xendit", other: "Other",
+};
+
 export const LEDGER_TYPE_LABELS: Record<LedgerType, string> = {
   payment: "Online payment", cod: "Cash on delivery", "top-up": "Top up", refund: "Refund", payout: "Payout", other: "Other",
 };
@@ -60,11 +81,21 @@ export interface LedgerEntry {
   type: LedgerType;
   /** Centavos. */
   amount: number;
-  /** "GCash", "Maya", "Cash on delivery", or Xendit's channel code. */
+  /** "GCash", "Maya", "BPI", "Cash on delivery", or Xendit's channel code. */
   channel: string;
+  method: LedgerMethod;
+  /** The logo under `public/assets/payment-methods/` (`gcash`, `bpi`, …); null shows the method's icon. */
+  logo: string | null;
   reference: string;
   /** The Order the line belongs to, when its reference names one. */
   orderId: number | null;
+  /**
+   * Where the line comes from: a Xendit transaction, COD collected, COD still to collect, or a refund Xendit has no
+   * line for yet (waiting for the Customer's account, or sent by hand).
+   */
+  source: "xendit" | "cod" | "cod-to-collect" | "refund";
+  /** The refund this line settles, with its Return or Order and who approved it. */
+  refund?: RefundRow;
 }
 
 /** One Cash on Delivery Order the courier or the shop collected. */
@@ -76,7 +107,40 @@ const XENDIT_TYPES: Record<string, LedgerType> = {
 };
 const SUCCESSFUL = ["SUCCESSFUL", "SUCCESS", "SUCCEEDED", "COMPLETED", "SETTLED", "PAID"];
 const PENDING = ["PENDING", "ACCEPTED", "REQUESTED"];
-const CHANNELS: Record<string, string> = { PH_GCASH: "GCash", GCASH: "GCash", PH_PAYMAYA: "Maya", PAYMAYA: "Maya", PH_GRABPAY: "GrabPay", PH_SHOPEEPAY: "ShopeePay" };
+/** Xendit channel codes (with or without `PH_` / `DD_`): label, method and logo. */
+const CHANNELS: Record<string, { label: string; method: LedgerMethod; logo: string | null }> = {
+  GCASH: { label: "GCash", method: "gcash", logo: "gcash" },
+  PAYMAYA: { label: "Maya", method: "maya", logo: "maya" },
+  MAYA: { label: "Maya", method: "maya", logo: "maya" },
+  GRABPAY: { label: "GrabPay", method: "grabpay", logo: "grabpay" },
+  SHOPEEPAY: { label: "ShopeePay", method: "shopeepay", logo: "shopeepay" },
+  BPI: { label: "BPI", method: "bank", logo: "bpi" },
+  BDO: { label: "BDO", method: "bank", logo: "bdo" },
+  UBP: { label: "UnionBank", method: "bank", logo: "unionbank" },
+  UNIONBANK: { label: "UnionBank", method: "bank", logo: "unionbank" },
+  RCBC: { label: "RCBC", method: "bank", logo: "rcbc" },
+  LBP: { label: "Landbank", method: "bank", logo: "landbank" },
+  LANDBANK: { label: "Landbank", method: "bank", logo: "landbank" },
+  MET: { label: "Metrobank", method: "bank", logo: "metrobank" },
+  METROBANK: { label: "Metrobank", method: "bank", logo: "metrobank" },
+  CHINABANK: { label: "Chinabank", method: "bank", logo: null },
+  PNB: { label: "PNB", method: "bank", logo: null },
+  SECB: { label: "Security Bank", method: "bank", logo: null },
+};
+const BANK_CATEGORIES = ["BANK", "BANK_TRANSFER", "DIRECT_DEBIT", "VIRTUAL_ACCOUNT", "DIRECT_BANK_TRANSFER"];
+const CARD_CATEGORIES = ["CARD", "CARDS", "CREDIT_CARD"];
+
+/** Label, method and logo for a Xendit line, from its channel code or, failing that, its category. */
+export function channelOf(code: string | null, category: string | null, type: LedgerType): { label: string; method: LedgerMethod; logo: string | null } {
+  const key = code?.toUpperCase().replace(/^(PH_|DD_)/, "") ?? "";
+  const known = CHANNELS[key];
+  if (known) return known;
+  const group = category?.toUpperCase() ?? "";
+  if (BANK_CATEGORIES.includes(group)) return { label: code ?? "Bank", method: "bank", logo: null };
+  if (CARD_CATEGORIES.includes(group)) return { label: code ?? "Card", method: "card", logo: null };
+  if (!code && !category && (type === "top-up" || type === "other")) return { label: "Xendit", method: "xendit", logo: "xendit" };
+  return { label: code ?? category ?? "—", method: "other", logo: null };
+}
 
 /** `order-5074` and its retries (`order-5074-2`) name Order #5074. */
 export function orderIdFromReference(reference: string | null): number | null {
@@ -86,28 +150,81 @@ export function orderIdFromReference(reference: string | null): number | null {
 
 export function fromXendit(t: XenditTransaction): LedgerEntry {
   const status = t.status.toUpperCase();
+  const type = XENDIT_TYPES[t.type.toUpperCase()] ?? "other";
+  const channel = channelOf(t.channelCode, t.channelCategory, type);
   return {
     id: t.id,
     createdAt: t.createdAt,
     status: SUCCESSFUL.includes(status) ? "successful" : PENDING.includes(status) ? "pending" : "failed",
-    type: XENDIT_TYPES[t.type.toUpperCase()] ?? "other",
+    type,
     amount: t.amountInCentavos,
-    channel: (t.channelCode && (CHANNELS[t.channelCode.toUpperCase()] ?? t.channelCode)) ?? (t.channelCategory ?? "—"),
+    channel: channel.label,
+    method: channel.method,
+    logo: channel.logo,
     reference: t.referenceId ?? t.id,
     orderId: orderIdFromReference(t.referenceId),
+    source: "xendit",
   };
 }
+
+const COD = { channel: "Cash on delivery", method: "cod" as const, logo: null };
 
 export function fromCod(c: CodCollection): LedgerEntry {
   return {
     id: `cod-${c.orderId}`, createdAt: c.collectedAt, status: "successful", type: "cod",
-    amount: c.amount, channel: "Cash on delivery", reference: `order-${c.orderId}`, orderId: c.orderId,
+    amount: c.amount, ...COD, reference: `order-${c.orderId}`, orderId: c.orderId, source: "cod",
   };
 }
 
-/** Xendit and COD lines together, newest first. Either source may be missing (null) when it could not be read. */
-export function buildLedger(xendit: XenditLedger | null, cod: CodCollection[] | null): LedgerEntry[] {
-  return [...(xendit?.transactions.map(fromXendit) ?? []), ...(cod?.map(fromCod) ?? [])]
+/** One Cash on Delivery Order still out with the courier: a pending payment until it is delivered. */
+export interface CodToCollect { orderId: number; createdAt: Date; amount: number }
+
+export function fromCodToCollect(c: CodToCollect): LedgerEntry {
+  return {
+    id: `cod-to-collect-${c.orderId}`, createdAt: c.createdAt, status: "pending", type: "cod",
+    amount: c.amount, ...COD, reference: `order-${c.orderId}`, orderId: c.orderId, source: "cod-to-collect",
+  };
+}
+
+const REFUND_METHOD: Record<string, { label: string; method: LedgerMethod; logo: string | null }> = {
+  gcash: CHANNELS.GCASH, maya: CHANNELS.MAYA, "bank-transfer": { label: "Bank", method: "bank", logo: null },
+};
+
+/** A refund Xendit has no line for (yet): waiting for the Customer's account, on its way, failed, or sent by hand. */
+export function fromRefund(r: RefundRow): LedgerEntry {
+  const state = r.status ?? "manual-done";
+  const channel = (r.method && REFUND_METHOD[r.method]) || { label: "—", method: "other" as const, logo: null };
+  return {
+    id: `refund-${r.refundId ?? `return-${r.returnId}`}`, createdAt: r.refundedAt,
+    status: state === "succeeded" || state === "manual-done" ? "successful" : state === "failed" ? "failed" : "pending",
+    type: "refund", amount: r.amountInCentavos, channel: channel.label, method: channel.method, logo: channel.logo,
+    reference: r.reference ?? r.number, orderId: r.orderId, source: "refund", refund: r,
+  };
+}
+
+/**
+ * Every line together, newest first. Any source may be missing (null) when it could not be read.
+ * The storefront sends each refund to Xendit under its own refund id as the reference, so a Xendit line whose
+ * reference is a refund's id is that refund: it gets the refund's details, and a payout that pays back a bank or Cash
+ * on Delivery refund counts as a refund. A refund with no Xendit line still shows, on its own.
+ */
+export function buildLedger(
+  xendit: XenditLedger | null,
+  cod: CodCollection[] | null,
+  refunds: RefundRow[] | null = null,
+  toCollect: CodToCollect[] = [],
+): LedgerEntry[] {
+  const byId = new Map((refunds ?? []).filter((r) => r.refundId).map((r) => [r.refundId as string, r]));
+  const matched = new Set<RefundRow>();
+  const lines = (xendit?.transactions ?? []).map((t) => {
+    const entry = fromXendit(t);
+    const refund = t.referenceId ? byId.get(t.referenceId) : undefined;
+    if (!refund || (entry.type !== "refund" && entry.type !== "payout")) return entry;
+    matched.add(refund);
+    return { ...entry, type: "refund" as const, orderId: refund.orderId, refund };
+  });
+  const unmatched = (refunds ?? []).filter((r) => !matched.has(r)).map(fromRefund);
+  return [...lines, ...(cod?.map(fromCod) ?? []), ...toCollect.map(fromCodToCollect), ...unmatched]
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
 }
 

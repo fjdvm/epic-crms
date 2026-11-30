@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { PaymentsView } from "@/features/orders/payment-queue";
+import { TransactionsView } from "@/features/orders/payment-queue";
+import { buildLedger, type LedgerView } from "@/features/orders/transactions-ledger";
 import type { RefundRow } from "@/features/orders/refunds";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -14,55 +15,85 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 afterEach(cleanup);
 
-const NOW = new Date("2026-11-22T00:00:00Z");
 const refund: RefundRow = { returnId: 15, number: "RMA-15", orderId: 7, customer: "Maria Santos", amountInCentavos: 120_000,
   method: "gcash", reference: "GC-9981", settledBy: "Mario Cruz", refundedAt: new Date("2026-11-20T03:00:00Z") };
 
-it("records each settled refund on its own tab, opening at once from what the page already loaded", () => {
-  render(<PaymentsView rows={[]} now={NOW} refunds={[refund]} canOpenReturns />);
-  const tab = screen.getByRole("tab", { name: "Refunds 1" });
+const XENDIT = { truncated: false, balanceInCentavos: 0, testMode: true };
+const ledger = (refunds: RefundRow[] | null, transactions: Parameters<typeof buildLedger>[0] = null): LedgerView => ({
+  entries: buildLedger(transactions, [], refunds), period: "30-days", xendit: transactions && XENDIT, codRead: true,
+});
+const refundRows = () => [...document.querySelectorAll("[data-ledger-row]")] as HTMLElement[];
+
+it("lists every refund on the Refund tab, opening at once from what the page already loaded", () => {
+  render(<TransactionsView ledger={ledger([refund])} canOpenReturns />);
+  const tab = screen.getByRole("tab", { name: "Refund 1" });
   fireEvent.click(tab);
   expect(tab.getAttribute("aria-selected")).toBe("true");
-  const row = within(screen.getByRole("table", { name: "Refunds" })).getAllByRole("row")[1];
-  for (const text of ["Maria Santos", "₱1,200.00", "GCash", "GC-9981", "Mario Cruz"]) expect(within(row).getByText(text)).toBeTruthy();
+  const [row] = refundRows();
+  for (const text of ["Maria Santos", "₱1,200.00", "GCash", "GC-9981", "Mario Cruz", "Sent by hand"]) expect(within(row).getByText(text)).toBeTruthy();
   expect(within(row).getByRole("link", { name: "RMA-15" }).getAttribute("href")).toBe("/returns/15");
-  expect(within(row).getByRole("link", { name: "#7" }).getAttribute("href")).toBe("/orders/7");
-  // Read-only: the only buttons naming a refund are the column sort headings.
+  // Read-only for Staff: the only buttons naming a refund are the column sort headings.
   expect(
     screen.queryAllByRole("button", { name: /refund/i }).filter((b) => !/^Sort by |, sorted /.test(b.getAttribute("aria-label") ?? "")),
   ).toHaveLength(0);
 });
 
-it("names the Return without a link for Staff who cannot open Returns, and says when there are none or they could not be read", () => {
-  const { unmount } = render(<PaymentsView rows={[]} now={NOW} refunds={[refund]} />);
-  fireEvent.click(screen.getByRole("tab", { name: "Refunds 1" }));
-  expect(screen.getByText("RMA-15").closest("a")).toBeNull();
-  // Without the Returns page, the row opens the Order instead.
-  expect(screen.getByRole("link", { name: "#7" }).className).toContain("after:inset-0");
+it("opens the Order instead for Staff who cannot open Returns, and says when there are none or they could not be read", () => {
+  const { unmount } = render(<TransactionsView ledger={ledger([refund])} />);
+  fireEvent.click(screen.getByRole("tab", { name: "Refund 1" }));
+  expect(screen.getByRole("link", { name: "RMA-15" }).getAttribute("href")).toBe("/orders/7");
+  expect(screen.getByRole("link", { name: "GC-9981" }).getAttribute("href")).toBe("/orders/7");
   unmount();
-  const empty = render(<PaymentsView rows={[]} now={NOW} refunds={[]} />);
-  fireEvent.click(screen.getByRole("tab", { name: "Refunds 0" }));
+  const empty = render(<TransactionsView ledger={ledger([])} />);
+  fireEvent.click(screen.getByRole("tab", { name: "Refund 0" }));
   expect(screen.getByText("No refunds in this period.")).toBeTruthy();
   empty.unmount();
-  render(<PaymentsView rows={[]} now={NOW} refunds={null} />);
-  fireEvent.click(screen.getByRole("tab", { name: "Refunds –" }));
+  render(<TransactionsView ledger={ledger(null)} refundsRead={false} />);
+  fireEvent.click(screen.getByRole("tab", { name: "Refund 0" }));
   expect(screen.getByText("Refunds could not be loaded. Reload to try again.")).toBeTruthy();
+});
+
+it("joins Xendit's refund and payout lines to their refund, so a bank refund paid out counts as a refund", () => {
+  const bank: RefundRow = { refundId: "ref_bank", source: "return", status: "succeeded", failureReason: null, returnId: 16, number: "RMA-16", orderId: 8,
+    customer: "Ana Reyes", amountInCentavos: 50_000, method: "bank-transfer", reference: "disb_1", settledBy: "Mario Cruz", refundedAt: new Date("2026-11-21T03:00:00Z") };
+  const transactions = { ...XENDIT, transactions: [
+    { id: "txn_p", type: "DISBURSEMENT", status: "SUCCESSFUL", amountInCentavos: 50_000, channelCode: "PH_BPI", channelCategory: "BANK", referenceId: "ref_bank", createdAt: new Date("2026-11-21T03:05:00Z") },
+    { id: "txn_q", type: "DISBURSEMENT", status: "SUCCESSFUL", amountInCentavos: 9_900, channelCode: "PH_BDO", channelCategory: "BANK", referenceId: "wd-1", createdAt: new Date("2026-11-21T02:00:00Z") },
+  ] };
+  render(<TransactionsView ledger={ledger([bank], transactions)} canOpenReturns />);
+  expect(screen.getByRole("tab", { name: "Refund 1" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "Payout 1" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Refund 1" }));
+  const [row] = refundRows();
+  expect(row.textContent).toMatch(/Sent.*₱500\.00.*RMA-16.*Ana Reyes.*BPI.*Mario Cruz/);
+  expect(row.querySelector("img")?.getAttribute("src")).toBe("/assets/payment-methods/bpi.png");
+  // The Xendit line opens its transaction page; the Return is one click away.
+  expect(within(row).getByRole("link", { name: "ref_bank" }).getAttribute("href")).toBe("/transactions/txn_p");
+  expect(within(row).getByRole("link", { name: "RMA-16" }).getAttribute("href")).toBe("/returns/16");
 });
 
 it("lists a cancelled Order's refund with its status, and gives a Manager Check, Retry and Record sent by hand", () => {
   const cancelled: RefundRow = { refundId: "ref_a", source: "cancellation", status: "pending", failureReason: null, returnId: null, number: "Order #9 cancelled", orderId: 9,
     customer: "Jo Cruz", amountInCentavos: 35_500, method: "gcash", reference: "rfd_1", settledBy: "Mario Cruz", refundedAt: new Date("2026-11-21T03:00:00Z") };
   const failed: RefundRow = { ...cancelled, refundId: "ref_b", status: "failed", failureReason: "INSUFFICIENT_BALANCE", number: "Order #10 cancelled", orderId: 10 };
-  render(<PaymentsView rows={[]} now={NOW} refunds={[cancelled, failed]} canManage />);
-  fireEvent.click(screen.getByRole("tab", { name: "Refunds 2" }));
-  const rows = within(screen.getByRole("table", { name: "Refunds" })).getAllByRole("row").slice(1);
+  render(<TransactionsView ledger={ledger([cancelled, failed])} canManage />);
+  fireEvent.click(screen.getByRole("tab", { name: "Refund 2" }));
+  const rows = refundRows();
   const pending = rows.find((row) => within(row).queryByText("Order #9 cancelled"))!;
   expect(within(pending).getByText("On its way")).toBeTruthy();
   expect(within(pending).getByRole("button", { name: "Check with Xendit" })).toBeTruthy();
-  expect(within(pending).getByRole("link", { name: "#9" }).getAttribute("href")).toBe("/orders/9");
+  expect(within(pending).getByRole("link", { name: "Order #9 cancelled" }).getAttribute("href")).toBe("/orders/9");
   const refused = rows.find((row) => within(row).queryByText("Order #10 cancelled"))!;
   expect(within(refused).getByText("Failed")).toBeTruthy();
   expect(within(refused).getByText("INSUFFICIENT_BALANCE")).toBeTruthy();
   expect(within(refused).getByRole("button", { name: "Retry" })).toBeTruthy();
   expect(within(refused).getByRole("button", { name: "Record sent by hand" })).toBeTruthy();
+});
+
+it("shows Staff the same rows without the Manager's refund buttons", () => {
+  const failed: RefundRow = { refundId: "ref_b", source: "cancellation", status: "failed", failureReason: "INSUFFICIENT_BALANCE", returnId: null, number: "Order #10 cancelled",
+    orderId: 10, customer: "Jo Cruz", amountInCentavos: 35_500, method: "gcash", reference: "rfd_1", settledBy: "Mario Cruz", refundedAt: new Date("2026-11-21T03:00:00Z") };
+  render(<TransactionsView ledger={ledger([failed])} initialTab="refund" />);
+  expect(screen.getByText("Failed")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
 });

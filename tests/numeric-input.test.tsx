@@ -30,32 +30,48 @@ function Field({ kind }: { kind: "peso" | "whole" | "digits" }) {
 const refuses = (input: HTMLElement, key: string) => !fireEvent.keyDown(input, { key });
 
 describe("NumericInput", () => {
-  it("is a number field for amounts and counts, asking phones for the right keypad", () => {
+  it("is a text field with a number keypad, so no browser can show letters it cannot clean", () => {
     render(<><Field kind="peso" /><NumericInput aria-label="Count" kind="whole" /></>);
     const peso = screen.getByLabelText("Amount") as HTMLInputElement;
     const count = screen.getByLabelText("Count") as HTMLInputElement;
 
-    expect(peso.type).toBe("number");
-    expect(peso.getAttribute("step")).toBe("0.01");
+    expect(peso.type).toBe("text");
     expect(peso.getAttribute("inputmode")).toBe("decimal");
-    expect(count.type).toBe("number");
-    expect(count.getAttribute("step")).toBe("1");
+    expect(count.type).toBe("text");
     expect(count.getAttribute("inputmode")).toBe("numeric");
-    expect(count.getAttribute("min")).toBe("0");
   });
 
-  it("refuses the exponent and sign keys, and a decimal point on a whole number", () => {
+  it("refuses letters and symbols as they are typed, and a decimal point on a whole number", () => {
     render(<><Field kind="peso" /><NumericInput aria-label="Count" kind="whole" /></>);
     const peso = screen.getByLabelText("Amount");
     const count = screen.getByLabelText("Count");
 
-    for (const key of ["e", "E", "+", "-", ","]) {
+    for (const key of ["f", "a", "e", "E", "+", "-", ",", " ", "₱"]) {
       expect(refuses(peso, key)).toBe(true);
       expect(refuses(count, key)).toBe(true);
     }
     expect(refuses(count, ".")).toBe(true);
     expect(refuses(peso, ".")).toBe(false);
     expect(refuses(peso, "7")).toBe(false);
+    for (const key of ["Backspace", "ArrowLeft", "Tab"]) expect(refuses(peso, key)).toBe(false);
+    // Ctrl/Cmd+V still pastes; the change handler cleans what arrives.
+    expect(fireEvent.keyDown(peso, { key: "v", ctrlKey: true })).toBe(true);
+  });
+
+  it("allows only one decimal point on a peso amount", () => {
+    render(<Field kind="peso" />);
+    const input = screen.getByLabelText("Amount") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "12.5" } });
+    expect(refuses(input, ".")).toBe(true);
+  });
+
+  it("drops letters that get in another way (autofill, IME, a browser that ignores keydown)", () => {
+    render(<><Field kind="peso" /><Field kind="whole" /></>);
+    const [peso, count] = screen.getAllByLabelText("Amount") as HTMLInputElement[];
+    fireEvent.change(peso, { target: { value: "5000ffff" } });
+    expect(peso.value).toBe("5000");
+    fireEvent.change(count, { target: { value: "24h" } });
+    expect(count.value).toBe("24");
   });
 
   it("keeps a peso amount to two decimals", () => {
@@ -68,7 +84,7 @@ describe("NumericInput", () => {
   it("cleans a pasted amount, dropping the peso sign and commas", () => {
     render(<Field kind="peso" />);
     const input = screen.getByLabelText("Amount") as HTMLInputElement;
-    fireEvent.paste(input, { clipboardData: { getData: () => "₱1,250.505" } });
+    fireEvent.change(input, { target: { value: "₱1,250.505" } });
     expect(input.value).toBe("1250.50");
   });
 
@@ -92,10 +108,20 @@ describe("Commerce Settings number fields", () => {
   it("make the Service level hours a whole-number field", () => {
     render(<ServiceLevelsForm current={{ firstReplyHours: 4, resolveHours: 24 }} />);
     const input = screen.getByLabelText("First reply (hours)") as HTMLInputElement;
-    expect(input.type).toBe("number");
+    expect(input.type).toBe("text");
     expect(refuses(input, ".")).toBe(true);
     expect(refuses(input, "e")).toBe(true);
+    fireEvent.change(input, { target: { value: "8x5" } });
+    expect(input.value).toBe("85");
     fireEvent.change(input, { target: { value: "85" } });
     expect(input.value).toBe("85");
+  });
+});
+
+describe("Every number field goes through NumericInput", () => {
+  it("leaves no type=\"number\" input in the app", async () => {
+    const { execSync } = await import("node:child_process");
+    const hits = execSync(`grep -rln 'type="number"' app features components || true`, { encoding: "utf8" }).trim();
+    expect(hits).toBe("");
   });
 });
