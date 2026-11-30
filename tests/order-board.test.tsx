@@ -8,6 +8,7 @@ import { OrderBoardView } from "@/features/orders/order-board";
 import { OrderListView, type OrderListParams } from "@/features/orders/order-list";
 import type { OrderList, OrderRow } from "@/features/orders/orders";
 import { OrdersSkeleton } from "@/features/orders/orders-skeleton";
+import { rememberView } from "@/features/orders/remember-view";
 import { nextMove } from "@/features/orders/status-move";
 
 const refresh = vi.fn();
@@ -20,6 +21,7 @@ vi.mock("@/features/orders/actions", () => ({
   deliverOrder: vi.fn(),
   bookLalamoveAndDispatch: vi.fn(),
 }));
+vi.mock("@/features/orders/remember-view", () => ({ rememberView: vi.fn(async () => {}) }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
@@ -101,9 +103,26 @@ describe("Cards / List toggle", () => {
 
   it("goes back to the table from the card view, and never links to Delivery", () => {
     board([card({}), card({ id: 7, status: "dispatched", failedOpen: true })]);
-    expect(screen.getByRole("link", { name: "List view" }).getAttribute("href")).toBe("/orders");
+    // Named, since bare `/orders` opens the view last chosen.
+    expect(screen.getByRole("link", { name: "List view" }).getAttribute("href")).toBe("/orders?view=list");
     expect(screen.getByRole("link", { name: "Card view" }).getAttribute("aria-current")).toBe("page");
     for (const link of screen.getAllByRole("link")) expect(link.getAttribute("href")).not.toMatch(/^\/fulfilment/);
+  });
+
+  it("remembers the view picked, so the Orders page opens in it next time", () => {
+    list([row({})]);
+    fireEvent.click(screen.getByRole("link", { name: "Card view" }));
+    expect(document.cookie).toContain("creoms-orders-view=cards");
+    expect(rememberView).toHaveBeenCalledWith("orders", "cards");
+
+    fireEvent.click(screen.getByRole("link", { name: "List view" }));
+    expect(document.cookie).toContain("creoms-orders-view=list");
+    expect(rememberView).toHaveBeenLastCalledWith("orders", "list");
+  });
+
+  it("keeps tab and page links on the table without naming the view", () => {
+    render(<OrderListView list={{ rows: [], counts: { all: 0 }, page: 1, pageSize: 25, totalPages: 1 } as unknown as OrderList} params={{ tab: "dispatched", page: 1 }} />);
+    expect(screen.getByRole("link", { name: "List view" }).getAttribute("href")).toBe("/orders?view=list&tab=dispatched");
   });
 
   it("shows the board's frame at once while the card view loads", () => {

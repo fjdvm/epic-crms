@@ -40,6 +40,7 @@ const exempt: Record<string, string> = {
   // A person's own view state.
   "features/notifications/actions.ts#markNotificationRead": "own-state: the reader's own unread flag",
   "features/notifications/actions.ts#markAllNotificationsRead": "own-state: the reader's own unread flags",
+  "features/orders/remember-view.ts#rememberView": "own-state: the browser's List or Card view cookie",
   // Gaps still to close, by #741 group.
   "features/files/actions.ts#getFileView": "gap: group 1, sensitive read of an uploaded file",
   "features/files/actions.ts#requestFileUpload": "gap: group 1, upload started",
