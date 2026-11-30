@@ -21,7 +21,7 @@ export type ApprovalView = {
   ceoName: string | null;
   declineReason: string | null;
   /** What Staff checked when they asked a Manager to decide a Return; only on `return.decide`. */
-  check?: { inWindow: boolean; photoSupportsReason: boolean };
+  check?: { inWindow: boolean; photoSupportsReason: boolean; batchCodeMatches?: boolean; expiryMatches?: boolean; cause?: "product-fault" | "courier-damage" };
 };
 
 export type ApprovalTab = "waiting" | "approved" | "declined" | "all";
@@ -143,7 +143,12 @@ export function toView(row: Record<string, unknown>): ApprovalView {
 
 function checkOf(payload: unknown): ApprovalView["check"] {
   const p = (payload ?? {}) as Record<string, unknown>;
-  return { inWindow: p.inWindow === true, photoSupportsReason: p.photoSupportsReason === true };
+  return {
+    inWindow: p.inWindow === true, photoSupportsReason: p.photoSupportsReason === true,
+    ...(typeof p.batchCodeMatches === "boolean" ? { batchCodeMatches: p.batchCodeMatches } : {}),
+    ...(typeof p.expiryMatches === "boolean" ? { expiryMatches: p.expiryMatches } : {}),
+    ...(p.cause === "product-fault" || p.cause === "courier-damage" ? { cause: p.cause } : {}),
+  };
 }
 
 /** An ID check as a row of the list: waiting until reviewed, then approved or declined (revoked and expired count as declined). */

@@ -2,7 +2,7 @@ import type { ReturnResolution } from "@/features/returns/returns";
 import { createHmac } from "node:crypto";
 
 export interface CourierBooking {
-  name: "Lalamove" | "Grab";
+  name: "Lalamove" | "Grab" | "J&T Express";
   /** An https share link; optional, and can be added or fixed later while the Order is dispatched. */
   trackingUrl?: string;
   riderName?: string;

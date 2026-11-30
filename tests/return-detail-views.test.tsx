@@ -132,7 +132,7 @@ describe("the Return detail", () => {
   });
 
   it.each([
-    ["requested", null, ["Decide return"]],
+    ["requested", null, ["Decide return", "Courier damage…"]],
     ["approved", true, ["Mark goods received"]],
     ["approved", false, ["Refund through Xendit", "Save refund proof"]],
     ["goods received", true, ["Refund through Xendit", "Save refund proof", "Save inspection"]],

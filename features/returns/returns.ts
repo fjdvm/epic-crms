@@ -175,13 +175,16 @@ export async function loadReturnStats(connect: () => postgres.Sql, now = new Dat
 }
 
 export interface ReturnDetail extends ReturnRow {
-  reason: "damaged" | "defective" | "wrong item" | "other";
+  reason: "damaged" | "defective" | "spoiled" | "wrong item" | "other";
   note: string;
   goodsRequired: boolean | null;
   declineReason: string | null;
   refundedAt: Date | null;
   replacedAt: Date | null;
   videoFileId: string | null;
+  /** The batch code and expiry date the Customer read off the label (shop policy, 2026-11-30); null on older Returns. */
+  batchCode?: string | null;
+  expiryDate?: string | null;
   refundProofFileId: string | null;
   orderStatus: string;
   paymentMethod: string;
@@ -224,7 +227,8 @@ export async function loadReturnDetail(connect: () => postgres.Sql, id: number):
       dest_method: string | null; dest_name: string | null; dest_number: string | null; dest_bank: string | null;
       paid_amount: string | null; paid_method: string | null; paid_on: string | null; paid_reference: string | null;
       fulfillment_method: string; order_delivery_fee: number | null; fee_refunded: string | null; fee_refunded_elsewhere: boolean;
-    })[]>`select r.*, o.fulfillment_method, o.delivery_fee_in_centavos as order_delivery_fee,
+      label_batch_code: string | null; label_expiry_date: string | null;
+    })[]>`select r.*, to_jsonb(r)->>'batch_code' as label_batch_code, to_jsonb(r)->>'expiry_date' as label_expiry_date, o.fulfillment_method, o.delivery_fee_in_centavos as order_delivery_fee,
       to_jsonb(r)->>'refund_delivery_fee_in_centavos' as fee_refunded,
       to_jsonb(r)->>'refund_amount_in_centavos' as paid_amount, to_jsonb(r)->>'refund_paid_method' as paid_method,
       to_jsonb(r)->>'refund_paid_on' as paid_on, to_jsonb(r)->>'refund_reference' as paid_reference,
@@ -250,7 +254,7 @@ export async function loadReturnDetail(connect: () => postgres.Sql, id: number):
       ? (await failedEmails(sql, row.order_id)).filter((email) => email.kind === RETURN_REFUNDED_EMAIL && email.occurrence === String(id)) : [];
     return { ok: true, detail: {
       ...returnRow(row, items.get(id) ?? []), emailFailures, reason: row.reason, note: row.note,
-      videoFileId: row.video_file_id, refundProofFileId: row.refund_proof_file_id, replacedAt: row.replaced_at,
+      videoFileId: row.video_file_id, batchCode: row.label_batch_code, expiryDate: row.label_expiry_date, refundProofFileId: row.refund_proof_file_id, replacedAt: row.replaced_at,
       goodsRequired: row.goods_required, declineReason: row.decline_reason, refundedAt: row.refunded_at,
       orderStatus: row.order_status, paymentMethod: row.payment_method, deliveredAt: row.delivered_at,
       deliveryPhotoFileId: row.delivery_photo_file_id,

@@ -58,7 +58,7 @@ async function orderFacts(sql: postgres.Sql, orderId: number | null): Promise<Re
       if (typeof value !== "string" || !value) continue;
       if (key === "status" && !(ORDER_STATUSES as readonly string[]).includes(value)) continue;
       if (key === "payment_method" && !["gcash", "maya", "bank-transfer", "cash-on-delivery"].includes(value)) continue;
-      if (key === "courier" && !["Lalamove", "Grab"].includes(value)) continue;
+      if (key === "courier" && !["Lalamove", "Grab", "J&T Express"].includes(value)) continue;
       facts[key] = value;
     }
     // Dispatch records the initial booking; a rebooking has its own time and replaces the courier/link.
@@ -67,7 +67,7 @@ async function orderFacts(sql: postgres.Sql, orderId: number | null): Promise<Re
       where order_id = ${Number(orderId)} and rebooked_at is not null order by rebooked_at desc, id desc limit 1`;
     const booking = iso(rebook?.rebooked_at) ?? iso(order.dispatched_at);
     if (booking) facts.booked_at = booking;
-    if (rebook?.courier && ["Lalamove", "Grab"].includes(String(rebook.courier))) facts.courier = String(rebook.courier);
+    if (rebook?.courier && ["Lalamove", "Grab", "J&T Express"].includes(String(rebook.courier))) facts.courier = String(rebook.courier);
     const link = rebook?.tracking_link ?? order.tracking_link;
     // The model needs only the presence of a link; the actual URL stays local and comes from the record.
     if (typeof link === "string") {

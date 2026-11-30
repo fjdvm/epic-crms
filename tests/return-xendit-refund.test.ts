@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { refundReturnThroughXendit } from "@/features/returns/xendit-refund-actions";
+import { COURIER_DAMAGE_REASON, declineAsCourierDamage } from "@/features/returns/courier-damage-actions";
+import { requestReturnDecision } from "@/features/returns/actions";
 import { decideApproval, getApprovalRequests } from "@/features/approvals/actions";
 
 import { FakePortal, FAKE_CALLBACK, FAKE_PORTAL_URL, FAKE_SYSTEM, FAKE_SECRET, portalFetch } from "./fake-portal";
@@ -13,7 +15,7 @@ import { startTestDatabase, type TestDatabase } from "./ticket-database";
 const session = vi.hoisted(() => ({ handle: "" }));
 const audit = vi.hoisted(() => vi.fn(async (_event: import("@/lib/audit-trail").AuditEvent) => {}));
 const storage = new FakeFileStorage();
-vi.mock("@/lib/gateway", () => ({ gatewayAuditTrail: audit, deliverGatewayAuditEvent: audit, get gatewayFileStorage() { return storage; } }));
+vi.mock("@/lib/gateway", () => ({ gatewayAuditTrail: audit, deliverGatewayAuditEvent: audit, get gatewayFileStorage() { return storage; }, sendAppEmail: vi.fn(), storefrontTicketUrl: (id: number) => `https://shop.test/support/${id}` }));
 vi.mock("@/features/files/storage", () => ({ storageUrl: (url: string) => url, directFileStorage: { view: (id: string) => storage.view(id) } }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: session.handle }) }), headers: async () => new Headers() }));
 vi.mock("next/server", () => ({ after: (work: () => Promise<void>) => work() }));
@@ -26,6 +28,10 @@ vi.mock("@/lib/storefront", async (original) => ({
   readStock: async (ids: number[]) => stock.down ? null
     : new Map(ids.map((id) => [id, { sizeId: id, quantity: null, reserved: null, available: stock.available.has(id) ? stock.available.get(id)! : 99 }])),
 }));
+const tickets = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock("@/features/tickets/new-ticket", () => ({ openTicket: tickets.open }));
+vi.mock("@/features/tickets/tickets-audit", () => ({ auditTicketSuccess: vi.fn() }));
+vi.mock("@/lib/tickets-db", () => ({ ticketsDatabase: () => ({}), ticketsWriterDatabase: () => ({}) }));
 let db: TestDatabase;
 let portal: FakePortal;
 let storefront: FakeStorefront;
@@ -131,4 +137,31 @@ it("refuses a Return that is not ready for its refund", async () => {
   expect(await refundReturnThroughXendit(id)).toMatchObject({ ok: false, reason: expect.stringContaining("not ready") });
   expect(storefront.returnRefunds).toEqual([]);
   void getApprovalRequests;
+});
+
+it("Staff's QA check records the label check and the cause for the Manager", async () => {
+  const id = await requested();
+  await signIn("ana");
+  expect(await requestReturnDecision(id, { photoSupportsReason: true, note: "Seal torn", batchCodeMatches: true, expiryMatches: false, cause: "bogus" as never }))
+    .toMatchObject({ ok: false, reason: expect.stringContaining("product fault or courier damage") });
+  expect(await requestReturnDecision(id, { photoSupportsReason: true, note: "Box crushed in transit", batchCodeMatches: true, expiryMatches: true, cause: "courier-damage" })).toMatchObject({ ok: true });
+  const [request] = await db.sql`select payload from crms.approval_requests where action = 'return.decide'`;
+  expect(request.payload).toMatchObject({ batchCodeMatches: true, expiryMatches: true, cause: "courier-damage" });
+});
+
+it("courier damage: a Manager declines with the policy reason and a Ticket opens to help raise it with the courier", async () => {
+  tickets.open.mockResolvedValueOnce({ ok: true, id: 42, emailed: null });
+  const id = await requested();
+  await db.sql`update orders set courier = 'Lalamove' where id = 1`.catch(() => undefined);
+  await signIn("ana");
+  expect(await declineAsCourierDamage(id)).toMatchObject({ ok: false, reason: "A Manager decides Returns." });
+  await signIn("mario");
+  const done = await declineAsCourierDamage(id);
+  expect(done).toMatchObject({ ok: true, ticketId: 42 });
+  const [r] = await db.sql`select status, decline_reason from order_returns where id = ${id}`;
+  expect(r).toMatchObject({ status: "declined", decline_reason: COURIER_DAMAGE_REASON });
+  const [, , actor, input] = tickets.open.mock.calls[0];
+  expect(actor).toEqual({ id: "mario", name: "mario Person" });
+  expect(input).toMatchObject({ customerId: "c1", orderId: 1, priority: "normal", subject: expect.stringContaining(`RMA-${id}`) });
+  expect(input.description).toContain(COURIER_DAMAGE_REASON);
 });

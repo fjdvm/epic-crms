@@ -1,7 +1,7 @@
 // Mirrors the storefront's lib/returns/refund-rules.ts (epic-crms#611). The storefront enforces these when it commits the refund;
 // CREOMS checks first so Staff and Managers get the reason before they upload a proof or ask for approval.
 /** Return reasons where the shop was at fault, so a Manager may include the Delivery fee in the refund. */
-export const DELIVERY_FEE_REASONS = ["wrong item", "defective"] as const;
+export const DELIVERY_FEE_REASONS = ["wrong item", "defective", "spoiled"] as const;
 
 export interface RefundOrder {
   paymentMethod: string;

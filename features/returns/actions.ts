@@ -264,11 +264,18 @@ export async function decideReturn(id: number, choice: { outcome: ReturnOutcome;
  * Staff check a Requested Return (made inside the window, and whether the photo supports the reason) and ask a Manager to
  * decide it. The window is worked out here from the storefront's times, never taken from the browser. Never optimistic.
  */
-export async function requestReturnDecision(id: number, check: { photoSupportsReason: boolean; note: string }): Promise<{ ok: true; approvalId: string } | { ok: false; reason: string }> {
+/** The shop's QA check (policy, 2026-11-30): is the label readable, and is it a product fault or courier damage. */
+export type QaCheck = { batchCodeMatches: boolean; expiryMatches: boolean; cause: "product-fault" | "courier-damage" };
+
+export async function requestReturnDecision(id: number, check: { photoSupportsReason: boolean; note: string } & Partial<QaCheck>): Promise<{ ok: true; approvalId: string } | { ok: false; reason: string }> {
   const staff = await requireModule(RETURNS_MODULE);
   if (shopRole(staff.role) !== "staff") return { ok: false, reason: shopRole(staff.role) === "manager" ? "Managers decide the Return directly." : READ_ONLY_REASON };
   if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "Invalid Return number." };
   if (typeof check?.photoSupportsReason !== "boolean") return { ok: false, reason: "Say whether the photo supports the reason." };
+  const qa = check.cause === undefined ? null : check;
+  if (qa && (typeof qa.batchCodeMatches !== "boolean" || typeof qa.expiryMatches !== "boolean" || !["product-fault", "courier-damage"].includes(qa.cause!))) {
+    return { ok: false, reason: "Check the batch code and expiry date, and say whether it is a product fault or courier damage." };
+  }
   const note = typeof check.note === "string" ? check.note.trim() : "";
   if (!note) return { ok: false, reason: "Enter a note for the Manager." };
   if (note.length > 1000) return { ok: false, reason: "Keep the note to 1,000 characters." };
@@ -285,7 +292,8 @@ export async function requestReturnDecision(id: number, check: { photoSupportsRe
     const [amount] = await database()`select coalesce(sum(quantity::bigint * price_in_centavos), 0)::text as selling
       from public.order_return_items where return_id = ${id}`;
     const result = await approvals().run(staff, { module: RETURNS_MODULE, action: "return.decide", targetId: String(id),
-      payload: { inWindow: current.in_window === true, photoSupportsReason: check.photoSupportsReason }, amountInCentavos: Number(amount.selling) },
+      payload: { inWindow: current.in_window === true, photoSupportsReason: check.photoSupportsReason,
+        ...(qa ? { batchCodeMatches: qa.batchCodeMatches, expiryMatches: qa.expiryMatches, cause: qa.cause } : {}) }, amountInCentavos: Number(amount.selling) },
       { reason: note }, async () => ({ ok: false as const, reason: "A Manager decides Returns." }));
     if (result.ok || !("approvalId" in result) || !result.approvalId) return { ok: false, reason: result.reason };
     revalidatePath("/(app)/returns", "layout");

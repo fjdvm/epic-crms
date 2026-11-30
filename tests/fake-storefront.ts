@@ -522,7 +522,7 @@ export class FakeStorefront {
       if (this.refusal) return Response.json({ error: this.refusal }, { status: 409 });
       const id = Number(courierEdit[1]), { courier, staffId, staffName } = await request.json();
       if (!staffId || !staffName) return Response.json({ error: "Staff attribution is required." }, { status: 400 });
-      if (!["Lalamove", "Grab"].includes(courier?.name) || (courier.trackingUrl !== undefined && !/^https:\/\/\S{1,2040}$/.test(courier.trackingUrl))) {
+      if (!["Lalamove", "Grab", "J&T Express"].includes(courier?.name) || (courier.trackingUrl !== undefined && !/^https:\/\/\S{1,2040}$/.test(courier.trackingUrl))) {
         return Response.json({ error: "Choose Lalamove or Grab; a booking link must be https." }, { status: 400 });
       }
       const [order] = await this.sql`select status, fulfillment_method from orders where id = ${id}`;
@@ -563,7 +563,7 @@ export class FakeStorefront {
     if (mayDeliver && (!update.deliveryPhotoFileId || order.delivery_photo_file_id)) {
       return Response.json({ error: "Exactly one permanent Delivery photo is required." }, { status: 400 });
     }
-    if (mayDispatch && (!["Lalamove", "Grab"].includes(update.courier?.name) ||
+    if (mayDispatch && (!["Lalamove", "Grab", "J&T Express"].includes(update.courier?.name) ||
       (update.courier?.trackingUrl !== undefined && !/^https:\/\/\S{1,2040}$/.test(update.courier.trackingUrl)))) {
       return Response.json({ error: "Dispatching a Delivery Order needs the courier, and any tracking link must be https." }, { status: 400 });
     }
