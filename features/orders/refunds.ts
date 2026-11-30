@@ -4,9 +4,24 @@ import { customerNameSql } from "@/lib/deleted-customer";
 
 import { PAYMENTS_WINDOW_DAYS } from "./payments";
 
-/** One refund recorded on a Return, as the Payments page lists it. Read-only: refunds are settled on the Return. */
+import { listStorefrontRefunds, type StorefrontRefund } from "@/lib/storefront";
+
+/** Where a refund stands: what Xendit (or a Manager by hand) did with the money. */
+export type RefundState = StorefrontRefund["status"];
+
+/**
+ * One refund, as the Transactions page lists it: for a Return, a cancelled Order or a cancellation after dispatch.
+ * Xendit sends the money; the storefront records it. Older refunds recorded on a Return by hand are "manual-done".
+ */
 export interface RefundRow {
-  returnId: number;
+  /** The storefront's refund id; null on an older refund read from its Return. */
+  refundId?: string | null;
+  source?: StorefrontRefund["source"];
+  status?: RefundState;
+  failureReason?: string | null;
+  /** Null for a cancellation's refund. */
+  returnId: number | null;
+  /** "RMA-15", or "Order #7 cancelled". */
   number: string;
   orderId: number;
   customer: string;
@@ -41,4 +56,32 @@ export async function loadRefunds(sql: postgres.Sql, now: Date = new Date()): Pr
     returnId: row.id, number: `RMA-${row.id}`, orderId: row.order_id, customer: row.customer,
     amountInCentavos: Number(row.amount), method: row.method, reference: row.reference, settledBy: row.settled_by, refundedAt: row.refunded_at,
   }));
+}
+
+const SOURCE_LABEL: Record<StorefrontRefund["source"], string> = { cancellation: "cancelled", "dispatched-cancellation": "cancelled after dispatch", return: "" };
+
+/**
+ * Every refund created in the period, from the storefront (which holds the Xendit refunds), with each Customer's name.
+ * When the storefront cannot be read, falls back to refunds recorded on Returns, so the tab still shows something true.
+ */
+export async function loadRefundRows(sql: postgres.Sql, range: { from?: Date; to?: Date }, now: Date = new Date()): Promise<RefundRow[]> {
+  const refunds = await listStorefrontRefunds(range);
+  if (refunds === null) return loadRefunds(sql, now);
+  const orderIds = [...new Set(refunds.map((r) => r.orderId))];
+  const names = orderIds.length
+    ? await sql<{ id: number; customer: string }[]>`select o.id, ${sql.unsafe(customerNameSql("c"))} as customer
+        from public.orders o join public.customers c on c.id = o.customer_id where o.id = any(${orderIds})`
+    : [];
+  const customer = new Map(names.map((row) => [Number(row.id), row.customer]));
+  return refunds.map((r) => {
+    const returnId = r.source === "return" ? Number(r.sourceId) : null;
+    return {
+      refundId: r.id, source: r.source, status: r.status, failureReason: r.failureReason,
+      returnId: returnId !== null && Number.isSafeInteger(returnId) ? returnId : null,
+      number: r.source === "return" ? `RMA-${r.sourceId}` : `Order #${r.orderId} ${SOURCE_LABEL[r.source]}`,
+      orderId: r.orderId, customer: customer.get(r.orderId) ?? "–", amountInCentavos: r.amountInCentavos,
+      method: r.destinationMethod, reference: r.xenditId, settledBy: r.approvedByName,
+      refundedAt: new Date(r.settledAt ?? r.createdAt),
+    };
+  });
 }

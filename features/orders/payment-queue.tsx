@@ -104,10 +104,12 @@ function Row({ order, tab, now }: { order: PaymentRow; tab: PaymentTab; now: Dat
  * The Payments page: the Xendit and COD ledger, the Cash on Delivery still to collect, what has come in, and refunds.
  * Read-only: online Orders are paid through Xendit and manual payment proofs are retired (#826), so nothing here marks an Order paid.
  */
-export function PaymentsView({ rows, now, refunds = [], canOpenReturns = false, ledger = NO_LEDGER, initialTab = "all" }: {
+export function PaymentsView({ rows, now, refunds = [], canOpenReturns = false, canManage = false, ledger = NO_LEDGER, initialTab = "all" }: {
   rows: PaymentRow[]; now: Date;
   /** Refunds settled on Returns in the last 30 days; null when they could not be read. */
   refunds?: RefundRow[] | null;
+  /** A Manager may retry, check or record a refund by hand. */
+  canManage?: boolean;
   canOpenReturns?: boolean;
   /** Xendit's transactions and the COD collected in the chosen period, with the live Xendit balance. */
   ledger?: LedgerView;
@@ -201,7 +203,7 @@ export function PaymentsView({ rows, now, refunds = [], canOpenReturns = false, 
             {/* No padding on the scroller, so the sticky header sits flush at its top edge; the content carries the padding. */}
             <div className="min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border border-[#e6e1ee] bg-white">
               {tab === "refunds" ? (
-                <div className="p-5"><RefundsTable refunds={refunds} canOpenReturns={canOpenReturns} /></div>
+                <div className="p-5"><RefundsTable refunds={refunds} canOpenReturns={canOpenReturns} canManage={canManage} /></div>
               ) : inTab.length === 0 ? (
                 <EmptyState bare title={empty} description="Nothing to do in this tab right now." />
               ) : shown.length === 0 ? (

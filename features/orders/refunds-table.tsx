@@ -15,7 +15,8 @@ import { refundMethodLabel } from "@/features/returns/refund-record";
 import type { ColumnDef } from "@/lib/table/sort-filter";
 import { cn } from "@/lib/utils";
 
-import type { RefundRow } from "./refunds";
+import type { RefundRow, RefundState } from "./refunds";
+import { RefundRowActions } from "./refund-row-actions";
 import { EmptyState } from "@/components/shared/empty-state";
 
 const HEAD = "py-1.5 pr-3 text-left text-xs font-medium text-[#6e6680]";
@@ -25,18 +26,28 @@ const RIGHT = "pr-0 text-right";
 
 const methodText = (r: RefundRow) => (r.method ? refundMethodLabel(r.method) : null);
 
+const STATE_LABEL: Record<RefundState, string> = {
+  "waiting-destination": "Waiting for the Customer's account", pending: "On its way", succeeded: "Sent", failed: "Failed", "manual-done": "Sent by hand",
+};
+const STATE_TONE: Record<RefundState, string> = {
+  "waiting-destination": "bg-[#fdf1d8] text-[#8a5a00]", pending: "bg-[#eef2ff] text-[#3730a3]", succeeded: "bg-[#e7f6ec] text-[#1e7a3c]",
+  failed: "bg-[#fde8e8] text-[#b42318]", "manual-done": "bg-[#e7f6ec] text-[#1e7a3c]",
+};
+const stateText = (r: RefundRow) => STATE_LABEL[r.status ?? "manual-done"];
+
 const COLUMNS: (ColumnDef<RefundRow> & { right?: boolean })[] = [
-  { key: "return", label: "Return", sortValue: (r) => r.number, searchText: (r) => r.number },
+  { key: "return", label: "Refund for", sortValue: (r) => r.number, searchText: (r) => r.number },
   { key: "order", label: "Order", sortValue: (r) => r.orderId, searchText: (r) => `#${r.orderId}` },
   { key: "customer", label: "Customer", sortValue: (r) => r.customer, searchText: (r) => r.customer },
   { key: "refunded", label: "Refunded", sortValue: (r) => r.amountInCentavos, right: true },
-  { key: "sentBy", label: "Sent by", sortValue: methodText, filter: { label: "Sent by", value: methodText } },
+  { key: "status", label: "Status", sortValue: stateText, filter: { label: "Status", value: stateText } },
+  { key: "sentBy", label: "Sent to", sortValue: methodText, filter: { label: "Sent by", value: methodText } },
   { key: "reference", label: "Reference", sortValue: (r) => r.reference, searchText: (r) => r.reference },
   {
     key: "settledBy",
-    label: "Settled by",
+    label: "Approved by",
     sortValue: (r) => r.settledBy,
-    filter: { label: "Settled by", value: (r) => r.settledBy },
+    filter: { label: "Approved by", value: (r) => r.settledBy },
   },
   { key: "date", label: "Date", sortValue: (r) => new Date(r.refundedAt), right: true },
 ];
@@ -46,11 +57,11 @@ const COLUMNS: (ColumnDef<RefundRow> & { right?: boolean })[] = [
  * on its Return by a Manager. Null means the refunds could not be read. A row opens its Return, or its Order for
  * someone without the Returns page. Sorted and filtered in the browser.
  */
-export function RefundsTable({ refunds, canOpenReturns }: { refunds: RefundRow[] | null; canOpenReturns: boolean }) {
+export function RefundsTable({ refunds, canOpenReturns, canManage = false }: { refunds: RefundRow[] | null; canOpenReturns: boolean; canManage?: boolean }) {
   const table = useTableState(refunds ?? [], COLUMNS);
 
   if (refunds === null) return <p className="p-3 text-center text-sm text-[#6e6680]">Refunds could not be loaded. Reload to try again.</p>;
-  if (refunds.length === 0) return <EmptyState bare title="No refunds in the last 30 days." description="Refunds approved on Returns show here." />;
+  if (refunds.length === 0) return <EmptyState bare title="No refunds in this period." description="Refunds for Returns and cancelled paid Orders show here." />;
 
   return (
     <div className="space-y-3">
@@ -70,17 +81,22 @@ export function RefundsTable({ refunds, canOpenReturns }: { refunds: RefundRow[]
           </thead>
           <tbody>
             {table.rows.map((r) => (
-              <tr key={r.returnId} className={`${CLICKABLE_ROW} border-b border-[#efebf4] last:border-0`}>
+              <tr key={r.refundId ?? `return-${r.returnId}`} className={`${CLICKABLE_ROW} border-b border-[#efebf4] last:border-0`}>
                 <td className={`${CELL} font-medium`}>
-                  {canOpenReturns ? <RowLink href={`/returns/${r.returnId}`} prefetch className="text-[#5b2a86]">{r.number}</RowLink> : r.number}
+                  {canOpenReturns && r.returnId !== null ? <RowLink href={`/returns/${r.returnId}`} prefetch className="text-[#5b2a86]">{r.number}</RowLink> : r.number}
                 </td>
                 <td className={CELL}>
-                  {canOpenReturns
+                  {canOpenReturns && r.returnId !== null
                     ? <Link href={`/orders/${r.orderId}`} prefetch className={`${ABOVE_ROW_LINK} text-[#5b2a86]`}>#{r.orderId}</Link>
                     : <RowLink href={`/orders/${r.orderId}`} prefetch className="text-[#5b2a86]">#{r.orderId}</RowLink>}
                 </td>
                 <td className={CELL}>{r.customer}</td>
                 <td className={cn(CELL, "font-medium", RIGHT, "pr-6")}>{formatPesos(r.amountInCentavos)}</td>
+                <td className={CELL}>
+                  <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", STATE_TONE[r.status ?? "manual-done"])} title={r.failureReason ?? undefined}>{stateText(r)}</span>
+                  {r.failureReason && <span className="mt-1 block max-w-[220px] truncate text-xs text-[#6e6680]" title={r.failureReason}>{r.failureReason}</span>}
+                  {canManage && r.refundId && <RefundRowActions refundId={r.refundId} status={r.status ?? "manual-done"} />}
+                </td>
                 <td className={CELL}>{methodText(r) ?? "–"}</td>
                 <td className={CELL}>{r.reference ?? "–"}</td>
                 <td className={CELL}>{r.settledBy ?? "–"}</td>

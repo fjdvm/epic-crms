@@ -173,6 +173,8 @@ export interface OrderDetail extends CustomerOrder {
   customer: { id: string; name: string; deleted?: boolean };
   /** When the Customer's money arrived (online or marked paid); cancelling a paid Order refunds it, so a Manager decides. */
   paidAt?: Date | null;
+  /** The refund of this Order's cancellation, once cancelled; absent when not loaded. */
+  cancellationRefund?: CancellationRefund | null;
   /** Null for legacy Orders and Orders never marked paid. */
   paidBy: { id: string; name: string; at: Date } | null;
   /** The cash a Cash on Delivery Order's completion recorded (amount in centavos, time, Staff); null until then and for every other Order. */
@@ -205,6 +207,21 @@ export interface PaymentAccountOption { id: string; label: string; accountName: 
 
 export interface OnlinePayment { status: string; amount: number; paidAt: Date | null; channel: string | null; needsManagerReview: boolean }
 export interface LalamoveBookingView { id: string; status: string; price: number; shareLink: string | null; driver: { name: string | null; plate: string | null; phone: string | null } | null; bookedBy: string }
+
+/** The refund of a cancelled paid Order, as the storefront records it; null when there is none or the table is not granted. */
+export interface CancellationRefund { status: "waiting-destination" | "pending" | "succeeded" | "failed" | "manual-done"; amount: number; failureReason: string | null }
+async function cancellationRefundOf(sql: postgres.Sql, orderId: number): Promise<CancellationRefund | null> {
+  try {
+    const [{ present }] = await sql<{ present: boolean }[]>`select to_regclass(${'public.order_refunds'}) is not null as present`;
+    if (!present) return null;
+    const [row] = await sql<{ status: CancellationRefund["status"]; amount_in_centavos: number; failure_reason: string | null }[]>`
+      select status, amount_in_centavos, failure_reason from public.order_refunds
+      where order_id = ${orderId} and source in ('cancellation', 'dispatched-cancellation') order by created_at desc limit 1`;
+    return row ? { status: row.status, amount: row.amount_in_centavos, failureReason: row.failure_reason } : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The latest Xendit invoice; null when there is none or before the storefront grants the table. */
 async function onlinePaymentOf(sql: postgres.Sql, orderId: number): Promise<OnlinePayment | null> {
@@ -312,6 +329,7 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
         emailFailures: await failedEmails(sql, orderId),
         lalamoveQuote: customer.lalamove_quote,
         onlinePayment: await onlinePaymentOf(sql, orderId),
+        cancellationRefund: order.status === "cancelled" && customer.paid_at ? await cancellationRefundOf(sql, orderId) : null,
         lalamoveBooking: await lalamoveBookingOf(sql, orderId),
         discountDetail: {
           allowanceUsed: customer.allowance_used === null || !Number.isSafeInteger(Number(customer.allowance_used)) ? null : Number(customer.allowance_used),
