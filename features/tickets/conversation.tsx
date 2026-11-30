@@ -67,13 +67,15 @@ export function Bubbles({ messages: saved, chat = false }: { messages: TicketMes
     <>
       {messages.map((message, i) => {
         const fromStaff = message.sender === "staff";
+        // The bubble and its tail share one fill, so the tail reads as part of the bubble.
+        const fill = chat && fromStaff ? "bg-[#5b2a86]" : fromStaff ? "bg-[#efe6f8]" : "bg-[#f3f1f6]";
 
         if (message.internal)
           return (
             <div key={message.id} className="flex justify-end">
               <div
                 data-internal-note
-                className="flex w-[460px] max-w-full flex-col gap-1 rounded-xl border border-dashed border-[#e0c97a] bg-[#fff8e1] px-[14px] py-[10px]"
+                className="flex w-fit max-w-[75%] flex-col gap-1 rounded-lg border border-dashed border-[#e0c97a] bg-[#fff8e1] px-[14px] py-[10px]"
               >
                 <p className="text-[13px] leading-[normal] font-semibold tracking-wide text-[#7a5b00] uppercase">
                   Internal note · only Staff see this
@@ -95,17 +97,18 @@ export function Bubbles({ messages: saved, chat = false }: { messages: TicketMes
         return (
           <div key={message.id} className={cn("flex", fromStaff && "justify-end")}>
             <div
+              data-bubble={fromStaff ? "staff" : "customer"}
               className={cn(
-                "flex w-[460px] max-w-full flex-col gap-1 rounded-xl px-[14px] py-[10px]",
-                chat
-                  ? fromStaff
-                    ? "bg-[#5b2a86] text-white"
-                    : "border border-[#e6e1ee] bg-white"
-                  : fromStaff
-                    ? "bg-[#efe6f8]"
-                    : "bg-[#f3f1f6]",
+                "relative flex w-fit max-w-[75%] flex-col gap-1 rounded-lg px-[14px] py-[10px]",
+                chat && fromStaff && "text-white",
+                fill,
               )}
             >
+              <span
+                aria-hidden
+                data-bubble-tail
+                className={cn("absolute bottom-3 size-2.5 rotate-45", fromStaff ? "-right-1" : "-left-1", fill)}
+              />
               {message.body && (
                 <p className={cn("text-base leading-[normal] break-words whitespace-pre-wrap", chat && fromStaff ? "text-white" : "text-[#1f1a2e]")}>
                   {message.body}
@@ -352,7 +355,7 @@ export function Conversation({
         )}
         {mode === "note" && canNote ? <NoteBox inline /> : mode === "ai" && draftPanel ? draftPanel : replyArea}
         {mode === "reply" && (
-          <p className="text-[13px] leading-[normal] text-[#6e6680]">
+          <p className="px-2 text-xs leading-[normal] text-[#6e6680]">
             Only the claimer can reply. Nothing sends until you press Send. Images: JPG or PNG up to 5 MB.
           </p>
         )}
