@@ -139,7 +139,7 @@ type BookingMode = "lalamove" | "manual";
 
 function DispatchDelivery({ id, triggerClassName, onMove, ...control }: DialogControl & { id: number; triggerClassName?: string; onMove?: (status: MoveStatus) => void }) {
   const form = useCourierForm();
-  const [mode, setMode] = useState<BookingMode>("manual");
+  const [mode, setMode] = useState<BookingMode>("lalamove");
   const booking = mode === "lalamove";
 
   return (
@@ -157,13 +157,14 @@ function DispatchDelivery({ id, triggerClassName, onMove, ...control }: DialogCo
       onOptimistic={booking ? undefined : onMove && (() => onMove("dispatched"))}
       successMessage={booking ? `Lalamove booked. Order #${id} dispatched.` : `Order #${id} dispatched.`}
     >
-      <ToggleGroup type="single" variant="chip" aria-label="How the rider is booked" value={mode} onValueChange={(value) => { if (value) setMode(value as BookingMode); }} className="gap-2">
-        <ToggleGroupItem value="manual" className="flex-1 text-[13px]">I booked it myself</ToggleGroupItem>
+      <p id="booking-mode" className="text-[13px] font-medium text-foreground">How is the rider booked?</p>
+      <ToggleGroup type="single" variant="chip" aria-labelledby="booking-mode" value={mode} onValueChange={(value) => { if (value) setMode(value as BookingMode); }} className="gap-2">
         <ToggleGroupItem value="lalamove" className="flex-1 text-[13px]">Book Lalamove now</ToggleGroupItem>
+        <ToggleGroupItem value="manual" className="flex-1 text-[13px]">I booked it myself</ToggleGroupItem>
       </ToggleGroup>
       {booking ? (
         <p className="text-xs text-[#71717a]" data-testid="lalamove-booking-note">
-          Lalamove gets a fresh quote for the Customer&apos;s pin and books a rider now. The shop pays any difference from the fee quoted at checkout. The tracking link and rider details fill in by themselves. Test keys: no real rider comes.
+          CREOMS books Lalamove for the Customer&apos;s pin now, and the tracking link goes to the Customer by itself. The shop pays any difference from the fee quoted at checkout. The rider details fill in by themselves. Test keys: no real rider comes.
         </p>
       ) : <CourierFields form={form} />}
     </OrderActionDialog>
