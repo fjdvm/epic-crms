@@ -30,10 +30,16 @@ export const HEAD = "flex min-w-0 items-start overflow-clip";
 export const CELL = "flex min-w-0 items-center overflow-clip text-sm leading-[normal] text-[#1f1a2e]";
 
 export const STEPS: { title: string; note: string }[] = [
-  { title: "Customer pays", note: "GCash, outside the website" },
-  { title: "Sends the proof", note: "A GCash reference number and, optionally, a screenshot" },
+  { title: "Customer pays online", note: "GCash, Maya or bank on Xendit's page at checkout" },
+  { title: "Xendit confirms", note: "The Order is marked paid and the Customer is emailed a receipt" },
+  { title: "Older Orders send a proof", note: "A reference number and, optionally, a screenshot" },
   { title: "Staff check it", note: "Amount, reference number, date and our account" },
-  { title: "Mark paid", note: "The Order becomes paid and the Customer is told" },
-  { title: "Or cancel", note: "The Order is cancelled; there is no asking for another receipt" },
+  { title: "Mark paid or cancel", note: "The Order becomes paid and the Customer is told, or it is cancelled" },
 ];
 
+/** The page's subtitle, shared with the loading skeleton. */
+export const PAYMENTS_SUBTITLE =
+  "Online payments go through Xendit at checkout; Cash on Delivery is collected on delivery. All transactions lists both for the chosen period with Xendit's live balance; the work tabs cover the last 30 days.";
+
+/** The money cards, as the loading skeleton labels them. */
+export const MONEY_CARDS = ["Top up", "COD payments", "Online payments", "Balance"];

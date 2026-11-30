@@ -31,11 +31,13 @@ export type OrderChangeResult =
   | { ok: false; reason: string };
 
 /** Mint the storefront's scoped, five-minute HS256 credential for this request. Never sent to a browser. */
-function credential(secret: string, resource: "orders" | "returns" | "stock" | "senior-pwd" = "orders"): string {
+const READ_SCOPES: Partial<Record<string, string>> = { stock: "stock:read", xendit: "xendit:read" };
+
+function credential(secret: string, resource: "orders" | "returns" | "stock" | "senior-pwd" | "xendit" = "orders"): string {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const iat = Math.floor(Date.now() / 1000);
   const input = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
-    iss: "creoms", aud: `brenraphaels-${resource}`, scope: resource === "stock" ? "stock:read" : `${resource}:status`, iat, exp: iat + 300,
+    iss: "creoms", aud: `brenraphaels-${resource}`, scope: READ_SCOPES[resource] ?? `${resource}:status`, iat, exp: iat + 300,
   })}`;
   return `${input}.${createHmac("sha256", secret).update(input).digest("base64url")}`;
 }
@@ -321,6 +323,72 @@ export async function readProductFeed(): Promise<ImsProduct[] | null> {
       }] : []);
   } catch (error) {
     console.error("The storefront product feed failed", error);
+    return null;
+  }
+}
+
+/** One line of the shop's Xendit ledger, as the storefront reads it. Centavos. */
+export interface XenditTransaction {
+  id: string;
+  /** Xendit's type: PAYMENT, TOPUP, REFUND, DISBURSEMENT, … */
+  type: string;
+  /** Xendit's status: SUCCESSFUL, PENDING, FAILED, VOIDED, REVERSED. */
+  status: string;
+  amountInCentavos: number;
+  channelCode: string | null;
+  channelCategory: string | null;
+  referenceId: string | null;
+  createdAt: Date;
+}
+
+export interface XenditLedger {
+  transactions: XenditTransaction[];
+  /** Xendit had more than the storefront reads at once (500); totals cover only what was read. */
+  truncated: boolean;
+  balanceInCentavos: number;
+  testMode: boolean;
+}
+
+const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
+
+/**
+ * Reads the shop's Xendit transactions created in [from, to) and its live cash balance through the storefront,
+ * which holds the Xendit key. Read-only; called when Staff open Transactions or change the period, never on a timer.
+ * Null when it could not be read, so the page says Xendit could not be reached and the rest still works.
+ */
+export async function readXenditLedger(range: { from?: Date; to?: Date } = {}): Promise<XenditLedger | null> {
+  const origin = process.env.CREOMS_STOREFRONT_URL;
+  const secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return null;
+  try {
+    const url = new URL("/api/internal/xendit/transactions", origin);
+    if (range.from) url.searchParams.set("from", range.from.toISOString());
+    if (range.to) url.searchParams.set("to", range.to.toISOString());
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${credential(secret, "xendit")}` },
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) {
+      console.error(`The storefront Xendit ledger answered ${response.status}`);
+      return null;
+    }
+    const body = await response.json();
+    if (!Array.isArray(body.transactions) || !Number.isSafeInteger(body.balanceInCentavos)) {
+      console.error("The storefront Xendit ledger answered without transactions or a balance");
+      return null;
+    }
+    const transactions = (body.transactions as Record<string, unknown>[]).flatMap((item): XenditTransaction[] => {
+      const createdAt = new Date(String(item.createdAt));
+      const id = text(item.id);
+      if (!id || !text(item.type) || !text(item.status) || !Number.isSafeInteger(item.amountInCentavos) || Number.isNaN(createdAt.getTime())) return [];
+      return [{
+        id, type: text(item.type)!, status: text(item.status)!, amountInCentavos: item.amountInCentavos as number,
+        channelCode: text(item.channelCode), channelCategory: text(item.channelCategory), referenceId: text(item.referenceId), createdAt,
+      }];
+    });
+    return { transactions, truncated: body.truncated === true, balanceInCentavos: body.balanceInCentavos, testMode: body.testMode === true };
+  } catch (error) {
+    console.error("The storefront Xendit ledger failed", error);
     return null;
   }
 }

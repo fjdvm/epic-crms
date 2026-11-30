@@ -9,11 +9,22 @@ import { heldModules, requireModule } from "@/lib/portal/staff";
 import { approvals } from "@/features/approvals/server";
 import { toView, WAITING } from "@/features/approvals/view";
 import { shopRole } from "@/lib/portal/roles";
+import { readXenditLedger } from "@/lib/storefront";
+import { codCollections } from "@/features/orders/cod-collections";
+import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navigation";
+import { PAYMENTS_SUBTITLE } from "@/features/orders/payments-layout";
+import {
+  buildLedger, parseTransactionPeriod, transactionRange, TRANSACTION_PERIOD_LABELS, TRANSACTION_PERIODS, type LedgerView,
+} from "@/features/orders/transactions-ledger";
 
-export default async function PaymentsPage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default async function PaymentsPage({ searchParams }: { searchParams: SearchParams }) {
   const staff = await requireModule(PAYMENTS_MODULE);
+  const period = parseTransactionPeriod((await searchParams).period);
+  const range = transactionRange(period, new Date());
 
-  const [result, refunds, held] = await Promise.all([
+  const [result, refunds, held, xendit, cod] = await Promise.all([
     loadPayments(),
     // A refund is settled on its Return; Payments only records it. A read failure leaves the other tabs working.
     loadRefunds(database()).catch((error) => {
@@ -21,7 +32,19 @@ export default async function PaymentsPage() {
       return null;
     }),
     heldModules([RETURNS_MODULE]),
+    // Read-only, through the storefront (which holds the Xendit key); null leaves the work tabs working.
+    readXenditLedger(range),
+    codCollections(database(), range).catch((error) => {
+      console.error("COD collections could not be read", error);
+      return null;
+    }),
   ]);
+  const ledger: LedgerView = {
+    entries: buildLedger(xendit, cod),
+    period,
+    xendit: xendit && { balanceInCentavos: xendit.balanceInCentavos, testMode: xendit.testMode, truncated: xendit.truncated },
+    codRead: cod !== null,
+  };
 
   if (!result.ok) {
     return (
@@ -52,14 +75,17 @@ export default async function PaymentsPage() {
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
       <BackgroundRefresh />
-      <div className="shrink-0 space-y-1">
-        <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Transactions</h1>
-        <p className="text-sm leading-[normal] text-[#6e6680]">
-          Customers send a GCash reference number and, optionally, a screenshot. Check it, then mark the Order paid or cancel it. Paid, collected and rejected cover the last 30 days.
-        </p>
+      <div className="flex shrink-0 items-start justify-between gap-6">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Transactions</h1>
+          <p className="text-sm leading-[normal] text-[#6e6680]">{PAYMENTS_SUBTITLE}</p>
+        </div>
+        <PeriodNavigation preset={period} basePath="/payments">
+          <PeriodPicker exportable={false} presets={TRANSACTION_PERIODS} labels={TRANSACTION_PERIOD_LABELS} />
+        </PeriodNavigation>
       </div>
       <PaymentsView rows={result.rows} now={result.now} role={shopRole(staff.role)} approvals={approvalsByOrder}
-        refunds={refunds} canOpenReturns={held.includes(RETURNS_MODULE)} />
+        refunds={refunds} canOpenReturns={held.includes(RETURNS_MODULE)} ledger={ledger} />
     </div>
   );
 }
