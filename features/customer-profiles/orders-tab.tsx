@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Star } from "lucide-react";
 
-import { CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
+import { RowLink } from "@/components/shared/row-link";
+import { SortableHead } from "@/components/shared/table-controls/sortable-head";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 
 import { Field } from "./field";
@@ -12,13 +14,10 @@ import { orderAnchor, type CustomerOrder } from "./orders";
 import { orderLabel as label, paymentStatusOf } from "./rules";
 import {
   NoMatches,
-  StateSortHeader,
-  stateAriaSort,
   TableToolbar,
   useTableState,
 } from "@/components/shared/table-controls/use-table-state";
 import type { ColumnDef } from "@/lib/table/sort-filter";
-import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/shared/empty-state";
 
 const PAYMENT_VARIANTS: Record<ReturnType<typeof paymentStatusOf>, BadgeProps["variant"]> = {
@@ -34,8 +33,6 @@ function statusVariant(status: string): BadgeProps["variant"] {
   return "info";
 }
 
-const HEAD = "py-1.5 text-left text-xs font-medium text-muted-foreground";
-const CELL = "py-[11px] pr-3 text-sm text-foreground";
 
 const itemsText = (o: CustomerOrder) => o.lines.map((l) => `${l.product} ×${l.quantity}`).join(", ");
 
@@ -73,26 +70,26 @@ function OrderDetails({ order }: { order: CustomerOrder }) {
       </dl>
 
       <div className="overflow-x-auto">
-<table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs text-muted-foreground">
-            <th className="py-1 font-medium">Product</th>
-            <th className="py-1 font-medium">Size</th>
-            <th className="py-1 text-right font-medium">Qty</th>
-            <th className="py-1 text-right font-medium">Price</th>
-          </tr>
-        </thead>
-        <tbody>
+<Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="static bg-transparent">Product</TableHead>
+            <TableHead className="static bg-transparent">Size</TableHead>
+            <TableHead align="right" className="static bg-transparent">Qty</TableHead>
+            <TableHead align="right" className="static bg-transparent pr-0">Price</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {order.lines.map((l, i) => (
-            <tr key={i}>
-              <td className="py-1">{l.product}</td>
-              <td className="py-1">{l.size}</td>
-              <td className="py-1 text-right">{l.quantity}</td>
-              <td className="py-1 text-right">{formatPesos(l.price)}</td>
-            </tr>
+            <TableRow key={i}>
+              <TableCell>{l.product}</TableCell>
+              <TableCell>{l.size}</TableCell>
+              <TableCell align="right">{l.quantity}</TableCell>
+              <TableCell align="right" className="pr-0">{formatPesos(l.price)}</TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       </div>
 
       <dl className="ml-auto w-full max-w-[20rem] space-y-1 text-sm">
@@ -161,24 +158,22 @@ export function OrdersTab({
           <NoMatches noun="Orders" onClear={table.clear} />
         ) : (
         <div className="@container overflow-x-auto">
-        <table className="w-full min-w-max whitespace-nowrap">
-          <thead>
-            <tr className="border-b border-border-subtle">
+        <Table className="min-w-max whitespace-nowrap">
+          <TableHeader>
+            <TableRow>
               {ORDER_COLUMNS.map((c) => (
-                <th key={c.key} aria-sort={stateAriaSort(table, c.key)} className={cn(HEAD, c.width, c.right && "text-right")}>
-                  <StateSortHeader state={table} columnKey={c.key} align={c.right ? "right" : "left"} />
-                </th>
+                <SortableHead key={c.key} state={table} columnKey={c.key} align={c.right ? "right" : "left"} className={c.width} />
               ))}
-            </tr>
-          </thead>
+            </TableRow>
+          </TableHeader>
           {table.rows.map((o) => {
             const open = expanded.has(o.id);
 
             return (
-              <tbody key={o.id} id={orderAnchor(o.id)} className="border-b border-border-subtle last:border-0">
+              <tbody key={o.id} id={orderAnchor(o.id)}>
                 {/* The whole row opens the Order, or for someone without its page, shows its details here. */}
-                <tr className={CLICKABLE_ROW}>
-                  <td className={`${CELL} font-medium text-primary`}>
+                <TableRow clickable>
+                  <TableCell className="font-medium text-primary">
                     {canOpenOrder ? (
                       <RowLink href={`/orders/${o.id}`} className="inline-flex items-center gap-1">
                         #{o.id}
@@ -193,20 +188,20 @@ export function OrdersTab({
                         {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}#{o.id}
                       </button>
                     )}
-                  </td>
-                  <td className={CELL}>{formatDate(o.createdAt)}</td>
-                  <td className={CELL}>{itemsText(o)}</td>
-                  <td className={cn(CELL, "pr-6 text-right")}>{formatPesos(o.total)}</td>
-                  <td className={CELL}>
+                  </TableCell>
+                  <TableCell>{formatDate(o.createdAt)}</TableCell>
+                  <TableCell>{itemsText(o)}</TableCell>
+                  <TableCell align="right" className="pr-6">{formatPesos(o.total)}</TableCell>
+                  <TableCell>
                     <Badge variant={PAYMENT_VARIANTS[paymentStatusOf(o.status)]}>{paymentStatusOf(o.status)}</Badge>
-                  </td>
-                  <td className={cn(CELL, "pr-0 text-right")}>
+                  </TableCell>
+                  <TableCell align="right" className="pr-0">
                     <Badge variant={statusVariant(o.status)}>{label(o.status)}</Badge>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
                 {open && !canOpenOrder && (
                   <tr>
-                    <td colSpan={6} className="whitespace-normal pb-3 text-left">
+                    <td colSpan={6} className="whitespace-normal border-b border-[#efebf4] pb-3 text-left">
                       {/* Zero intrinsic width, pinned to the scroll area's visible width: the details never widen
                           the table's columns and never scroll out of sight with them. */}
                       <div className="sticky left-0 w-[100cqw]">
@@ -218,7 +213,7 @@ export function OrdersTab({
               </tbody>
             );
           })}
-        </table>
+        </Table>
         </div>
         )}
         </>

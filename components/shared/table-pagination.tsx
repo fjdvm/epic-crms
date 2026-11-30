@@ -62,8 +62,7 @@ interface TablePaginationProps {
 
 /**
  * Uniform pagination footer: "Showing X–Y of Z <label>" on the left, prev/next
- * with the current page indicator on the right. Rendered beneath a
- * `<ScrollableTable>` so all list pages share the same paged layout.
+ * with the current page indicator on the right, beneath a list so all list pages share the same paged layout.
  */
 export function TablePagination({
   pagination,

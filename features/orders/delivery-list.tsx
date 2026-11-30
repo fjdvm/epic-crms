@@ -1,5 +1,6 @@
 "use client";
 
+import { TABLE_HEAD_ROW, TABLE_ROW, TABLE_CLICKABLE_ROW } from "@/components/ui/table";
 import Link from "next/link";
 import { Banknote, MapPin } from "lucide-react";
 import { useOptimistic, useState } from "react";
@@ -32,7 +33,7 @@ function moved(board: FulfilmentBoard, { id, status }: { id: number; status: Mov
 function Row({ order, onMove }: { order: FulfilmentOrder; onMove: (status: MoveStatus) => void }) {
   const items = order.lines.map((l) => `${l.product} ×${l.quantity}`).join(", ");
   return (
-    <li data-delivery-row className={cn(ROW, "relative border-b border-[#efebf4] px-1 py-[11px] hover:bg-[#faf8fc]")}>
+    <li data-delivery-row className={cn(ROW, TABLE_CLICKABLE_ROW, TABLE_ROW)}>
       <div className={cn(CELL, DELIVERY_COLUMNS[0].className, "font-medium text-[#5b2a86]")}>
         <Link href={deliveryHref(order.id)} prefetch className="after:absolute after:inset-0" aria-label={`Delivery of Order #${order.id}`}>
           #{order.id}
@@ -101,7 +102,7 @@ export function DeliveryListView({ board: served }: { board: FulfilmentBoard }) 
           <>
             <div className="min-h-0 flex-1 overflow-auto">
               <div className="min-w-[960px]">
-                <div role="row" className={cn(ROW, "sticky top-0 z-10 border-b border-[#efebf4] bg-white px-1 py-1.5 text-xs font-medium text-[#6e6680]")}>
+                <div role="row" className={cn(ROW, TABLE_HEAD_ROW)}>
                   {DELIVERY_COLUMNS.map((col) => <div key={col.key} role="columnheader" className={cn("flex", col.className)}>{col.header}</div>)}
                 </div>
                 <ul aria-label="Deliveries">

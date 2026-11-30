@@ -57,7 +57,7 @@ export default function Loading() {
               </TableBody>
             </Table>
           </TableCard>
-          <div className="hidden w-[340px] shrink-0 flex-col gap-4 overflow-hidden xl:flex">
+          <div className="hidden w-[340px] shrink-0 flex-col gap-4 overflow-hidden 2xl:flex">
             <section className="flex flex-col gap-3.5 rounded-xl border border-[#e6e1ee] bg-white p-5 leading-[normal]">
               <h2 className="text-[15px] font-semibold text-[#18181b]">How a payment is confirmed</h2>
               {STEPS.map(({ title, note }, i) => (

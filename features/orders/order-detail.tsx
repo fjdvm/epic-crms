@@ -1,5 +1,6 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { BackButton } from "@/components/shared/back-button";
-import { CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
+import { RowLink } from "@/components/shared/row-link";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { FULFILMENT_MODULE, ORDERS_MODULE, RETURNS_MODULE } from "@/lib/portal/config";
@@ -216,37 +217,37 @@ export function OrderDetailView({
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Items</h2>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-[#1f1a2e]">
-                <thead>
-                  <tr className="text-left text-xs text-[#6e6680]">
-                    <th className="py-1 font-medium">Product</th>
-                    <th className="py-1 font-medium">Size</th>
-                    <th className="py-1 text-right font-medium">Qty</th>
-                    <th className="py-1 pl-4 font-medium">Stock</th>
-                    <th className="py-1 text-right font-medium">Price</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Product</TableHead>
+                    <TableHead>Size</TableHead>
+                    <TableHead align="right">Qty</TableHead>
+                    <TableHead className="pl-4">Stock</TableHead>
+                    <TableHead align="right" className="pr-0">Price</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {order.lines.map((l, i) => (
                     // A line opens Stock searched to its product, for those who hold the Stock page (Orders).
-                    <tr key={i} className={cn("border-t border-[#efebf4]", modules.includes(ORDERS_MODULE) && CLICKABLE_ROW)}>
-                      <td className="py-2">
+                    <TableRow key={i} clickable={modules.includes(ORDERS_MODULE)}>
+                      <TableCell>
                         {modules.includes(ORDERS_MODULE)
                           ? <RowLink href={`/orders/stock?q=${encodeURIComponent(l.product)}`} aria-label={`${l.product} in Stock`}>{l.product}</RowLink>
                           : l.product}
-                      </td>
-                      <td className="py-2">{l.size}</td>
-                      <td className="py-2 text-right">{l.quantity}</td>
-                      <td className="py-2 pl-4">
+                      </TableCell>
+                      <TableCell>{l.size}</TableCell>
+                      <TableCell align="right">{l.quantity}</TableCell>
+                      <TableCell className="pl-4">
                         <LineStock reservation={l.id === undefined ? undefined : reservations.get(l.id)} />
-                      </td>
-                      <td className="py-2 text-right">
+                      </TableCell>
+                      <TableCell align="right" className="pr-0">
                         {formatPesos(l.price)}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             <dl className="ml-auto w-full max-w-[20rem] space-y-1 text-sm text-[#1f1a2e]">
               <div className="flex justify-between">

@@ -133,6 +133,14 @@ const EMPTY: Record<TransactionsTab, string> = {
   ...Object.fromEntries(LEDGER_TABS.map((t) => [t.key, t.empty])) as Record<LedgerTab, string>,
 };
 
+const HINT: Record<TransactionsTab, string> = {
+  all: "Lines from Xendit, and Cash on Delivery collected, appear here for the chosen period.",
+  payment: "Online payments through Xendit and Cash on Delivery, collected or still to collect, appear here.",
+  payout: "Money Xendit sent out of the shop's balance appears here.",
+  refund: "Refunds for Returns and cancelled paid Orders appear here once a Manager approves them.",
+  other: "Top-ups and any other Xendit lines appear here.",
+};
+
 /** One tab of the Transactions page: its lines, in the shared table look, with search, status and method filters. */
 export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenReturns, canManage, aside }: {
   tab: TransactionsTab;
@@ -179,7 +187,7 @@ export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenRe
       <div className="flex min-h-0 flex-1 gap-4">
         <TableCard notice={notices}>
           {entries.length === 0 ? (
-            <EmptyState bare title={EMPTY[tab]} description="Lines from Xendit, and Cash on Delivery collected, appear here for the chosen period." />
+            <EmptyState bare title={EMPTY[tab]} description={HINT[tab]} />
           ) : shown.length === 0 ? (
             <NoMatches noun="transactions" onClear={table.clear} />
           ) : (

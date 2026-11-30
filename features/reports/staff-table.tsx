@@ -1,10 +1,10 @@
 "use client";
 
-import { CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
+import { RowLink } from "@/components/shared/row-link";
+import { SortableHead } from "@/components/shared/table-controls/sortable-head";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import {
   NoMatches,
-  StateSortHeader,
-  stateAriaSort,
   TableToolbar,
   useTableState,
 } from "@/components/shared/table-controls/use-table-state";
@@ -33,29 +33,27 @@ export function StaffTable({ staff }: { staff: StaffLoad[] }) {
         <NoMatches noun="Staff members" onClear={table.clear} />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs text-[#71717a]">
-              <tr>
+          <Table>
+            <TableHeader>
+              <TableRow>
                 {COLUMNS.map((c) => (
-                  <th key={c.key} aria-sort={stateAriaSort(table, c.key)} className={cn("py-1 font-medium", c.right && "text-right")}>
-                    <StateSortHeader state={table} columnKey={c.key} align={c.right ? "right" : "left"} />
-                  </th>
+                  <SortableHead key={c.key} state={table} columnKey={c.key} align={c.right ? "right" : "left"} className={cn(c.key === "rating" && "pr-0")} />
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {table.rows.map((s) => (
-                <tr key={s.id} className={`${CLICKABLE_ROW} border-t border-[#f1eef6]`}>
-                  <td className="py-2 text-[#18181b]">
+                <TableRow key={s.id} clickable>
+                  <TableCell>
                     <RowLink href={ticketsHref({ tab: "all", page: 1, claimedBy: s.id })} prefetch>{s.name}</RowLink>
-                  </td>
-                  <td className="py-2 text-right">{s.open}</td>
-                  <td className="py-2 text-right">{s.resolved}</td>
-                  <td className="py-2 text-right">{formatStars(s.averageRating)}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell align="right">{s.open}</TableCell>
+                  <TableCell align="right">{s.resolved}</TableCell>
+                  <TableCell align="right" className="pr-0">{formatStars(s.averageRating)}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </div>

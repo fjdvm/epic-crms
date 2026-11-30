@@ -1,3 +1,5 @@
+import { cn } from "@/lib/utils";
+import { TABLE_HEAD_ROW, TABLE_ROW } from "@/components/ui/table";
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TABS } from "@/features/orders/fulfilment";
@@ -21,12 +23,12 @@ export default function Loading() {
           tabs={TABS.map(({ key, label }) => ({ key: key as string, label, count: <Skeleton className="inline-block h-3 w-3" /> }))}
         />
         <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-[#e6e1ee] bg-white px-4 py-2">
-          <div className="flex w-full gap-2 border-b border-[#efebf4] px-1 py-1.5 text-xs font-medium text-[#6e6680]">
+          <div className={cn("flex w-full gap-2", TABLE_HEAD_ROW)}>
             {DELIVERY_COLUMNS.map((col) => <div key={col.key} className={`flex ${col.className}`}>{col.header}</div>)}
           </div>
           <ul className="space-y-0">
             {Array.from({ length: 6 }, (_, i) => (
-              <li key={i} className="flex w-full gap-2 border-b border-[#efebf4] px-1 py-[13px]">
+              <li key={i} className={cn("flex w-full gap-2", TABLE_ROW)}>
                 {DELIVERY_COLUMNS.map((col) => <div key={col.key} className={`flex ${col.className}`}><Skeleton className="h-4 w-3/4" /></div>)}
               </li>
             ))}

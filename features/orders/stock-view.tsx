@@ -1,5 +1,6 @@
 "use client";
 
+import { TABLE_HEAD_ROW, TABLE_ROW } from "@/components/ui/table";
 import { Link2, Pencil } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -26,7 +27,7 @@ import { LOW_STOCK_BELOW, rowLabel, shopLabel, type HoldingOrder, type StockPage
 
 type Tab = "in-store" | "all" | "low" | "sold-out";
 
-const GRID = "flex items-center gap-2 px-4";
+const GRID = "flex items-center gap-2 px-5";
 const COLUMN = { product: "min-w-[340px] flex-1", price: "w-[110px] shrink-0 text-right", stock: "w-[120px] shrink-0 text-right", reserved: "w-[160px] shrink-0 text-right", shows: "w-[170px] shrink-0 pl-6", edit: "w-8 shrink-0" };
 
 /** On the shop now: CREOMS gave it what the shop needs and the IMS still sells it. */
@@ -85,7 +86,7 @@ function HoldingOrders({ row, onClose }: { row: StockRow | null; onClose: () => 
         </DialogHeader>
         <ul className="flex max-h-[60vh] flex-col overflow-y-auto">
           {orders.map((order) => (
-            <li key={order.orderId} data-holding-order className={cn(CLICKABLE_ROW, "flex items-center gap-3 border-t border-[#f0edf4] py-2.5 text-sm first:border-t-0")}>
+            <li key={order.orderId} data-holding-order className={cn(CLICKABLE_ROW, TABLE_ROW, "flex items-center gap-3 last:border-b-0")}>
               <RowLink href={`/orders/${order.orderId}`} className="w-16 shrink-0 font-medium text-[#5b2a86] hover:underline">#{order.orderId}</RowLink>
               <span className="min-w-0 flex-1 truncate text-[#18181b]">{order.customer}</span>
               <span className="shrink-0 text-[#6e6680]">× {order.quantity}</span>
@@ -196,7 +197,7 @@ export function StockView({ page, canEdit = false, canPrice = false, initialQuer
           <div className="p-3">
             <TableToolbar state={table} label="Search and filter products" searchLabel="Search product" placeholder="Search product" />
           </div>
-          <div role="row" className={cn(GRID, "justify-between rounded-t-xl bg-[#fafafa] py-2.5 text-xs font-medium text-[#71717a]")}>
+          <div role="row" className={cn(GRID, "justify-between", TABLE_HEAD_ROW)}>
             {heading("product", COLUMN.product)}
             {heading("price", COLUMN.price, "right")}
             {heading("stock", COLUMN.stock, "right")}
@@ -205,7 +206,7 @@ export function StockView({ page, canEdit = false, canPrice = false, initialQuer
             <div className={COLUMN.edit} />
           </div>
           {rows.length === 0 && (
-            <div className="border-t border-[#f0edf4]">
+            <div>
               {table.filtered ? (
                 <NoMatches noun="sizes" onClear={table.clear} />
               ) : tab === "in-store" ? (
@@ -220,7 +221,7 @@ export function StockView({ page, canEdit = false, canPrice = false, initialQuer
             const open = canEdit ? () => setEditingId(row.sizeId) : (row.orders?.length ?? 0) > 0 ? () => setOpened(row) : null;
             return (
             <div key={row.sizeId} data-stock-row {...(open ? rowButton(open, `Open ${rowLabel(row)}`) : {})}
-              className={cn(GRID, "justify-between border-t border-[#f0edf4] py-3 text-sm text-[#18181b]", open && CLICKABLE_ROW, isSoldOut(row) && "bg-[#fff7f7]")}>
+              className={cn(GRID, "justify-between", TABLE_ROW, open && CLICKABLE_ROW, isSoldOut(row) && "bg-[#fff7f7]")}>
               <div className={cn(COLUMN.product, "flex items-center gap-3")}>
                 <ProductImage row={row} />
                 <div className="min-w-0 flex-1">
@@ -262,7 +263,7 @@ export function StockSkeleton() {
       <div className="h-8 w-72 animate-pulse rounded-lg bg-[#efebf4]" />
       <div className="rounded-xl border border-[#e6e1ee] bg-white">
         <div className="p-3"><div className="h-8 w-[260px] animate-pulse rounded-lg bg-[#efebf4]" /></div>
-        {[0, 1, 2, 3, 4, 5, 6].map((i) => <div key={i} data-skeleton-row className="border-t border-[#f0edf4] px-4 py-3"><div className="h-4 animate-pulse rounded bg-[#efebf4]" /></div>)}
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => <div key={i} data-skeleton-row className={cn(TABLE_ROW, "px-5")}><div className="h-4 animate-pulse rounded bg-[#efebf4]" /></div>)}
       </div>
     </div>
   );

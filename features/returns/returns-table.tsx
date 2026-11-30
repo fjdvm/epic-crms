@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 
-import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
+import { ABOVE_ROW_LINK, RowLink } from "@/components/shared/row-link";
+import { SortableHead } from "@/components/shared/table-controls/sortable-head";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate, formatPesos } from "@/features/customer-profiles/format";
 import { PILL, Pill } from "@/features/tickets/pill";
 
 import {
   NoMatches,
-  StateSortHeader,
-  stateAriaSort,
   TableToolbar,
   useTableState,
 } from "@/components/shared/table-controls/use-table-state";
@@ -31,10 +31,6 @@ export const STATUS_PILLS: Record<ReturnStatus, string> = {
   cancelled: PILL.grey,
 };
 
-const HEAD = "py-1.5 pr-3 text-left text-xs font-medium text-[#6e6680]";
-const CELL = "py-[11px] pr-3 text-sm leading-[normal] text-[#1f1a2e]";
-/** Money and the last column sit on the right, so the table spans its card edge to edge. */
-const RIGHT = "pr-0 text-right";
 
 const statusText = (r: ReturnRow) => returnDisplayLabel(r.status, r.goodsRequired, r.replacement);
 
@@ -85,24 +81,22 @@ export function ReturnsTable({
         <NoMatches noun="Returns" onClear={table.clear} />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-max whitespace-nowrap">
-            <thead>
-              <tr className="border-b border-[#efebf4]">
+          <Table className="min-w-max whitespace-nowrap">
+            <TableHeader>
+              <TableRow>
                 {defs.map((c) => (
-                  <th key={c.key} aria-sort={stateAriaSort(table, c.key)} className={cn(HEAD, c.right && RIGHT, c.key === "amount" && "pr-6")}>
-                    <StateSortHeader state={table} columnKey={c.key} align={c.right ? "right" : "left"} />
-                  </th>
+                  <SortableHead key={c.key} state={table} columnKey={c.key} align={c.right ? "right" : "left"} className={cn(c.key === "amount" && "pr-6", c.key === "requested" && "pr-0")} />
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {table.rows.map((r) => (
-                <tr key={r.id} className={`${CLICKABLE_ROW} border-b border-[#efebf4] last:border-0`}>
-                  <td className={`${CELL} font-medium text-[#5b2a86]`}>
+                <TableRow key={r.id} clickable>
+                  <TableCell className="font-medium text-[#5b2a86]">
                     <RowLink href={`/returns/${r.id}`}>{r.number}</RowLink>
-                  </td>
+                  </TableCell>
                   {showOrder && (
-                    <td className={CELL}>
+                    <TableCell>
                       {canOpenOrder ? (
                         <Link href={`/orders/${r.orderId}`} className={`${ABOVE_ROW_LINK} text-[#5b2a86]`}>
                           #{r.orderId}
@@ -110,17 +104,17 @@ export function ReturnsTable({
                       ) : (
                         `#${r.orderId}`
                       )}
-                    </td>
+                    </TableCell>
                   )}
-                  <td className={CELL}>
+                  <TableCell>
                     <Pill className={STATUS_PILLS[r.status]}>{statusText(r)}</Pill>
-                  </td>
-                  <td className={cn(CELL, RIGHT, "pr-6")}>{formatPesos(r.amount)}</td>
-                  <td className={cn(CELL, RIGHT)}>{formatDate(r.requestedAt)}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell align="right" className="pr-6">{formatPesos(r.amount)}</TableCell>
+                  <TableCell align="right" className="pr-0">{formatDate(r.requestedAt)}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </div>

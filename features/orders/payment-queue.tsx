@@ -48,7 +48,7 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
   const inTab = (key: TransactionsTab) => (key === "all" ? ledger.entries : ledger.entries.filter((e) => ledgerTab(e) === key));
 
   const aside = (
-    <div className="hidden w-[340px] shrink-0 flex-col gap-4 overflow-auto xl:flex">
+    <div className="hidden w-[340px] shrink-0 flex-col gap-4 overflow-auto 2xl:flex">
       <section className="flex flex-col gap-3.5 rounded-xl border border-[#e6e1ee] bg-white p-5 leading-[normal]">
         <h2 className="text-[15px] font-semibold text-[#18181b]">How a payment is confirmed</h2>
         {STEPS.map(({ title, note }, i) => (

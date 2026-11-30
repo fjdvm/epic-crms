@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { BackButton } from "@/components/shared/back-button";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -208,26 +209,26 @@ export function ReturnDetailView({
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Items</h2>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-[#1f1a2e]">
-                <thead>
-                  <tr className="text-left text-xs text-[#6e6680]">
-                    <th className="py-1 font-medium">Product</th>
-                    <th className="py-1 font-medium">Size</th>
-                    <th className="py-1 text-right font-medium">Qty</th>
-                    <th className="py-1 text-right font-medium">Price</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Product</TableHead>
+                    <TableHead>Size</TableHead>
+                    <TableHead align="right">Qty</TableHead>
+                    <TableHead align="right" className="pr-0">Price</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {detail.items.map((item) => (
-                    <tr key={item.orderLineId} className="border-t border-[#efebf4]">
-                      <td className="py-2">{item.product}</td>
-                      <td className="py-2">{item.size}</td>
-                      <td className="py-2 text-right">{item.quantity}</td>
-                      <td className="py-2 text-right">{formatPesos(item.price)}</td>
-                    </tr>
+                    <TableRow key={item.orderLineId}>
+                      <TableCell>{item.product}</TableCell>
+                      <TableCell>{item.size}</TableCell>
+                      <TableCell align="right">{item.quantity}</TableCell>
+                      <TableCell align="right" className="pr-0">{formatPesos(item.price)}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             <dl className="ml-auto w-full max-w-[20rem] space-y-1 border-t border-[#efebf4] pt-3 text-sm text-[#1f1a2e]">
               <div className="flex justify-between">

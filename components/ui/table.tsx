@@ -17,7 +17,7 @@ export const TABLE_ROW = `border-b ${TABLE_LINE} py-[11px] text-sm leading-[norm
 /** A grid list's row that opens something: pair with a `RowLink` or `rowButton`. */
 export const TABLE_CLICKABLE_ROW = CLICKABLE_ROW
 /** A body cell of a real table. The hairline sits on the cells, so the sticky header keeps its own. */
-export const TABLE_CELL = `border-b ${TABLE_LINE} py-[11px] pr-3 align-middle text-sm leading-[normal] text-[#1f1a2e] [tr:last-child>&]:border-b-0`
+export const TABLE_CELL = `border-b ${TABLE_LINE} py-[11px] pr-3 align-middle text-sm leading-[normal] text-[#1f1a2e] [tbody:last-child>tr:last-child>&]:border-b-0`
 /** A header cell of a real table. */
 export const TABLE_HEAD_CELL = `sticky top-0 z-10 border-b ${TABLE_LINE} bg-white py-1.5 pr-3 text-left align-middle text-xs font-medium leading-[normal] text-[#6e6680] whitespace-nowrap`
 
@@ -26,8 +26,9 @@ const ALIGN: Record<Align, string> = { left: "text-left", right: "text-right tab
 
 /** A full-width table. Put it in a `TableCard` (or a panel with its own scroller and padding). */
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(({ className, ...props }, ref) => (
-  // Separate borders, so the sticky header carries its hairline while the rows scroll under it.
-  <table ref={ref} className={cn("w-full border-separate border-spacing-0", className)} {...props} />
+  // Separate borders, so the sticky header carries its hairline while the rows scroll under it. One line per row,
+  // so every row has the same height; a wide table scrolls sideways in its card.
+  <table ref={ref} className={cn("w-full border-separate border-spacing-0 whitespace-nowrap", className)} {...props} />
 ))
 Table.displayName = "Table"
 
