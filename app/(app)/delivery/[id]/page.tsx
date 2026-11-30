@@ -50,7 +50,8 @@ export default async function DeliveryPage({ params }: PageProps<"/delivery/[id]
   try {
     // Rider details go only to Staff and Managers.
     delivery = await loadDelivery(ticketsDatabase(), Number(id), role === "staff" || role === "manager");
-  } catch {
+  } catch (error) {
+    console.error(`The Delivery of Order #${id} could not be read`, error);
     return (
       <div className={FRAME}>
         <BackgroundRefresh />

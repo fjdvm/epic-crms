@@ -49,6 +49,18 @@ describe("one delivery's details", () => {
     expect(delivery?.booking).toBeNull();
     expect(await loadDelivery(db.sql, 999, true)).toBeNull();
   });
+
+  it("opens on a store that has no dispatched_at column yet, and reads the dispatch time where it has one", async () => {
+    const id = await dispatched();
+    expect((await loadDelivery(db.sql, id, true))?.dispatchedAt).toBeInstanceOf(Date);
+    await db.sql`alter table orders rename column dispatched_at to dispatched_at_hidden`;
+    try {
+      const delivery = await loadDelivery(db.sql, id, true);
+      expect(delivery).toMatchObject({ id, dispatchedAt: null });
+    } finally {
+      await db.sql`alter table orders rename column dispatched_at_hidden to dispatched_at`;
+    }
+  });
 });
 
 describe("the Delivery list's data", () => {
