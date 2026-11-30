@@ -12,7 +12,8 @@ jobs:
   rollback:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # verify-revision.sh waits up to 25 minutes for a slow image pull.
+    timeout-minutes: 35
     concurrency:
       group: creoms-production
       cancel-in-progress: false
