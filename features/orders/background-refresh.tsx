@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { offerRefreshIfStale } from "@/lib/stale-build";
+
 import { staffOrdersLiveUrl } from "./live-actions";
 
 /** Order and Return pages catch up on connect and refresh only when ecommerce signals a change. */
@@ -24,7 +26,11 @@ export function BackgroundRefresh() {
       retry = undefined;
       let url: string | null = null;
       try { url = await staffOrdersLiveUrl(); }
-      catch (error) { console.error("Staff Orders connection could not be issued", error); }
+      catch (error) {
+        // A tab from before a deploy can never get an address from the new server: offer the refresh and stop retrying.
+        if (offerRefreshIfStale(error)) return;
+        console.error("Staff Orders connection could not be issued", error);
+      }
       if (stopped) return;
       if (!url) return reconnect();
       let ws: WebSocket;
