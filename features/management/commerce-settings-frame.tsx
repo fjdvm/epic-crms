@@ -5,7 +5,7 @@ export function CommerceSettingsFrame({ children }: { children?: React.ReactNode
       <div className="shrink-0 space-y-1">
         <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Settings</h1>
         <p className="text-sm leading-[normal] text-[#6e6680]">
-          Shop rules for payment accounts, delivery, approvals, service levels and automatic checks.
+          Shop rules for delivery, payment, the Senior/PWD discount, service levels and automatic checks.
         </p>
       </div>
       <div className="min-h-0 flex-1 space-y-8 overflow-y-auto pb-2">{children}</div>

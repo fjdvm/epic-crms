@@ -14,8 +14,9 @@ Returns, refunds and Tickets start after delivery and are not covered here.
   keys; CREOMS never takes money. The manual proof flow below is kept for Orders without Xendit.
 - The Delivery fee is the live Lalamove quote the Customer saw at checkout for their pin, locked when Staff confirm.
   Without a quote, Staff quote it by hand. Staff can book Lalamove from the dispatch dialog.
-- Payment accounts (number and QR), the Free delivery threshold, the payment window and the Approval limit are
-  Commerce Settings under Management (Manager-level Roles, CEO and VP included), never values in code.
+- The Free delivery threshold, the payment window and the Approval limit are Commerce Settings under Management
+  (Manager-level Roles, CEO and VP included), never values in code. Payment accounts are hidden from Commerce
+  Settings since 2026-12-01: online Orders pay on Xendit's page from checkout.
 
 ## Flow
 
@@ -77,7 +78,7 @@ flowchart TD
 | Reused reference, 3rd rejection | | Request approval | approves |
 | Pack, dispatch, failed delivery, mark delivered | | yes | yes |
 | Mark received | yes | | |
-| Payment accounts, threshold, payment window | | | yes |
+| Threshold, payment window | | | yes |
 
 ## Money
 
