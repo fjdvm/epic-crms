@@ -65,10 +65,10 @@ function Answer({ text, permittedPages }: { text: string; permittedPages: readon
 }
 
 /**
- * Ask AI: a chat drawer that advises from the shop's own data. Advice only: it can't change anything or reach a customer.
+ * Copilot: a floating button on every CREOMS page that opens a chat drawer advising from the shop's own data. Advice only: it can't change anything or reach a customer.
  * The conversation lives for this visit; only an unsent draft is kept in the tab. No timers, no polling.
  */
-export function AdvisorDrawer({ permittedPages, initialLeft }: { permittedPages: readonly string[]; initialLeft: number }) {
+export function CopilotDrawer({ permittedPages, initialLeft }: { permittedPages: readonly string[]; initialLeft: number }) {
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
@@ -154,14 +154,17 @@ export function AdvisorDrawer({ permittedPages, initialLeft }: { permittedPages:
 
   return (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)} className="gap-1.5 border-[#e6dcf0] text-[#5b2a86]">
-        <Sparkles className="size-3.5" aria-hidden /> Ask AI
-      </Button>
+      {!open && (
+        <button type="button" aria-label="Copilot" title="Copilot" onClick={() => setOpen(true)}
+          className="fixed bottom-6 right-6 z-40 flex size-12 items-center justify-center rounded-full bg-[#5b2a86] text-white shadow-lg shadow-[#5b2a86]/30 transition hover:bg-[#4a2270] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b794d6] focus-visible:ring-offset-2">
+          <Sparkles className="size-5" aria-hidden />
+        </button>
+      )}
       <Sheet open={open} onOpenChange={(next) => { setOpen(next); if (!next) abort.current?.abort(); }}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-[28rem]">
           <div className="flex flex-col gap-1 border-b border-[#f0edf4] px-5 pb-4 pt-5 pr-12">
             <div className="flex items-center gap-2">
-              <SheetTitle className="text-base font-semibold text-[#18181b]">Ask AI</SheetTitle>
+              <SheetTitle className="text-base font-semibold text-[#18181b]">Copilot</SheetTitle>
               <span className="rounded-full bg-[#f5f0fa] px-2 py-0.5 text-[11px] font-medium text-[#5b2a86]">✦ Advice only</span>
             </div>
             <SheetDescription className="text-xs text-[#71717a]">Advice from your shop&apos;s data. It can&apos;t change anything or message a customer.</SheetDescription>

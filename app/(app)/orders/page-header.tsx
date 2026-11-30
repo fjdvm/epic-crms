@@ -19,7 +19,7 @@ export function PageHeader({ count, links = { idChecks: false, stock: false } }:
         )}
         {links.stock && (
           <Link href="/orders/stock" prefetch className="rounded-lg border border-[#e4e4e7] bg-white px-3.5 py-[9px] text-sm font-medium text-[#18181b]">
-            Products &amp; stock
+            Products
           </Link>
         )}
         </div>

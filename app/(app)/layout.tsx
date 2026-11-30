@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/layout/app-shell";
+import { Copilot } from "@/features/ai-insights/advisor/copilot";
 import { loadNotifications, viewerFor } from "@/features/notifications/load";
 import { crmsDatabase } from "@/lib/crms-db";
 import { getShell } from "@/lib/portal/staff";
@@ -11,7 +12,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const notifications = viewer ? await loadNotifications(crmsDatabase, viewer) : null;
 
   return (
-    <AppShell staff={staff} permittedPages={permittedPages} notifications={notifications} hasBell={viewer !== null}>
+    <AppShell staff={staff} permittedPages={permittedPages} notifications={notifications} hasBell={viewer !== null}
+      copilot={<Copilot staff={staff} permittedPages={permittedPages} />}>
       {children}
     </AppShell>
   );

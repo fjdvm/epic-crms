@@ -49,6 +49,7 @@ export function AppShell({
   permittedPages,
   notifications = null,
   hasBell = false,
+  copilot = null,
   children,
 }: {
   staff: Staff;
@@ -56,6 +57,8 @@ export function AppShell({
   notifications?: NotificationFeed | null;
   /** Whether any alert can reach this Staff member; without one the bell neither polls nor listens. */
   hasBell?: boolean;
+  /** The floating Copilot, kept outside the page so its chat survives navigation. */
+  copilot?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -72,6 +75,7 @@ export function AppShell({
           <div className="flex min-h-screen w-full bg-background text-foreground relative">
             <Sidebar />
             <MainContent>{children}</MainContent>
+            {copilot}
           </div>
         </SidebarProvider>
       </LiveUpdatesProvider>

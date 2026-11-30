@@ -38,35 +38,35 @@ describe("the sidebar", () => {
   it("lists a page the Staff member holds a Module for", async () => {
     renderSidebar(["/customer-profiles"]);
 
-    expect(await screen.findByRole("link", { name: "Customer Profiles" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Clients" })).toBeTruthy();
   });
 
   it("omits pages the Staff member holds no Module for", async () => {
     renderSidebar([]);
     await screen.findByText("Ada Okafor");
 
-    expect(screen.queryByRole("link", { name: "Customer Profiles" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Clients" })).toBeNull();
   });
 
   it("no longer lists Senior/PWD checks in the sidebar, even with the Senior/PWD page", async () => {
     renderSidebar(["/customer-profiles", "/customer-profiles/senior-pwd"]);
-    await screen.findByRole("link", { name: "Customer Profiles" });
+    await screen.findByRole("link", { name: "Clients" });
     expect(screen.queryByRole("link", { name: "Senior/PWD checks" })).toBeNull();
   });
 
-  it("groups Customer Profiles under CUSTOMERS and shows the system name", async () => {
+  it("groups Clients under BUSINESS and shows the system name", async () => {
     renderSidebar(["/customer-profiles"]);
 
-    expect(await screen.findByText("CUSTOMERS")).toBeTruthy();
+    expect(await screen.findByText("BUSINESS")).toBeTruthy();
     expect(screen.getByText("Customer Relation & Ecommerce Ordering Management System")).toBeTruthy();
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
-  it("omits the CUSTOMERS group when no page is permitted", async () => {
+  it("omits the BUSINESS group when no page is permitted", async () => {
     renderSidebar([]);
     await screen.findByText("Ada Okafor");
 
-    expect(screen.queryByText("CUSTOMERS")).toBeNull();
+    expect(screen.queryByText("BUSINESS")).toBeNull();
   });
 
   it("shows the Tickets and Conversations tabs only with the Tickets pages permitted", async () => {
@@ -78,61 +78,73 @@ describe("the sidebar", () => {
 
   it("hides the Tickets and Conversations tabs without the Tickets Module", async () => {
     renderSidebar(["/customer-profiles"]);
-    await screen.findByRole("link", { name: "Customer Profiles" });
+    await screen.findByRole("link", { name: "Clients" });
 
     expect(screen.queryByRole("link", { name: "Tickets" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Conversations" })).toBeNull();
   });
 
-  it("puts Tickets and Conversations under their own CUSTOMER SUPPORT label, after CUSTOMERS", async () => {
+  it("puts Tickets and Conversations under their own SUPPORT label, after BUSINESS", async () => {
     renderSidebar(["/customer-profiles", "/tickets", "/conversations"]);
 
-    const customers = await screen.findByText("CUSTOMERS");
-    const service = screen.getByText("CUSTOMER SUPPORT");
+    const business = await screen.findByText("BUSINESS");
+    const support = screen.getByText("SUPPORT");
 
-    expect(customers.compareDocumentPosition(service) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(business.compareDocumentPosition(support) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Customer Profiles",
+      "Clients",
       "Tickets",
       "Conversations",
     ]);
   });
 
-  it("shows only the CUSTOMER SUPPORT label with just the Tickets Module", async () => {
+  it("shows only the SUPPORT label with just the Tickets Module", async () => {
     renderSidebar(["/tickets", "/conversations"]);
 
-    expect(await screen.findByText("CUSTOMER SUPPORT")).toBeTruthy();
-    expect(screen.queryByText("CUSTOMERS")).toBeNull();
+    expect(await screen.findByText("SUPPORT")).toBeTruthy();
+    expect(screen.queryByText("BUSINESS")).toBeNull();
   });
 
-  it("lists the groups in order, with Products & Stocks beside Orders and Approvals under Management", async () => {
-    renderSidebar(["/dashboard", "/customer-profiles", "/orders", "/orders/stock", "/payments", "/tickets", "/approvals"]);
+  it("lists Overview, Business, Support and Manage in order, with their renamed pages", async () => {
+    renderSidebar([
+      "/dashboard", "/dashboard/ai-insights", "/customer-profiles", "/orders", "/orders/stock", "/payments", "/fulfilment",
+      "/returns", "/tickets", "/conversations", "/approvals", "/management/commerce-settings",
+    ]);
 
     await screen.findByText("OVERVIEW");
-    const text = document.body.textContent ?? "";
-    const order = ["OVERVIEW", "Summary", "CUSTOMERS", "Customer Profiles", "COMMERCE", "Orders", "Products & Stocks", "Payments", "CUSTOMER SUPPORT", "Tickets", "MANAGEMENT", "Approvals"];
-    const at = order.map((t) => text.indexOf(t));
-
-    expect(at.every((n) => n >= 0)).toBe(true);
-    expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(screen.getByRole("link", { name: "Products & Stocks" }).getAttribute("href")).toBe("/orders/stock");
+    const labels = ["OVERVIEW", "BUSINESS", "SUPPORT", "MANAGE"].map((label) => screen.getByText(label));
+    labels.slice(1).forEach((label, i) => expect(labels[i].compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+    expect(screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Summary", "/dashboard"],
+      ["AI insights", "/dashboard/ai-insights"],
+      ["Clients", "/customer-profiles"],
+      ["Orders", "/orders"],
+      ["Products", "/orders/stock"],
+      ["Transactions", "/payments"],
+      ["Delivery", "/fulfilment"],
+      ["Returns", "/returns"],
+      ["Tickets", "/tickets"],
+      ["Conversations", "/conversations"],
+      ["Approvals", "/approvals"],
+      ["Settings", "/management/commerce-settings"],
+    ]);
   });
 
-  it("highlights only Products & Stocks on its own page, not Orders", async () => {
+  it("highlights only Products on its own page, not Orders", async () => {
     path.current = "/orders/stock";
     renderSidebar(["/orders", "/orders/stock"]);
 
-    const stock = await screen.findByRole("link", { name: "Products & Stocks" });
+    const stock = await screen.findByRole("link", { name: "Products" });
     expect(stock.closest("[data-active=true]")).not.toBeNull();
     expect(screen.getByRole("link", { name: "Orders" }).closest("[data-active=true]")).toBeNull();
   });
 
-  it("hides Products & Stocks when no Commerce page is permitted", async () => {
-    renderSidebar(["/customer-profiles"]);
-    await screen.findByRole("link", { name: "Customer Profiles" });
+  it("hides Products and the BUSINESS label when no Business page is permitted", async () => {
+    renderSidebar(["/tickets"]);
+    await screen.findByRole("link", { name: "Tickets" });
 
-    expect(screen.queryByText("Products & Stocks")).toBeNull();
-    expect(screen.queryByText("COMMERCE")).toBeNull();
+    expect(screen.queryByText("Products")).toBeNull();
+    expect(screen.queryByText("BUSINESS")).toBeNull();
   });
 
   it("links the Summary only for Staff who hold the Dashboard Module", async () => {
@@ -143,7 +155,7 @@ describe("the sidebar", () => {
     unmount();
 
     renderSidebar(["/customer-profiles"]);
-    await screen.findByRole("link", { name: "Customer Profiles" });
+    await screen.findByRole("link", { name: "Clients" });
 
     expect(screen.queryByText("Summary")).toBeNull();
   });
@@ -159,12 +171,12 @@ describe("the sidebar", () => {
     expect(screen.getByRole("link", { name: "Summary" }).closest("[data-active=true]")).toBeNull();
   });
 
-  it("links Orders, Payments and Fulfilment only for the Modules the Staff member holds", async () => {
+  it("links Orders, Transactions and Delivery only for the Modules the Staff member holds", async () => {
     renderSidebar(["/orders", "/fulfilment"]);
 
     expect((await screen.findByRole("link", { name: "Orders" })).getAttribute("href")).toBe("/orders");
-    expect(screen.getByRole("link", { name: "Fulfilment" }).getAttribute("href")).toBe("/fulfilment");
-    expect(screen.queryByText("Payments")).toBeNull();
+    expect(screen.getByRole("link", { name: "Delivery" }).getAttribute("href")).toBe("/fulfilment");
+    expect(screen.queryByText("Transactions")).toBeNull();
   });
 
   it("links Returns only for Staff holding the Returns Module", async () => {
@@ -173,21 +185,21 @@ describe("the sidebar", () => {
     expect((await screen.findByRole("link", { name: "Returns" })).getAttribute("href")).toBe("/returns");
     cleanup();
     renderSidebar(["/customer-profiles"]);
-    await screen.findByRole("link", { name: "Customer Profiles" });
+    await screen.findByRole("link", { name: "Clients" });
 
     expect(screen.queryByText("Returns")).toBeNull();
   });
 
-  it("hides Orders, Payments and Fulfilment entirely, not even dimmed, without their Modules", async () => {
+  it("hides Orders, Transactions and Delivery entirely, not even dimmed, without their Modules", async () => {
     renderSidebar(["/customer-profiles"]);
-    await screen.findByRole("link", { name: "Customer Profiles" });
+    await screen.findByRole("link", { name: "Clients" });
 
-    for (const name of ["Orders", "Payments", "Fulfilment"]) expect(screen.queryByText(name)).toBeNull();
+    for (const name of ["Orders", "Transactions", "Delivery"]) expect(screen.queryByText(name)).toBeNull();
   });
 
   it("never shows a Feedback item: Feedback lives in AI insights and each customer's profile", async () => {
     renderSidebar(["/customer-profiles", "/feedback"]);
-    await screen.findByRole("link", { name: "Customer Profiles" });
+    await screen.findByRole("link", { name: "Clients" });
 
     expect(screen.queryByRole("link", { name: "Feedback" })).toBeNull();
   });
@@ -201,25 +213,25 @@ describe("the sidebar", () => {
 
   it("never shows Email Campaigns, even when a stale Marketing page is permitted", async () => {
     renderSidebar(["/customer-profiles", "/email-campaigns"]);
-    await screen.findByRole("link", { name: "Customer Profiles" });
+    await screen.findByRole("link", { name: "Clients" });
 
     expect(screen.queryByText("Email Campaigns")).toBeNull();
   });
 });
 
-describe("the Management label", () => {
-  it("shows Commerce Settings under Management when the Staff member may open it", async () => {
+describe("the Manage label", () => {
+  it("shows Settings under Manage when the Staff member may open it", async () => {
     renderSidebar(["/management/commerce-settings"]);
 
-    expect(await screen.findByText("MANAGEMENT")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Commerce Settings" })).toBeTruthy();
+    expect(await screen.findByText("MANAGE")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
   });
 
   it("hides the label and page from everyone else", async () => {
     renderSidebar(["/orders"]);
     await screen.findByText("Ada Okafor");
 
-    expect(screen.queryByText("MANAGEMENT")).toBeNull();
-    expect(screen.queryByRole("link", { name: "Commerce Settings" })).toBeNull();
+    expect(screen.queryByText("MANAGE")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
   });
 });

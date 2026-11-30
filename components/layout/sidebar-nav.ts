@@ -57,14 +57,14 @@ export const aiInsightsItem: NavItem = {
 };
 
 export const customerProfilesItem: NavItem = {
-  group: "CUSTOMERS",
-  name: "Customer Profiles",
+  group: "BUSINESS",
+  name: "Clients",
   href: "/customer-profiles",
   icon: Users,
 };
 
 export const ordersItem: NavItem = {
-  group: "COMMERCE",
+  group: "BUSINESS",
   name: "Orders",
   href: "/orders",
   icon: ShoppingCart,
@@ -72,62 +72,62 @@ export const ordersItem: NavItem = {
 
 /** Read-only stock screen; the quantities come from the IMS. */
 export const productsStocksItem: NavItem = {
-  group: "COMMERCE",
-  name: "Products & Stocks",
+  group: "BUSINESS",
+  name: "Products",
   href: "/orders/stock",
   icon: Package,
 };
 
 export const paymentsItem: NavItem = {
-  group: "COMMERCE",
-  name: "Payments",
+  group: "BUSINESS",
+  name: "Transactions",
   href: "/payments",
   icon: CreditCard,
 };
 
 export const fulfilmentItem: NavItem = {
-  group: "COMMERCE",
-  name: "Fulfilment",
+  group: "BUSINESS",
+  name: "Delivery",
   href: "/fulfilment",
   icon: Truck,
 };
 
 export const returnsItem: NavItem = {
-  group: "COMMERCE",
+  group: "BUSINESS",
   name: "Returns",
   href: "/returns",
   icon: RotateCcw,
 };
 
 export const approvalsItem: NavItem = {
-  group: "MANAGEMENT",
+  group: "MANAGE",
   name: "Approvals",
   href: "/approvals",
   icon: ClipboardCheck,
 };
 
 export const ticketsItem: NavItem = {
-  group: "CUSTOMER SUPPORT",
+  group: "SUPPORT",
   name: "Tickets",
   href: "/tickets",
   icon: Ticket,
 };
 
 export const conversationsItem: NavItem = {
-  group: "CUSTOMER SUPPORT",
+  group: "SUPPORT",
   name: "Conversations",
   href: "/conversations",
   icon: MessageCircle,
 };
 
 export const commerceSettingsItem: NavItem = {
-  group: "MANAGEMENT",
-  name: "Commerce Settings",
+  group: "MANAGE",
+  name: "Settings",
   href: "/management/commerce-settings",
   icon: Landmark,
 };
 
-/** The Figma sidebar, top to bottom. */
+/** The sidebar, top to bottom: Overview, Business, Support and Manage (owner's decision, 2026-11-30). Labels only; URLs and Module names are unchanged. */
 export const sidebarItems: NavItem[] = [
   dashboardItem,
   aiInsightsItem,

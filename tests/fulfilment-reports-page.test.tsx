@@ -9,12 +9,12 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn() }) }));
 
 afterEach(cleanup);
 
-describe("Fulfilment reports page", () => {
+describe("Delivery reports page", () => {
   it("shows the loading state with the page chrome at once", () => {
     render(<Loading />);
-    expect(screen.getByRole("heading", { name: "Fulfilment reports" })).toBeTruthy();
-    expect(screen.getByRole("status", { name: "Loading Fulfilment reports" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Back to Fulfilment" }).getAttribute("href")).toBe("/fulfilment");
+    expect(screen.getByRole("heading", { name: "Delivery reports" })).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Loading Delivery reports" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to Delivery" }).getAttribute("href")).toBe("/fulfilment");
     expect(screen.queryByText("/ Reports")).toBeNull();
   });
 

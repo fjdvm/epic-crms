@@ -24,9 +24,9 @@ export default async function FulfilmentReportsPage({ searchParams }: { searchPa
   return (
     <PeriodNavigation preset={preset} basePath="/fulfilment/reports">
       <div className="flex flex-col gap-4 px-4 py-5 sm:px-8">
-        <BackButton href="/fulfilment" label="Fulfilment" />
+        <BackButton href="/fulfilment" label="Delivery" />
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold leading-[normal] text-[#18181b]">Fulfilment reports</h1>
+          <h1 className="text-2xl font-semibold leading-[normal] text-[#18181b]">Delivery reports</h1>
           <p className="text-sm leading-[normal] text-[#71717a]">How fast and how reliably Orders reach Customers.</p>
         </div>
         <PeriodPicker exportable={false} />
@@ -34,7 +34,7 @@ export default async function FulfilmentReportsPage({ searchParams }: { searchPa
           <FulfilmentReportView figures={result.figures} />
         ) : (
           <Alert variant="destructive">
-            <AlertTitle>Fulfilment reports are temporarily unavailable</AlertTitle>
+            <AlertTitle>Delivery reports are temporarily unavailable</AlertTitle>
             <AlertDescription>CREOMS could not read the store&apos;s Orders. Reload to try again.</AlertDescription>
           </Alert>
         )}

@@ -10,7 +10,7 @@ vi.mock("next/link", () => ({
   },
 }));
 
-import { AdvisorDrawer } from "@/features/ai-insights/advisor/drawer";
+import { CopilotDrawer } from "@/features/ai-insights/advisor/drawer";
 import { safeHref } from "@/features/ai-insights/advisor/links";
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -24,8 +24,8 @@ function streamed(...chunks: string[]) {
   return Promise.resolve(new Response(body, { status: 200, headers: { "x-advisor-left": "39" } }));
 }
 const open = () => {
-  render(<AdvisorDrawer permittedPages={["/dashboard", "/orders", "/customer-profiles"]} initialLeft={40} />);
-  fireEvent.click(screen.getByRole("button", { name: /ask ai/i }));
+  render(<CopilotDrawer permittedPages={["/dashboard", "/orders", "/customer-profiles"]} initialLeft={40} />);
+  fireEvent.click(screen.getByRole("button", { name: "Copilot" }));
 };
 
 describe("safeHref", () => {
@@ -44,7 +44,18 @@ describe("safeHref", () => {
   });
 });
 
-describe("Ask AI", () => {
+describe("Copilot", () => {
+  it("is a floating circle that opens a drawer titled Copilot and hides while open", () => {
+    render(<CopilotDrawer permittedPages={["/dashboard"]} initialLeft={40} />);
+    const button = screen.getByRole("button", { name: "Copilot" });
+    expect(button.className).toMatch(/fixed/);
+    expect(button.className).toMatch(/rounded-full/);
+    expect(button.className).toMatch(/bottom-6 right-6/);
+    fireEvent.click(button);
+    expect(screen.getByRole("dialog", { name: "Copilot" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copilot" })).toBeNull();
+  });
+
   it("shows the question and Thinking… at once, before the answer arrives", async () => {
     fetchMock.mockReturnValue(new Promise(() => {}));
     open();

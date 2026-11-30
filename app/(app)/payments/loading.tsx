@@ -15,7 +15,7 @@ export default function Loading() {
       className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7"
     >
       <div className="shrink-0 space-y-1">
-        <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Payments</h1>
+        <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Transactions</h1>
         <p className="text-sm leading-[normal] text-[#6e6680]">
           Customers send a GCash reference number and, optionally, a screenshot. Check it, then mark the Order paid or cancel it. Paid, collected and rejected cover the last 30 days.
         </p>
