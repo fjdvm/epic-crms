@@ -216,11 +216,52 @@ export interface OrderDetail extends CustomerOrder {
   discountDetail?: { allowanceUsed: number | null; reductionReason: string | null };
   /** Whether this Order qualifies for free delivery under the rule saved when it was placed (#579); absent when not loaded. */
   freeDelivery?: FreeDeliveryRule;
+  /** The live Lalamove fee the Customer saw at checkout, before free delivery; Staff confirm with it. Null when none was quoted. */
+  lalamoveQuote?: number | null;
+  /** The latest Xendit invoice, when the Customer paid or tried to pay online. */
+  onlinePayment?: OnlinePayment | null;
+  /** The latest Lalamove booking made from CREOMS; rider details are for Staff and Managers only. */
+  lalamoveBooking?: LalamoveBookingView | null;
   /** Added by the Order page (a server file), never by `loadOrder`: this module also reaches the browser. Active Payment accounts that match how the Customer chose to pay (GCash only shows GCash accounts); empty for Cash on Delivery. */
   paymentAccounts?: PaymentAccountOption[];
 }
 
 export interface PaymentAccountOption { id: string; label: string; accountName: string; maskedNumber: string }
+
+export interface OnlinePayment { status: string; amount: number; paidAt: Date | null; channel: string | null; needsManagerReview: boolean }
+export interface LalamoveBookingView { id: string; status: string; price: number; shareLink: string | null; driver: { name: string | null; plate: string | null; phone: string | null } | null; bookedBy: string }
+
+/** The latest Xendit invoice; null when there is none or before the storefront grants the table. */
+async function onlinePaymentOf(sql: postgres.Sql, orderId: number): Promise<OnlinePayment | null> {
+  try {
+    // Ask first, so a missing table never raises an error inside a caller's transaction.
+    const [{ present }] = await sql<{ present: boolean }[]>`select to_regclass(${'public.order_xendit_invoices'}) is not null as present`;
+    if (!present) return null;
+    const [row] = await sql<{ status: string; amount_in_centavos: number; paid_at: Date | null; payment_channel: string | null; needs_manager_review: boolean }[]>`
+      select status, amount_in_centavos, paid_at, payment_channel, needs_manager_review from public.order_xendit_invoices
+      where order_id = ${orderId} order by (status in ('PAID', 'SETTLED')) desc, created_at desc limit 1`;
+    return row ? { status: row.status, amount: row.amount_in_centavos, paidAt: row.paid_at, channel: row.payment_channel, needsManagerReview: row.needs_manager_review } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The latest Lalamove booking; null when there is none or before the storefront grants the table. */
+async function lalamoveBookingOf(sql: postgres.Sql, orderId: number): Promise<LalamoveBookingView | null> {
+  try {
+    // Ask first, so a missing table never raises an error inside a caller's transaction.
+    const [{ present }] = await sql<{ present: boolean }[]>`select to_regclass(${'public.order_lalamove_bookings'}) is not null as present`;
+    if (!present) return null;
+    const [row] = await sql<{ id: string; status: string; price_in_centavos: number; share_link: string | null; driver_name: string | null; driver_plate: string | null; driver_phone: string | null; booked_by_name: string }[]>`
+      select id, status, price_in_centavos, share_link, driver_name, driver_plate, driver_phone, booked_by_name from public.order_lalamove_bookings
+      where order_id = ${orderId} order by created_at desc limit 1`;
+    if (!row) return null;
+    const driver = row.driver_name || row.driver_plate || row.driver_phone ? { name: row.driver_name, plate: row.driver_plate, phone: row.driver_phone } : null;
+    return { id: row.id, status: row.status, price: row.price_in_centavos, shareLink: row.share_link, driver, bookedBy: row.booked_by_name };
+  } catch {
+    return null;
+  }
+}
 
 
 /** One ID's Senior/PWD discount allowance per week (Monday to Sunday, Philippine Time), in centavos. */
@@ -266,7 +307,7 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number, se
 
     if (!order) return { ok: true, order: null };
 
-    const [customer] = await sql<{ id: string; full_name: string; deleted: boolean; paid_by_id: string | null; paid_by_name: string | null; paid_at: Date | null; packed_by_id: string | null; packed_by_name: string | null; packed_at: string | null; delivery_photo_file_id: string | null; delivery_photo_removed_at: string | null; cod_amount: string | null; cod_at: string | null; cod_by_name: string | null; allowance_used: string | null; reduction_reason: string | null; free_delivery: boolean; free_delivery_threshold: number | null }[]>`
+    const [customer] = await sql<{ id: string; full_name: string; deleted: boolean; paid_by_id: string | null; paid_by_name: string | null; paid_at: Date | null; packed_by_id: string | null; packed_by_name: string | null; packed_at: string | null; delivery_photo_file_id: string | null; delivery_photo_removed_at: string | null; cod_amount: string | null; cod_at: string | null; cod_by_name: string | null; allowance_used: string | null; reduction_reason: string | null; free_delivery: boolean; free_delivery_threshold: number | null; lalamove_quote: number | null }[]>`
       select c.id, ${sql.unsafe(customerNameSql('c'))} as full_name, (to_jsonb(c)->>'deleted_at' is not null) as deleted, o.paid_by_id, o.paid_by_name, o.paid_at,
         to_jsonb(o)->>'packed_by_id' as packed_by_id, to_jsonb(o)->>'packed_by_name' as packed_by_name,
         to_jsonb(o)->>'packed_at' as packed_at,
@@ -276,7 +317,8 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number, se
         to_jsonb(o)->>'senior_pwd_allowance_used_in_centavos' as allowance_used,
         to_jsonb(o)->>'discount_reduction_reason' as reduction_reason,
         coalesce((to_jsonb(o)->>'free_delivery')::boolean, false) as free_delivery,
-        (to_jsonb(o)->>'free_delivery_threshold_in_centavos')::bigint::float8 as free_delivery_threshold from public.orders o
+        (to_jsonb(o)->>'free_delivery_threshold_in_centavos')::bigint::float8 as free_delivery_threshold,
+        (to_jsonb(o)->>'lalamove_quote_in_centavos')::int as lalamove_quote from public.orders o
       join public.customers c on c.id = o.customer_id
       where o.id = ${orderId}`;
 
@@ -294,6 +336,9 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number, se
         freeDelivery: await freeDeliveryRule(sql, { freeDelivery: customer.free_delivery, thresholdInCentavos: customer.free_delivery_threshold }, order.subtotal - order.discount),
         seniorPwd: await orderVerification(sql, orderId),
         emailFailures: await failedEmails(sql, orderId),
+        lalamoveQuote: customer.lalamove_quote,
+        onlinePayment: await onlinePaymentOf(sql, orderId),
+        lalamoveBooking: await lalamoveBookingOf(sql, orderId),
         discountDetail: {
           allowanceUsed: customer.allowance_used === null || !Number.isSafeInteger(Number(customer.allowance_used)) ? null : Number(customer.allowance_used),
           reductionReason: customer.reduction_reason?.trim() || null,

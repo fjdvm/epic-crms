@@ -373,6 +373,19 @@ export function OrderDetailView({
                   </dd>
                 </div>
               )}
+              {order.onlinePayment && (
+                <div data-testid="online-payment" className="flex justify-between">
+                  <dt className="text-[#6e6680]">Online payment</dt>
+                  <dd>
+                    Xendit · {xenditStatusLabel(order.onlinePayment.status)}{order.onlinePayment.channel ? ` · ${order.onlinePayment.channel}` : ""}
+                  </dd>
+                </div>
+              )}
+              {order.onlinePayment?.needsManagerReview && (
+                <p data-testid="online-payment-review" className="rounded-lg bg-[#fdf1d8] p-3 text-xs font-medium text-[#8a5a00]">
+                  Xendit received {formatPesos(order.onlinePayment.amount)} but could not mark this Order paid (it was cancelled, or the amount differs). A Manager must refund or settle it in the Xendit dashboard.
+                </p>
+              )}
               {order.paidBy && (
                 <div className="flex justify-between">
                   <dt className="text-[#6e6680]">Verified by</dt>
@@ -450,6 +463,26 @@ export function OrderDetailView({
             />
           )}
 
+          {order.lalamoveBooking && (
+            <section className={CARD} data-testid="lalamove-booking">
+              <h2 className={CARD_TITLE}>Lalamove booking</h2>
+              <dl className="space-y-1 text-sm text-[#1f1a2e]">
+                <div className="flex justify-between"><dt className="text-[#6e6680]">Status</dt><dd>{lalamoveStatusLabel(order.lalamoveBooking.status)}</dd></div>
+                <div className="flex justify-between"><dt className="text-[#6e6680]">Lalamove fee</dt><dd>{formatPesos(order.lalamoveBooking.price)}</dd></div>
+                {typeof order.lalamoveQuote === "number" && order.lalamoveQuote !== order.lalamoveBooking.price && (
+                  <div className="flex justify-between"><dt className="text-[#6e6680]">Quoted at checkout</dt><dd>{formatPesos(order.lalamoveQuote)}</dd></div>
+                )}
+                {order.lalamoveBooking.driver && (
+                  <div className="flex justify-between"><dt className="text-[#6e6680]">Rider</dt><dd>{[order.lalamoveBooking.driver.name, order.lalamoveBooking.driver.plate, order.lalamoveBooking.driver.phone].filter(Boolean).join(" · ")}</dd></div>
+                )}
+                <div className="flex justify-between"><dt className="text-[#6e6680]">Booked by</dt><dd>{order.lalamoveBooking.bookedBy}</dd></div>
+              </dl>
+              {order.lalamoveBooking.shareLink && (
+                <a href={order.lalamoveBooking.shareLink} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-medium text-[#5b2a86]">Open Lalamove tracking</a>
+              )}
+            </section>
+          )}
+
           {order.packedBy && (
             <section className={CARD}>
               <h2 className={CARD_TITLE}>Packing</h2>
@@ -467,4 +500,19 @@ export function OrderDetailView({
     </div>
     </OrderLiveProvider>
   );
+}
+
+const XENDIT_STATUS: Record<string, string> = { PENDING: "Waiting for the Customer", PAID: "Paid", SETTLED: "Paid", EXPIRED: "Expired" };
+/** Xendit's invoice status in plain words. */
+function xenditStatusLabel(status: string) {
+  return XENDIT_STATUS[status] ?? status;
+}
+
+const LALAMOVE_STATUS: Record<string, string> = {
+  ASSIGNING_DRIVER: "Finding a rider", ON_GOING: "Rider on the way to the shop", PICKED_UP: "Picked up", COMPLETED: "Delivered by the rider",
+  CANCELED: "Cancelled", REJECTED: "Rejected by the rider", EXPIRED: "No rider found",
+};
+/** Lalamove's booking status in plain words. */
+function lalamoveStatusLabel(status: string) {
+  return LALAMOVE_STATUS[status] ?? status;
 }

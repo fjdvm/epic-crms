@@ -154,6 +154,36 @@ export async function changeOrderCourier(id: number, change: { courier: CourierB
   }
 }
 
+export type LalamoveBooking = { lalamoveOrderId: string; status: string; shareLink: string | null; priceInCentavos: number; checkoutQuoteInCentavos: number | null; replayed: boolean };
+export type LalamoveBookingResult = { ok: true; booking: LalamoveBooking } | { ok: false; reason: string };
+
+/**
+ * Books a Lalamove rider through the storefront, which holds the Lalamove keys. Booking is an outside effect, so the caller waits
+ * for this answer. A repeat for an Order with a live booking gets that same booking back.
+ */
+export async function bookStorefrontLalamove(id: number, staff: { staffId: string; staffName: string }): Promise<LalamoveBookingResult> {
+  const origin = process.env.CREOMS_STOREFRONT_URL;
+  const secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return { ok: false, reason: "Storefront is not configured." };
+  try {
+    const response = await fetch(new URL(`/api/internal/orders/${id}/lalamove`, origin), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${credential(secret)}` },
+      body: JSON.stringify(staff), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000),
+    });
+    const body = await response.json();
+    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : "Lalamove booking was refused." };
+    if (typeof body?.lalamoveOrderId !== "string" || !Number.isSafeInteger(body.priceInCentavos)) return { ok: false, reason: "Storefront could not confirm the booking. Check the Order before trying again." };
+    const shareLink = typeof body.shareLink === "string" && body.shareLink.startsWith("https://") ? body.shareLink : null;
+    return { ok: true, booking: {
+      lalamoveOrderId: body.lalamoveOrderId, status: String(body.status ?? ""), shareLink, priceInCentavos: body.priceInCentavos,
+      checkoutQuoteInCentavos: Number.isSafeInteger(body.checkoutQuoteInCentavos) ? body.checkoutQuoteInCentavos : null, replayed: body.replayed === true,
+    } };
+  } catch {
+    return { ok: false, reason: "Lalamove could not be reached. Try again, or book in the Lalamove app and paste the link." };
+  }
+}
+
 export type ReturnDecision =
   | { status: "approved"; goodsRequired: boolean; finalResolution?: ReturnResolution }
   | { status: "declined"; declineReason: string }

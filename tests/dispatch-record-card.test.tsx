@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { dispatchOrder, updateDispatchRecord } from "@/features/orders/actions";
+import { bookLalamoveAndDispatch, dispatchOrder, updateDispatchRecord } from "@/features/orders/actions";
 import { DispatchRecordCard } from "@/features/orders/dispatch-record-card";
 import { checkBooking, linkProblem, type DispatchRecord } from "@/features/orders/dispatch-record";
 import { FulfilmentBoardView } from "@/features/orders/fulfilment-board";
@@ -13,7 +13,7 @@ const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn() }));
 vi.mock("@/features/orders/actions", () => ({
-  updateDispatchRecord: vi.fn(), dispatchOrder: vi.fn(), startPreparing: vi.fn(), loadPackingSlip: vi.fn(), deliverOrder: vi.fn(),
+  updateDispatchRecord: vi.fn(), dispatchOrder: vi.fn(), bookLalamoveAndDispatch: vi.fn(), startPreparing: vi.fn(), loadPackingSlip: vi.fn(), deliverOrder: vi.fn(),
   quoteDeliveryFee: vi.fn(), cancelOrder: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
@@ -133,5 +133,30 @@ describe("dispatching from the board", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await act(async () => pending.settle({ ok: false, reason: "Another Staff member has already moved this Order." }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Another Staff member has already moved this Order."));
+  });
+});
+
+describe("booking Lalamove from the dispatch dialog", () => {
+  const board = () => render(<FulfilmentBoardView board={{ orders: [{
+    id: 4, createdAt: new Date(), customerId: "c1", customerName: "Maria", lines: [], total: 1000, status: "preparing", paymentLabel: "Paid",
+    fulfillmentMethod: "delivery", paymentMethod: "gcash", deliveredAt: null, packedBy: null, failedOpen: false,
+  }] }} />);
+
+  it("books without courier fields and waits for Lalamove instead of moving the Order at once", async () => {
+    const pending = deferred<Awaited<ReturnType<typeof bookLalamoveAndDispatch>>>();
+    vi.mocked(bookLalamoveAndDispatch).mockReturnValue(pending.promise);
+    board();
+    fireEvent.click(screen.getByRole("button", { name: "Mark as dispatched" }));
+    const dialog = screen.getByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Book Lalamove now" }));
+    expect(within(dialog).queryByLabelText("Booking share link (optional)")).toBeNull();
+    expect(within(dialog).getByTestId("lalamove-booking-note").textContent).toContain("fresh quote");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Book Lalamove and dispatch" }));
+    expect(bookLalamoveAndDispatch).toHaveBeenCalledWith(4);
+    expect(dispatchOrder).not.toHaveBeenCalled();
+    // An outside effect: the dialog stays open with its busy label until Lalamove answers.
+    expect(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Booking Lalamove…" })).toBeTruthy();
+    await act(async () => pending.settle({ ok: false, reason: "Lalamove refused the booking: Out of service area" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Lalamove refused the booking: Out of service area"));
   });
 });
