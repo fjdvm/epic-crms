@@ -212,8 +212,8 @@ describe("access to the Orders, Payments and Fulfilment pages", () => {
   it("gives each Module its own page", async () => {
     expect(await accessFor(await signInAda([ORDERS])).overview()).toMatchObject({ pages: ["/orders"] });
     expect(await accessFor(await signInAda(["Products & Stocks"])).overview()).toMatchObject({ pages: ["/orders/stock"] });
-    expect(await accessFor(await signInAda([PAYMENTS])).overview()).toMatchObject({ pages: ["/payments"] });
-    expect(await accessFor(await signInAda([FULFILMENT])).overview()).toMatchObject({ pages: ["/fulfilment"] });
+    expect(await accessFor(await signInAda([PAYMENTS])).overview()).toMatchObject({ pages: ["/transactions"] });
+    expect(await accessFor(await signInAda([FULFILMENT])).overview()).toMatchObject({ pages: ["/delivery"] });
   });
 
   it("opens an Order's detail with any one of the three Modules", async () => {

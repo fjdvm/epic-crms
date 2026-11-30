@@ -39,8 +39,8 @@ describe("the Needs attention card", () => {
 
     expect(hrefs).toEqual([
       "/orders?tab=placed",
-      "/fulfilment",
-      "/fulfilment",
+      "/delivery",
+      "/delivery",
       "/tickets?tab=open",
       "/returns?tab=requested",
       "/feedback",

@@ -6,7 +6,7 @@ import { FulfilmentReportSkeleton } from "@/features/reports/fulfilment-report-v
 export default function Loading() {
   return (
     <div className="flex flex-col gap-4 px-4 py-5 sm:px-8">
-      <BackButton href="/fulfilment" label="Delivery" />
+      <BackButton href="/delivery" label="Delivery" />
       <h1 className="text-2xl font-semibold leading-[normal] text-[#18181b]">Delivery reports</h1>
       <div className="flex flex-wrap gap-2" aria-hidden>
         {PERIOD_PRESETS.map((p) => (

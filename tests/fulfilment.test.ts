@@ -48,7 +48,7 @@ describe("Fulfilment board data", () => {
       created_at = ${createdAt} where id = ${id}`;
     await db.sql`insert into order_lines (order_id, product_name, quantity) values (${id}, 'Halaya', 2)`;
     expect((await board()).tab("to-pack")).toEqual([{
-      id, customerId: "c1", customerName: "Maria Santos", createdAt, deliveredAt: null, failedOpen: false, packedBy: null,
+      id, customerId: "c1", customerName: "Maria Santos", createdAt, deliveredAt: null, failedOpen: false, packedBy: null, courier: null, lalamove: null, cashToRecord: false,
       status: "confirmed", fulfillmentMethod: "delivery", paymentMethod: "cash-on-delivery",
       paymentLabel: "Unpaid", total: 115000, lines: [{ product: "Halaya", quantity: 2 }],
     }]);

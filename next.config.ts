@@ -12,6 +12,11 @@ const nextConfig: NextConfig = {
     return [
       { source: "/management/payment-management", destination: "/management/commerce-settings", permanent: true },
       { source: "/management/delivery-management", destination: "/management/commerce-settings", permanent: true },
+      // Fulfilment and Payments took their sidebar names, Delivery and Transactions (owner's decision, 2026-11-30).
+      { source: "/fulfilment", destination: "/delivery", permanent: true },
+      { source: "/fulfilment/:path*", destination: "/delivery/:path*", permanent: true },
+      { source: "/payments", destination: "/transactions", permanent: true },
+      { source: "/payments/:path*", destination: "/transactions/:path*", permanent: true },
     ];
   },
   experimental: {

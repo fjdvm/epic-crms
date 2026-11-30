@@ -69,7 +69,7 @@ describe("Return notifications", () => {
     await request();
     await sync();
     const feed = await listNotifications(db.sql, "crms", 20, viewer());
-    for (const page of ["/orders", "/payments", "/fulfilment", "/tickets", "/feedback", "/customer-profiles"]) {
+    for (const page of ["/orders", "/transactions", "/delivery", "/tickets", "/feedback", "/customer-profiles"]) {
       const withoutReturns = viewer("ada", [page]) ?? {
         customerProfiles: false, ticketsStaffId: null, feedback: false, orders: false, payments: false, returns: false,
       };

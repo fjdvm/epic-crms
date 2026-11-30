@@ -16,7 +16,7 @@ function Frame({ children }: { children: React.ReactNode }) {
     <div className="h-[calc(100vh-4rem)] overflow-y-auto px-8 py-7">
       <div className="mx-auto max-w-[1100px] space-y-5">
         <div className="space-y-2">
-          <BackButton href="/payments" label="Transactions" />
+          <BackButton href="/transactions" label="Transactions" />
           <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Transaction</h1>
         </div>
         {children}

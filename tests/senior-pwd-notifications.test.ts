@@ -77,7 +77,7 @@ describe("Senior/PWD notifications", () => {
     await upload();
     await sync();
     const feed = await listNotifications(db.sql, "crms", 20, viewer());
-    for (const page of ["/orders", "/payments", "/returns", "/tickets", "/feedback", "/customer-profiles"]) {
+    for (const page of ["/orders", "/transactions", "/returns", "/tickets", "/feedback", "/customer-profiles"]) {
       const other = viewer("ada", [page]);
       expect(await listNotifications(db.sql, "crms", 20, other)).toEqual({ unread: 0, notifications: [] });
       await markRead(db.sql, feed.notifications[0].id, "crms", other);

@@ -83,15 +83,14 @@ export const productsStocksItem: NavItem = {
 export const paymentsItem: NavItem = {
   group: "BUSINESS",
   name: "Transactions",
-  href: "/payments",
+  href: "/transactions",
   icon: CreditCard,
-  also: ["/transactions"],
 };
 
 export const fulfilmentItem: NavItem = {
   group: "BUSINESS",
   name: "Delivery",
-  href: "/fulfilment",
+  href: "/delivery",
   icon: Truck,
 };
 

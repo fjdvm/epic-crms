@@ -19,15 +19,15 @@ describe("uncaught request errors", () => {
     const responseAborted = Object.assign(new Error("aborted"), { name: "ResponseAborted" });
 
     for (const error of [new Error("The destination stream closed early."), aborted, responseAborted]) {
-      await onRequestError(error, { path: "/payments" });
+      await onRequestError(error, { path: "/transactions" });
     }
 
     expect(reportLiveError).not.toHaveBeenCalled();
   });
 
   it("still reports a plain Error with a different message", async () => {
-    await onRequestError(new Error("The destination stream closed early, then something else"), { path: "/payments" });
+    await onRequestError(new Error("The destination stream closed early, then something else"), { path: "/transactions" });
 
-    expect(reportLiveError).toHaveBeenCalledWith("Error at /payments", expect.any(Error));
+    expect(reportLiveError).toHaveBeenCalledWith("Error at /transactions", expect.any(Error));
   });
 });

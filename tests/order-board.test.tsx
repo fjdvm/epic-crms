@@ -48,6 +48,9 @@ const card = (overrides: Partial<FulfilmentOrder>): FulfilmentOrder => ({
   deliveredAt: null,
   packedBy: null,
   failedOpen: false,
+  courier: null,
+  lalamove: null,
+  cashToRecord: false,
   ...overrides,
 });
 

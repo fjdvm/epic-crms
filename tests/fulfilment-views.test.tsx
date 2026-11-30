@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deliverOrder, dispatchOrder, startPreparing } from "@/features/orders/actions";
 import { importDeliveryPhotoLink } from "@/features/files/actions";
-import Loading from "@/app/(app)/fulfilment/loading";
+import Loading from "@/app/(app)/delivery/loading";
 import { allowsDrop, FulfilmentBoardView } from "@/features/orders/fulfilment-board";
 import type { FulfilmentBoard, FulfilmentOrder } from "@/features/orders/fulfilment";
 import { OrderDetailView } from "@/features/orders/order-detail";
@@ -61,6 +61,9 @@ const card = (overrides: Partial<FulfilmentOrder>): FulfilmentOrder => ({
   deliveredAt: null,
   packedBy: null,
   failedOpen: false,
+  courier: null,
+  lalamove: null,
+  cashToRecord: false,
   ...overrides,
 });
 
@@ -143,7 +146,7 @@ describe("the Fulfilment board", () => {
   it("shows each card's number, status, Customer, items and how it is fulfilled and paid, and links to its Order", () => {
     board({ ready: [card({})] });
 
-    expect(screen.getByRole("link", { name: "#1042" }).getAttribute("href")).toBe("/orders/1042");
+    expect(screen.getByRole("link", { name: "#1042" }).getAttribute("href")).toBe("/delivery/1042");
     const el = cardFor(1042);
     expect(within(el).getByText("Paid")).toBeTruthy();
     expect(within(el).getByText("Maria Santos")).toBeTruthy();
@@ -517,7 +520,6 @@ describe("the All active board", () => {
 
   it.each([
     ["the board", () => everyPhase()],
-    ["the loading skeleton", () => render(<Loading />)],
   ])("keeps What each move does folded away on %s, to be opened when wanted", (_where, show) => {
     show();
     const panel = screen.getByText("What each move does").closest("details") as HTMLDetailsElement;
@@ -525,12 +527,11 @@ describe("the All active board", () => {
     expect(within(panel).getByText("To pack → Preparing")).toBeTruthy();
   });
 
-  it("shows the four columns while loading", () => {
+  it("shows the Delivery list's headings and rows at once while loading", () => {
     render(<Loading />);
-    for (const name of ["To pack", "Preparing", "Out for delivery", "Completed"]) {
-      expect(screen.getByRole("region", { name })).toBeTruthy();
-    }
-    expect(screen.queryByRole("region", { name: "Failed" })).toBeNull();
+    expect(screen.getByRole("status", { name: "Loading Delivery" })).toBeTruthy();
+    for (const name of ["Order", "Customer", "Courier", "Rider", "Status", "Updated"]) expect(screen.getByText(name)).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /All active/ })).toBeTruthy();
   });
 });
 

@@ -21,7 +21,7 @@ const card = (over: Partial<Insight> = {}): Insight => ({
   confidenceReason: "High because it comes from each Order's saved payment deadline.",
   headline: "5 unpaid Orders will auto-cancel within 24 hours", basedOn: "GCash, Maya or bank transfer Orders",
   steps: ["Listed the unpaid Orders.", "Kept the ones due within 24 hours."], numbers: { orders: 5 },
-  records: [{ type: "order", id: 7 }], action: { label: "Open Payments", href: "/payments" },
+  records: [{ type: "order", id: 7 }], action: { label: "Open Transactions", href: "/transactions" },
   nextStep: "Message these Customers before the deadline.", ai: "These 5 cancel soon; a reminder may help.", ...over,
 });
 const stock = card({ key: "stock:12", category: "stock", module: "Orders", priority: "watch", confidence: "low", headline: "Ube halaya may run out in about 4 days", ai: null, action: { label: "Open Stock", href: "/orders/stock" } });
@@ -41,7 +41,7 @@ describe("Insights to look at", () => {
     expect(within(first).getByText("Based on:")).toBeTruthy();
     expect(within(first).getByText("These 5 cancel soon; a reminder may help.")).toBeTruthy();
     expect(within(first).getByText("High confidence")).toBeTruthy();
-    expect(within(first).getByRole("link", { name: /Open Payments/ }).getAttribute("href")).toBe("/payments");
+    expect(within(first).getByRole("link", { name: /Open Transactions/ }).getAttribute("href")).toBe("/transactions");
     // No AI note: the rule's own next step, labelled as such.
     const second = screen.getByText(stock.headline).closest("li")!;
     expect(within(second).getByText("The rule's suggested next step.")).toBeTruthy();
