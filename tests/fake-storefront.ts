@@ -10,6 +10,8 @@ export class FakeStorefront {
   refusal: string | null = null;
   unavailable = false;
   requests = 0;
+  /** Each Return refund CREOMS asked the storefront to send through Xendit. */
+  returnRefunds: { id: number; staffId: string; staffName: string; deliveryFeeReason?: string }[] = [];
   /** Each Order cancellation the storefront received, with who it names. */
   cancellations: { id: number; staffId?: string; staffName?: string }[] = [];
   packedEvents: { action: string; actor: { id: string; name: string }; at: string }[] = [];
@@ -377,7 +379,7 @@ export class FakeStorefront {
     if (returnRequest && request.method === "POST") return this.requestReturn(request, Number(returnRequest[1]));
     const returnDecision = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/status$/);
     const verificationDecision = new URL(request.url).pathname.match(/^\/api\/internal\/senior-pwd\/(\d+)\/(approve|decline|revoke)$/);
-    const resource = returnDecision || /^\/api\/internal\/returns\/\d+\/(inspection|replacement-order)$/.test(new URL(request.url).pathname) || /^\/api\/internal\/orders\/\d+\/refund-window\/extend$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund-destination$/.test(new URL(request.url).pathname) ? "returns" : verificationDecision ? "senior-pwd" : "orders";
+    const resource = returnDecision || /^\/api\/internal\/returns\/\d+\/(inspection|replacement-order)$/.test(new URL(request.url).pathname) || /^\/api\/internal\/orders\/\d+\/refund-window\/extend$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund-destination$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund$/.test(new URL(request.url).pathname) ? "returns" : verificationDecision ? "senior-pwd" : "orders";
     const parts = request.headers.get("authorization")?.replace(/^Bearer /, "").split(".");
     if (!parts || parts.length !== 3) return Response.json({ error: "Unauthorized" }, { status: 401 });
     const [header, payload, signature] = parts;
@@ -394,6 +396,17 @@ export class FakeStorefront {
     if (verificationDecision && request.method === "POST") return this.decideVerification(request, Number(verificationDecision[1]), verificationDecision[2]);
     const replacement = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/replacement-order$/);
     if (replacement && request.method === "POST") return this.createReplacementOrder(request, Number(replacement[1]));
+    const returnRefund = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/refund$/);
+    if (returnRefund && request.method === "POST") {
+      if (this.refusal) return Response.json({ error: this.refusal }, { status: 409 });
+      const id = Number(returnRefund[1]), input = await request.json();
+      const [r] = await this.sql`select * from order_returns where id = ${id}`;
+      const ready = r && r.final_resolution === "refund" && ((r.status === "approved" && r.goods_required === false) || r.status === "goods received");
+      if (!ready) return Response.json({ error: "This Return is not waiting for a refund." }, { status: 409 });
+      this.returnRefunds.push({ id, ...input });
+      return Response.json({ refund: { id: `ref_return_${id}`, orderId: r.order_id, source: "return", sourceId: String(id), amountInCentavos: r.amount_in_centavos, rail: "xendit-refund",
+        status: "pending", xenditId: "rfd_fake", destinationMethod: "gcash", destinationMasked: null, failureReason: null, approvedByName: input.staffName, createdAt: new Date().toISOString(), settledAt: null } });
+    }
     const destination = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/refund-destination$/);
     if (destination && request.method === "POST") return this.changeDestination(request, Number(destination[1]));
     const extension = new URL(request.url).pathname.match(/^\/api\/internal\/orders\/(\d+)\/refund-window\/extend$/);

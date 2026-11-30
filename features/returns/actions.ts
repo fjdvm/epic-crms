@@ -101,6 +101,9 @@ async function decideChecked(staff: Staff, id: number, decision: ReturnDecision,
     let draft: RefundDraft | null = null;
     let corrections: ProofCorrection[] = [];
     if (decision.status === "refunded") {
+      // A refund through Xendit already on its way (or sent) must never be paid again by hand.
+      const sent = await database()<{ status: string }[]>`select status from public.order_refunds where source = 'return' and source_id = ${String(id)}`.catch(() => []);
+      if (sent[0] && sent[0].status !== "failed") return { ok: false, reason: "This Return's refund is already going through Xendit. Follow it in Transactions." };
       const facts = await refundFacts(id, orderId);
       if (!facts) return { ok: false, reason: "Return was not found." };
       // The proof and details were saved first (#615), so the Proof reader's findings could be checked before this step.
