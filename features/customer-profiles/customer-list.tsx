@@ -1,3 +1,4 @@
+import { TABLE_HEAD_ROW, TABLE_ROW, TABLE_CLICKABLE_ROW } from "@/components/ui/table";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Search } from "lucide-react";
 
@@ -46,7 +47,8 @@ function href(params: ListParams, change: Partial<ListParams>): string {
   return `/customer-profiles?${query}`;
 }
 
-export const CELL = "py-[11px] pr-3 text-sm text-foreground";
+/** A cell of the Customers list; the row (`TABLE_ROW`) gives the shared height and line. */
+export const CELL = "pr-3";
 
 export function CustomerListView({ list, params }: { list: CustomerList; params: ListParams }) {
   return (
@@ -84,7 +86,7 @@ export function CustomerListView({ list, params }: { list: CustomerList; params:
         ) : (
           <div className="overflow-x-auto">
             <div className="min-w-[1010px]">
-              <div className="flex items-center border-b border-border-subtle py-1.5 text-xs font-medium text-muted-foreground">
+              <div className={cn("flex items-center", TABLE_HEAD_ROW)}>
                 {COLUMNS.map((col) => {
                   if (!col.key) {
                     return (
@@ -119,9 +121,9 @@ export function CustomerListView({ list, params }: { list: CustomerList; params:
                 <LiveRow
                   key={row.id}
                   customerId={row.id}
-                  className="relative flex items-center border-b border-border-subtle last:border-0 hover:bg-secondary"
+                  className={cn("flex items-center last:border-0", TABLE_CLICKABLE_ROW, TABLE_ROW)}
                 >
-                  <div className={cn(CELL, COLUMNS[0].className, "flex items-center gap-2 font-medium text-primary")}>
+                  <div className={cn(CELL, COLUMNS[0].className, "flex items-center gap-2 font-medium text-[#5b2a86]")}>
                     <Link href={`/customer-profiles/${encodeURIComponent(row.id)}`} className="truncate after:absolute after:inset-0">
                       {row.name}
                     </Link>

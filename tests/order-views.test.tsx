@@ -6,8 +6,8 @@ import { cancelOrder, quoteDeliveryFee, rejectOrder, resendStatusEmail } from "@
 import { OrderDetailView } from "@/features/orders/order-detail";
 import { OrderListView } from "@/features/orders/order-list";
 import type { OrderDetail, OrderList, OrderRow } from "@/features/orders/orders";
-import type { PaymentRow } from "@/features/orders/payments";
-import { PaymentsView } from "@/features/orders/payment-queue";
+import { TransactionsView } from "@/features/orders/payment-queue";
+import { buildLedger, type LedgerView } from "@/features/orders/transactions-ledger";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -597,11 +597,11 @@ describe("the Orders Module's actions on an Order's detail", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     const dialog = screen.getByRole("alertdialog");
 
-    // A number field: letters and symbols never get in, so what is left is empty.
-    expect((within(dialog).getByLabelText(/Delivery fee/) as HTMLInputElement).type).toBe("number");
+    // A number field: letters and symbols never get in, so what is left is empty (or the dot that starts ".50").
+    expect((within(dialog).getByLabelText(/Delivery fee/) as HTMLInputElement).inputMode).toBe("decimal");
     for (const value of ["", ".", "abc", "-", "e"]) {
       fireEvent.change(within(dialog).getByLabelText(/Delivery fee/), { target: { value } });
-      expect((within(dialog).getByLabelText(/Delivery fee/) as HTMLInputElement).value).toBe("");
+      expect((within(dialog).getByLabelText(/Delivery fee/) as HTMLInputElement).value).toBe(value === "." ? "." : "");
       expect((within(dialog).getByRole("button", { name: "Confirm order" }) as HTMLButtonElement).disabled).toBe(true);
     }
     fireEvent.change(within(dialog).getByLabelText(/Delivery fee/), { target: { value: "1.234" } });
@@ -626,43 +626,30 @@ describe("the Orders Module's actions on an Order's detail", () => {
 
 const PAYMENTS = ["Payments"];
 
-const NOW = new Date("2026-10-19T13:02:00Z");
+const paid = { id: "txn_1", type: "PAYMENT", status: "SUCCESSFUL", amountInCentavos: 119_700, channelCode: "PH_GCASH", channelCategory: "EWALLET",
+  referenceId: "order-1046", createdAt: new Date("2026-10-19T12:52:00Z") };
+const ledgerOf = (entries: LedgerView["entries"]): LedgerView => ({ entries, period: "30-days", xendit: { balanceInCentavos: 0, testMode: true, truncated: false }, codRead: true });
 
-const payment = (overrides: Partial<PaymentRow> = {}): PaymentRow => ({
-  id: 1046,
-  customer: { id: "c1", name: "Grace Lim" },
-  method: "gcash",
-  status: "paid",
-  total: 119_700,
-  paid: { at: new Date("2026-10-19T12:52:00Z"), online: true },
-  ...overrides,
-});
-
-const cod = (overrides: Partial<PaymentRow> = {}): PaymentRow =>
-  payment({ id: 2001, method: "cash-on-delivery", status: "dispatched", paid: null, total: 50_000, ...overrides });
-
-describe("the Payments page after manual proofs were retired (#826)", () => {
-  it("has only All transactions, COD to collect, Paid and Refunds: no proof tabs", () => {
-    render(<PaymentsView rows={[payment(), cod()]} now={NOW} />);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent?.replace(/\d+$/, "").trim())).toEqual(["All transactions", "COD to collect", "Paid", "Refunds"]);
-    for (const gone of ["For verification", "Anomalies", "Manager review", "Rejected"]) expect(screen.queryByRole("tab", { name: new RegExp(gone) })).toBeNull();
+describe("the Transactions page after manual proofs were retired (#826)", () => {
+  it("has the tabs All, Payment, Payout, Refund and Others: no proof or work tabs", () => {
+    render(<TransactionsView ledger={ledgerOf(buildLedger({ transactions: [paid], truncated: false, balanceInCentavos: 0, testMode: true }, []))} />);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent?.replace(/\d+$/, "").trim())).toEqual(["All", "Payment", "Payout", "Refund", "Others"]);
+    for (const gone of ["For verification", "Anomalies", "Manager review", "Rejected", "COD to collect", "Paid"]) {
+      expect(screen.queryByRole("tab", { name: new RegExp(`^${gone}`) })).toBeNull();
+    }
   });
 
-  it("lists paid Orders with how they were paid, and offers no way to mark one paid or review a proof", () => {
-    render(<PaymentsView rows={[payment(), payment({ id: 1047, paid: { at: new Date("2026-10-18T12:00:00Z"), online: false } })]} now={NOW} initialTab="paid" />);
-    const rows = [...document.querySelectorAll("[data-payment-row]")].map((r) => r.textContent);
-    expect(rows).toEqual([expect.stringMatching(/#1047.*Staff \(before online payment\)/), expect.stringMatching(/#1046.*Xendit.*₱1,197\.00/)]);
-    expect(screen.getAllByRole("link", { name: "View" })[0].getAttribute("href")).toBe("/orders/1047");
+  it("lists Cash on Delivery still out with couriers as a Pending payment that opens its Order, and offers no way to mark it paid", () => {
+    const entries = buildLedger(null, [], null, [{ orderId: 2001, createdAt: new Date("2026-10-19T10:00:00Z"), amount: 50_000 }]);
+    render(<TransactionsView ledger={ledgerOf(entries)} initialTab="payment" toCollect={50_000} />);
+    const rows = [...document.querySelectorAll("[data-ledger-row]")];
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringMatching(/Pending.*₱500\.00.*Cash on delivery.*order-2001/)]);
+    expect(screen.getByRole("link", { name: "order-2001" }).getAttribute("href")).toBe("/orders/2001");
     for (const name of ["Review", "Mark paid", "Reject receipt", "Approve anyway", "Request approval…"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
-  it("lists Cash on Delivery still out with couriers under its own tab", () => {
-    render(<PaymentsView rows={[payment(), cod()]} now={NOW} initialTab="cod" />);
-    expect([...document.querySelectorAll("[data-payment-row]")].map((r) => r.textContent)).toEqual([expect.stringMatching(/#2001.*Cash on delivery.*₱500\.00/)]);
-  });
-
   it("explains that Xendit confirms online payments and there is no proof to check", () => {
-    render(<PaymentsView rows={[]} now={NOW} initialTab="paid" />);
+    render(<TransactionsView />);
     expect(screen.getByText("Xendit confirms")).toBeTruthy();
     expect(screen.getByText(/No proof to check: manual payment proofs are retired/)).toBeTruthy();
   });

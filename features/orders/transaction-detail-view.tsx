@@ -7,6 +7,7 @@ import type { XenditPaymentDetail, XenditTransactionDetail } from "@/lib/storefr
 import { cn } from "@/lib/utils";
 
 import type { TransactionOrder } from "./transaction-detail";
+import { PaymentMethodLogo } from "./payment-method-logo";
 import { formatWhen, fromXendit, LEDGER_STATUS_LABELS, LEDGER_STATUS_STYLE, LEDGER_TYPE_LABELS, type LedgerStatus, type LedgerType } from "./transactions-ledger";
 
 export const DETAIL_CARD = "rounded-xl border border-[#e6e1ee] bg-white px-6 py-5";
@@ -91,7 +92,10 @@ export function XenditTransactionView({ transaction: t, payment, testMode, order
       <Header amount={t.amountInCentavos} status={entry.status} testMode={testMode}>
         <Field label="Type">{LEDGER_TYPE_LABELS[entry.type as LedgerType]}</Field>
         <Field label="Channel category">{category}</Field>
-        <Field label="Channel">{t.channelCode ? `${entry.channel}${entry.channel !== t.channelCode ? ` (${t.channelCode})` : ""}` : null}</Field>
+        <Field label="Channel">
+          {t.channelCode ? <PaymentMethodLogo method={entry.method} logo={entry.logo}
+            label={`${entry.channel}${entry.channel !== t.channelCode ? ` (${t.channelCode})` : ""}`} /> : null}
+        </Field>
         <Field label="Reference ID" copy={t.referenceId}>{t.referenceId}</Field>
         <Field label="Order">{orderLink(order, t.referenceId)}</Field>
         {order && <Field label="Customer">{order.customerName}</Field>}

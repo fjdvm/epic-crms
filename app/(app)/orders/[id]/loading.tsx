@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { BackButton } from "@/components/shared/back-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CARD, CARD_TITLE } from "@/features/tickets/ticket-detail";
@@ -32,26 +33,26 @@ export default function Loading() {
         <div className="min-h-0 space-y-5 overflow-hidden">
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Items</h2>
-            <table className="w-full text-sm text-[#1f1a2e]">
-              <thead>
-                <tr className="text-left text-xs text-[#6e6680]">
-                  <th className="py-1 font-medium">Product</th>
-                  <th className="py-1 font-medium">Size</th>
-                  <th className="py-1 text-right font-medium">Qty</th>
-                  <th className="py-1 text-right font-medium">Price</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product</TableHead>
+                  <TableHead>Size</TableHead>
+                  <TableHead align="right">Qty</TableHead>
+                  <TableHead align="right" className="pr-0">Price</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {Array.from({ length: 2 }, (_, i) => (
-                  <tr key={i} className="border-t border-[#efebf4]">
-                    <td className="py-2"><Skeleton className="h-4 w-40" /></td>
-                    <td className="py-2"><Skeleton className="h-4 w-10" /></td>
-                    <td className="py-2"><Skeleton className="ml-auto h-4 w-6" /></td>
-                    <td className="py-2"><Skeleton className="ml-auto h-4 w-16" /></td>
-                  </tr>
+                  <TableRow key={i}>
+                    <TableCell><Skeleton className="h-4 w-40" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-10" /></TableCell>
+                    <TableCell><Skeleton className="ml-auto h-4 w-6" /></TableCell>
+                    <TableCell className="pr-0"><Skeleton className="ml-auto h-4 w-16" /></TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             <dl className="ml-auto w-full max-w-[20rem] space-y-1 text-sm text-[#1f1a2e]">
               {["Subtotal", "Total"].map((label) => (
                 <div key={label} className="flex justify-between">

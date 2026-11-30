@@ -1,66 +1,18 @@
 "use client";
 
-import { Check } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 
-import { EmptyState } from "@/components/shared/empty-state";
 import { StatusTabs } from "@/components/shared/status-tabs";
-import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
 import { formatPesos, formatWholePesos } from "@/features/customer-profiles/format";
 
-import { CELL, COLUMNS, GRID, HEAD, STEPS, TABS } from "./payments-layout";
+import { STEPS } from "./payments-layout";
 import {
-  NoMatches,
-  StateSortHeader,
-  stateAriaSort,
-  TableToolbar,
-  useTableState,
-} from "@/components/shared/table-controls/use-table-state";
-import type { ColumnDef } from "@/lib/table/sort-filter";
-import { summarize, type PaymentRow, type PaymentTab } from "./payments";
-import type { RefundRow } from "./refunds";
-import { RefundsTable } from "./refunds-table";
-import { summarizeLedger, TRANSACTION_PERIOD_LABELS, DEFAULT_TRANSACTION_PERIOD, type LedgerView } from "./transactions-ledger";
-import { TransactionsTable } from "./transactions-table";
-
-type ViewTab = PaymentTab | "refunds" | "all";
+  DEFAULT_TRANSACTION_PERIOD, LEDGER_TABS, ledgerTab, summarizeLedger, TRANSACTION_PERIOD_LABELS, type LedgerView,
+} from "./transactions-ledger";
+import { TransactionsTable, type TransactionsTab } from "./transactions-table";
 
 const NO_LEDGER: LedgerView = { entries: [], period: DEFAULT_TRANSACTION_PERIOD, xendit: null, codRead: true };
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-
-const METHOD: Record<PaymentRow["method"], string> = { gcash: "GCash", maya: "Maya", "bank-transfer": "Bank transfer", "cash-on-delivery": "Cash on delivery" };
-
-/** What each column sorts, searches and filters by. */
-const PAYMENT_COLUMNS: ColumnDef<PaymentRow>[] = [
-  { key: "order", label: "Order", sortValue: (r) => r.id, searchText: (r) => `#${r.id}` },
-  { key: "customer", label: "Customer", sortValue: (r) => r.customer.name, searchText: (r) => r.customer.name },
-  {
-    key: "method",
-    label: "Method",
-    sortValue: (r) => METHOD[r.method],
-    filter: { label: "Method", value: (r) => METHOD[r.method] },
-  },
-  { key: "paidBy", label: "Paid", sortValue: (r) => paidLabel(r) },
-  { key: "amount", label: "Amount", sortValue: (r) => r.total },
-  { key: "when", label: "When", sortValue: (r) => r.paid?.at ?? null },
-];
-
-/** How the money came in: Xendit for online Orders, Staff for Orders from before online payment, cash for COD. */
-function paidLabel(r: PaymentRow): string {
-  if (r.method === "cash-on-delivery") return "Cash on delivery";
-  return r.paid?.online ? "Xendit" : r.paid ? "Staff (before online payment)" : "—";
-}
-
-/** "10 min ago", "3 hrs ago", "2 days ago". */
-function ago(date: Date, now: Date): string {
-  const minutes = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 60_000));
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hr${hours === 1 ? "" : "s"} ago`;
-  const days = Math.floor(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-}
 
 function Stat({ label, value, note, noteClassName }: { label: string; value: string; note: string; noteClassName: string }) {
   return (
@@ -72,62 +24,31 @@ function Stat({ label, value, note, noteClassName }: { label: string; value: str
   );
 }
 
-function Row({ order, tab, now }: { order: PaymentRow; tab: PaymentTab; now: Date }) {
-  const cells = [
-    <RowLink key="o" href={`/orders/${order.id}`} className="font-medium text-[#5b2a86]">#{order.id}</RowLink>,
-    <span key="c" className="max-w-full truncate pr-3">{order.customer.name}</span>,
-    METHOD[order.method],
-    <span key="p" className="truncate pr-3">{paidLabel(order)}</span>,
-    <span key="a" className="flex items-center gap-1.5">
-      {formatPesos(order.total)}
-      {tab === "paid" && <Check aria-label="Paid" className="size-3.5 text-[#16a34a]" />}
-    </span>,
-    <span key="w" className="text-[13px] text-[#71717a]">{order.paid ? ago(order.paid.at, now) : "—"}</span>,
-    <Link key="v" href={`/orders/${order.id}`} className="text-[13px] font-medium text-[#5b2a86]">View</Link>,
-  ];
-
-  return (
-    <div data-payment-row className="mb-2 rounded-xl border border-[#e6e1ee] bg-white px-2">
-      <div className={`${GRID} ${CLICKABLE_ROW} items-center rounded-lg py-2.5`}>
-        {cells.map((cell, i) => (
-          <div key={i} className={`${CELL} ${COLUMNS[i].className}`}>
-            {/* The last column holds this row's own link, so it keeps its click above the row's link. */}
-            {i === cells.length - 1 ? <span className={ABOVE_ROW_LINK}>{cell}</span> : cell}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /**
- * The Payments page: the Xendit and COD ledger, the Cash on Delivery still to collect, what has come in, and refunds.
- * Read-only: online Orders are paid through Xendit and manual payment proofs are retired (#826), so nothing here marks an Order paid.
+ * The Transactions page: every line from Xendit (payments, payouts, refunds, top-ups), the Cash on Delivery collected
+ * or still to collect, and every refund, in tabs All · Payment · Payout · Refund · Others. Read-only: online Orders
+ * are paid through Xendit and manual payment proofs are retired (#826); a Manager's refund actions are the only buttons.
  */
-export function PaymentsView({ rows, now, refunds = [], canOpenReturns = false, canManage = false, ledger = NO_LEDGER, initialTab = "all" }: {
-  rows: PaymentRow[]; now: Date;
-  /** Refunds settled on Returns in the last 30 days; null when they could not be read. */
-  refunds?: RefundRow[] | null;
+export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRead = true, canOpenReturns = false, canManage = false, initialTab = "all" }: {
+  /** Xendit's transactions, COD collected and still to collect, and every refund, for the chosen period. */
+  ledger?: LedgerView;
+  /** Centavos of Cash on Delivery still out with couriers. */
+  toCollect?: number;
+  /** False when the refunds could not be read. */
+  refundsRead?: boolean;
+  canOpenReturns?: boolean;
   /** A Manager may retry, check or record a refund by hand. */
   canManage?: boolean;
-  canOpenReturns?: boolean;
-  /** Xendit's transactions and the COD collected in the chosen period, with the live Xendit balance. */
-  ledger?: LedgerView;
-  /** The page opens on All transactions. */
-  initialTab?: ViewTab;
+  initialTab?: TransactionsTab;
 }) {
-  const [tab, setTab] = useState<ViewTab>(initialTab);
-  const summary = summarize(rows, now);
+  const [tab, setTab] = useState<TransactionsTab>(initialTab);
   const money = summarizeLedger(ledger.entries);
   const period = TRANSACTION_PERIOD_LABELS[ledger.period];
   const xenditDown = "Xendit could not be reached";
-  const inTab = tab === "refunds" || tab === "all" ? [] : summary.tabs[tab];
-  const table = useTableState(inTab, PAYMENT_COLUMNS);
-  const shown = table.rows;
-  const empty = TABS.find((t) => t.key === tab)?.empty ?? "";
+  const inTab = (key: TransactionsTab) => (key === "all" ? ledger.entries : ledger.entries.filter((e) => ledgerTab(e) === key));
 
   const aside = (
-    <div className="hidden w-[340px] shrink-0 flex-col gap-4 overflow-auto xl:flex">
+    <div className="hidden w-[340px] shrink-0 flex-col gap-4 overflow-auto 2xl:flex">
       <section className="flex flex-col gap-3.5 rounded-xl border border-[#e6e1ee] bg-white p-5 leading-[normal]">
         <h2 className="text-[15px] font-semibold text-[#18181b]">How a payment is confirmed</h2>
         {STEPS.map(({ title, note }, i) => (
@@ -145,7 +66,7 @@ export function PaymentsView({ rows, now, refunds = [], canOpenReturns = false, 
       <section className="flex flex-col gap-3.5 rounded-xl border border-[#e6e1ee] bg-white p-5 leading-[normal]">
         <h2 className="text-[15px] font-semibold text-[#18181b]">Cash on delivery</h2>
         <p className="text-[13px] text-[#71717a]">
-          The Order ships as COD to collect and counts as collected once it is delivered.
+          The Order ships as COD to collect and shows as Pending under Payment until it is delivered, then counts as collected.
         </p>
       </section>
     </div>
@@ -163,7 +84,7 @@ export function PaymentsView({ rows, now, refunds = [], canOpenReturns = false, 
         <Stat
           label={`COD payments · ${period}`}
           value={ledger.codRead ? formatWholePesos(money.cod.centavos) : "—"}
-          note={`${ledger.codRead ? `${plural(money.cod.count, "order")} collected · ` : ""}${formatWholePesos(summary.toCollect.centavos)} to collect`}
+          note={`${ledger.codRead ? `${plural(money.cod.count, "order")} collected · ` : ""}${formatWholePesos(toCollect)} to collect`}
           noteClassName="text-[#1d4f91]"
         />
         <Stat
@@ -181,55 +102,17 @@ export function PaymentsView({ rows, now, refunds = [], canOpenReturns = false, 
       </div>
 
       <StatusTabs
-        label="Payment tabs"
+        label="Transaction tabs"
         active={tab}
         onSelect={setTab}
         tabs={[
-          { key: "all" as ViewTab, label: "All transactions", count: ledger.entries.length },
-          ...TABS.map(({ key, label }) => ({ key: key as ViewTab, label, count: summary.tabs[key].length })),
-          { key: "refunds", label: "Refunds", count: refunds?.length ?? "–" },
+          { key: "all" as TransactionsTab, label: "All", count: ledger.entries.length },
+          ...LEDGER_TABS.map(({ key, label }) => ({ key: key as TransactionsTab, label, count: inTab(key).length })),
         ]}
       />
 
-      {tab === "all" ? (
-        <TransactionsTable ledger={ledger} aside={aside} />
-      ) : (
-        <>
-          {tab !== "refunds" && (
-            <TableToolbar state={table} label="Search and filter payments" searchLabel="Search payments" placeholder="Order no. or customer" />
-          )}
-
-          <div className="flex min-h-0 flex-1 gap-4">
-            {/* No padding on the scroller, so the sticky header sits flush at its top edge; the content carries the padding. */}
-            <div className="min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border border-[#e6e1ee] bg-white">
-              {tab === "refunds" ? (
-                <div className="p-5"><RefundsTable refunds={refunds} canOpenReturns={canOpenReturns} canManage={canManage} /></div>
-              ) : inTab.length === 0 ? (
-                <EmptyState bare title={empty} description="Nothing to do in this tab right now." />
-              ) : shown.length === 0 ? (
-                <NoMatches noun="payments" onClear={table.clear} />
-              ) : (
-                <div className="min-w-[860px] pb-5">
-                  {/* Lined up with the row cards: the page padding, the card border and the card's own inset. */}
-                  <div className={`${GRID} sticky top-0 z-30 mb-2 items-center border-b border-[#efebf4] bg-white px-[29px] pt-6 pb-2 text-xs font-medium leading-[normal] text-[#6e6680]`}>
-                    {COLUMNS.map((col) => (
-                      <div key={col.key} role="columnheader" aria-sort={stateAriaSort(table, col.key)} className={`${HEAD} ${col.className}`}>
-                        {col.header && <StateSortHeader state={table} columnKey={col.key} align={col.align} />}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="px-5">
-                    {shown.map((order) => (
-                      <Row key={order.id} order={order} tab={tab as PaymentTab} now={now} />
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-            {aside}
-          </div>
-        </>
-      )}
+      <TransactionsTable key={tab} tab={tab} entries={inTab(tab)} ledger={ledger} refundsRead={refundsRead}
+        canOpenReturns={canOpenReturns} canManage={canManage} aside={aside} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { TABLE_HEAD_ROW, TABLE_ROW, TABLE_CLICKABLE_ROW } from "@/components/ui/table";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -256,7 +257,7 @@ export function TicketRows({ rows, viewer, staffs, now, openId = null }: { rows:
             aria-label={`Open TKT-${r.id}`}
             onClick={() => choose(r.id)}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(r.id); } }}
-            className={cn(ROW, "cursor-pointer border-b border-[#efebf4] py-[11px] hover:bg-[#faf8fc]")}
+            className={cn(ROW, TABLE_CLICKABLE_ROW, TABLE_ROW)}
           >
             <div className={cn(CELL, COLUMNS[0].className, "flex-col items-start gap-1 pr-3")}>
               <span className="max-w-full truncate font-medium">(#{r.id}) {r.subject}</span>
@@ -319,7 +320,7 @@ export function TicketTable(props: { rows: TicketRow[]; viewer: RowsViewer; staf
     <>
       <div
         role="row"
-        className={cn(ROW, "sticky top-0 z-10 border-b border-[#efebf4] bg-white py-1.5 text-xs font-medium leading-[normal] text-[#6e6680]")}
+        className={cn(ROW, TABLE_HEAD_ROW)}
       >
         {COLUMNS.map((col) => (
           <div key={col.key} role="columnheader" aria-sort={stateAriaSort(table, col.key)} className={cn(HEAD, col.className)}>

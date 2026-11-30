@@ -1,5 +1,6 @@
 "use client";
 
+import { TABLE_HEAD_ROW, TABLE_ROW } from "@/components/ui/table";
 import Link from "next/link";
 
 import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
@@ -70,7 +71,7 @@ export function ReturnTable({ rows, flags }: { rows: ReturnRow[]; flags?: Map<nu
               role="row"
               className={cn(
                 ROW,
-                "sticky top-0 z-10 border-b border-[#efebf4] bg-white py-1.5 text-xs font-medium leading-[normal] text-[#6e6680]",
+                TABLE_HEAD_ROW,
               )}
             >
               {COLUMNS.map((col) => (
@@ -89,7 +90,7 @@ export function ReturnTable({ rows, flags }: { rows: ReturnRow[]; flags?: Map<nu
                 key={row.id}
                 id={returnAnchor(row.id)}
                 data-return-row
-                className={cn(CLICKABLE_ROW, ROW, "scroll-mt-10 border-b border-[#efebf4] py-[11px]")}
+                className={cn(CLICKABLE_ROW, ROW, TABLE_ROW, "scroll-mt-10")}
               >
                 <div className={cn(CELL, COLUMNS[0].className, "flex-col font-medium text-[#5b2a86]")}>
                   <RowLink href={`/returns/${row.id}`} className="hover:underline">

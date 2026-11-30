@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { codCollections } from "@/features/orders/cod-collections";
 import {
-  buildLedger, fromXendit, orderIdFromReference, parseTransactionPeriod, summarizeLedger, transactionRange,
+  buildLedger, channelOf, fromXendit, ledgerTab, orderIdFromReference, parseTransactionPeriod, summarizeLedger, transactionRange,
 } from "@/features/orders/transactions-ledger";
+import type { RefundRow } from "@/features/orders/refunds";
 import type { XenditLedger, XenditTransaction } from "@/lib/storefront";
 
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
@@ -18,10 +19,10 @@ describe("the Transactions ledger", () => {
   it("reads Xendit's lines in plain words and links each to its Order", () => {
     expect(fromXendit(xendit())).toEqual({
       id: "txn_1", createdAt: new Date("2026-11-30T08:17:55Z"), status: "successful", type: "payment",
-      amount: 35_500, channel: "GCash", reference: "order-5074", orderId: 5074,
+      amount: 35_500, channel: "GCash", method: "gcash", logo: "gcash", reference: "order-5074", orderId: 5074, source: "xendit",
     });
     const topUp = fromXendit(xendit({ id: "txn_2", type: "TOPUP", channelCode: null, channelCategory: null, referenceId: "topupactivity-f47" }));
-    expect(topUp).toMatchObject({ type: "top-up", channel: "—", reference: "topupactivity-f47", orderId: null });
+    expect(topUp).toMatchObject({ type: "top-up", channel: "Xendit", method: "xendit", logo: "xendit", reference: "topupactivity-f47", orderId: null });
     expect(fromXendit(xendit({ type: "REFUND", status: "FAILED" }))).toMatchObject({ type: "refund", status: "failed" });
     expect(fromXendit(xendit({ type: "DISBURSEMENT", status: "PENDING" }))).toMatchObject({ type: "payout", status: "pending" });
     expect(fromXendit(xendit({ type: "VAT" })).type).toBe("other");
@@ -49,6 +50,44 @@ describe("the Transactions ledger", () => {
     // Either source can be missing; the other still lists.
     expect(buildLedger(null, [{ orderId: 1, collectedAt: new Date(), amount: 1 }])).toHaveLength(1);
     expect(buildLedger(ledger([xendit()]), null)).toHaveLength(1);
+  });
+
+  it("sorts every line into the tab it belongs to", () => {
+    const tab = (type: string) => ledgerTab(fromXendit(xendit({ type })));
+    expect(["PAYMENT", "DISBURSEMENT", "REFUND", "TOPUP", "VAT"].map(tab)).toEqual(["payment", "payout", "refund", "other", "other"]);
+    expect(ledgerTab({ type: "cod" })).toBe("payment");
+  });
+
+  it("names each channel's method and logo, by code first and category second", () => {
+    expect(channelOf("PH_PAYMAYA", "EWALLET", "payment")).toEqual({ label: "Maya", method: "maya", logo: "maya" });
+    expect(channelOf("DD_BPI", "DIRECT_DEBIT", "payment")).toEqual({ label: "BPI", method: "bank", logo: "bpi" });
+    expect(channelOf("PH_UBP", null, "payout")).toEqual({ label: "UnionBank", method: "bank", logo: "unionbank" });
+    expect(channelOf("PH_ZYBANK", "BANK", "payout")).toEqual({ label: "PH_ZYBANK", method: "bank", logo: null });
+    expect(channelOf(null, "CARDS", "payment")).toEqual({ label: "Card", method: "card", logo: null });
+    expect(channelOf("ODD", null, "payment")).toEqual({ label: "ODD", method: "other", logo: null });
+  });
+
+  it("joins a Xendit refund or payout to its refund by reference, and keeps refunds Xendit has no line for", () => {
+    const base: RefundRow = { refundId: "ref_1", source: "return", status: "succeeded", failureReason: null, returnId: 15, number: "RMA-15", orderId: 7,
+      customer: "Maria Santos", amountInCentavos: 50_000, method: "bank-transfer", reference: "disb_1", settledBy: "Mario Cruz", refundedAt: new Date("2026-11-30T05:00:00Z") };
+    const waiting: RefundRow = { ...base, refundId: "ref_2", status: "waiting-destination", number: "RMA-16", returnId: 16, method: null, reference: null };
+    const entries = buildLedger(
+      ledger([xendit({ id: "txn_p", type: "DISBURSEMENT", channelCode: "PH_BDO", referenceId: "ref_1" }), xendit({ id: "txn_w", type: "DISBURSEMENT", referenceId: "withdrawal" })]),
+      [], [base, waiting],
+    );
+    const paidOut = entries.find((e) => e.id === "txn_p")!;
+    expect(paidOut).toMatchObject({ type: "refund", orderId: 7, channel: "BDO", refund: base });
+    expect(ledgerTab(paidOut)).toBe("refund");
+    expect(entries.find((e) => e.id === "txn_w")).toMatchObject({ type: "payout" });
+    expect(entries.find((e) => e.refund === waiting)).toMatchObject({ source: "refund", status: "pending", type: "refund", reference: "RMA-16", orderId: 7 });
+    // When Xendit cannot be read, every refund still lists, from the storefront's own record.
+    expect(buildLedger(null, null, [base, waiting]).map((e) => [e.status, e.source])).toEqual([["successful", "refund"], ["pending", "refund"]]);
+  });
+
+  it("lists Cash on Delivery still to collect as a pending payment that the money cards leave out", () => {
+    const entries = buildLedger(null, [], null, [{ orderId: 9, createdAt: new Date("2026-11-30T01:00:00Z"), amount: 30_000 }]);
+    expect(entries).toMatchObject([{ id: "cod-to-collect-9", status: "pending", type: "cod", method: "cod", source: "cod-to-collect", orderId: 9 }]);
+    expect(summarizeLedger(entries).cod).toEqual({ count: 0, centavos: 0 });
   });
 
   it("uses whole Philippine days for each period, and opens on 30 days", () => {

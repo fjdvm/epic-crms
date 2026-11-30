@@ -1,3 +1,5 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
 import { formatPesos } from "./format";
 import { TabCard } from "./tab-card";
 import type { Cart } from "./cart";
@@ -15,26 +17,26 @@ export function CartTab({ cart }: { cart: Cart }) {
   return (
     <TabCard title="Cart">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-max whitespace-nowrap text-sm">
-          <thead>
-            <tr className="text-left text-xs text-muted-foreground">
-              <th className="w-[40%] py-1 font-medium">Product</th>
-              <th className="w-[20%] py-1 font-medium">Size</th>
-              <th className="w-[15%] py-1 text-right font-medium">Qty</th>
-              <th className="w-[25%] py-1 text-right font-medium">Price</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table className="min-w-max whitespace-nowrap">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-[40%]">Product</TableHead>
+              <TableHead className="w-[20%]">Size</TableHead>
+              <TableHead align="right" className="w-[15%]">Qty</TableHead>
+              <TableHead align="right" className="w-[25%] pr-0">Price</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {cart.lines.map((l, i) => (
-              <tr key={i}>
-                <td className="py-1">{l.product}</td>
-                <td className="py-1">{l.size}</td>
-                <td className="py-1 text-right">{l.quantity}</td>
-                <td className="py-1 text-right">{formatPesos(l.price)}</td>
-              </tr>
+              <TableRow key={i}>
+                <TableCell>{l.product}</TableCell>
+                <TableCell>{l.size}</TableCell>
+                <TableCell align="right">{l.quantity}</TableCell>
+                <TableCell align="right" className="pr-0">{formatPesos(l.price)}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <p className="flex justify-between text-sm font-medium">
         <span>Cart total</span>

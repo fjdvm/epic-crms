@@ -3,10 +3,12 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, it, vi } from "vitest";
 
 import Loading from "@/app/(app)/transactions/loading";
-import { PaymentsView } from "@/features/orders/payment-queue";
+import { TransactionsView } from "@/features/orders/payment-queue";
 import { buildLedger, type LedgerView } from "@/features/orders/transactions-ledger";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/features/orders/refund-actions", () => ({ retryRefund: vi.fn(), checkRefundWithXendit: vi.fn(), recordRefundByHand: vi.fn() }));
+vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 afterEach(cleanup);
@@ -30,9 +32,9 @@ const view = (overrides: Partial<LedgerView> = {}): LedgerView => ({
 });
 const card = (label: RegExp) => screen.getByText(label).parentElement!;
 
-it("opens on All transactions: Xendit's lines and COD in one list, with the money cards for the period", () => {
-  render(<PaymentsView rows={[]} now={NOW} ledger={view()} />);
-  expect(screen.getByRole("tab", { name: "All transactions 5" }).getAttribute("aria-selected")).toBe("true");
+it("opens on All: Xendit's lines and COD in one list, with the money cards for the period", () => {
+  render(<TransactionsView ledger={view()} />);
+  expect(screen.getByRole("tab", { name: "All 5" }).getAttribute("aria-selected")).toBe("true");
 
   expect(within(card(/^Top up · 7 days$/)).getByText("₱1,000,000")).toBeTruthy();
   expect(within(card(/^Top up · 7 days$/)).getByText("1 top-up")).toBeTruthy();
@@ -56,16 +58,42 @@ it("opens on All transactions: Xendit's lines and COD in one list, with the mone
   expect(screen.getByRole("link", { name: "order-4001" }).getAttribute("href")).toBe("/transactions/cod-4001");
 });
 
-it("searches by reference, and the work tabs still open beside it", () => {
-  render(<PaymentsView rows={[]} now={NOW} ledger={view()} />);
+it("searches by reference, and each tab holds its own kind of line", () => {
+  render(<TransactionsView ledger={view()} />);
   fireEvent.change(screen.getByLabelText("Search transactions"), { target: { value: "order-4001" } });
   expect(document.querySelectorAll("[data-ledger-row]")).toHaveLength(1);
-  fireEvent.click(screen.getByRole("tab", { name: /COD to collect/ }));
-  expect(screen.getByText("No Cash on Delivery Orders are waiting to be delivered.")).toBeTruthy();
+  expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["All 5", "Payment 4", "Payout 0", "Refund 0", "Others 1"]);
+  fireEvent.click(screen.getByRole("tab", { name: "Others 1" }));
+  expect([...document.querySelectorAll("[data-ledger-row]")].map((r) => r.textContent)).toEqual([expect.stringMatching(/Top up.*Xendit.*topupactivity-f47/)]);
+  fireEvent.click(screen.getByRole("tab", { name: "Payout 0" }));
+  expect(screen.getByText("No payouts in this period.")).toBeTruthy();
+});
+
+it("shows each payment method with its own logo, and Cash on delivery with a cash icon", () => {
+  render(<TransactionsView ledger={view()} initialTab="payment" />);
+  const rows = [...document.querySelectorAll("[data-ledger-row]")];
+  expect(rows[0].querySelector("img[data-logo]")?.getAttribute("src")).toBe("/assets/payment-methods/gcash.png");
+  expect(rows[0].querySelector("img")?.getAttribute("alt")).toBe("");
+  const codRow = rows.find((r) => r.textContent?.includes("order-4001"))!;
+  expect(codRow.querySelector("img")).toBeNull();
+  expect(codRow.textContent).toContain("Cash on delivery");
+});
+
+it("filters payments by method and by Pending, with COD still to collect as Pending", async () => {
+  const toCollect = [{ orderId: 4002, createdAt: new Date("2026-11-30T01:00:00Z"), amount: 30_000 }];
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  render(<TransactionsView ledger={view({ entries: buildLedger(xendit, cod, null, toCollect) })} initialTab="payment" />);
+  expect(document.querySelectorAll("[data-ledger-row]")).toHaveLength(5);
+  const filters = screen.getByRole("search", { name: "Search and filter transactions" });
+  const status = within(filters).getByRole("combobox", { name: /Status/ });
+  fireEvent.keyDown(status, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: "Status: Pending" }));
+  expect([...document.querySelectorAll("[data-ledger-row]")].map((r) => r.textContent)).toEqual([expect.stringMatching(/Pending.*₱300\.00.*Cash on delivery.*order-4002/)]);
+  expect(within(filters).getByRole("combobox", { name: /Method/ })).toBeTruthy();
 });
 
 it("says Xendit could not be reached and still lists COD when the storefront read fails", () => {
-  render(<PaymentsView rows={[]} now={NOW} ledger={view({ entries: buildLedger(null, cod), xendit: null })} />);
+  render(<TransactionsView ledger={view({ entries: buildLedger(null, cod), xendit: null })} />);
   expect(screen.getByRole("alert").textContent).toContain("Xendit could not be reached");
   expect(within(card(/^Balance$/)).getByText("—")).toBeTruthy();
   expect(within(card(/^Online payments/)).getByText("Xendit could not be reached")).toBeTruthy();
@@ -76,5 +104,5 @@ it("says Xendit could not be reached and still lists COD when the storefront rea
 it("shows the money cards and the All transactions tab at once while the page loads", () => {
   render(<Loading />);
   const status = screen.getByRole("status", { name: "Loading payments" });
-  for (const label of ["Top up", "COD payments", "Online payments", "Balance", "All transactions"]) expect(status.textContent).toContain(label);
+  for (const label of ["Top up", "COD payments", "Online payments", "Balance", "All", "Payment", "Payout", "Refund", "Others"]) expect(status.textContent).toContain(label);
 });

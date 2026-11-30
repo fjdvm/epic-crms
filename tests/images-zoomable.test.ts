@@ -19,6 +19,8 @@ const ALLOWED = [
   // The chat opens its own multi-image viewer, and Senior/PWD opens front and back together.
   "features/tickets/message-attachment.tsx",
   "features/senior-pwd/check-detail.tsx",
+  // A 20 px payment-method logo beside its name in a table row: an icon, not a photo.
+  "features/orders/payment-method-logo.tsx",
 ];
 
 describe("every photo can be clicked to zoom", () => {

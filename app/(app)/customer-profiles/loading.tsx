@@ -1,3 +1,4 @@
+import { TABLE_HEAD_ROW, TABLE_ROW } from "@/components/ui/table";
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { Plus, Search } from "lucide-react";
 
@@ -43,7 +44,7 @@ export default function Loading() {
         <div className="space-y-[14px] rounded-xl border border-border bg-card p-5">
           <div className="overflow-x-auto">
             <div className="min-w-[1010px]">
-              <div className="flex items-center border-b border-border-subtle py-1.5 text-xs font-medium text-muted-foreground">
+              <div className={cn("flex items-center", TABLE_HEAD_ROW)}>
                 {COLUMNS.map((col) => (
                   <div key={col.header} className={col.className}>
                     {col.header}
@@ -51,7 +52,7 @@ export default function Loading() {
                 ))}
               </div>
               {Array.from({ length: 8 }, (_, i) => (
-                <div key={i} className="flex items-center border-b border-border-subtle last:border-0">
+                <div key={i} className={cn("flex items-center last:border-0", TABLE_ROW)}>
                   {COLUMNS.map((col) => (
                     <div key={col.header} className={cn(CELL, col.className)}>
                       <Skeleton className="h-4 w-3/4" />

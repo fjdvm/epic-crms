@@ -1,5 +1,6 @@
 "use client";
 
+import { TABLE_HEAD_ROW, TABLE_ROW, TABLE_CLICKABLE_ROW } from "@/components/ui/table";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { useMemo, useOptimistic } from "react";
@@ -107,7 +108,7 @@ export function OrderTable({
               role="row"
               className={cn(
                 ROW,
-                "sticky top-0 z-10 border-b border-[#efebf4] bg-white py-1.5 text-xs font-medium leading-[normal] text-[#6e6680]",
+                TABLE_HEAD_ROW,
               )}
             >
               {COLUMNS.map((col) => (
@@ -125,7 +126,7 @@ export function OrderTable({
               <div
                 key={row.id}
                 data-order-row
-                className={cn(ROW, "relative border-b border-[#efebf4] py-[11px] hover:bg-[#faf8fc]")}
+                className={cn(ROW, TABLE_CLICKABLE_ROW, TABLE_ROW)}
               >
                 <div className={cn(CELL, COLUMNS[0].className, "font-medium text-[#5b2a86]")}>
                   <Link href={`/orders/${row.id}`} className="after:absolute after:inset-0">

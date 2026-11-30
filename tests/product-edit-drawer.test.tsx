@@ -202,8 +202,8 @@ it("lets a Manager set the shop price on its own confirm, waiting for the server
   expect(price.value).toBe("250.00");
   // Unchanged: nothing to set.
   expect((screen.getByRole("button", { name: "Set price" }) as HTMLButtonElement).disabled).toBe(true);
-  expect(price.type).toBe("number");
-  fireEvent.change(price, { target: { value: "275" } });
+  expect(price.inputMode).toBe("decimal");
+  fireEvent.change(price, { target: { value: "27x5" } });
   expect(price.value).toBe("275");
   fireEvent.click(screen.getByRole("button", { name: "Set price" }));
   expect(setPrice).not.toHaveBeenCalled();

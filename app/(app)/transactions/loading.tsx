@@ -1,7 +1,11 @@
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
-import { CELL, COLUMNS, GRID, HEAD, MONEY_CARDS, PAYMENTS_SUBTITLE, STEPS, TABS } from "@/features/orders/payments-layout";
+import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { MONEY_CARDS, PAYMENTS_SUBTITLE, STEPS } from "@/features/orders/payments-layout";
+import { LEDGER_TABS } from "@/features/orders/transactions-ledger";
+
+/** The All tab's columns, as the table will show them. */
+const HEADERS = ["Created", "Status", "Amount", "Type", "Method", "Reference"];
 
 const STATS = MONEY_CARDS;
 
@@ -35,31 +39,25 @@ export default function Loading() {
         <StatusTabs
           label="Payment tabs"
           active="all"
-          tabs={[{ key: "all", label: "All transactions" }, ...TABS, { key: "refunds", label: "Refunds" }].map(({ key, label }) => ({ key: key as string, label, count: <Skeleton className="inline-block h-3 w-3" /> }))}
+          tabs={[{ key: "all", label: "All" }, ...LEDGER_TABS].map(({ key, label }) => ({ key: key as string, label, count: <Skeleton className="inline-block h-3 w-3" /> }))}
         />
 
         <div className="flex min-h-0 flex-1 gap-4">
-          <div className="min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-[#e6e1ee] bg-white">
-            <div className="min-w-[860px] px-5 pb-5">
-              <div className={cn(GRID, "items-center border-b border-[#efebf4] bg-white pt-6 pb-2 text-xs font-medium leading-[normal] text-[#6e6680]")}>
-                {COLUMNS.map((col) => (
-                  <div key={col.header || "action"} className={cn(HEAD, col.className)}>
-                    {col.header}
-                  </div>
+          <TableCard className="overflow-hidden">
+            <Table aria-label="Transactions">
+              <TableHeader>
+                <TableRow>{HEADERS.map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow>
+              </TableHeader>
+              <TableBody>
+                {Array.from({ length: 8 }, (_, i) => (
+                  <TableRow key={i}>
+                    {HEADERS.map((h) => <TableCell key={h}><Skeleton className="h-4 w-3/4" /></TableCell>)}
+                  </TableRow>
                 ))}
-              </div>
-              {Array.from({ length: 8 }, (_, i) => (
-                <div key={i} className={cn(GRID, "items-center border-b border-[#efebf4] py-2.5")}>
-                  {COLUMNS.map((col) => (
-                    <div key={col.header || "action"} className={cn(CELL, col.className)}>
-                      {col.header && <Skeleton className="h-4 w-3/4" />}
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="hidden w-[340px] shrink-0 flex-col gap-4 overflow-hidden xl:flex">
+              </TableBody>
+            </Table>
+          </TableCard>
+          <div className="hidden w-[340px] shrink-0 flex-col gap-4 overflow-hidden 2xl:flex">
             <section className="flex flex-col gap-3.5 rounded-xl border border-[#e6e1ee] bg-white p-5 leading-[normal]">
               <h2 className="text-[15px] font-semibold text-[#18181b]">How a payment is confirmed</h2>
               {STEPS.map(({ title, note }, i) => (
@@ -77,7 +75,7 @@ export default function Loading() {
             <section className="flex flex-col gap-3.5 rounded-xl border border-[#e6e1ee] bg-white p-5 leading-[normal]">
               <h2 className="text-[15px] font-semibold text-[#18181b]">Cash on delivery</h2>
               <p className="text-[13px] text-[#71717a]">
-                No receipt needed. The Order ships as COD to collect and counts as collected once it is delivered.
+                The Order ships as COD to collect and shows as Pending under Payment until it is delivered, then counts as collected.
               </p>
             </section>
           </div>
