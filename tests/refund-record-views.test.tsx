@@ -104,6 +104,15 @@ describe("Mark refunded after the proof is saved (#615)", () => {
     expect(screen.getByRole("button", { name: "Replace refund proof" })).toBeTruthy();
   });
 
+  it("keeps the by-hand proof a quiet outline button, so its label is never white on white", () => {
+    render(<ReturnDetailView detail={detail()} imageUrls={[]} savedProof={saved} />);
+    const replace = screen.getByRole("button", { name: "Replace refund proof" });
+    expect(replace.className).toContain("border-input");
+    expect(replace.className).not.toContain("bg-primary");
+    // Once a proof is saved, Mark refunded is the step to take, so it is the solid one.
+    expect(screen.getByRole("button", { name: "Mark refunded" }).className).toContain("bg-primary");
+  });
+
   it("shows the saved details and a reminder to verify the real transfer, and needs that confirmed", () => {
     render(<ReturnDetailView detail={detail()} imageUrls={[]} savedProof={saved} />);
     markOpen();

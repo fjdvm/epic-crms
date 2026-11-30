@@ -597,13 +597,14 @@ describe("the Orders Module's actions on an Order's detail", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     const dialog = screen.getByRole("alertdialog");
 
-    // Letters and symbols never get into the field, so what is left is empty or a lone dot.
+    // A number field: letters and symbols never get in, so what is left is empty.
+    expect((within(dialog).getByLabelText(/Delivery fee/) as HTMLInputElement).type).toBe("number");
     for (const value of ["", ".", "abc", "-", "e"]) {
       fireEvent.change(within(dialog).getByLabelText(/Delivery fee/), { target: { value } });
-      expect((within(dialog).getByLabelText(/Delivery fee/) as HTMLInputElement).value).toBe(value === "." ? "." : "");
+      expect((within(dialog).getByLabelText(/Delivery fee/) as HTMLInputElement).value).toBe("");
       expect((within(dialog).getByRole("button", { name: "Confirm order" }) as HTMLButtonElement).disabled).toBe(true);
     }
-    fireEvent.change(within(dialog).getByLabelText(/Delivery fee/), { target: { value: "1.234e3" } });
+    fireEvent.change(within(dialog).getByLabelText(/Delivery fee/), { target: { value: "1.234" } });
     expect((within(dialog).getByLabelText(/Delivery fee/) as HTMLInputElement).value).toBe("1.23");
     expect(quoteDeliveryFee).not.toHaveBeenCalled();
   });

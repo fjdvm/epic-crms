@@ -89,6 +89,15 @@ it("addresses Xendit and COD lines, and refuses anything else", () => {
 it("shows the page's chrome and a skeleton at once while the transaction loads", () => {
   render(<Loading />);
   expect(screen.getByRole("status", { name: "Loading transaction" })).toBeTruthy();
+  expect(screen.getByRole("status").innerHTML).not.toContain("max-w-[1100px]");
   expect(screen.getByRole("heading", { name: "Transaction" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Back to Transactions" }).getAttribute("href")).toBe("/transactions");
+});
+
+it("uses the full width: the transaction on the left, payment details and breakdown stacked on the right", () => {
+  const { container } = render(<XenditTransactionView transaction={transaction} testMode={false} order={order} payment={null} />);
+  const grid = container.firstElementChild!;
+  expect(grid.className).toContain("grid-cols-");
+  expect(grid.children[0].getAttribute("aria-label")).toBe("Transaction");
+  expect([...grid.children[1].querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["E-Wallet", "Transaction breakdown"]);
 });

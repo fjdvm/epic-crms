@@ -27,7 +27,7 @@ import { LOW_STOCK_BELOW, rowLabel, shopLabel, type HoldingOrder, type StockPage
 type Tab = "in-store" | "all" | "low" | "sold-out";
 
 const GRID = "flex items-center gap-2 px-4";
-const COLUMN = { product: "w-[340px] shrink-0", price: "w-[110px] shrink-0 text-right", stock: "w-[120px] shrink-0 text-right", reserved: "w-[160px] shrink-0 text-right", shows: "w-[170px] shrink-0", edit: "w-8 shrink-0" };
+const COLUMN = { product: "min-w-[340px] flex-1", price: "w-[110px] shrink-0 text-right", stock: "w-[120px] shrink-0 text-right", reserved: "w-[160px] shrink-0 text-right", shows: "w-[170px] shrink-0 pl-6", edit: "w-8 shrink-0" };
 
 /** On the shop now: CREOMS gave it what the shop needs and the IMS still sells it. */
 const inStore = (row: StockRow) => row.marker === null;
@@ -85,7 +85,7 @@ function HoldingOrders({ row, onClose }: { row: StockRow | null; onClose: () => 
         </DialogHeader>
         <ul className="flex max-h-[60vh] flex-col overflow-y-auto">
           {orders.map((order) => (
-            <li key={order.orderId} data-holding-order className={cn(CLICKABLE_ROW, "flex items-center gap-3 border-t border-[#f0edf4] py-2.5 text-[13px] first:border-t-0")}>
+            <li key={order.orderId} data-holding-order className={cn(CLICKABLE_ROW, "flex items-center gap-3 border-t border-[#f0edf4] py-2.5 text-sm first:border-t-0")}>
               <RowLink href={`/orders/${order.orderId}`} className="w-16 shrink-0 font-medium text-[#5b2a86] hover:underline">#{order.orderId}</RowLink>
               <span className="min-w-0 flex-1 truncate text-[#18181b]">{order.customer}</span>
               <span className="shrink-0 text-[#6e6680]">× {order.quantity}</span>
@@ -220,7 +220,7 @@ export function StockView({ page, canEdit = false, canPrice = false, initialQuer
             const open = canEdit ? () => setEditingId(row.sizeId) : (row.orders?.length ?? 0) > 0 ? () => setOpened(row) : null;
             return (
             <div key={row.sizeId} data-stock-row {...(open ? rowButton(open, `Open ${rowLabel(row)}`) : {})}
-              className={cn(GRID, "justify-between border-t border-[#f0edf4] py-3 text-[13px] text-[#18181b]", open && CLICKABLE_ROW, isSoldOut(row) && "bg-[#fff7f7]")}>
+              className={cn(GRID, "justify-between border-t border-[#f0edf4] py-3 text-sm text-[#18181b]", open && CLICKABLE_ROW, isSoldOut(row) && "bg-[#fff7f7]")}>
               <div className={cn(COLUMN.product, "flex items-center gap-3")}>
                 <ProductImage row={row} />
                 <div className="min-w-0 flex-1">

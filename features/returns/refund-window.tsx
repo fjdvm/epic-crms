@@ -34,6 +34,7 @@ export function RefundWindow({ orderId, endsAt, extended, delivered, role, reque
       {mayAct && !waiting && (
         <OrderActionDialog
           trigger={asking ? "Request approval…" : "Extend by 24 hours…"}
+          triggerVariant="outline"
           title={asking ? "Ask a Manager to extend the Refund window" : `Extend Order #${orderId}'s Refund window?`}
           description="This adds 24 hours, once. The Customer is not emailed."
           confirm={asking ? "Send request" : "Extend"} busy={asking ? "Sending…" : "Extending…"}

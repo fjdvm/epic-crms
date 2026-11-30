@@ -20,28 +20,65 @@ describe("maskNumeric", () => {
   ] as const)("%s %j becomes %j", (kind, raw, expected) => expect(maskNumeric(kind, raw)).toBe(expected));
 });
 
-function Field({ kind }: { kind: "peso" | "whole" }) {
+function Field({ kind }: { kind: "peso" | "whole" | "digits" }) {
   const [value, setValue] = useState("");
 
   return <NumericInput aria-label="Amount" kind={kind} value={value} onChange={(e) => setValue(e.target.value)} />;
 }
 
+/** Whether the field refused a key, as the browser would see it. */
+const refuses = (input: HTMLElement, key: string) => !fireEvent.keyDown(input, { key });
+
 describe("NumericInput", () => {
-  it("drops letters whether typed or pasted", () => {
-    render(<Field kind="whole" />);
-    const input = screen.getByLabelText("Amount") as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "12ab" } });
-    expect(input.value).toBe("12");
-    fireEvent.change(input, { target: { value: "12abc 345" } });
-    expect(input.value).toBe("12345");
+  it("is a number field for amounts and counts, asking phones for the right keypad", () => {
+    render(<><Field kind="peso" /><NumericInput aria-label="Count" kind="whole" /></>);
+    const peso = screen.getByLabelText("Amount") as HTMLInputElement;
+    const count = screen.getByLabelText("Count") as HTMLInputElement;
+
+    expect(peso.type).toBe("number");
+    expect(peso.getAttribute("step")).toBe("0.01");
+    expect(peso.getAttribute("inputmode")).toBe("decimal");
+    expect(count.type).toBe("number");
+    expect(count.getAttribute("step")).toBe("1");
+    expect(count.getAttribute("inputmode")).toBe("numeric");
+    expect(count.getAttribute("min")).toBe("0");
   });
 
-  it("keeps a peso amount to two decimals and asks phones for the number keypad", () => {
+  it("refuses the exponent and sign keys, and a decimal point on a whole number", () => {
+    render(<><Field kind="peso" /><NumericInput aria-label="Count" kind="whole" /></>);
+    const peso = screen.getByLabelText("Amount");
+    const count = screen.getByLabelText("Count");
+
+    for (const key of ["e", "E", "+", "-", ","]) {
+      expect(refuses(peso, key)).toBe(true);
+      expect(refuses(count, key)).toBe(true);
+    }
+    expect(refuses(count, ".")).toBe(true);
+    expect(refuses(peso, ".")).toBe(false);
+    expect(refuses(peso, "7")).toBe(false);
+  });
+
+  it("keeps a peso amount to two decimals", () => {
     render(<Field kind="peso" />);
     const input = screen.getByLabelText("Amount") as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "1,000.999" } });
-    expect(input.value).toBe("1,000.99");
-    expect(input.getAttribute("inputmode")).toBe("decimal");
+    fireEvent.change(input, { target: { value: "1000.999" } });
+    expect(input.value).toBe("1000.99");
+  });
+
+  it("cleans a pasted amount, dropping the peso sign and commas", () => {
+    render(<Field kind="peso" />);
+    const input = screen.getByLabelText("Amount") as HTMLInputElement;
+    fireEvent.paste(input, { clipboardData: { getData: () => "₱1,250.505" } });
+    expect(input.value).toBe("1250.50");
+  });
+
+  it("keeps account numbers as text, so leading zeros survive", () => {
+    render(<Field kind="digits" />);
+    const input = screen.getByLabelText("Amount") as HTMLInputElement;
+    expect(input.type).toBe("text");
+    expect(input.getAttribute("inputmode")).toBe("numeric");
+    fireEvent.change(input, { target: { value: "0012ab-34" } });
+    expect(input.value).toBe("001234");
   });
 });
 
@@ -52,10 +89,13 @@ vi.mock("@/features/management/settings-actions", () => ({ changeServiceLevels: 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 describe("Commerce Settings number fields", () => {
-  it("do not let letters or decimals into the Service level hours", () => {
+  it("make the Service level hours a whole-number field", () => {
     render(<ServiceLevelsForm current={{ firstReplyHours: 4, resolveHours: 24 }} />);
     const input = screen.getByLabelText("First reply (hours)") as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "8h.5" } });
+    expect(input.type).toBe("number");
+    expect(refuses(input, ".")).toBe(true);
+    expect(refuses(input, "e")).toBe(true);
+    fireEvent.change(input, { target: { value: "85" } });
     expect(input.value).toBe("85");
   });
 });

@@ -90,6 +90,7 @@ export function RefundDestinationCard({ returnId, destination, locked, canReveal
         {mayAct && !waiting && (
           <OrderActionDialog
             trigger={asking ? "Request approval to change…" : "Change destination…"}
+            triggerVariant="outline"
             title={asking ? "Ask a Manager to change the refund destination" : "Change the refund destination?"}
             description="Only before the money is sent, and only once the Customer has confirmed the new details to you."
             confirm={asking ? "Send request" : "Change destination"} busy={asking ? "Sending…" : "Changing…"}
@@ -124,7 +125,7 @@ export function RefundDestinationCard({ returnId, destination, locked, canReveal
             </div>
             <div className="space-y-1.5">
               <Label required htmlFor={`dest-number-${returnId}`} className="text-[13px] font-medium text-foreground">Account number</Label>
-              <NumericInput id={`dest-number-${returnId}`} aria-required kind="whole" autoComplete="off" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} />
+              <NumericInput id={`dest-number-${returnId}`} aria-required kind="digits" autoComplete="off" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label required htmlFor={`dest-reason-${returnId}`} className="text-[13px] font-medium text-foreground">Reason</Label>

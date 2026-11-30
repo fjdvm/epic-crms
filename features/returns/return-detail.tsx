@@ -1,5 +1,6 @@
 import { BackButton } from "@/components/shared/back-button";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { formatDate, formatPesos } from "@/features/customer-profiles/format";
 import { orderLabel } from "@/features/customer-profiles/rules";
@@ -30,10 +31,36 @@ export type ImageUrls = (string | null)[];
 const time = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" });
 const dateTime = (date: Date) => `${formatDate(date)}, ${time.format(date)}`;
 
-function Photo({ url, alt }: { url: string | null; alt: string }) {
-  if (!url) return <p className="text-sm text-[#6e6680]">This image could not be loaded. Reload to try again.</p>;
+/** An image; as a `tile` it fills an even Evidence tile, cropped, and still opens full size. */
+function Photo({ url, alt, tile = false }: { url: string | null; alt: string; tile?: boolean }) {
+  if (!url) return <Empty>This image could not be loaded. Reload to try again.</Empty>;
 
-  return <ZoomableImage src={url} alt={alt} className="max-h-64 rounded-md border border-[#e6e1ee]" />;
+  return <ZoomableImage src={url} alt={alt} className={tile ? "h-40 w-full rounded-md border border-[#e6e1ee] object-cover" : "max-h-64 rounded-md border border-[#e6e1ee]"} />;
+}
+
+/** One labelled piece of evidence, the same size as its neighbours. */
+function Tile({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <figure className="min-w-0 space-y-1.5">
+      <figcaption className="text-xs font-medium text-[#6e6680]">{label}</figcaption>
+      {children}
+    </figure>
+  );
+}
+
+/** What a tile says when it has nothing to show, in a box the size of a picture. */
+function Empty({ children }: { children: ReactNode }) {
+  return <p className="flex h-40 items-center justify-center rounded-md border border-dashed border-[#e6e1ee] bg-[#faf9fc] px-3 text-center text-sm text-[#6e6680]">{children}</p>;
+}
+
+/** A label on the left and its value on the right, as on the Order card. */
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="shrink-0 text-[#6e6680]">{label}</dt>
+      <dd className="min-w-0 text-right">{children}</dd>
+    </div>
+  );
 }
 
 /** The details Staff saved with the proof, shown until the Return is marked Refunded. */
@@ -144,8 +171,8 @@ export function ReturnDetailView({
       )}
 
       {/* The page never grows: each column scrolls on its own. */}
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.1fr)_minmax(0,1.25fr)_minmax(0,0.85fr)] grid-rows-[minmax(0,1fr)] gap-5">
-        <section aria-label="Customer's request" tabIndex={0} className={COLUMN}>
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-5">
+        <section aria-label="Return and goods" tabIndex={0} className={COLUMN}>
           {flags && flags.length > 0 && (
             <section className={CARD}>
               <h2 className={CARD_TITLE}>Flags</h2>
@@ -156,47 +183,21 @@ export function ReturnDetailView({
 
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Reason</h2>
-            <p className="text-sm font-medium text-[#1f1a2e]">{orderLabel(detail.reason)}</p>
-            <p className="whitespace-pre-wrap text-sm text-[#1f1a2e]">{detail.note || "No note."}</p>
-            <p className="text-sm text-[#6e6680]">Customer preferred: {orderLabel(detail.preferredResolution)}</p>
-            {detail.finalResolution && (
-              <p className="text-sm text-[#6e6680]">Staff decided: {orderLabel(detail.finalResolution)}</p>
-            )}
-            {goods && <p className="text-sm text-[#6e6680]">{goods}</p>}
+            <dl className="space-y-2 text-sm text-[#1f1a2e]">
+              <Row label="Reason"><span className="font-medium">{orderLabel(detail.reason)}</span></Row>
+              <Row label="Customer preferred">{orderLabel(detail.preferredResolution)}</Row>
+              {detail.finalResolution && <Row label="Staff decided">{orderLabel(detail.finalResolution)}</Row>}
+              {goods && <Row label="Goods">{goods}</Row>}
+              {(detail.batchCode || detail.expiryDate) && (
+                <Row label="Label">Batch code {detail.batchCode ?? "–"} · expires {detail.expiryDate ?? "–"}</Row>
+              )}
+            </dl>
+            <p className="whitespace-pre-wrap rounded-lg bg-[#faf9fc] px-3 py-2.5 text-sm text-[#1f1a2e]">{detail.note || "No note."}</p>
             {detail.declineReason && (
               <p className="text-sm text-[#9a3412]">Declined: {detail.declineReason}</p>
             )}
           </section>
 
-          <section className={CARD}>
-            <h2 className={CARD_TITLE}>Defect images</h2>
-            {detail.images.length === 0 ? (
-              <p className="text-sm text-[#6e6680]">No images.</p>
-            ) : (
-              <div className="flex flex-wrap gap-3">
-                {detail.images.map((image, i) => (
-                  <Photo key={image.fileId} url={imageUrls[i] ?? null} alt={`Defect image ${i + 1} for ${detail.number}`} />
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className={CARD}>
-            <h2 className={CARD_TITLE}>Video</h2>
-            {(detail.batchCode || detail.expiryDate) && (
-              <p className="mb-2 text-sm text-[#1f1a2e]">Label: batch code {detail.batchCode ?? "–"} · expires {detail.expiryDate ?? "–"}</p>
-            )}
-            {!detail.videoFileId ? (
-              <p className="text-sm text-[#6e6680]">No video.</p>
-            ) : videoUrl ? (
-              <video src={videoUrl} controls className="max-h-64 rounded-md border border-[#e6e1ee]" />
-            ) : (
-              <p className="text-sm text-[#6e6680]">The video could not be loaded. Reload to try again.</p>
-            )}
-          </section>
-        </section>
-
-        <section aria-label="Goods and refund" tabIndex={0} className={COLUMN}>
           {detail.items.length > 0 && ["goods received", "refunded", "replaced"].includes(detail.status) && (
             <section className={CARD}>
               <h2 className={CARD_TITLE}>Inspect what came back</h2>
@@ -228,7 +229,7 @@ export function ReturnDetailView({
                 </tbody>
               </table>
             </div>
-            <dl className="ml-auto w-full max-w-[20rem] space-y-1 text-sm text-[#1f1a2e]">
+            <dl className="ml-auto w-full max-w-[20rem] space-y-1 border-t border-[#efebf4] pt-3 text-sm text-[#1f1a2e]">
               <div className="flex justify-between">
                 <dt>Items</dt>
                 <dd>{formatPesos(detail.amount)}</dd>
@@ -245,6 +246,38 @@ export function ReturnDetailView({
                 <dd>{formatPesos(detail.amount + detail.deliveryFeeRefunded)}</dd>
               </div>
             </dl>
+          </section>
+
+          {/* What the Customer sent and what the courier left, side by side as even tiles. */}
+          <section className={CARD}>
+            <h2 className={CARD_TITLE}>Evidence</h2>
+            <div className="grid grid-cols-3 gap-4">
+              {detail.images.length === 0 ? (
+                <Tile label="Defect images"><Empty>No images.</Empty></Tile>
+              ) : (
+                detail.images.map((image, i) => (
+                  <Tile key={image.fileId} label={detail.images.length > 1 ? `Defect image ${i + 1}` : "Defect image"}>
+                    <Photo url={imageUrls[i] ?? null} alt={`Defect image ${i + 1} for ${detail.number}`} tile />
+                  </Tile>
+                ))
+              )}
+              <Tile label="Video">
+                {!detail.videoFileId ? (
+                  <Empty>No video.</Empty>
+                ) : videoUrl ? (
+                  <video src={videoUrl} controls className="h-40 w-full rounded-md border border-[#e6e1ee] bg-black object-contain" />
+                ) : (
+                  <Empty>The video could not be loaded. Reload to try again.</Empty>
+                )}
+              </Tile>
+              <Tile label="Delivery photo">
+                {deliveryPhotoUrl === undefined ? (
+                  <Empty>{detail.deliveryPhotoRemovedAt ? "The Delivery photo was removed." : "No photo"}</Empty>
+                ) : (
+                  <Photo url={deliveryPhotoUrl} alt={`Delivery photo for Order #${detail.orderId}`} tile />
+                )}
+              </Tile>
+            </div>
           </section>
 
           {detail.refundRecord && (
@@ -327,16 +360,6 @@ export function ReturnDetailView({
             </section>
           )}
 
-          <section className={CARD}>
-            <h2 className={CARD_TITLE}>Delivery photo</h2>
-            {deliveryPhotoUrl === undefined ? (
-              <p className="text-sm text-[#6e6680]">
-                {detail.deliveryPhotoRemovedAt ? "The Delivery photo was removed." : "No photo"}
-              </p>
-            ) : (
-              <Photo url={deliveryPhotoUrl} alt={`Delivery photo for Order #${detail.orderId}`} />
-            )}
-          </section>
 
           <section className={CARD}>
             <h2 className={CARD_TITLE}>History</h2>

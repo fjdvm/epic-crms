@@ -158,14 +158,14 @@ describe("the Return detail", () => {
   it("shows the preferred and final Resolution", () => {
     view(detail({ status: "approved", goodsRequired: false, preferredResolution: "refund", finalResolution: "replacement" }));
 
-    expect(screen.getByText("Customer preferred: Refund")).toBeTruthy();
-    expect(screen.getByText("Staff decided: Replacement")).toBeTruthy();
+    expect(screen.getByText("Customer preferred").nextElementSibling?.textContent).toBe("Refund");
+    expect(screen.getByText("Staff decided").nextElementSibling?.textContent).toBe("Replacement");
   });
 
   it("shows only the preference before Staff decide", () => {
     view(detail({ preferredResolution: "replacement" }));
 
-    expect(screen.getByText("Customer preferred: Replacement")).toBeTruthy();
+    expect(screen.getByText("Customer preferred").nextElementSibling?.textContent).toBe("Replacement");
     expect(screen.queryByText(/Staff decided/)).toBeNull();
   });
 
@@ -208,22 +208,30 @@ describe("the Return detail layout", () => {
   const column = (name: string) => screen.getByRole("region", { name });
   const headings = (name: string) => within(column(name)).queryAllByRole("heading", { level: 2 }).map((h) => h.textContent);
 
-  it("splits the cards into three columns that each scroll on their own", () => {
+  it("splits the cards into two columns that each scroll on their own", () => {
     view(detail());
 
-    expect(headings("Customer's request")).toEqual(["Reason", "Defect images", "Video"]);
-    expect(headings("Goods and refund")).toEqual(["Items"]);
-    expect(headings("Order and history")).toEqual(["Order", "Refund destination", "Refund window", "Delivery photo", "History"]);
-    for (const name of ["Customer's request", "Goods and refund", "Order and history"]) {
+    expect(headings("Return and goods")).toEqual(["Reason", "Items", "Evidence"]);
+    expect(headings("Order and history")).toEqual(["Order", "Refund destination", "Refund window", "History"]);
+    for (const name of ["Return and goods", "Order and history"]) {
       expect(column(name).className).toContain("overflow-y-auto");
       expect(column(name).tabIndex).toBe(0);
     }
   });
 
-  it("keeps the inspection and refund proof together in the Goods and refund column", () => {
+  it("keeps the inspection and refund proof with the goods", () => {
     view(detail({ status: "goods received", goodsRequired: true, finalResolution: "refund", refundProofFileId: "proof-1" }), undefined, undefined, { refundProofUrl: "https://files/proof-1" });
 
-    expect(headings("Goods and refund")).toEqual(["Inspect what came back", "Items", "Refund proof"]);
+    expect(headings("Return and goods")).toEqual(["Reason", "Inspect what came back", "Items", "Evidence", "Refund proof"]);
+  });
+
+  it("shows the defect images, video and Delivery photo side by side as Evidence tiles", () => {
+    view(detail({ videoFileId: "vid-1" }), undefined, undefined, { videoUrl: "https://files/vid-1" });
+
+    const evidence = within(screen.getByRole("heading", { name: "Evidence" }).closest("section")!);
+    const tiles = evidence.getAllByRole("figure").map((tile) => tile.querySelector("figcaption")?.textContent);
+    expect(tiles.slice(-2)).toEqual(["Video", "Delivery photo"]);
+    expect(tiles[0]).toMatch(/^Defect image/);
   });
 });
 

@@ -55,7 +55,7 @@ export function PeriodPicker({
 
   return (
     <>
-      <nav aria-label="Period" className="flex flex-wrap gap-2">
+      <nav aria-label="Period" className="flex shrink-0 flex-nowrap gap-2">
         {presets.map((p) => (
           <Link
             key={p}

@@ -147,7 +147,7 @@ export function AutomaticChecksForm({ initial, overdueUrl = null }: { initial: A
             <span className="shrink-0 rounded-full bg-[#f0f0f2] px-2 py-0.5 text-xs font-medium">Always on</span>
           </div>
         </div>
-        <div className={`${panel} col-span-2`}>
+        <div className={panel}>
           <h4 className={panelTitle}>Dashboard alerts</h4>
           {rule("Returns on one product", dash.returnSpike.enabled,
             (on) => edit((c) => ({ ...c, dashboard: { ...c.dashboard, returnSpike: { ...c.dashboard.returnSpike, enabled: on } } })),
