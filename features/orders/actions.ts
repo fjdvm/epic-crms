@@ -28,6 +28,8 @@ import { loadFulfilmentBoard, type FulfilmentBoardResult, readyToPrepare } from 
 
 interface CurrentOrder {
   status: string;
+  /** Set once the Customer's money arrived; cancelling then refunds it, so a Manager decides. */
+  paid_at: Date | null;
   fulfillment_method: string;
   payment_method: string;
   subtotal_in_centavos: number;
@@ -67,7 +69,7 @@ async function act<R extends OrderChangeResult | ApprovalResult = OrderChangeRes
   if (!canWork(staff)) return refused({ ok: false, reason: READ_ONLY_REASON });
   try {
     const [order] = await database()<CurrentOrder[]>`
-      select status, fulfillment_method, payment_method, subtotal_in_centavos, delivery_fee_in_centavos, payment_proof_submitted_at,
+      select status, paid_at, fulfillment_method, payment_method, subtotal_in_centavos, delivery_fee_in_centavos, payment_proof_submitted_at,
         coalesce((to_jsonb(o) ->> 'discount_in_centavos')::int, 0) as discount_in_centavos,
         coalesce((to_jsonb(o) ->> 'free_delivery')::boolean, false) as free_delivery,
         (to_jsonb(o) ->> 'free_delivery_threshold_in_centavos')::bigint::float8 as free_delivery_threshold_in_centavos,
@@ -207,12 +209,26 @@ export async function quoteDeliveryFee(id: number, deliveryFeeInCentavos: number
 }
 
 /** The same cancel limit applies in Orders and Payments. */
-async function cancel(id: number, module: string): Promise<OrderChangeResult> {
-  return act(id, async (order) => {
+/** What the Customer paid for an Order, in centavos: the amount a cancellation refunds. */
+const paidTotal = (order: CurrentOrder) => order.subtotal_in_centavos - (order.discount_in_centavos ?? 0) + (order.delivery_fee_in_centavos ?? 0);
+
+export const CANCEL_PAID_NEEDS_MANAGER = "Cancelling a paid Order refunds the Customer, so a Manager decides. Request approval with a reason.";
+
+/**
+ * Cancels an Order. A paid one is refunded by the storefront at once, so it is a Manager's decision: a Manager cancels it
+ * directly, and Staff request approval with a reason (the Manager's approval then cancels it under the Manager's name).
+ */
+async function cancel(id: number, module: string, reason?: string): Promise<OrderChangeResult | ApprovalResult> {
+  return act<OrderChangeResult | ApprovalResult>(id, async (order, staff) => {
     if (!CANCELLABLE_STATUSES.includes(order.status)) {
       return { ok: false, reason: ALREADY_CHANGED };
     }
-    return changeOrderStatus(id, { status: "cancelled" });
+    if (!order.paid_at) return changeOrderStatus(id, { status: "cancelled" });
+    const manager = shopRole(staff.role) === "manager";
+    if (!manager && !reason?.trim()) return { ok: false, reason: CANCEL_PAID_NEEDS_MANAGER };
+    const { approvals } = await import("@/features/approvals/server");
+    return approvals().run(staff, { module: ORDERS_MODULE, action: "order.cancel-paid", targetId: String(id), payload: {}, amountInCentavos: paidTotal(order) },
+      { reason }, () => changeOrderStatus(id, { status: "cancelled", staffId: staff.username, staffName: staff.name }));
   }, module, {
     action: "order.cancelled", attempt: "cancel", description: staff => `${staff.name} cancelled Order #${id}.`,
   });
@@ -303,8 +319,8 @@ export async function declineCancelRequest(id: number, requestId: string, reason
   });
 }
 
-export async function cancelOrder(id: number): Promise<OrderChangeResult> {
-  return cancel(id, ORDERS_MODULE);
+export async function cancelOrder(id: number, reason?: string): Promise<OrderChangeResult | ApprovalResult> {
+  return cancel(id, ORDERS_MODULE, reason);
 }
 
 /** Everything the Payments page counts and lists, authorized like the queue. */

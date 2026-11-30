@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { orderLabel } from "@/features/customer-profiles/rules";
 import { NumericInput } from "@/components/ui/numeric-input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { formatPesos, parsePesos } from "@/features/customer-profiles/format";
 import type { ShopRole } from "@/lib/portal/roles";
 
@@ -153,6 +154,52 @@ function QuoteFee({ order, flags }: { order: OrderDetail; flags: readonly CodFla
   );
 }
 
+/**
+ * Cancelling a paid Order refunds the Customer through Xendit, so it is a Manager's decision and never optimistic: a
+ * Manager cancels and refunds (spinner until the storefront confirms); Staff ask a Manager with a reason.
+ */
+function CancelPaidOrder({ order, role }: { order: OrderDetail; role?: ShopRole | null }) {
+  const [reason, setReason] = useState("");
+  const amount = formatPesos(order.subtotal - order.discount + (order.deliveryFee ?? 0));
+  if (role === "manager") {
+    return (
+      <OrderActionDialog
+        trigger="Cancel and refund"
+        title={`Cancel Order #${order.id} and refund ${amount}?`}
+        description={`The Customer already paid. Xendit sends ${amount} back to how they paid, and they are emailed. This cannot be undone.`}
+        confirm={`Cancel and refund ${amount}`}
+        busy="Cancelling and refunding…"
+        keepLabel="Keep order"
+        tone="destructive"
+        run={() => cancelOrder(order.id)}
+        successMessage={`Order #${order.id} cancelled. ${amount} is on its way back to the Customer; follow it in Transactions.`}
+      />
+    );
+  }
+  return (
+    <OrderActionDialog
+      trigger="Request approval…"
+      triggerVariant="outline"
+      title={`Ask a Manager to cancel Order #${order.id}?`}
+      description={`The Customer already paid ${amount}. Cancelling refunds them, so a Manager decides. Say why.`}
+      confirm="Send request"
+      busy="Sending…"
+      disabled={!reason.trim()}
+      run={async () => {
+        const result = await cancelOrder(order.id, reason);
+        // A waiting request is the expected answer here, not a refusal.
+        return !result.ok && result.reason === "Waiting for approval" ? { ok: true as const } : result;
+      }}
+      successMessage="Sent to a Manager. The Order is cancelled and refunded once they approve."
+    >
+      <div className="space-y-1.5">
+        <Label required htmlFor={`cancel-paid-reason-${order.id}`} className="text-[13px] font-medium text-foreground">Reason</Label>
+        <Textarea id={`cancel-paid-reason-${order.id}`} aria-required value={reason} maxLength={1000} rows={3} onChange={(event) => setReason(event.target.value)} className="resize-none" />
+      </div>
+    </OrderActionDialog>
+  );
+}
+
 /** The Orders Module's actions: quote a Delivery fee, and cancel. */
 export function OrdersActions({ order, codFlags = [], role }: { order: OrderDetail; codFlags?: readonly CodFlagLine[]; role?: ShopRole | null }) {
   if (order.status === "dispatched") {
@@ -172,7 +219,8 @@ export function OrdersActions({ order, codFlags = [], role }: { order: OrderDeta
           Waiting for the Customer to pay through Xendit. Nothing to confirm: the Order moves to packing once Xendit confirms the money.
         </p>
       )}
-      {CANCELLABLE_STATUSES.includes(order.status) && !(placed && !waitingForId && order.deliveryFee === null) && (
+      {CANCELLABLE_STATUSES.includes(order.status) && order.paidAt && <CancelPaidOrder order={order} role={role} />}
+      {CANCELLABLE_STATUSES.includes(order.status) && !order.paidAt && !(placed && !waitingForId && order.deliveryFee === null) && (
         <OrderActionDialog
           trigger="Cancel order"
           title={`Cancel Order #${order.id}?`}

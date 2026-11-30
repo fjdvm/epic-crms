@@ -10,6 +10,8 @@ export class FakeStorefront {
   refusal: string | null = null;
   unavailable = false;
   requests = 0;
+  /** Each Order cancellation the storefront received, with who it names. */
+  cancellations: { id: number; staffId?: string; staffName?: string }[] = [];
   packedEvents: { action: string; actor: { id: string; name: string }; at: string }[] = [];
   /** Courier bookings the fake storefront has recorded, by Order id. */
   couriers = new Map<number, Record<string, string>>();
@@ -596,12 +598,22 @@ export class FakeStorefront {
         paid_at = ${mayMarkPaid ? new Date() : order.paid_at}
       where id = ${id} and status = ${order.status} returning id, status, delivery_fee_in_centavos, delivery_photo_file_id, packed_by_id, packed_by_name, packed_at`;
     if (!changed) return Response.json({ error: "Order already changed." }, { status: 409 });
+    // Like the storefront: a paid Order that is cancelled is refunded at once, named after whoever cancelled it.
+    let refund: Record<string, unknown> | undefined;
+    if (mayCancel) {
+      this.cancellations.push({ id, staffId: update.staffId, staffName: update.staffName });
+      if (order.paid_at) {
+        refund = { id: `ref_${id}`, orderId: id, source: "cancellation", sourceId: `order-${id}`, amountInCentavos: order.subtotal_in_centavos - (order.discount_in_centavos ?? 0) + (order.delivery_fee_in_centavos ?? 0),
+          rail: "xendit-refund", status: "pending", xenditId: "rfd_fake", destinationMethod: order.payment_method === "maya" ? "maya" : "gcash", destinationMasked: null, failureReason: null,
+          approvedByName: update.staffName ?? "CREOMS", createdAt: new Date().toISOString(), settledAt: null };
+      }
+    }
     if (mayPrepare) this.packedEvents.push({ action: "order.packed", actor: { id: changed.packed_by_id, name: changed.packed_by_name }, at: changed.packed_at.toISOString() });
     if (mayDispatch && update.courier) {
       this.couriers.set(id, update.courier);
       await this.saveCourier(id, update.courier);
     }
-    return Response.json({ id: changed.id, status: changed.status, ...(changed.packed_at ? { packedBy: { id: changed.packed_by_id, name: changed.packed_by_name, at: changed.packed_at.toISOString() } } : {}), ...(this.couriers.has(id) ? { courier: this.couriers.get(id) } : {}), deliveryFeeInCentavos: changed.delivery_fee_in_centavos, deliveryPhotoFileId: changed.delivery_photo_file_id });
+    return Response.json({ id: changed.id, status: changed.status, ...(changed.packed_at ? { packedBy: { id: changed.packed_by_id, name: changed.packed_by_name, at: changed.packed_at.toISOString() } } : {}), ...(this.couriers.has(id) ? { courier: this.couriers.get(id) } : {}), deliveryFeeInCentavos: changed.delivery_fee_in_centavos, deliveryPhotoFileId: changed.delivery_photo_file_id, ...(refund ? { refund } : {}) });
   };
 }
 

@@ -19,12 +19,28 @@ export interface CodCollection { amountInCentavos: number; staffId: string; staf
 export type OrderStatusUpdate =
   | { status: "preparing"; staffId: string; staffName: string; courier?: never }
   | { status: "confirmed"; amounts: ConfirmedAmounts; deliveryFeeInCentavos?: number; /** The Payment account Staff chose; the Pay your Order email shows only it. */ paymentAccountId?: string; courier?: never }
-  | { status: "cancelled"; /** Why Staff rejected the Order; the Customer is shown it. */ reason?: string; deliveryFeeInCentavos?: never; courier?: never; amounts?: never }
+  | { status: "cancelled"; /** Why Staff rejected the Order; the Customer is shown it. */ reason?: string; /** Who cancelled (or approved cancelling) it; a paid Order's refund is named after them. */ staffId?: string; staffName?: string; deliveryFeeInCentavos?: never; courier?: never; amounts?: never }
   | { status: "dispatched"; courier?: CourierBooking; deliveryFeeInCentavos?: never }
   | { status: "delivered"; deliveryPhotoFileId: string; codCollection?: CodCollection; deliveryFeeInCentavos?: never; courier?: never }
   | { status: "paid"; staffId: string; staffName: string; approvedAnyway?: { reason: string }; deliveryFeeInCentavos?: never; courier?: never };
+/** One refund as the storefront keeps it (`order_refunds`). Xendit sends the money; its webhook settles it. */
+export interface StorefrontRefund {
+  id: string; orderId: number; source: "cancellation" | "dispatched-cancellation" | "return"; sourceId: string; amountInCentavos: number;
+  rail: "xendit-refund" | "xendit-payout" | "manual"; status: "waiting-destination" | "pending" | "succeeded" | "failed" | "manual-done";
+  xenditId: string | null; destinationMethod: "gcash" | "maya" | "bank-transfer" | null; destinationMasked: string | null; failureReason: string | null;
+  approvedByName: string; createdAt: string; settledAt: string | null;
+}
+const REFUND_STATUSES = ["waiting-destination", "pending", "succeeded", "failed", "manual-done"];
+/** A refund the storefront sent back, checked field by field; null when it is not one. */
+export function parseRefund(value: unknown): StorefrontRefund | null {
+  const r = value as Record<string, unknown> | null;
+  if (!r || typeof r !== "object" || typeof r.id !== "string" || !Number.isSafeInteger(r.orderId) || !Number.isSafeInteger(r.amountInCentavos) ||
+    typeof r.status !== "string" || !REFUND_STATUSES.includes(r.status) || typeof r.rail !== "string" || typeof r.approvedByName !== "string") return null;
+  return r as unknown as StorefrontRefund;
+}
+
 export type OrderChangeResult =
-  | { ok: true; order: { id: number; status: string; deliveryFeeInCentavos: number | null } }
+  | { ok: true; order: { id: number; status: string; deliveryFeeInCentavos: number | null }; refund?: StorefrontRefund; refundError?: string }
   | { ok: false; reason: string };
 
 /** Mint the storefront's scoped, five-minute HS256 credential for this request. Never sent to a browser. */
@@ -118,7 +134,11 @@ async function orderRequest(id: number, update: OrderStatusUpdate | { lineIds: n
       }
       return { ok: true, order: { id: body.id, status: body.status, deliveryFeeInCentavos: body.deliveryFeeInCentavos }, rejections: body.rejections };
     }
-    return { ok: true, order: { id: body.id, status: body.status, deliveryFeeInCentavos: body.deliveryFeeInCentavos } };
+    const refund = parseRefund(body.refund);
+    return {
+      ok: true, order: { id: body.id, status: body.status, deliveryFeeInCentavos: body.deliveryFeeInCentavos },
+      ...(refund ? { refund } : {}), ...(typeof body.refundError === "string" ? { refundError: body.refundError } : {}),
+    };
   } catch {
     return { ok: false, reason: "Storefront could not confirm the change. Refresh the Order before trying again." };
   }

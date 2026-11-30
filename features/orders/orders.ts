@@ -171,6 +171,8 @@ export interface OrderDetail extends CustomerOrder {
   paymentLabel: PaymentLabel;
   /** `deleted` is true once the storefront has soft-deleted the Customer: no profile link, no contact details. */
   customer: { id: string; name: string; deleted?: boolean };
+  /** When the Customer's money arrived (online or marked paid); cancelling a paid Order refunds it, so a Manager decides. */
+  paidAt?: Date | null;
   /** Null for legacy Orders and Orders never marked paid. */
   paidBy: { id: string; name: string; at: Date } | null;
   /** The cash a Cash on Delivery Order's completion recorded (amount in centavos, time, Staff); null until then and for every other Order. */
@@ -319,6 +321,7 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
         codCollection: customer.cod_amount !== null && customer.cod_at && customer.cod_by_name && Number.isSafeInteger(Number(customer.cod_amount))
           ? { amountInCentavos: Number(customer.cod_amount), at: new Date(customer.cod_at), byName: customer.cod_by_name }
           : null,
+        paidAt: customer.paid_at ? new Date(customer.paid_at) : null,
         paidBy: customer.paid_by_id && customer.paid_by_name && customer.paid_at
           ? { id: customer.paid_by_id, name: customer.paid_by_name, at: customer.paid_at }
           : null,
