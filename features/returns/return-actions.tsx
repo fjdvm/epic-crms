@@ -1,6 +1,6 @@
 "use client";
 
-import { maskNumeric } from "@/lib/numeric-mask";
+import { NumericInput } from "@/components/ui/numeric-input";
 import { Check } from "lucide-react";
 import { useState } from "react";
 import { uploadFile } from "@/features/files/client";
@@ -165,7 +165,7 @@ function SaveProof({ id, number, context, canIncludeFee = false }: { id: number;
   return (
     <OrderActionDialog
       trigger={saved ? "Replace refund proof" : "Save refund proof"}
-      triggerClassName={saved ? "border border-[#d9cce8] bg-white text-[#5b2a86] hover:bg-[#f6f2fa]" : undefined}
+      triggerVariant="outline"
       title="Save refund proof"
       description={context
         ? `${number} · ${context.customerName} · paid ${amount}${destination ? ` via ${destination}` : ""}`
@@ -237,7 +237,7 @@ function SaveProof({ id, number, context, canIncludeFee = false }: { id: number;
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <Label required htmlFor={`refund-amount-${id}`} className="text-[13px] font-medium text-foreground">Amount sent (₱)</Label>
-          <input id={`refund-amount-${id}`} aria-required inputMode="decimal" className={FIELD} value={typedAmount} onChange={(e) => setSentAmount(maskNumeric("peso", e.target.value))} />
+          <NumericInput id={`refund-amount-${id}`} aria-required kind="peso" className={FIELD} value={typedAmount} onChange={(e) => setSentAmount(e.target.value)} />
         </div>
         <div className="space-y-1.5">
           <Label required htmlFor={`refund-method-${id}`} className="text-[13px] font-medium text-foreground">Sent by</Label>
@@ -315,6 +315,8 @@ function RefundThroughXendit({ id, number, approvalId, context, canIncludeFee }:
   return (
     <OrderActionDialog
       trigger="Refund through Xendit"
+      // Once a proof is saved by hand, Mark refunded is the next step, so this one steps back to a quiet button.
+      triggerVariant={context?.saved ? "outline" : undefined}
       title={`Refund ${number} through Xendit?`}
       description={`Xendit sends ${formatPesos(amount)} back to how the Customer paid. The Customer is emailed, and ${number} becomes Refunded once Xendit confirms the money arrived.`}
       confirm={`Refund ${formatPesos(amount)}`}

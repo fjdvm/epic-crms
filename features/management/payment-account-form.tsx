@@ -52,7 +52,7 @@ export function PaymentAccountForm() {
       {isBank && <div className="space-y-1.5"><Label required htmlFor="pa-bank">Bank name</Label><Input id="pa-bank" aria-required value={form.bankName} onChange={set("bankName")} /></div>}
       <div className="space-y-1.5">
         <Label required htmlFor="pa-number">Account number</Label>
-        <NumericInput id="pa-number" aria-required kind="whole" value={form.accountNumber} onChange={set("accountNumber")} aria-invalid={error ? true : undefined} aria-describedby={error ? "pa-error" : undefined} />
+        <NumericInput id="pa-number" aria-required kind="digits" value={form.accountNumber} onChange={set("accountNumber")} aria-invalid={error ? true : undefined} aria-describedby={error ? "pa-error" : undefined} />
         {error && <p id="pa-error" role="alert" className="text-xs text-[#dc2626]">{error}</p>}
       </div>
       <OrderActionDialog

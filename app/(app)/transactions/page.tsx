@@ -63,8 +63,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
       <BackgroundRefresh />
-      <div className="flex shrink-0 items-start justify-between gap-6">
-        <div className="space-y-1">
+      <div className="flex shrink-0 items-center justify-between gap-6">
+        <div className="min-w-0 flex-1 space-y-1">
           <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Transactions</h1>
           <p className="text-sm leading-[normal] text-[#6e6680]">{PAYMENTS_SUBTITLE}</p>
         </div>
