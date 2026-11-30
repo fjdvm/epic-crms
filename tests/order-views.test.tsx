@@ -677,7 +677,8 @@ const queued = (overrides: Partial<PaymentRow> = {}): PaymentRow => ({
 const cod = (overrides: Partial<PaymentRow> = {}): PaymentRow =>
   queued({ id: 2001, method: "cash-on-delivery", status: "dispatched", proof: null, total: 50_000, ...overrides });
 
-const renderPayments = (rows: PaymentRow[]) => render(<PaymentsView rows={rows} now={NOW} />);
+/** These tests work the proof queue, so they open on For verification rather than All transactions. */
+const renderPayments = (rows: PaymentRow[]) => render(<PaymentsView rows={rows} now={NOW} initialTab="verify" />);
 
 const paidResult = (id: number) => ({ ok: true as const, order: { id, status: "paid", deliveryFeeInCentavos: null } });
 
@@ -737,15 +738,12 @@ describe("the Payments page", () => {
       cod({ id: 5, status: "delivered", total: 70_000 }),
     ]);
 
-    expect(screen.getByText("Oldest uploaded 10 min ago")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "For verification 1" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "COD to collect 1" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Paid 2" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Rejected 1" })).toBeTruthy();
-    expect(screen.getByText("2 payments")).toBeTruthy();
-    expect(screen.getByText("₱900")).toBeTruthy();
-    expect(screen.getByText("1 order · ₱700 collected")).toBeTruthy();
-    expect(screen.getByText("₱300 cancelled after proof")).toBeTruthy();
+    // The COD card adds what is still out with couriers to the period's collected cash.
+    expect(screen.getByText("0 orders collected · ₱500 to collect")).toBeTruthy();
   });
 
   it("lists Cash on Delivery Orders under their own tab, without a Review button", () => {
@@ -853,7 +851,7 @@ describe("the proof check dialog by Role", () => {
   const open = () => fireEvent.click(screen.getByRole("button", { name: "Review" }));
 
   it("shows a reused reference with both Orders and no Mark paid", () => {
-    render(<PaymentsView rows={[queued({ proofChecks: reused() })]} now={NOW} role="staff" />);
+    render(<PaymentsView rows={[queued({ proofChecks: reused() })]} now={NOW} initialTab="verify" role="staff" />);
     open();
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("alert").textContent).toContain("Order #42");
@@ -865,7 +863,7 @@ describe("the proof check dialog by Role", () => {
   });
 
   it("gives a Manager Approve anyway instead", () => {
-    render(<PaymentsView rows={[queued({ proofChecks: reused() })]} now={NOW} role="manager" />);
+    render(<PaymentsView rows={[queued({ proofChecks: reused() })]} now={NOW} initialTab="verify" role="manager" />);
     open();
     fireEvent.click(screen.getByRole("checkbox"));
     const dialog = screen.getByRole("dialog");
@@ -874,14 +872,14 @@ describe("the proof check dialog by Role", () => {
   });
 
   it("keeps Mark paid disabled until the GCash history is ticked, and never calls the server from reading alone", () => {
-    render(<PaymentsView rows={[queued({ proofChecks: reused({ checks: { ...reused()!.checks, reference: { pass: true, reason: "Reference is not used on another Order.", otherOrderIds: [] } } }) })]} now={NOW} role="staff" />);
+    render(<PaymentsView rows={[queued({ proofChecks: reused({ checks: { ...reused()!.checks, reference: { pass: true, reason: "Reference is not used on another Order.", otherOrderIds: [] } } }) })]} now={NOW} initialTab="verify" role="staff" />);
     open();
     expect(screen.getByRole("button", { name: "Mark paid" })).toHaveProperty("disabled", true);
     expect(markPaid).not.toHaveBeenCalled();
   });
 
   it.each([null])("is view only for an unknown Role (%s)", (role) => {
-    render(<PaymentsView rows={[queued({ proofChecks: reused() })]} now={NOW} role={role} />);
+    render(<PaymentsView rows={[queued({ proofChecks: reused() })]} now={NOW} initialTab="verify" role={role} />);
     open();
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).queryByRole("button", { name: /Mark paid|Approve anyway|Request approval|Reject receipt|Cancel order/ })).toBeNull();
@@ -889,7 +887,7 @@ describe("the proof check dialog by Role", () => {
   });
 
   it("shows Waiting for approval to Staff whose request is pending", () => {
-    render(<PaymentsView rows={[queued({ proofChecks: reused() })]} now={NOW} role="staff" approvals={{ 1046: { waiting: true } }} />);
+    render(<PaymentsView rows={[queued({ proofChecks: reused() })]} now={NOW} initialTab="verify" role="staff" approvals={{ 1046: { waiting: true } }} />);
     open();
     fireEvent.click(screen.getByRole("checkbox"));
     expect(within(screen.getByRole("dialog")).getByText("Waiting for approval")).toBeTruthy();
@@ -1164,7 +1162,7 @@ describe("Email not sent notice", () => {
 describe("the proof review panel", () => {
   const account = { method: "gcash", label: "Shop GCash", bankName: null, name: "Bren Raphael", number: "09171234567" };
   const review = (overrides: Partial<PaymentRow> = {}, role: "staff" | "manager" = "staff") => {
-    render(<PaymentsView rows={[queued(overrides)]} now={NOW} role={role} />);
+    render(<PaymentsView rows={[queued(overrides)]} now={NOW} initialTab="verify" role={role} />);
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
     return screen.getByRole("dialog");
   };

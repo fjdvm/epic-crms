@@ -1,10 +1,9 @@
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { CELL, COLUMNS, GRID, HEAD, STEPS, TABS } from "@/features/orders/payments-layout";
-import { PAYMENTS_WINDOW_DAYS } from "@/features/orders/payments";
+import { CELL, COLUMNS, GRID, HEAD, MONEY_CARDS, PAYMENTS_SUBTITLE, STEPS, TABS } from "@/features/orders/payments-layout";
 
-const STATS = ["Receipts to check", `Paid (${PAYMENTS_WINDOW_DAYS} days)`, "COD to collect", `Rejected (${PAYMENTS_WINDOW_DAYS} days)`];
+const STATS = MONEY_CARDS;
 
 /** Static chrome renders as-is; only the data (stat figures, counts, rows) is skeleton. */
 export default function Loading() {
@@ -16,9 +15,7 @@ export default function Loading() {
     >
       <div className="shrink-0 space-y-1">
         <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Transactions</h1>
-        <p className="text-sm leading-[normal] text-[#6e6680]">
-          Customers send a GCash reference number and, optionally, a screenshot. Check it, then mark the Order paid or cancel it. Paid, collected and rejected cover the last 30 days.
-        </p>
+        <p className="text-sm leading-[normal] text-[#6e6680]">{PAYMENTS_SUBTITLE}</p>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-5">
@@ -37,8 +34,8 @@ export default function Loading() {
 
         <StatusTabs
           label="Payment tabs"
-          active={TABS[0].key as string}
-          tabs={[...TABS, { key: "refunds", label: "Refunds" }].map(({ key, label }) => ({ key: key as string, label, count: <Skeleton className="inline-block h-3 w-3" /> }))}
+          active="all"
+          tabs={[{ key: "all", label: "All transactions" }, ...TABS, { key: "refunds", label: "Refunds" }].map(({ key, label }) => ({ key: key as string, label, count: <Skeleton className="inline-block h-3 w-3" /> }))}
         />
 
         <div className="flex min-h-0 flex-1 gap-4">
