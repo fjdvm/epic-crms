@@ -25,6 +25,8 @@ export interface NavItem {
   /** Null for an entry whose page does not exist yet: shown dimmed, not clickable. */
   href: string | null;
   icon: LucideIcon;
+  /** Other paths that belong to this entry's page, such as a detail page outside its URL. */
+  also?: string[];
 }
 
 export interface SystemItem {
@@ -83,6 +85,7 @@ export const paymentsItem: NavItem = {
   name: "Transactions",
   href: "/payments",
   icon: CreditCard,
+  also: ["/transactions"],
 };
 
 export const fulfilmentItem: NavItem = {

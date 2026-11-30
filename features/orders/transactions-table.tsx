@@ -13,14 +13,11 @@ import { formatPesos } from "@/features/customer-profiles/format";
 import type { ColumnDef } from "@/lib/table/sort-filter";
 import { cn } from "@/lib/utils";
 
-import { LEDGER_STATUS_LABELS, LEDGER_TYPE_LABELS, type LedgerEntry, type LedgerStatus, type LedgerView } from "./transactions-ledger";
+import { formatWhen, LEDGER_STATUS_LABELS, LEDGER_STATUS_STYLE, LEDGER_TYPE_LABELS, type LedgerEntry, type LedgerView } from "./transactions-ledger";
+import { transactionHref } from "./transaction-key";
 
-const when = new Intl.DateTimeFormat("en-PH", {
-  timeZone: "Asia/Manila", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
-});
+export { formatWhen };
 
-/** "30 Nov 2026, 04:17 PM", Philippine time. */
-export const formatWhen = (date: Date) => when.format(date);
 
 const COLUMNS: ColumnDef<LedgerEntry>[] = [
   { key: "created", label: "Created", sortValue: (e) => e.createdAt.getTime() },
@@ -41,26 +38,20 @@ const GRID = "grid grid-cols-[minmax(170px,1.3fr)_minmax(100px,0.8fr)_minmax(120
 const HEAD = "flex min-w-0 items-start overflow-clip";
 const CELL = "flex min-w-0 items-center overflow-clip text-sm leading-[normal] text-[#1f1a2e]";
 
-const STATUS_STYLE: Record<LedgerStatus, string> = {
-  successful: "border-[#bbf7d0] bg-[#f0fdf4] text-[#15803d]",
-  pending: "border-[#fde68a] bg-[#fffbeb] text-[#8a5a00]",
-  failed: "border-[#fecaca] bg-[#fef2f2] text-[#b91c1c]",
-};
 
 function Line({ entry }: { entry: LedgerEntry }) {
   return (
-    <div data-ledger-row className={cn(GRID, entry.orderId && CLICKABLE_ROW, "items-center border-b border-[#efebf4] px-2 py-2.5")}>
+    <div data-ledger-row className={cn(GRID, CLICKABLE_ROW, "items-center border-b border-[#efebf4] px-2 py-2.5")}>
       <div className={CELL}>{formatWhen(entry.createdAt)}</div>
       <div className={CELL}>
-        <span className={cn("rounded-md border px-1.5 py-0.5 text-xs font-medium", STATUS_STYLE[entry.status])}>{LEDGER_STATUS_LABELS[entry.status]}</span>
+        <span className={cn("rounded-md border px-1.5 py-0.5 text-xs font-medium", LEDGER_STATUS_STYLE[entry.status])}>{LEDGER_STATUS_LABELS[entry.status]}</span>
       </div>
       <div className={cn(CELL, "tabular-nums")}>{formatPesos(entry.amount)}</div>
       <div className={CELL}>{LEDGER_TYPE_LABELS[entry.type]}</div>
       <div className={CELL}><span className="truncate">{entry.channel}</span></div>
       <div className={CELL}>
-        {entry.orderId
-          ? <RowLink href={`/orders/${entry.orderId}`} className="truncate font-medium text-[#5b2a86]">{entry.reference}</RowLink>
-          : <span className="truncate">{entry.reference}</span>}
+        {/* Every line opens its own transaction page; the Order is linked from there. */}
+        <RowLink href={transactionHref(entry.id)} className="truncate font-medium text-[#5b2a86]">{entry.reference}</RowLink>
       </div>
     </div>
   );
