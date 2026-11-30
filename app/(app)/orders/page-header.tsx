@@ -3,10 +3,11 @@ import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
- * `count` is the store's Order total; without it (while loading) that figure is a skeleton. `links` lists the header
+ * `count` is the store's Order total; without it (while loading) that figure is a skeleton, and `null` leaves it out
+ * (the card view, which reads only the Orders on its board). `links` lists the header
  * links this person may open: ID checks (Approvals, Management) and Products & Stocks each need their own Module.
  */
-export function PageHeader({ count, links = { idChecks: false, stock: false } }: { count?: number; links?: { idChecks: boolean; stock: boolean } }) {
+export function PageHeader({ count, links = { idChecks: false, stock: false } }: { count?: number | null; links?: { idChecks: boolean; stock: boolean } }) {
   return (
     <div className="shrink-0 space-y-1">
       <div className="flex items-center justify-between gap-3">
@@ -25,7 +26,7 @@ export function PageHeader({ count, links = { idChecks: false, stock: false } }:
         </div>
       </div>
       <div className="flex items-center gap-1.5 text-sm leading-[normal] text-[#6e6680]">
-        {count === undefined ? <Skeleton className="h-4 w-8" /> : <span>{count}</span>}
+        {count === undefined ? <Skeleton className="h-4 w-8" /> : count !== null && <span>{count}</span>}
         <span>Orders · placed on the store, shown here as the store has them</span>
       </div>
     </div>

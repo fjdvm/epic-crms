@@ -52,8 +52,8 @@ export function OrderActionDialog({
   trigger: React.ReactNode;
   /** Extra classes for that button, such as a smaller one on a board card. */
   triggerClassName?: string;
-  /** The button's look; "outline" for a quiet secondary button (the default variant forces white text). */
-  triggerVariant?: "default" | "outline";
+  /** The button's look; "outline" for a quiet secondary button, "ghost" for one coloured by `triggerClassName` (the default variant forces white text). */
+  triggerVariant?: "default" | "outline" | "ghost";
   /** True while the page's button cannot be pressed yet, such as before every field is confirmed. */
   triggerDisabled?: boolean;
   title: string;

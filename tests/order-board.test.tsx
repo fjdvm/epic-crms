@@ -1,0 +1,208 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { startPreparing } from "@/features/orders/actions";
+import type { FulfilmentBoard, FulfilmentOrder } from "@/features/orders/fulfilment";
+import { OrderBoardView } from "@/features/orders/order-board";
+import { OrderListView, type OrderListParams } from "@/features/orders/order-list";
+import type { OrderList, OrderRow } from "@/features/orders/orders";
+import { OrdersSkeleton } from "@/features/orders/orders-skeleton";
+import { nextMove } from "@/features/orders/status-move";
+
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn() }));
+vi.mock("@/features/files/actions", () => ({ importDeliveryPhotoLink: vi.fn() }));
+vi.mock("@/features/orders/actions", () => ({
+  startPreparing: vi.fn(),
+  dispatchOrder: vi.fn(),
+  deliverOrder: vi.fn(),
+  bookLalamoveAndDispatch: vi.fn(),
+}));
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+function deferred<T>() {
+  let settle!: (value: T) => void;
+  const promise = new Promise<T>((resolve) => (settle = resolve));
+  return { promise, settle };
+}
+
+const card = (overrides: Partial<FulfilmentOrder>): FulfilmentOrder => ({
+  id: 1042,
+  createdAt: new Date("2026-10-20T00:00:00Z"),
+  customerId: "c1",
+  customerName: "Maria Santos",
+  lines: [{ product: "Smooth tub", quantity: 2 }],
+  total: 115_000,
+  status: "paid",
+  paymentLabel: "Paid",
+  fulfillmentMethod: "delivery",
+  paymentMethod: "gcash",
+  deliveredAt: null,
+  packedBy: null,
+  failedOpen: false,
+  ...overrides,
+});
+
+const CARDS: OrderListParams = { tab: "all", page: 1, view: "cards" };
+
+function board(orders: FulfilmentOrder[], canMove = true) {
+  const value: FulfilmentBoard = { orders };
+  return render(<OrderBoardView board={value} params={CARDS} canMove={canMove} />);
+}
+
+const cardFor = (id: number) => screen.getByRole("link", { name: `#${id}` }).closest("[data-order-card]") as HTMLElement;
+
+const row = (overrides: Partial<OrderRow>): OrderRow => ({
+  id: 2001,
+  createdAt: new Date("2026-11-20T00:00:00Z"),
+  customerId: "c1",
+  customerName: "Maria Santos",
+  lines: [{ product: "Halaya", quantity: 1 }],
+  total: 35_500,
+  status: "paid",
+  paymentLabel: "Paid",
+  paymentMethod: "gcash",
+  amountDue: 35_500,
+  ...overrides,
+});
+
+function list(rows: OrderRow[], canMove = true) {
+  const value = {
+    rows,
+    counts: { all: rows.length },
+    page: 1,
+    pageSize: 25,
+    totalPages: 1,
+  } as unknown as OrderList;
+  return render(<OrderListView list={value} params={{ tab: "all", page: 1 }} canMove={canMove} />);
+}
+
+describe("Cards / List toggle", () => {
+  it("stays on the Orders page both ways, keeping the tab", () => {
+    list([row({})]);
+    expect(screen.getByRole("link", { name: "Card view" }).getAttribute("href")).toBe("/orders?view=cards");
+    expect(screen.getByRole("link", { name: "List view" }).getAttribute("aria-current")).toBe("page");
+
+    cleanup();
+    render(<OrderListView list={{ rows: [], counts: { all: 0 }, page: 1, pageSize: 25, totalPages: 1 } as unknown as OrderList} params={{ tab: "dispatched", page: 1 }} />);
+    expect(screen.getByRole("link", { name: "Card view" }).getAttribute("href")).toBe("/orders?view=cards&tab=dispatched");
+  });
+
+  it("goes back to the table from the card view, and never links to Delivery", () => {
+    board([card({}), card({ id: 7, status: "dispatched", failedOpen: true })]);
+    expect(screen.getByRole("link", { name: "List view" }).getAttribute("href")).toBe("/orders");
+    expect(screen.getByRole("link", { name: "Card view" }).getAttribute("aria-current")).toBe("page");
+    for (const link of screen.getAllByRole("link")) expect(link.getAttribute("href")).not.toMatch(/^\/fulfilment/);
+  });
+
+  it("shows the board's frame at once while the card view loads", () => {
+    render(<OrdersSkeleton params={CARDS} />);
+    const loading = screen.getByRole("status", { name: "Loading Orders" });
+    for (const column of ["To pack", "Preparing", "Out for delivery", "Completed"]) {
+      expect(within(loading).getByRole("region", { name: column })).toBeTruthy();
+    }
+    expect(screen.getByRole("link", { name: "Card view" }).getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("the Orders board", () => {
+  it("has a column for each phase, and its cards open the Order", () => {
+    board([card({ id: 1 }), card({ id: 2, status: "preparing" }), card({ id: 3, status: "dispatched" })]);
+    expect(within(screen.getByRole("region", { name: "To pack" })).getByRole("link", { name: "#1" }).getAttribute("href")).toBe("/orders/1");
+    expect(within(screen.getByRole("region", { name: "Preparing" })).getByRole("link", { name: "#2" })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Out for delivery" })).getByRole("link", { name: "#3" })).toBeTruthy();
+  });
+
+  it("labels each card's button with where the Order is now", () => {
+    board([card({ id: 1 }), card({ id: 2, status: "preparing" }), card({ id: 3, status: "dispatched" })]);
+    expect(within(cardFor(1)).getByRole("button", { name: "Paid" })).toBeTruthy();
+    expect(within(cardFor(2)).getByRole("button", { name: "Preparing" })).toBeTruthy();
+    expect(within(cardFor(3)).getByRole("button", { name: "Out for delivery" })).toBeTruthy();
+  });
+
+  it("opens the next phase's dialog from the status button", () => {
+    board([card({ id: 1 }), card({ id: 2, status: "preparing" })]);
+    fireEvent.click(within(cardFor(1)).getByRole("button", { name: "Paid" }));
+    expect(screen.getByRole("alertdialog", { name: "Pack Order #1?" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+
+    fireEvent.click(within(cardFor(2)).getByRole("button", { name: "Preparing" }));
+    expect(screen.getByRole("alertdialog", { name: "Mark Order #2 as dispatched?" })).toBeTruthy();
+  });
+
+  it("moves the card to Preparing at once, and puts it back with the reason on refusal", async () => {
+    const pending = deferred<Awaited<ReturnType<typeof startPreparing>>>();
+    vi.mocked(startPreparing).mockReturnValue(pending.promise);
+    board([card({})]);
+    fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "Paid" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Pack order" }));
+
+    expect(within(screen.getByRole("region", { name: "Preparing" })).getByRole("link", { name: "#1042" })).toBeTruthy();
+    expect(within(cardFor(1042)).getByRole("button", { name: "Preparing" })).toBeTruthy();
+
+    await act(async () => pending.settle({ ok: false, reason: "IMS deduction could not be confirmed. Refresh before retrying." }));
+    expect(toast.error).toHaveBeenCalledWith("IMS deduction could not be confirmed. Refresh before retrying.");
+    await waitFor(() => expect(within(screen.getByRole("region", { name: "To pack" })).getByRole("link", { name: "#1042" })).toBeTruthy());
+    expect(startPreparing).toHaveBeenCalledWith(1042);
+  });
+
+  it("shows a read-only status, with no button, to people without the Fulfilment Module", () => {
+    board([card({})], false);
+    expect(within(cardFor(1042)).queryByRole("button")).toBeNull();
+    expect(within(cardFor(1042)).getAllByText("Paid").length).toBeGreaterThan(0);
+  });
+
+  it("offers no button on a completed Order", () => {
+    board([card({ status: "delivered", deliveredAt: new Date() })]);
+    fireEvent.click(screen.getByRole("tab", { name: /^Completed \d/ }));
+    expect(within(cardFor(1042)).queryByRole("button")).toBeNull();
+  });
+});
+
+describe("the status button in the list", () => {
+  it("is a button with the current status where there is a next phase, and a plain pill otherwise", () => {
+    list([row({ id: 1 }), row({ id: 2, status: "delivered" }), row({ id: 3, status: "placed", paymentLabel: "Unpaid" })]);
+    const rows = screen.getAllByRole("link", { name: /^#\d/ }).map((l) => l.closest("[data-order-row]") as HTMLElement);
+    expect(within(rows[0]).getByRole("button", { name: "Paid" })).toBeTruthy();
+    expect(within(rows[1]).queryByRole("button", { name: "Delivered" })).toBeNull();
+    expect(within(rows[2]).queryByRole("button", { name: "Placed" })).toBeNull();
+  });
+
+  it("is a plain pill for people without the Fulfilment Module", () => {
+    list([row({ id: 1, status: "preparing" })], false);
+    expect(screen.queryByRole("button", { name: "Preparing" })).toBeNull();
+    expect(screen.getAllByText("Preparing").length).toBeGreaterThan(0);
+  });
+
+  it("packs a paid Order from the list, optimistically, with rollback on refusal", async () => {
+    const pending = deferred<Awaited<ReturnType<typeof startPreparing>>>();
+    vi.mocked(startPreparing).mockReturnValue(pending.promise);
+    list([row({ id: 9 })]);
+    fireEvent.click(screen.getByRole("button", { name: "Paid" }));
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Pack Order #9?" })).getByRole("button", { name: "Pack order" }));
+    expect(screen.getByRole("button", { name: "Preparing" })).toBeTruthy();
+
+    await act(async () => pending.settle({ ok: false, reason: "The stock could not be deducted." }));
+    expect(toast.error).toHaveBeenCalledWith("The stock could not be deducted.");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Paid" })).toBeTruthy());
+  });
+});
+
+describe("nextMove", () => {
+  it("follows the board's phases", () => {
+    expect(nextMove({ status: "paid", paymentMethod: "gcash" })).toBe("preparing");
+    expect(nextMove({ status: "confirmed", paymentMethod: "cash-on-delivery" })).toBe("preparing");
+    expect(nextMove({ status: "confirmed", paymentMethod: "gcash" })).toBeNull();
+    expect(nextMove({ status: "preparing" })).toBe("dispatched");
+    expect(nextMove({ status: "dispatched" })).toBe("delivered");
+    expect(nextMove({ status: "delivered" })).toBeNull();
+  });
+});

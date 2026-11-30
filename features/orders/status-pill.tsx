@@ -3,7 +3,7 @@ import { PILL, Pill } from "@/features/tickets/pill";
 
 import type { PaymentLabel } from "./orders";
 
-const STATUS_PILLS: Record<string, string> = {
+export const STATUS_PILLS: Record<string, string> = {
   placed: PILL.amber,
   confirmed: PILL.blue,
   "awaiting payment": PILL.amber,

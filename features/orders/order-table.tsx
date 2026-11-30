@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useOptimistic } from "react";
 
 import {
   NoMatches,
@@ -19,7 +19,11 @@ import { cn } from "@/lib/utils";
 import { CELL, COLUMNS, HEAD, ROW } from "./order-layout";
 import type { ListCodFlags } from "./order-list";
 import type { OrderRow } from "./orders";
-import { PaymentPill, StatusPill } from "./status-pill";
+import { ABOVE_ROW_LINK } from "@/components/shared/row-link";
+
+import type { MoveStatus } from "./fulfilment-moves";
+import { PaymentPill } from "./status-pill";
+import { StatusMoveButton } from "./status-move";
 
 function itemsText(row: OrderRow): string {
   return row.lines.map((l) => `${l.product} ×${l.quantity}`).join(", ");
@@ -71,13 +75,20 @@ export function OrderTable({
   rows,
   codFlags,
   statusOrder,
+  canMove = false,
 }: {
   rows: OrderRow[];
   codFlags: ListCodFlags;
   statusOrder: readonly string[];
+  /** True for people holding the Fulfilment Module: each status is then a button that moves the Order on. */
+  canMove?: boolean;
 }) {
   const defs = useMemo(() => columns(statusOrder), [statusOrder]);
-  const table = useTableState(rows, defs);
+  // A confirmed move shows at once; React rolls it back if the server refuses, and the dialog says why.
+  const [shown, move] = useOptimistic(rows, (current, { id, status }: { id: number; status: MoveStatus }) =>
+    current.map((r) => (r.id === id ? { ...r, status } : r)),
+  );
+  const table = useTableState(shown, defs);
 
   return (
     <>
@@ -149,7 +160,14 @@ export function OrderTable({
                   </div>
                 </div>
                 <div className={cn(CELL, COLUMNS[6].className)}>
-                  <StatusPill status={row.status} />
+                  <span className={ABOVE_ROW_LINK}>
+                    <StatusMoveButton
+                      order={{ id: row.id, status: row.status, paymentMethod: row.paymentMethod, total: row.amountDue ?? row.total }}
+                      canMove={canMove}
+                      size="pill"
+                      onMove={(status) => move({ id: row.id, status })}
+                    />
+                  </span>
                   {row.cancelRequested && (
                     <span className="ml-1.5 rounded-full bg-[#fdf1d8] px-2 py-0.5 text-[11px] font-medium text-[#8a5a00]">
                       Cancel requested
