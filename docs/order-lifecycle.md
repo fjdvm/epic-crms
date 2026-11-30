@@ -7,8 +7,10 @@ Returns, refunds and Tickets start after delivery and are not covered here.
 
 - The storefront owns the Order and sends every email. CREOMS asks the storefront to make each change and never
   sends an email itself; a failed email never undoes the change, CREOMS shows "Email not sent" and Staff can Resend.
-- Online payment goes through Xendit (test keys in this project). After Staff confirm a GCash, Maya or bank Order, the
-  Customer presses Pay now, pays on Xendit's page, and Xendit's webhook marks the Order paid. The storefront holds the
+- Online payment goes through Xendit (test keys in this project). A GCash, Maya or bank Order pays first: the checkout
+  button says Pay, the fee, discount and total are fixed at checkout, and the Customer goes straight to Xendit's page with
+  no Staff confirmation. Xendit's webhook marks the Order paid and the Customer is emailed a receipt. Cash on Delivery
+  still says Place order and waits for Staff to confirm. The storefront holds the
   keys; CREOMS never takes money. The manual proof flow below is kept for Orders without Xendit.
 - The Delivery fee is the live Lalamove quote the Customer saw at checkout for their pin, locked when Staff confirm.
   Without a quote, Staff quote it by hand. Staff can book Lalamove from the dispatch dialog.
@@ -19,7 +21,11 @@ Returns, refunds and Tickets start after delivery and are not covered here.
 
 ```mermaid
 flowchart TD
-  A([Customer checks out<br/>items, address and map pin, GCash / Maya / Bank or COD<br/>live Lalamove fee · Senior/PWD discount · free delivery if over threshold]) --> P[Placed<br/>stock reserved]
+  A([Customer checks out<br/>items, address and map pin, GCash / Maya / Bank or COD<br/>live Lalamove fee · Senior/PWD discount · free delivery if over threshold]) -->|"COD: Place order"| P[Placed<br/>stock reserved]
+  A -->|"GCash / Maya / Bank: Pay<br/>amounts fixed, no Staff step"| OP[Confirmed · waiting for payment<br/>stock reserved]
+  OP -. "✉ Complete your payment" .-> C1
+  OP -->|"straight to Xendit, or Pay now later"| XP
+  OP -->|"unpaid by the deadline"| X2
   P -. "✉ Order received" .-> C1((Customer))
   P -->|"not confirmed in 48 h"| OD[Overdue on Dashboard<br/>Managers alerted, never auto-cancelled]
   P -->|"Staff reject, with reason"| X1[Cancelled<br/>stock released]
@@ -43,7 +49,7 @@ flowchart TD
   PV -->|"Staff verify the real transfer, Mark paid<br/>reused reference: Manager approves anyway"| PD[Paid]
   MR -->|"Manager marks paid"| PD
   MR -->|"Manager cancels"| X1
-  PD -. "✉ Payment verified" .-> C1
+  PD -. "✉ Payment verified (Xendit: itemised receipt)" .-> C1
   PD -->|"Staff pack"| PR[Preparing]
   CF -->|"Staff pack"| PR
   PR -. "✉ Preparing your Order" .-> C1
