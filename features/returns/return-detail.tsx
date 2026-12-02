@@ -1,4 +1,3 @@
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { BackButton } from "@/components/shared/back-button";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -9,16 +8,12 @@ import { CARD, CARD_TITLE } from "@/features/tickets/ticket-detail";
 
 import type { ApprovalView } from "@/features/approvals/view";
 import type { ShopRole } from "@/lib/portal/roles";
-import { ProofReadFindings } from "@/features/orders/proof-read-view";
-import type { ProofReadView } from "@/features/orders/proof-read";
 import { EmailNotSent } from "@/features/orders/email-not-sent";
 import { InspectReturn } from "./inspect-return";
-import { OptimisticReturn, ReturnStatusPill, type SavedProof } from "./optimistic-status";
-import { correctRefundReading, proceedDespiteRefundFlag } from "./refund-proof-actions";
+import { OptimisticReturn, ReturnStatusPill } from "./optimistic-status";
 import { refundMethodLabel, returnLabel } from "./refund-record";
 import { RefundDestinationCard } from "./refund-destination-card";
 import { mayChangeDestination } from "./refund-destination";
-import { RefundWindow } from "./refund-window";
 import { ReturnActions } from "./return-actions";
 import { ReturnFlagNotes } from "./return-flag-notes";
 import type { ReturnFlag } from "./return-flags";
@@ -64,19 +59,13 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** The details Staff saved with the proof, shown until the Return is marked Refunded. */
-function SavedProofDetails({ proof }: { proof: SavedProof | null }) {
-  if (!proof) return null;
+/** One line for the outcome: the decision, with the Customer's preference only when it differs. */
+function resolutionLine(detail: ReturnDetail): string {
+  const preferred = orderLabel(detail.preferredResolution);
+  if (!detail.finalResolution) return `${preferred} (Customer's preference)`;
+  const decided = orderLabel(detail.finalResolution);
 
-  return (
-    <dl className="space-y-1 text-sm text-[#1f1a2e]">
-      <div className="flex justify-between gap-3"><dt>Amount sent</dt><dd>{formatPesos(proof.amountInCentavos)}</dd></div>
-      <div className="flex justify-between gap-3"><dt>Sent by</dt><dd>{refundMethodLabel(proof.method)}</dd></div>
-      <div className="flex justify-between gap-3"><dt>Date</dt><dd>{proof.refundedOn}</dd></div>
-      <div className="flex justify-between gap-3"><dt>Reference</dt><dd className="break-all text-right">{proof.reference}</dd></div>
-      <p className="text-xs text-[#6e6680]">Saved, not marked Refunded yet. Check the findings below, then mark the Return refunded.</p>
-    </dl>
-  );
+  return detail.finalResolution === detail.preferredResolution ? decided : `${decided} · Customer preferred ${preferred}`;
 }
 
 function goodsLine(detail: ReturnDetail): string | null {
@@ -85,7 +74,8 @@ function goodsLine(detail: ReturnDetail): string | null {
   return detail.goodsRequired ? "The goods must come back." : "The goods do not need to come back.";
 }
 
-const COLUMN = "min-h-0 space-y-5 overflow-y-auto";
+/** Each column scrolls on its own; the gutter keeps the scrollbar off the cards' edge. */
+const COLUMN = "min-h-0 space-y-5 overflow-y-auto pr-1 [scrollbar-gutter:stable]";
 
 /** One Return with everything Staff need to decide it, and the steps its status allows. */
 export function ReturnDetailView({
@@ -94,11 +84,8 @@ export function ReturnDetailView({
   deliveryPhotoUrl,
   videoUrl,
   refundProofUrl,
-  refundRead,
-  savedProof = null,
   role,
   requests,
-  windowRequest,
   destinationRequest,
   flags,
   flagExplanations,
@@ -112,16 +99,10 @@ export function ReturnDetailView({
   deliveryPhotoUrl?: string | null;
   /** Null when the evidence video exists but could not be reached. */
   videoUrl?: string | null;
-  /** Null when the refund proof exists but could not be reached. */
+  /** The proof kept with a refund recorded by hand before Xendit; null when it exists but could not be reached. */
   refundProofUrl?: string | null;
-  /** The Proof reader's stored result for the refund proof (#614); display only. */
-  refundRead?: ProofReadView | null;
-  /** The refund proof and details Staff saved before marking the Return Refunded, with what still needs settling (#615). */
-  savedProof?: SavedProof | null;
   role?: ShopRole | null;
   requests?: ApprovalView[];
-  /** The Staff request to extend this Order's Refund window, if any. */
-  windowRequest?: ApprovalView;
   /** The Staff request to change this Return's Refund destination, if any. */
   destinationRequest?: ApprovalView;
   /** Why this Return is flagged, for Staff to double-check. Nothing here blocks the Return. */
@@ -130,6 +111,7 @@ export function ReturnDetailView({
   flagExplanations?: Partial<Record<ReturnFlag["rule"], string>>;
 }) {
   const goods = goodsLine(detail);
+  const inWindow = detail.refundWindowEndsAt !== null && detail.requestedAt < detail.refundWindowEndsAt;
 
   return (
     <OptimisticReturn status={detail.status}>
@@ -158,11 +140,11 @@ export function ReturnDetailView({
             finalResolution={detail.finalResolution}
             role={role}
             requests={requests}
-            inWindow={detail.refundWindowEndsAt !== null && detail.requestedAt < detail.refundWindowEndsAt}
+            inWindow={inWindow}
             stock={stock}
             reasonLabel={orderLabel(detail.reason)}
             label={{ batchCode: detail.batchCode ?? null, expiryDate: detail.expiryDate ?? null }}
-            refund={{ customerName: detail.customer.name, amount: detail.amount, paymentMethod: detail.paymentMethod, destinationMethod: detail.refundDestination?.method ?? null, saved: savedProof, deliveryFee: detail.deliveryFeeRefundable ? detail.orderDeliveryFee : 0, items: detail.items.map((item) => ({ name: `${item.product} · ${item.size}`, quantity: item.quantity })) }}
+            refund={{ customerName: detail.customer.name, amount: detail.amount, paymentMethod: detail.paymentMethod, deliveryFee: detail.deliveryFeeRefundable ? detail.orderDeliveryFee : 0, items: detail.items.map((item) => ({ name: `${item.product} · ${item.size}`, quantity: item.quantity })) }}
           />
         </div>
       </div>
@@ -186,12 +168,16 @@ export function ReturnDetailView({
             <h2 className={CARD_TITLE}>Reason</h2>
             <dl className="space-y-2 text-sm text-[#1f1a2e]">
               <Row label="Reason"><span className="font-medium">{orderLabel(detail.reason)}</span></Row>
-              <Row label="Customer preferred">{orderLabel(detail.preferredResolution)}</Row>
-              {detail.finalResolution && <Row label="Staff decided">{orderLabel(detail.finalResolution)}</Row>}
+              <Row label="Resolution">{resolutionLine(detail)}</Row>
               {goods && <Row label="Goods">{goods}</Row>}
               {(detail.batchCode || detail.expiryDate) && (
                 <Row label="Label">Batch code {detail.batchCode ?? "–"} · expires {detail.expiryDate ?? "–"}</Row>
               )}
+              <Row label="Refund window">
+                {detail.refundWindowEndsAt
+                  ? `${inWindow ? "✓ Requested within it" : "✗ Requested after it closed"} · until ${dateTime(detail.refundWindowEndsAt)}`
+                  : "No delivery, so no window"}
+              </Row>
             </dl>
             <p className="whitespace-pre-wrap rounded-lg bg-[#faf9fc] px-3 py-2.5 text-sm text-[#1f1a2e]">{detail.note || "No note."}</p>
             {detail.declineReason && (
@@ -199,44 +185,16 @@ export function ReturnDetailView({
             )}
           </section>
 
-          {detail.items.length > 0 && ["goods received", "refunded", "replaced"].includes(detail.status) && (
-            <section className={CARD}>
-              <h2 className={CARD_TITLE}>Inspect what came back</h2>
-              <InspectReturn id={detail.id} number={detail.number} status={detail.status} items={detail.items} role={role} requests={requests} />
-            </section>
-          )}
-
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Items</h2>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Product</TableHead>
-                    <TableHead>Size</TableHead>
-                    <TableHead align="right">Qty</TableHead>
-                    <TableHead align="right" className="pr-0">Price</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {detail.items.map((item) => (
-                    <TableRow key={item.orderLineId}>
-                      <TableCell>{item.product}</TableCell>
-                      <TableCell>{item.size}</TableCell>
-                      <TableCell align="right">{item.quantity}</TableCell>
-                      <TableCell align="right" className="pr-0">{formatPesos(item.price)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-            <dl className="ml-auto w-full max-w-[20rem] space-y-1 border-t border-[#efebf4] pt-3 text-sm text-[#1f1a2e]">
+            <InspectReturn id={detail.id} number={detail.number} status={detail.status} items={detail.items} role={role} requests={requests} />
+            <dl className="ml-auto w-full max-w-[20rem] space-y-1 text-sm text-[#1f1a2e]">
               <div className="flex justify-between">
-                <dt>Items</dt>
+                <dt className="text-[#6e6680]">Items</dt>
                 <dd>{formatPesos(detail.amount)}</dd>
               </div>
               <div className="flex justify-between">
-                <dt>Delivery fee</dt>
+                <dt className="text-[#6e6680]">Delivery fee</dt>
                 <dd>{formatPesos(detail.deliveryFeeRefunded)}</dd>
               </div>
               {detail.deliveryFeeRefundable && detail.deliveryFeeRefunded === 0 && (
@@ -281,25 +239,18 @@ export function ReturnDetailView({
             </div>
           </section>
 
-          {detail.refundRecord && (
+          {(detail.refundRecord || detail.refundProofFileId) && (
             <section className={CARD}>
               <h2 className={CARD_TITLE}>Refund sent</h2>
-              <dl className="space-y-1 text-sm text-[#1f1a2e]">
-                <div className="flex justify-between gap-3"><dt>Amount</dt><dd>{formatPesos(detail.refundRecord.amountInCentavos)}</dd></div>
-                <div className="flex justify-between gap-3"><dt>Sent by</dt><dd>{refundMethodLabel(detail.refundRecord.method)}</dd></div>
-                <div className="flex justify-between gap-3"><dt>Date</dt><dd>{formatDate(new Date(`${detail.refundRecord.refundedOn}T00:00:00+08:00`))}</dd></div>
-                <div className="flex justify-between gap-3"><dt>Reference</dt><dd className="break-all text-right">{detail.refundRecord.reference}</dd></div>
-              </dl>
-            </section>
-          )}
-
-          {(detail.refundProofFileId || savedProof) && (
-            <section className={CARD}>
-              <h2 className={CARD_TITLE}>Refund proof</h2>
-              <Photo url={refundProofUrl ?? null} alt={`Refund proof for ${detail.number}`} />
-              {!detail.refundRecord && <SavedProofDetails proof={savedProof} />}
-              <ProofReadFindings read={refundRead} role={role ?? null} subject="refund"
-                changes={savedProof && detail.status !== "refunded" ? { correct: correctRefundReading.bind(null, detail.id), proceed: proceedDespiteRefundFlag.bind(null, detail.id) } : undefined} />
+              {detail.refundRecord && (
+                <dl className="space-y-2 text-sm text-[#1f1a2e]">
+                  <Row label="Amount">{formatPesos(detail.refundRecord.amountInCentavos)}</Row>
+                  <Row label="Sent by">{refundMethodLabel(detail.refundRecord.method)}</Row>
+                  <Row label="Date">{formatDate(new Date(`${detail.refundRecord.refundedOn}T00:00:00+08:00`))}</Row>
+                  <Row label="Reference"><span className="break-all">{detail.refundRecord.reference}</span></Row>
+                </dl>
+              )}
+              {detail.refundProofFileId && <Photo url={refundProofUrl ?? null} alt={`Refund proof for ${detail.number}`} />}
             </section>
           )}
         </section>
@@ -307,23 +258,17 @@ export function ReturnDetailView({
         <section aria-label="Order and history" tabIndex={0} className={COLUMN}>
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Order</h2>
-            <dl className="space-y-1 text-sm text-[#1f1a2e]">
-              <div className="flex justify-between">
-                <dt className="text-[#6e6680]">Payment method</dt>
-                <dd>{orderLabel(detail.paymentMethod)}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-[#6e6680]">Customer</dt>
-                <dd>
-                  {detail.customer.deleted ? (
-                    <span data-testid="deleted-customer-tag" className="font-medium text-[#6e6680]">{detail.customer.name}</span>
-                  ) : (
-                    <Link href={`/customer-profiles/${detail.customer.id}`} className="font-medium text-[#5b2a86]">
-                      {detail.customer.name}
-                    </Link>
-                  )}
-                </dd>
-              </div>
+            <dl className="space-y-2 text-sm text-[#1f1a2e]">
+              <Row label="Payment method">{orderLabel(detail.paymentMethod)}</Row>
+              <Row label="Customer">
+                {detail.customer.deleted ? (
+                  <span data-testid="deleted-customer-tag" className="font-medium text-[#6e6680]">{detail.customer.name}</span>
+                ) : (
+                  <Link href={`/customer-profiles/${detail.customer.id}`} className="font-medium text-[#5b2a86]">
+                    {detail.customer.name}
+                  </Link>
+                )}
+              </Row>
             </dl>
           </section>
 
@@ -331,16 +276,9 @@ export function ReturnDetailView({
             <section className={CARD}>
               <h2 className={CARD_TITLE}>Refund destination</h2>
               <RefundDestinationCard returnId={detail.id} destination={detail.refundDestination} locked={detail.refundDestinationLocked}
-                canReveal={detail.finalResolution === "refund" && (detail.status === "goods received" || (detail.status === "approved" && detail.goodsRequired === false))}
                 canChange={mayChangeDestination(detail.status, detail.finalResolution)} role={role} request={destinationRequest} />
             </section>
           )}
-
-          <section className={CARD}>
-            <h2 className={CARD_TITLE}>Refund window</h2>
-            <RefundWindow orderId={detail.orderId} endsAt={detail.refundWindowEndsAt?.toISOString() ?? null}
-              extended={detail.refundWindowExtendedAt !== null} delivered={detail.orderStatus === "delivered"} role={role} request={windowRequest} />
-          </section>
 
           {detail.replacementOrderId && (
             <section className={CARD}>

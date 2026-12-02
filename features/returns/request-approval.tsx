@@ -9,14 +9,15 @@ import { requiredMark } from "@/lib/required";
 
 import { Check, X } from "lucide-react";
 
-import { approveReturn, declineReturn, markReturnRefunded, markReturnReplaced, requestReturnDecision } from "./actions";
+import { approveReturn, declineReturn, markReturnReplaced, requestReturnDecision } from "./actions";
+import { refundReturnThroughXendit } from "./xendit-refund-actions";
 import type { ReturnResolution } from "./returns";
 
 type Step = "approve" | "decline" | "refund" | "replace";
 const LABELS: Record<Step, [string, string]> = {
   approve: ["Approve the return", "The Customer is told it is approved."],
   decline: ["Reject the return", "Customer is told why"],
-  refund: ["Refund", "Paid back by the Customer's payment method, with proof."],
+  refund: ["Refund", "Sent back through Xendit to how the Customer paid."],
   replace: ["Send a replacement", "A ₱0 Replacement Order, packed and dispatched like any Order."],
 };
 
@@ -31,7 +32,7 @@ export function RequestApproval({ id, number, steps, preferred }: { id: number; 
     const options = { reason: note };
     if (step === "approve") return approveReturn(id, goodsRequired as boolean, preferred, options);
     if (step === "decline") return declineReturn(id, note, options);
-    if (step === "refund") return markReturnRefunded(id, undefined, options);
+    if (step === "refund") return refundReturnThroughXendit(id, undefined, options);
     return markReturnReplaced(id, options);
   }
 

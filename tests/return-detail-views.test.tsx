@@ -19,19 +19,18 @@ vi.mock("@/features/returns/actions", () => ({
   decideReturn: vi.fn(),
   requestReturnDecision: vi.fn(),
   markReturnGoodsReceived: vi.fn(),
-  markReturnRefunded: vi.fn(),
   markReturnReplaced: vi.fn(),
-  extendRefundWindow: vi.fn(),
   changeRefundDestination: vi.fn(),
-  revealRefundDestination: vi.fn(),
+  inspectReturn: vi.fn(),
+  writeOffReturn: vi.fn(),
 }));
-vi.mock("@/features/returns/refund-proof-actions", () => ({ saveRefundProof: vi.fn(), correctRefundReading: vi.fn(), proceedDespiteRefundFlag: vi.fn() }));
+vi.mock("@/features/returns/xendit-refund-actions", () => ({ refundReturnThroughXendit: vi.fn() }));
 vi.mock("@/features/orders/actions", () => ({ resendStatusEmail: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
 import { resendStatusEmail } from "@/features/orders/actions";
-import { saveRefundProof } from "@/features/returns/refund-proof-actions";
-import { approveReturn, changeRefundDestination, declineReturn, decideReturn, extendRefundWindow, revealRefundDestination, markReturnGoodsReceived, markReturnRefunded, markReturnReplaced } from "@/features/returns/actions";
+import { refundReturnThroughXendit } from "@/features/returns/xendit-refund-actions";
+import { approveReturn, changeRefundDestination, declineReturn, decideReturn, markReturnGoodsReceived, markReturnReplaced } from "@/features/returns/actions";
 import { selectOption } from "./select-option";
 
 /** Every button except the Back navigation, which is not an action. */
@@ -78,7 +77,6 @@ const view = (
   extra: { videoUrl?: string | null; refundProofUrl?: string | null } = {},
 ) => render(<ReturnDetailView detail={d} imageUrls={urls} deliveryPhotoUrl={photo} {...extra} />);
 
-const picture = (name = "proof.png", type = "image/png") => new File([new Uint8Array([1, 2, 3])], name, { type });
 
 const buttons = () => actionButtons().map((b) => b.textContent);
 
@@ -134,8 +132,8 @@ describe("the Return detail", () => {
   it.each([
     ["requested", null, ["Decide return", "Courier damage…"]],
     ["approved", true, ["Mark goods received"]],
-    ["approved", false, ["Refund through Xendit", "Save refund proof"]],
-    ["goods received", true, ["Refund through Xendit", "Save refund proof", "Save inspection"]],
+    ["approved", false, ["Refund through Xendit"]],
+    ["goods received", true, ["Refund through Xendit", "Save inspection"]],
     ["refunded", true, []],
     ["replaced", true, []],
     ["declined", null, []],
@@ -155,18 +153,34 @@ describe("the Return detail", () => {
     expect(buttons()).toEqual(["Send replacement", "Save inspection"]);
   });
 
-  it("shows the preferred and final Resolution", () => {
-    view(detail({ status: "approved", goodsRequired: false, preferredResolution: "refund", finalResolution: "replacement" }));
+  const resolution = () => screen.getByText("Resolution").nextElementSibling?.textContent;
 
-    expect(screen.getByText("Customer preferred").nextElementSibling?.textContent).toBe("Refund");
-    expect(screen.getByText("Staff decided").nextElementSibling?.textContent).toBe("Replacement");
+  it("shows the decided Resolution on one line, with the Customer's preference only when it differs", () => {
+    view(detail({ status: "approved", goodsRequired: false, preferredResolution: "refund", finalResolution: "replacement" }));
+    expect(resolution()).toBe("Replacement · Customer preferred Refund");
+    cleanup();
+
+    view(detail({ status: "approved", goodsRequired: false, preferredResolution: "refund", finalResolution: "refund" }));
+    expect(resolution()).toBe("Refund");
   });
 
-  it("shows only the preference before Staff decide", () => {
+  it("shows only the preference before a Manager decides", () => {
     view(detail({ preferredResolution: "replacement" }));
 
-    expect(screen.getByText("Customer preferred").nextElementSibling?.textContent).toBe("Replacement");
-    expect(screen.queryByText(/Staff decided/)).toBeNull();
+    expect(resolution()).toBe("Replacement (Customer's preference)");
+  });
+
+  it("says in the Reason card whether the Return was requested within the Refund window", () => {
+    view(detail({ refundWindowEndsAt: new Date("2026-10-21T00:00:00Z") }));
+    expect(screen.getByText("Refund window").nextElementSibling?.textContent).toMatch(/^✓ Requested within it · until 21 Oct 2026, 8:00\sam$/i);
+    cleanup();
+
+    view(detail({ refundWindowEndsAt: new Date("2026-10-19T12:00:00Z") }));
+    expect(screen.getByText("Refund window").nextElementSibling?.textContent).toMatch(/^✗ Requested after it closed/);
+    cleanup();
+
+    view(detail());
+    expect(screen.getByText("Refund window").nextElementSibling?.textContent).toBe("No delivery, so no window");
   });
 
   it("shows the evidence video, or says there is none", () => {
@@ -194,7 +208,7 @@ describe("the Return detail", () => {
     cleanup();
 
     view(detail());
-    expect(screen.queryByText("Refund proof")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Refund sent" })).toBeNull();
   });
 
   it("shows a decline reason on a declined Return", () => {
@@ -212,17 +226,36 @@ describe("the Return detail layout", () => {
     view(detail());
 
     expect(headings("Return and goods")).toEqual(["Reason", "Items", "Evidence"]);
-    expect(headings("Order and history")).toEqual(["Order", "Refund destination", "Refund window", "History"]);
+    expect(headings("Order and history")).toEqual(["Order", "Refund destination", "History"]);
     for (const name of ["Return and goods", "Order and history"]) {
       expect(column(name).className).toContain("overflow-y-auto");
+      // The scrollbar keeps its own gutter, off the cards' right edge.
+      expect(column(name).className).toContain("[scrollbar-gutter:stable]");
       expect(column(name).tabIndex).toBe(0);
     }
   });
 
-  it("keeps the inspection and refund proof with the goods", () => {
-    view(detail({ status: "goods received", goodsRequired: true, finalResolution: "refund", refundProofFileId: "proof-1" }), undefined, undefined, { refundProofUrl: "https://files/proof-1" });
+  it("lists each item once: the inspection is a Condition column in the Items table", () => {
+    view(detail({ status: "goods received", goodsRequired: true, finalResolution: "refund" }));
 
-    expect(headings("Return and goods")).toEqual(["Reason", "Inspect what came back", "Items", "Evidence", "Refund proof"]);
+    expect(headings("Return and goods")).toEqual(["Reason", "Items", "Evidence"]);
+    expect(screen.getAllByText("Smooth tub")).toHaveLength(1);
+    const items = within(screen.getByRole("heading", { name: "Items" }).closest("section")!);
+    expect(items.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Product", "Size", "Qty", "Price", "Condition"]);
+    expect(items.getByRole("group", { name: "Condition of Smooth tub" })).toBeTruthy();
+  });
+
+  it("shows no Condition column before the goods are back", () => {
+    view(detail({ status: "approved", goodsRequired: true, finalResolution: "refund" }));
+
+    const items = within(screen.getByRole("heading", { name: "Items" }).closest("section")!);
+    expect(items.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Product", "Size", "Qty", "Price"]);
+  });
+
+  it("puts a refund sent by hand before Xendit, with its proof, under the goods", () => {
+    view(detail({ status: "refunded", goodsRequired: true, finalResolution: "refund", refundProofFileId: "proof-1" }), undefined, undefined, { refundProofUrl: "https://files/proof-1" });
+
+    expect(headings("Return and goods")).toEqual(["Reason", "Items", "Evidence", "Refund sent"]);
   });
 
   it("shows the defect images, video and Delivery photo side by side as Evidence tiles", () => {
@@ -325,14 +358,14 @@ describe("deciding a Return", () => {
 describe("a refund over the Approval limit", () => {
   it("has no CEO step: a Manager goes straight to the refund steps, and an approved request is carried out", () => {
     render(<ReturnDetailView detail={detail({ status: "approved", goodsRequired: false, finalResolution: "refund" })} imageUrls={[]} />);
-    expect(buttons()).toEqual(["Refund through Xendit", "Save refund proof"]);
+    expect(buttons()).toEqual(["Refund through Xendit"]);
     expect(screen.queryByText(/CEO/)).toBeNull();
     cleanup();
 
     const approved = { id: "a1", action: "return.refund" as const, targetId: "15", amountInCentavos: 600000, limitInCentavos: 500000, reason: "Whole order spoiled",
       requesterId: "mario", requesterName: "Mario", status: "approved", requestedAt: new Date().toISOString(), managerName: "Mario", ceoName: "Owner", declineReason: null };
     render(<ReturnDetailView detail={detail({ status: "approved", goodsRequired: false, finalResolution: "refund" })} imageUrls={[]} requests={[approved]} />);
-    expect(buttons()).toEqual(["Refund through Xendit", "Save refund proof"]);
+    expect(buttons()).toEqual(["Refund through Xendit"]);
   });
 });
 
@@ -348,75 +381,31 @@ describe("goods received and refunded", () => {
     await waitFor(() => expect(markReturnGoodsReceived).toHaveBeenCalledWith(15));
   });
 
-  const refundable = () => detail({ status: "goods received", goodsRequired: true, finalResolution: "refund" });
-  /** Fills what Staff record with a refund (#613), then attaches the proof. The amount is left as the dialog pre-fills it. */
-  const fillDetails = (dialog: ReturnType<typeof within>, reference = "GC-2026-0001") => {
-    selectOption(/Sent by/, "GCash", dialog);
-    fireEvent.change(dialog.getByLabelText(/Reference/), { target: { value: reference } });
-  };
-  const attach = (file: File) => {
-    const dialog = within(screen.getByRole("alertdialog"));
-    fillDetails(dialog);
-    fireEvent.change(dialog.getByLabelText("Refund proof"), { target: { files: [file] } });
-  };
-  const confirmRefund = () =>
-    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Save proof" }));
+  const refundable = () => detail({ status: "goods received", goodsRequired: true, finalResolution: "refund", items: [{ orderLineId: 1, product: "Smooth tub", size: "250g", quantity: 2, price: 10_950, condition: "sellable" }] });
+  const dialog = () => within(screen.getByRole("alertdialog"));
 
-  it("cannot mark refunded until a refund proof is attached", () => {
+  it("asks before refunding through Xendit, and waits for the server", async () => {
+    vi.mocked(refundReturnThroughXendit).mockResolvedValue({ ok: true } as never);
     view(refundable());
 
-    fireEvent.click(screen.getByRole("button", { name: "Save refund proof" }));
-    const confirm = within(screen.getByRole("alertdialog")).getByRole("button", { name: "Save proof" }) as HTMLButtonElement;
+    fireEvent.click(screen.getByRole("button", { name: "Refund through Xendit" }));
+    expect(refundReturnThroughXendit).not.toHaveBeenCalled();
+    fireEvent.click(dialog().getByRole("button", { name: "Refund ₱219.00" }));
 
-    expect(confirm.disabled).toBe(true);
-    expect(saveRefundProof).not.toHaveBeenCalled();
+    await waitFor(() => expect(refundReturnThroughXendit).toHaveBeenCalledWith(15, undefined, {}));
   });
 
-  it("refuses a proof that is not a JPG or PNG", () => {
-    view(refundable());
-
-    fireEvent.click(screen.getByRole("button", { name: "Save refund proof" }));
-    attach(picture("proof.gif", "image/gif"));
-
-    expect(within(screen.getByRole("alertdialog")).getByRole("alert")).toBeTruthy();
-    expect((within(screen.getByRole("alertdialog")).getByRole("button", { name: "Save proof" }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it("asks before marking refunded, and sends the proof", async () => {
-    vi.mocked(saveRefundProof).mockResolvedValue({ ok: true });
-    view(refundable());
-
-    fireEvent.click(screen.getByRole("button", { name: "Save refund proof" }));
-    attach(picture());
-    expect(saveRefundProof).not.toHaveBeenCalled();
-    confirmRefund();
-
-    await waitFor(() => expect(saveRefundProof).toHaveBeenCalledTimes(1));
-    const [id, form] = vi.mocked(saveRefundProof).mock.calls[0];
-    expect(id).toBe(15);
-    expect((form as FormData).get("proof")).toBe("confirmed-image");
-  });
-
-  it("offers a Manager the Delivery fee for a wrong or defective item, needing a reason, and sends it with the proof", async () => {
-    vi.mocked(saveRefundProof).mockResolvedValue({ ok: true });
+  it("offers a Manager the Delivery fee for a wrong or defective item, needing a reason, and sends it with the refund", async () => {
+    vi.mocked(refundReturnThroughXendit).mockResolvedValue({ ok: true } as never);
     view({ ...refundable(), reason: "wrong item", orderDeliveryFee: 15_000, deliveryFeeRefundable: true });
 
-    fireEvent.click(screen.getByRole("button", { name: "Save refund proof" }));
-    attach(picture());
-    const dialog = within(screen.getByRole("alertdialog"));
-    expect(dialog.getByText(/The Delivery fee is not included/)).toBeTruthy();
-    fireEvent.click(dialog.getByRole("checkbox", { name: /Also refund the Delivery fee/ }));
-    expect(dialog.getByText("Items").nextSibling?.textContent).toBe("₱219.00");
-    expect(dialog.getByText("Delivery fee").nextSibling?.textContent).toBe("₱150.00");
-    expect(dialog.getByText("Total").nextSibling?.textContent).toBe("₱369.00");
-    expect((dialog.getByRole("button", { name: "Save proof" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(dialog.getByLabelText(/Reason/), { target: { value: "Shop sent the wrong flavour" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Save proof" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refund through Xendit" }));
+    fireEvent.click(dialog().getByRole("checkbox", { name: /Also refund the Delivery fee/ }));
+    expect((dialog().getByRole("button", { name: "Refund ₱369.00" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(dialog().getByLabelText(/Why the Delivery fee comes back/), { target: { value: "Shop sent the wrong flavour" } });
+    fireEvent.click(dialog().getByRole("button", { name: "Refund ₱369.00" }));
 
-    await waitFor(() => expect(saveRefundProof).toHaveBeenCalledTimes(1));
-    const form = vi.mocked(saveRefundProof).mock.calls[0][1] as FormData;
-    expect(form.get("includeDeliveryFee")).toBe("true");
-    expect(form.get("deliveryFeeReason")).toBe("Shop sent the wrong flavour");
+    await waitFor(() => expect(refundReturnThroughXendit).toHaveBeenCalledWith(15, "Shop sent the wrong flavour", {}));
   });
 
   it("shows Items, Delivery fee and Total before approval, noting a Delivery fee a Manager may add", () => {
@@ -428,7 +417,7 @@ describe("goods received and refunded", () => {
 
   it("offers no Delivery fee when it cannot be refunded", () => {
     view(refundable());
-    fireEvent.click(screen.getByRole("button", { name: "Save refund proof" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refund through Xendit" }));
     expect(screen.queryByRole("checkbox", { name: /Delivery fee/ })).toBeNull();
   });
 
@@ -445,81 +434,41 @@ describe("goods received and refunded", () => {
   });
 
   it("shows a refusal as an error and never as success", async () => {
-    vi.mocked(saveRefundProof).mockResolvedValue({ ok: false, reason: "Return already changed; refresh it before trying again." });
+    vi.mocked(refundReturnThroughXendit).mockResolvedValue({ ok: false, reason: "This Return is not ready for its refund; refresh it before trying again." });
     view(refundable());
 
-    fireEvent.click(screen.getByRole("button", { name: "Save refund proof" }));
-    attach(picture());
-    confirmRefund();
+    fireEvent.click(screen.getByRole("button", { name: "Refund through Xendit" }));
+    fireEvent.click(dialog().getByRole("button", { name: "Refund ₱219.00" }));
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Return already changed; refresh it before trying again."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("This Return is not ready for its refund; refresh it before trying again."));
     expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("treats an action that never answers as a failure", async () => {
-    vi.mocked(saveRefundProof).mockRejectedValue(new Error("offline"));
+    vi.mocked(refundReturnThroughXendit).mockRejectedValue(new Error("offline"));
     view(refundable());
 
-    fireEvent.click(screen.getByRole("button", { name: "Save refund proof" }));
-    attach(picture());
-    confirmRefund();
+    fireEvent.click(screen.getByRole("button", { name: "Refund through Xendit" }));
+    fireEvent.click(dialog().getByRole("button", { name: "Refund ₱219.00" }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(toast.success).not.toHaveBeenCalled();
   });
 });
 
-describe("Issue refund dialog", () => {
-  it("shows the Figma dialog: items, where the money goes back, the amount and the proof", () => {
+describe("Refund through Xendit dialog", () => {
+  it("says how much Xendit sends back and that the Return becomes Refunded once Xendit confirms", () => {
     render(<ReturnActions id={15} number="RMA-15" status="goods received" goodsRequired preferredResolution="refund" finalResolution="refund"
       refund={{ customerName: "Maria Santos", amount: 39_900, paymentMethod: "maya", items: [{ name: "Ube Halaya · Tub", quantity: 1 }] }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Save refund proof" }));
-    const dialog = screen.getByRole("alertdialog", { name: "Save refund proof" });
-    expect(within(dialog).getByText(/RMA-15 · Maria Santos · paid ₱399\.00 via Maya/)).toBeTruthy();
-    expect(within(dialog).getByText("Send back by Maya")).toBeTruthy();
-    expect(within(dialog).getByText("Refund amount")).toBeTruthy();
-    expect((within(dialog).getByRole("button", { name: "Save proof" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Refund through Xendit" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Refund RMA-15 through Xendit?" });
+    expect(within(dialog).getByText(/Xendit sends ₱399\.00 back to how the Customer paid/)).toBeTruthy();
   });
 });
 
-describe("Refund window", () => {
-  const view = (role: "staff" | "manager" | null, overrides: Partial<ReturnDetail> = {}, windowRequest?: import("@/features/approvals/view").ApprovalView) =>
-    render(<ReturnDetailView detail={detail({ orderStatus: "delivered", refundWindowEndsAt: new Date("2026-11-16T10:00:00Z"), ...overrides })} imageUrls={[]} role={role} windowRequest={windowRequest} />);
-
-  it("lets a Manager extend with a reason, waiting for the server", async () => {
-    vi.mocked(extendRefundWindow).mockResolvedValue({ ok: true, endsAt: new Date() });
-    view("manager");
-    fireEvent.click(screen.getByRole("button", { name: "Extend by 24 hours…" }));
-    const dialog = screen.getByRole("alertdialog");
-    expect((within(dialog).getByRole("button", { name: "Extend" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: "Travelling" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Extend" }));
-    await waitFor(() => expect(extendRefundWindow).toHaveBeenCalledWith(1042, "Travelling", {}));
-  });
-
-  it("shows Staff Request approval, and Waiting once asked", async () => {
-    vi.mocked(extendRefundWindow).mockResolvedValue({ ok: false, reason: "Waiting for approval" } as never);
-    view("staff");
-    expect(screen.queryByRole("button", { name: "Extend by 24 hours…" })).toBeNull();
-    fireEvent.click(within(screen.getByRole("heading", { name: "Refund window" }).closest("section")!).getByRole("button", { name: "Request approval…" }));
-    fireEvent.change(within(screen.getByRole("alertdialog")).getByLabelText(/Reason/), { target: { value: "Travelling" } });
-    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Send request" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalled());
-    expect(toast.error).not.toHaveBeenCalled();
-    cleanup();
-    view("staff", {}, { id: "w1", action: "return.extend-window", targetId: "1042", status: "waiting-manager" } as never);
-    expect(screen.getByText("Waiting for approval")).toBeTruthy();
-  });
-
-  it("offers nothing to an unknown Role, or once it was extended", () => {
-    view(null); expect(screen.queryByRole("button", { name: /Extend by|Request approval/ })).toBeNull(); cleanup();
-    view("manager", { refundWindowExtendedAt: new Date() });
-    expect(screen.queryByRole("button", { name: /Extend by/ })).toBeNull();
-    expect(screen.getByText(/cannot be extended again/)).toBeTruthy();
-  });
-
+describe("Replacement Order", () => {
   it("links the Replacement Order", () => {
-    view("manager", { replacementOrderId: 77 });
+    render(<ReturnDetailView detail={detail({ replacementOrderId: 77 })} imageUrls={[]} role="manager" />);
     expect(screen.getByRole("link", { name: "Order #77" }).getAttribute("href")).toBe("/orders/77");
   });
 });
@@ -546,26 +495,12 @@ describe("Refund destination", () => {
     expect(card().getByText(/Locked when the Return was approved/)).toBeTruthy();
   });
 
-  it("opens the full number at once with a pending label, hides it again, and never shows it when not ready", async () => {
-    vi.mocked(revealRefundDestination).mockResolvedValue({ ok: true, destination: { method: "gcash", accountName: "Maria Santos", accountNumber: "09171234567", bankName: null } });
-    view("staff");
-    fireEvent.click(card().getByRole("button", { name: "Show full number to send the refund" }));
-    expect(card().getByRole("button", { name: "Opening…" })).toBeTruthy();
-    await waitFor(() => expect(card().getByTestId("destination-number").textContent).toBe("09171234567"));
-    await waitFor(() => expect(card().getByRole("button", { name: "Hide full number" })).toBeTruthy());
-    fireEvent.click(card().getByRole("button", { name: "Hide full number" }));
-    expect(card().getByTestId("destination-number").textContent).toBe("•••••••4567");
-    cleanup();
-    view("staff", { status: "approved", goodsRequired: true });
-    expect(card().queryByRole("button", { name: /full number/ })).toBeNull();
-  });
-
-  it("says why when the full number is refused", async () => {
-    vi.mocked(revealRefundDestination).mockResolvedValue({ ok: false, reason: "The full number is shown only when the refund is ready to be sent." });
-    view("manager");
-    fireEvent.click(card().getByRole("button", { name: "Show full number to send the refund" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("The full number is shown only when the refund is ready to be sent."));
-    expect(card().getByTestId("destination-number").textContent).toBe("•••••••4567");
+  it("never offers the full number: Xendit sends the money, so nobody types it", () => {
+    for (const role of ["staff", "manager"] as const) {
+      view(role, { status: "goods received", goodsRequired: true });
+      expect(card().queryByRole("button", { name: /full number/ })).toBeNull();
+      cleanup();
+    }
   });
 
   it("lets a Manager change it only with every field, a reason and the Customer's confirmation, waiting for the server", async () => {
@@ -662,5 +597,16 @@ describe("Refund email not sent", () => {
     open(null);
     expect(screen.getByText("Email not sent")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Resend refund email" })).toBeNull();
+  });
+});
+
+describe("the Return loading skeleton", () => {
+  it("shows the page's two columns, with the same cards, at once", async () => {
+    const { default: Loading } = await import("@/app/(app)/returns/[id]/loading");
+    render(<Loading />);
+    expect(screen.getByRole("status", { name: "Loading Return" })).toBeTruthy();
+    const columns = screen.getAllByTestId("loading-column").map((c) => within(c).queryAllByRole("heading", { level: 2 }).map((h) => h.textContent));
+    expect(columns).toEqual([["Reason", "Items", "Evidence"], ["Order", "Refund destination", "History"]]);
+    for (const column of screen.getAllByTestId("loading-column")) expect(column.className).toContain("[scrollbar-gutter:stable]");
   });
 });

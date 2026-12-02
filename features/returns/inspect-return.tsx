@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { WAITING, waitingLabel, type ApprovalView } from "@/features/approvals/view";
 import { OrderActionDialog } from "@/features/orders/action-dialog";
@@ -12,19 +13,22 @@ import { inspectReturn, writeOffReturn } from "./actions";
 import type { ReturnItem, ReturnStatus } from "./returns";
 
 type Condition = "sellable" | "damaged";
+const INSPECT_STATUSES: ReturnStatus[] = ["goods received", "refunded", "replaced"];
 const OPTIONS: [Condition, string, string][] = [
   ["sellable", "Sellable", "Added back to stock"],
   ["damaged", "Damaged", "Needs a write-off request"],
 ];
 
 /**
- * Figma "Inspect what came back", with the spec's limits: whole line items only, no part quantities.
+ * The Return's items, one table. Once the goods are back it gains a Condition column: Figma "Inspect what came back", with the spec's limits: whole line items only, no part quantities.
  * Saving adds sellable items back to IMS stock, which is an outside effect, so it waits for the server (spinner at once)
  * and is never optimistic. A write-off is a Manager decision, so it never is either.
  */
 export function InspectReturn({ id, number, status, items, role = "manager", requests = [] }: {
   id: number; number: string; status: ReturnStatus; items: ReturnItem[]; role?: ShopRole | null; requests?: ApprovalView[];
 }) {
+  // Inspection starts once the goods are back; before that the table shows what is being returned.
+  const inspecting = INSPECT_STATUSES.includes(status);
   // One reference per sitting: retrying a lost answer is safe because the storefront repeats nothing it already did.
   const [inspectionId] = useState(() => crypto.randomUUID());
   const [choice, setChoice] = useState<Record<number, Condition>>({});
@@ -40,34 +44,51 @@ export function InspectReturn({ id, number, status, items, role = "manager", req
 
   return (
     <div className="space-y-3">
-      <ul className="space-y-2">
-        {items.map((item) => (
-          <li key={item.orderLineId} className="flex flex-wrap items-center justify-between gap-3 border-t border-[#efebf4] pt-2 text-sm text-[#1f1a2e]">
-            <span>
-              <span className="font-medium">{item.product}</span> · {item.size} × {item.quantity}
-              <span className="block text-xs text-[#6e6680]">{formatPesos(item.price)} each</span>
-            </span>
-            {item.condition ? (
-              <span className="text-xs font-medium">
-                {item.condition === "sellable" ? "Sellable · back in stock" : item.writtenOffAt ? "Damaged · written off" : "Damaged · write-off needed"}
-              </span>
-            ) : status === "goods received" && canWork ? (
-              <fieldset className="flex gap-3">
-                <legend className="sr-only">Condition of {item.product}</legend>
-                {OPTIONS.map(([value, label, hint]) => (
-                  <label key={value} title={hint} className="flex items-center gap-1.5">
-                    <input type="radio" name={`condition-${id}-${item.orderLineId}`} checked={choice[item.orderLineId] === value}
-                      onChange={() => setChoice((current) => ({ ...current, [item.orderLineId]: value }))} />
-                    {label}
-                  </label>
-                ))}
-              </fieldset>
-            ) : (
-              <span className="text-xs text-[#6e6680]">Not inspected</span>
-            )}
-          </li>
-        ))}
-      </ul>
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Product</TableHead>
+              <TableHead>Size</TableHead>
+              <TableHead align="right">Qty</TableHead>
+              <TableHead align="right" className={inspecting ? undefined : "pr-0"}>Price</TableHead>
+              {inspecting && <TableHead align="right" className="pr-0">Condition</TableHead>}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((item) => (
+              <TableRow key={item.orderLineId}>
+                <TableCell>{item.product}</TableCell>
+                <TableCell>{item.size}</TableCell>
+                <TableCell align="right">{item.quantity}</TableCell>
+                <TableCell align="right" className={inspecting ? undefined : "pr-0"}>{formatPesos(item.price)}</TableCell>
+                {inspecting && (
+                  <TableCell align="right" className="pr-0">
+                    {item.condition ? (
+                      <span className="text-xs font-medium">
+                        {item.condition === "sellable" ? "Sellable · back in stock" : item.writtenOffAt ? "Damaged · written off" : "Damaged · write-off needed"}
+                      </span>
+                    ) : status === "goods received" && canWork ? (
+                      <fieldset className="inline-flex gap-3">
+                        <legend className="sr-only">Condition of {item.product}</legend>
+                        {OPTIONS.map(([value, label, hint]) => (
+                          <label key={value} title={hint} className="flex items-center gap-1.5">
+                            <input type="radio" name={`condition-${id}-${item.orderLineId}`} checked={choice[item.orderLineId] === value}
+                              onChange={() => setChoice((current) => ({ ...current, [item.orderLineId]: value }))} />
+                            {label}
+                          </label>
+                        ))}
+                      </fieldset>
+                    ) : (
+                      <span className="text-xs text-[#6e6680]">Not inspected</span>
+                    )}
+                  </TableCell>
+                )}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
 
       {!inspected && status === "goods received" && canWork && (
         <OrderActionDialog
