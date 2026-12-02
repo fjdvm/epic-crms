@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useState } from "react";
 
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
@@ -20,21 +20,6 @@ const DeliveryMap = dynamic(() => import("@/components/map/delivery-map").then((
 
 export function DeliveryMapPanel({ pins, label }: { pins: DeliveryMapPins; label: string }) {
   return <DeliveryMap pins={pins} label={label} />;
-}
-
-/**
- * Asks Lalamove again for the rider's position. Lalamove sends no location events and CREOMS never polls, so a person
- * clicks this; the page re-reads on the server and the button spins until it has.
- */
-export function RefreshLocation() {
-  const router = useRouter();
-  const [pending, start] = useTrackedTransition();
-  return (
-    <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => start(() => router.refresh())}>
-      {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <RefreshCw aria-hidden className="size-4" />}
-      {pending ? "Refreshing…" : "Refresh location"}
-    </Button>
-  );
 }
 
 /**

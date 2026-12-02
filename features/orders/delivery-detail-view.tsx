@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 
 import { PIN_COLORS } from "@/components/map/pin-colors";
 import { STORE_PICKUP, type DeliveryDetail } from "./delivery-detail";
-import { DeliveryMapPanel, RecordCash, RefreshLocation } from "./delivery-detail-client";
+import { DeliveryMapPanel, RecordCash } from "./delivery-detail-client";
+import { embeddableTrackingUrl } from "@/lib/couriers/embeddable";
 import { lalamoveStatusLabel } from "./fulfilment";
 
 const PH_TIME = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -156,12 +157,17 @@ function Cash({ delivery }: { delivery: DeliveryDetail }) {
   );
 }
 
+/** Lalamove statuses after which the booking is over; the shop's map shows instead of the live page. */
+const ENDED = new Set(["COMPLETED", "CANCELED", "CANCELLED", "REJECTED", "EXPIRED"]);
+
 /**
- * One delivery: the map on the left (shop, Customer's pin and, for a Lalamove booking, the rider), and on the right the
- * progress, courier, proof and cash. A manual booking shows the same, without a live rider position.
+ * One delivery: the map on the left, and on the right the progress, courier, proof and cash. While a Lalamove booking is
+ * under way the map is Lalamove's own live page, the only real-time rider position (Lalamove pushes none and CREOMS never
+ * polls; owner's decision, 2026-12-02). Otherwise it is the shop's map with the road route. The page refreshes when the
+ * storefront signals a change (BackgroundRefresh), so it switches by itself when the booking ends.
  * `live` is undefined while Lalamove is still being asked (the page shell shows at once), null when there is nothing live.
  */
-export function DeliveryDetailView({ delivery, live, liveProblem, photoUrl, now }: {
+export function DeliveryDetailView({ delivery, live, liveProblem, photoUrl }: {
   delivery: DeliveryDetail;
   live: LalamoveLive | null | undefined;
   liveProblem?: string | null;
@@ -173,6 +179,9 @@ export function DeliveryDetailView({ delivery, live, liveProblem, photoUrl, now 
   const dropOffStop = details?.stops.at(-1);
   const dropOff = delivery.dropOff ?? (dropOffStop?.lat != null && dropOffStop.lng != null ? { lat: dropOffStop.lat, lng: dropOffStop.lng } : null);
   const done = ["delivered", "received"].includes(delivery.status);
+  const courierStatus = details?.status ?? delivery.booking?.status ?? null;
+  const liveMapUrl = delivery.courier === "Lalamove" && !done && !(courierStatus && ENDED.has(courierStatus))
+    ? embeddableTrackingUrl(details?.shareLink ?? delivery.booking?.shareLink ?? null) : null;
 
   let note: string | null = null;
   if (delivery.booking) {
@@ -185,24 +194,32 @@ export function DeliveryDetailView({ delivery, live, liveProblem, photoUrl, now 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,3fr)_minmax(340px,2fr)] gap-5">
       <section aria-label="Map" className="flex min-h-0 flex-col gap-3">
+        {liveMapUrl ? (
+          <p className="text-xs text-[#6e6680]">Live map from Lalamove, showing where the rider is now.</p>
+        ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6e6680]">
           <ul className="flex flex-wrap gap-3">
             <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ background: PIN_COLORS.pickup }} />Shop (pickup)</li>
             <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ background: PIN_COLORS.dropOff }} />Customer (drop-off)</li>
             {delivery.booking && <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ background: PIN_COLORS.rider }} />Rider</li>}
           </ul>
-          {delivery.booking && !done && (
-            <div className="flex items-center gap-3">
-              <span>{riderAt ? `Rider position ${since(riderAt.updatedAt, now)}` : live === undefined ? "" : "No rider position yet"}</span>
-              <RefreshLocation />
-            </div>
-          )}
         </div>
+        )}
         <div className="min-h-0 flex-1">
-          <DeliveryMapPanel
-            label={`Map of the delivery of Order #${delivery.id}`}
-            pins={{ pickup: STORE_PICKUP, dropOff, rider: done ? null : riderAt ? { lat: riderAt.lat, lng: riderAt.lng } : null, route: done ? null : details?.route ?? null }}
-          />
+          {liveMapUrl ? (
+            <iframe
+              className="h-full min-h-[320px] w-full rounded-xl border border-[#e6e1ee] bg-white"
+              referrerPolicy="no-referrer"
+              sandbox="allow-scripts allow-same-origin allow-popups"
+              src={liveMapUrl}
+              title={`Live delivery map for Order #${delivery.id}`}
+            />
+          ) : (
+            <DeliveryMapPanel
+              label={`Map of the delivery of Order #${delivery.id}`}
+              pins={{ pickup: STORE_PICKUP, dropOff, rider: done ? null : riderAt ? { lat: riderAt.lat, lng: riderAt.lng } : null, route: done ? null : details?.route ?? null }}
+            />
+          )}
         </div>
         {delivery.address && <p className="text-sm text-[#1f1a2e]"><span className="text-[#6e6680]">Deliver to </span>{delivery.address}</p>}
         {!dropOff && <p className="text-xs text-[#6e6680]">This Order has no checkout pin, so only the shop is on the map.</p>}
