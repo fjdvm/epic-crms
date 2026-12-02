@@ -216,7 +216,22 @@ export type LalamoveLive = {
   completedAt: string | null;
   /** False when Lalamove could not be reached: only what the shop saved. */
   live: boolean;
+  /** The road route the storefront read (fjdvm/epic-crms#842); `approximate` when it is straight lines. Null when there is none. */
+  route: DeliveryRoute | null;
 };
+/** [lat, lng] pairs, ready for Leaflet. */
+export type DeliveryRoute = { line: [number, number][]; distanceMeters: number | null; durationSeconds: number | null; approximate: boolean };
+
+/** Only a well-formed route is drawn; anything else is treated as none, so the map falls back to a straight dashed line. */
+export function parseRoute(value: unknown): DeliveryRoute | null {
+  if (!value || typeof value !== "object") return null;
+  const route = value as { line?: unknown; distanceMeters?: unknown; durationSeconds?: unknown; approximate?: unknown };
+  if (!Array.isArray(route.line) || route.line.length < 2 || route.line.length > 20_000) return null;
+  const line = route.line.filter((point): point is [number, number] => Array.isArray(point) && point.length === 2 &&
+    point.every((n) => typeof n === "number" && Number.isFinite(n)) && Math.abs(point[0]) <= 90 && Math.abs(point[1]) <= 180);
+  if (line.length !== route.line.length) return null;
+  return { line, distanceMeters: numberOrNull(route.distanceMeters), durationSeconds: numberOrNull(route.durationSeconds), approximate: route.approximate !== false };
+}
 export type LalamoveLiveRead = { ok: true; details: LalamoveLive | null } | { ok: false; reason: string };
 
 const httpsOrNull = (value: unknown) => typeof value === "string" && value.startsWith("https://") ? value : null;
@@ -264,6 +279,7 @@ export async function readLalamoveDetails(id: number): Promise<LalamoveLiveRead>
       bookedByName: String(body.bookedByName ?? ""), bookedAt: String(body.bookedAt ?? ""), updatedAt: String(body.updatedAt ?? ""),
       completedAt: typeof body.completedAt === "string" ? body.completedAt : null,
       live: body.live === true,
+      route: parseRoute(body.route),
     } };
   } catch {
     return { ok: false, reason: "Lalamove details could not be read. Try Refresh." };

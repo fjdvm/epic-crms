@@ -31,13 +31,22 @@ const live = (overrides: Partial<LalamoveLive> = {}): LalamoveLive => ({
   lalamoveOrderId: "LL1", status: "PICKED_UP", shareLink: "https://share.lalamove.com/x", priceInCentavos: 10500, checkoutQuoteInCentavos: 9300,
   price: { base: 9000, extraMileage: 1500, surcharge: null, total: 10500 }, distanceMeters: 5200, stops: [],
   rider: { name: "Juan Dela Cruz", phone: "+639181234567", plate: "ABC 1234", photo: null, location: { lat: 14.58, lng: 121.09, updatedAt: "2026-11-30T06:05:00Z" } },
-  podImageUrl: null, bookedByName: "Ana Reyes", bookedAt: "", updatedAt: "", completedAt: null, live: true, ...overrides,
+  podImageUrl: null, bookedByName: "Ana Reyes", bookedAt: "", updatedAt: "", completedAt: null, live: true, route: null, ...overrides,
 });
 
 describe("one delivery's details", () => {
+  it("draws the road route the storefront read, and none once delivered (#842)", () => {
+    const route = { line: [[14.58, 121.09], [14.575, 121.085], [14.57, 121.08]] as [number, number][], distanceMeters: 1200, durationSeconds: 300, approximate: false };
+    render(<DeliveryDetailView delivery={delivery()} live={live({ route })} photoUrl={undefined} now={now} />);
+    expect(map.pins).toMatchObject({ route });
+    cleanup();
+    render(<DeliveryDetailView delivery={delivery({ status: "delivered", deliveredAt: new Date("2026-11-30T07:00:00Z") })} live={live({ route, status: "COMPLETED" })} photoUrl={undefined} now={now} />);
+    expect(map.pins).toMatchObject({ route: null });
+  });
+
   it("puts the shop, the Customer's pin and the rider on the map, with Lalamove's own status and a Refresh", () => {
     render(<DeliveryDetailView delivery={delivery()} live={live()} photoUrl={undefined} now={now} />);
-    expect(map.pins).toEqual({ pickup: expect.any(Object), dropOff: { lat: 14.57, lng: 121.08 }, rider: { lat: 14.58, lng: 121.09 } });
+    expect(map.pins).toEqual({ pickup: expect.any(Object), dropOff: { lat: 14.57, lng: 121.08 }, rider: { lat: 14.58, lng: 121.09 }, route: null });
     expect(screen.getByText("Rider position 5 min ago")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refresh location" })).toBeTruthy();
     const courier = screen.getByRole("region", { name: "Courier" });

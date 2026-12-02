@@ -8,7 +8,11 @@ import { useEffect, useRef } from "react";
 import { PIN_COLORS } from "./pin-colors";
 
 export type MapPoint = { lat: number; lng: number };
-export type DeliveryMapPins = { pickup: MapPoint | null; dropOff: MapPoint | null; rider: MapPoint | null };
+export type DeliveryMapPins = {
+  pickup: MapPoint | null; dropOff: MapPoint | null; rider: MapPoint | null;
+  /** The road route from the storefront (#842); a straight dashed line is drawn when there is none or it is approximate. */
+  route?: { line: [number, number][]; approximate: boolean } | null;
+};
 
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
@@ -17,8 +21,9 @@ const dot = (color: string, size = 18) =>
   `<span style="display:block;width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></span>`;
 
 /**
- * The delivery on a map: the shop (pickup), the Customer's checkout pin (drop-off) and, for a Lalamove booking, the rider's
- * last reported position. Read-only; the map is built once per set of pins and never fetches anything on its own.
+ * The delivery on a map: the shop (pickup), the Customer's checkout pin (drop-off), for a Lalamove booking the rider's
+ * last reported position, and the route along the roads (#842). Read-only; the map is built once per set of pins and never
+ * fetches anything on its own.
  */
 export function DeliveryMap({ pins, label }: { pins: DeliveryMapPins; label: string }) {
   const container = useRef<HTMLDivElement>(null);
@@ -44,7 +49,12 @@ export function DeliveryMap({ pins, label }: { pins: DeliveryMapPins; label: str
       add(current.pickup, PIN_COLORS.pickup, "Shop (pickup)");
       add(current.dropOff, PIN_COLORS.dropOff, "Customer (drop-off)");
       add(current.rider, PIN_COLORS.rider, "Rider", 22);
-      if (current.pickup && current.dropOff) {
+      if (current.route && current.route.line.length > 1) {
+        L.polyline(current.route.line, current.route.approximate
+          ? { color: "#5b2a86", weight: 2, dashArray: "6 6", opacity: 0.6 }
+          : { color: "#5b2a86", weight: 4, opacity: 0.8 }).addTo(map);
+        points.push(...current.route.line);
+      } else if (current.pickup && current.dropOff) {
         L.polyline([[current.pickup.lat, current.pickup.lng], [current.dropOff.lat, current.dropOff.lng]], { color: "#5b2a86", weight: 2, dashArray: "6 6", opacity: 0.6 }).addTo(map);
       }
       if (points.length > 1) map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 16 });
