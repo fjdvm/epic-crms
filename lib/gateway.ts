@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { auditModule } from "@/lib/audit-catalog";
 import { recordAudit, type AuditTrail } from "@/lib/audit-trail";
 import type { FileStorage } from "@/features/tickets/attachments";
 import type { LiveConversationUrl } from "@/features/tickets/live";
@@ -27,17 +28,21 @@ export const gatewayAuditTrail: AuditTrail = (event) => recordAudit(deliverGatew
 /** Acknowledged delivery for callers with a persisted audit receipt. Failures remain retryable. */
 export const deliverGatewayAuditEvent: AuditTrail = async (event) => {
   const { base, key } = gateway();
-  const { operationId, ...fields } = event;
+  const { operationId, module, ...fields } = event;
   const idempotencyKey = createHash("sha256")
     .update(JSON.stringify([event.action, event.target.type, event.target.id, operationId]))
     .digest("hex");
   const response = await fetch(`${base}/audit/events`, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ ...fields, source: "CRMS", idempotency_key: idempotencyKey }),
+    body: JSON.stringify({ ...fields, module: auditModule(module), source: "CRMS", idempotency_key: idempotencyKey }),
     signal: AbortSignal.timeout(5_000),
   });
-  if (!response.ok) throw Object.assign(new Error(`The gateway refused the audit event: ${response.status}`), { status: response.status });
+  if (!response.ok) {
+    // Name what was refused, so a missing catalog entry shows in the logs instead of disappearing.
+    const reason = (await response.text().catch(() => "")).slice(0, 200);
+    throw Object.assign(new Error(`The gateway refused the audit event ${event.action}: ${response.status}${reason ? ` ${reason}` : ""}`), { status: response.status });
+  }
 };
 
 /** Where the Customer reviews a Ticket in the storefront. */

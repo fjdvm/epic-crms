@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { crmsDatabase } from "@/lib/crms-db";
 import { recordAudit, staffAuditActor, type AuditTrail } from "@/lib/audit-trail";
 import { canManage } from "@/lib/portal/roles";
+import { MANAGEMENT_MODULE } from "@/lib/portal/config";
 import { fingerprint, minuteOf, withFailureAudit, type SettingSpec } from "@/features/management/settings-audit";
 
 import {
@@ -35,7 +36,7 @@ function changedRules(before: AutomaticChecks, after: AutomaticChecks): string[]
 }
 
 const SPEC: SettingSpec = {
-  module: "Portal Settings", action: "automatic_checks.changed", what: "change the Automatic checks",
+  module: MANAGEMENT_MODULE, action: "automatic_checks.changed", what: "change the Automatic checks",
   target: { type: "setting", id: "automatic-checks", display_name: "Automatic checks" },
 };
 
@@ -66,7 +67,7 @@ async function save(sql: postgres.Sql, audit: AuditTrail, staff: Staff, input: u
 
   const changed = changedRules(previous, next);
   await recordAudit(audit, {
-    module: "Portal Settings", action: "automatic_checks.changed", outcome: "success", actor: staffAuditActor(staff),
+    module: MANAGEMENT_MODULE, action: "automatic_checks.changed", outcome: "success", actor: staffAuditActor(staff),
     target: { type: "setting", id: "automatic-checks", display_name: "Automatic checks" },
     description: changed.length
       ? `${staff.name} changed the Automatic checks: ${changed.join(", ")}.`

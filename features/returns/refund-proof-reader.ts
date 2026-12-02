@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 
 import { recordAudit, type AuditTrail } from "@/lib/audit-trail";
+import { RETURNS_MODULE } from "@/lib/portal/config";
 import { structuredOutput, type StructuredModel } from "@/lib/ai/structured";
 import { allNeedReview, compareReading, FIELDS, readSchema, type ProofFacts, type Findings } from "@/features/orders/proof-reader";
 
@@ -60,7 +61,7 @@ export async function readRefundProof(deps: RefundReaderDeps, facts: RefundProof
   await deps.crms`update crms.refund_proof_reads set status = ${result.status}, findings = ${deps.crms.json(result.findings)},
     model = ${result.model}, finished_at = now() where proof_file_id = ${facts.fileId}`;
   await recordAudit(deps.audit, {
-    module: "returns", action: "refund_proof.read", outcome: result.status === "read" ? "success" : "failure",
+    module: RETURNS_MODULE, action: "refund_proof.read", outcome: result.status === "read" ? "success" : "failure",
     actor: { type: "process", id: "proof-reader", display_name: "Proof reader" },
     target: { type: "return", id: String(facts.returnId), display_name: `Return RMA-${facts.returnId}` },
     description: result.status === "read" ? `Proof reader read the refund proof of Return RMA-${facts.returnId} (Order #${facts.orderId})` : `Proof reader could not read the refund proof of Return RMA-${facts.returnId} (Order #${facts.orderId}); it needs review`,
