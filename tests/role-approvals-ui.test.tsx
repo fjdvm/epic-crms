@@ -19,7 +19,7 @@ import { ReturnActions } from "@/features/returns/return-actions";
 import { RoleStrip } from "@/features/dashboard/role-strip";
 import { shopRole } from "@/lib/portal/roles";
 import { approveReturn, requestReturnDecision } from "@/features/returns/actions";
-import { filterChoice, openFilter, tickFilter } from "./filter-menu-helper";
+import { chooseSort, filterChoice, openFilter, tickFilter } from "./filter-menu-helper";
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
@@ -188,6 +188,18 @@ describe("Approvals by type", () => {
     openFilter();
     expect(filterChoice("ID checks (1)")).toBeTruthy();
     expect(filterChoice("Refunds (1)")).toBeTruthy();
+  });
+
+  it("opens by Priority: waiting first, the most money first, then the oldest", () => {
+    list([
+      request({ id: "a", targetId: "11", amountInCentavos: 10_000, requestedAt: "2026-11-10T00:00:00Z" }),
+      request({ id: "b", targetId: "12", amountInCentavos: 90_000, requestedAt: "2026-11-14T00:00:00Z" }),
+      request({ id: "c", targetId: "13", amountInCentavos: 10_000, requestedAt: "2026-11-01T00:00:00Z" }),
+    ]);
+    const targets = () => within(screen.getByRole("region", { name: "Refunds" })).getAllByRole("link").map((l) => l.textContent).filter((t) => /^RMA-1[123]$/.test(t ?? ""));
+    expect(targets()).toEqual(["RMA-12", "RMA-13", "RMA-11"]);
+    chooseSort("Requested");
+    expect(targets()).toEqual(["RMA-12", "RMA-11", "RMA-13"]);
   });
 
   it("narrows to one type", () => {

@@ -8,6 +8,7 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusTabs } from "@/components/shared/status-tabs";
+import { PRIORITY, PRIORITY_SORT } from "@/components/shared/table-controls/sort-menu";
 import { CLICKABLE_ROW, RowLink, rowButton } from "@/components/shared/row-link";
 import { ProductThumbnail } from "@/components/product-thumbnail";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -54,6 +55,13 @@ const STOCK_COLUMNS: ColumnDef<StockRow>[] = [
   { key: "shows", label: "Shop shows", sortValue: showsText, filter: { label: "Shop shows", value: showsText } },
   { key: "size", label: "Size", filter: { label: "Size", value: (r) => r.size || null } },
 ];
+
+/** Priority: sold out, then low, then the rest; fewest in stock first within each. Unknown stock goes last. */
+const STOCK_SORTS: ColumnDef<StockRow>[] = [{
+  key: PRIORITY,
+  label: "Priority",
+  sortValue: (r) => (isSoldOut(r) ? 0 : isLow(r) ? 1 : 2) * 1e13 + (r.inStock ?? 1e12),
+}];
 
 const quantity = (value: number | null) => (value === null ? "–" : value);
 const sizes = (count: number) => `${count} ${count === 1 ? "size" : "sizes"}`;
@@ -159,7 +167,7 @@ export function StockView({ page, canEdit = false, canPrice = false, initialQuer
     () => page.rows.filter((row) => (tab === "in-store" ? inStore(row) : tab === "low" ? isLow(row) : tab === "sold-out" ? isSoldOut(row) : true)),
     [page.rows, tab],
   );
-  const table = useTableState(inTab, STOCK_COLUMNS, { initialQuery });
+  const table = useTableState(inTab, STOCK_COLUMNS, { initialQuery, sorts: STOCK_SORTS, initialSort: PRIORITY_SORT });
   const rows = table.rows;
   const heading = (key: string, className: string, align?: "right") => (
     <div role="columnheader" aria-sort={stateAriaSort(table, key)} className={className}>

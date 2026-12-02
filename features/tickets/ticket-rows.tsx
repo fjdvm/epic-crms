@@ -9,7 +9,8 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { cn } from "@/lib/utils";
 
 import { CELL, COLUMNS, HEAD, ROW } from "./ticket-layout";
-import { StateSortHeader, stateAriaSort, useTableState } from "@/components/shared/table-controls/use-table-state";
+import { StateSortHeader, stateAriaSort, TableSortMenu, useTableState } from "@/components/shared/table-controls/use-table-state";
+import { PRIORITY_SORT } from "@/components/shared/table-controls/sort-menu";
 import type { ColumnDef } from "@/lib/table/sort-filter";
 import { ClaimProvider, useClaim } from "./claim";
 import { listTicketNotes, type TicketNote } from "./actions";
@@ -300,35 +301,48 @@ function serviceSortValue(row: TicketRow): number | null {
   return clock.remainingSeconds;
 }
 
+/** Urgent first, then the least service-level time left; a stopped clock goes last within its priority. */
+function ticketPriority(row: TicketRow): number {
+  const rank = 3 - (PRIORITY_RANK[row.priority] ?? 1);
+  return rank * 1e13 + (serviceSortValue(row) ?? 1e12);
+}
+
 const TICKET_COLUMNS: ColumnDef<TicketRow>[] = [
   { key: "details", label: "Details", sortValue: (r) => new Date(r.lastActivity) },
   { key: "service", label: "Service level", sortValue: serviceSortValue },
   { key: "assigned", label: "Assigned", sortValue: (r) => r.claimedByName },
-  { key: "priority", label: "Priority", sortValue: (r) => PRIORITY_RANK[r.priority] },
+  { key: "priority", label: "Priority", sortValue: ticketPriority },
   { key: "activity", label: "Activity status", sortValue: (r) => activityLabel(r).text },
   { key: "status", label: "Status", sortValue: statusText },
 ];
 
 /**
  * The Tickets on this page with headings that sort in the browser, at once. The search and filters above the
- * list (TicketToolbar) still ask the server, since they reach every page. Starts in the server's order.
+ * list (TicketToolbar) still ask the server, since they reach every page. Opens by Priority, with a Sort menu above.
  */
 export function TicketTable(props: { rows: TicketRow[]; viewer: RowsViewer; staffs: AssignableStaff[]; now: number; openId?: number | null }) {
-  const table = useTableState(props.rows, TICKET_COLUMNS);
+  const table = useTableState(props.rows, TICKET_COLUMNS, { initialSort: PRIORITY_SORT });
 
   return (
     <>
-      <div
-        role="row"
-        className={cn(ROW, TABLE_HEAD_ROW)}
-      >
-        {COLUMNS.map((col) => (
-          <div key={col.key} role="columnheader" aria-sort={stateAriaSort(table, col.key)} className={cn(HEAD, col.className)}>
-            <StateSortHeader state={table} columnKey={col.key} align={col.align} />
-          </div>
-        ))}
+      <div className="flex shrink-0 justify-end">
+        <TableSortMenu state={table} />
       </div>
-      <TicketRows {...props} rows={table.rows} />
+      <div className="min-h-0 flex-1 overflow-auto">
+        <div className="min-w-[1130px]">
+          <div
+            role="row"
+            className={cn(ROW, TABLE_HEAD_ROW)}
+          >
+            {COLUMNS.map((col) => (
+              <div key={col.key} role="columnheader" aria-sort={stateAriaSort(table, col.key)} className={cn(HEAD, col.className)}>
+                <StateSortHeader state={table} columnKey={col.key} align={col.align} />
+              </div>
+            ))}
+          </div>
+          <TicketRows {...props} rows={table.rows} />
+        </div>
+      </div>
     </>
   );
 }

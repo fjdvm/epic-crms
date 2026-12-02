@@ -6,13 +6,12 @@ import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-p
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusTabs } from "@/components/shared/status-tabs";
-import { FieldFilterMenu } from "@/components/shared/table-controls/filter-menu";
 import { TablePagination, useClientPagination } from "@/components/shared/table-pagination";
 import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
 import { formatDate } from "@/features/customer-profiles/format";
 import { orderLabel } from "@/features/customer-profiles/rules";
 
-import { DELIVERY_FILTERS, useDeliveryFilter } from "./delivery-filters";
+import { useDeliveryFilter } from "./delivery-filters";
 import { ordersOnTab, TABS, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
 import { BOARD_COLUMNS, boardStatusLabel, COLUMN_FRAME, COLUMNS_FRAME } from "./fulfilment-layout";
 import { FulfilmentMove, type MoveStatus } from "./fulfilment-moves";
@@ -125,7 +124,7 @@ function Column({ id, label, orders, dragFrom, moves }: { id: string; label: str
 }
 
 /** All active: a column for each phase. A drop only asks; the move's own dialog still has to be confirmed. */
-function Columns({ board, moves }: { board: FulfilmentBoard; moves: Moves }) {
+function Columns({ board, moves, sorted }: { board: FulfilmentBoard; moves: Moves; sorted: (orders: FulfilmentOrder[]) => FulfilmentOrder[] }) {
   const [dragFrom, setDragFrom] = useState<string | null>(null);
 
   function dropped({ draggableId, source, destination }: DropResult) {
@@ -137,7 +136,7 @@ function Columns({ board, moves }: { board: FulfilmentBoard; moves: Moves }) {
     <DragDropContext onDragStart={({ source }) => setDragFrom(source.droppableId)} onDragEnd={dropped}>
       <div className={COLUMNS_FRAME}>
         {BOARD_COLUMNS.map(({ key, label }) => (
-          <Column key={key} id={key} label={label} orders={ordersOnTab(board, key)} dragFrom={dragFrom} moves={moves} />
+          <Column key={key} id={key} label={label} orders={sorted(ordersOnTab(board, key))} dragFrom={dragFrom} moves={moves} />
         ))}
       </div>
     </DragDropContext>
@@ -177,7 +176,7 @@ function moved(board: FulfilmentBoard, { id, status }: { id: number; status: Mov
 /** Tabs filter the same Orders; none of them is a status. */
 export function FulfilmentBoardView({ board: served }: { board: FulfilmentBoard }) {
   const [all, move] = useOptimistic(served, moved);
-  const { filter, filtered: board } = useDeliveryFilter(all);
+  const { filtered: board, sorted, menus } = useDeliveryFilter(all);
   const [tab, setTab] = useState<FulfilmentTab>("all-active");
   const [asking, setAsking] = useState<number | null>(null);
   const moves: Moves = { asking, ask: setAsking, onMove: (id, status) => move({ id, status }) };
@@ -189,11 +188,11 @@ export function FulfilmentBoardView({ board: served }: { board: FulfilmentBoard 
         active={tab}
         onSelect={setTab}
         tabs={TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
-        actions={<FieldFilterMenu fields={DELIVERY_FILTERS} rows={all.orders} state={filter} />}
+        actions={menus}
       />
 
       <div role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label} className="flex min-h-0 flex-1 flex-col">
-        {tab === "all-active" ? <Columns board={board} moves={moves} /> : <Grid key={tab} tab={tab} orders={ordersOnTab(board, tab)} moves={moves} />}
+        {tab === "all-active" ? <Columns board={board} moves={moves} sorted={sorted} /> : <Grid key={tab} tab={tab} orders={sorted(ordersOnTab(board, tab))} moves={moves} />}
       </div>
 
       <MoveRules />

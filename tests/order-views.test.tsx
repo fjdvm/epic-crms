@@ -24,7 +24,7 @@ vi.mock("sonner", () => ({ toast }));
 /** Every button except the Back navigation and the column sort headings, which are not actions. */
 const NAV = new Set(["Orders", "Returns", "Tickets"]);
 const isSortHeading = (b: HTMLElement) => /^Sort by |, sorted /.test(b.getAttribute("aria-label") ?? "");
-const isFilterMenu = (b: HTMLElement) => /^Filter/.test(b.getAttribute("aria-label") ?? "");
+const isFilterMenu = (b: HTMLElement) => /^(Filter|Sort)/.test(b.getAttribute("aria-label") ?? "");
 const actionButtons = () =>
   screen.queryAllByRole("button").filter((b) => !NAV.has(b.textContent ?? "") && !isSortHeading(b) && !isFilterMenu(b));
 

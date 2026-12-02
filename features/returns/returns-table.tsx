@@ -13,7 +13,8 @@ import {
   TableToolbar,
   useTableState,
 } from "@/components/shared/table-controls/use-table-state";
-import type { ColumnDef } from "@/lib/table/sort-filter";
+import { PRIORITY, PRIORITY_SORT } from "@/components/shared/table-controls/sort-menu";
+import { rankThenOldest, type ColumnDef } from "@/lib/table/sort-filter";
 import { cn } from "@/lib/utils";
 
 import { returnDisplayLabel } from "./outcome";
@@ -33,6 +34,15 @@ export const STATUS_PILLS: Record<ReturnStatus, string> = {
 
 
 const statusText = (r: ReturnRow) => returnDisplayLabel(r.status, r.goodsRequired, r.replacement);
+
+const RETURN_RANK: Record<ReturnStatus, number> = {
+  requested: 0, approved: 1, "goods received": 2, refunded: 3, replaced: 3, declined: 3, cancelled: 3,
+};
+
+/** Priority: waiting for a decision, then waiting for the goods, then in QA, then closed; oldest first within. */
+export const RETURN_SORTS: ColumnDef<ReturnRow>[] = [
+  { key: PRIORITY, label: "Priority", sortValue: (r) => rankThenOldest(RETURN_RANK[r.status] ?? 4, r.requestedAt) },
+];
 
 function columns(showOrder: boolean): (ColumnDef<ReturnRow> & { right?: boolean })[] {
   return [
@@ -67,7 +77,7 @@ export function ReturnsTable({
   empty: string;
 }) {
   const defs = showOrder ? WITH_ORDER : WITHOUT_ORDER;
-  const table = useTableState(returns ?? [], defs);
+  const table = useTableState(returns ?? [], defs, { sorts: RETURN_SORTS, initialSort: PRIORITY_SORT });
 
   if (returns === null) {
     return <p className="text-sm text-[#6e6680]">Returns could not be loaded. Reload to try again.</p>;

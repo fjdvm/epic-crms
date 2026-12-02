@@ -63,6 +63,16 @@ function view(
 }
 
 describe("the Returns page", () => {
+  it("opens by Priority: waiting for a decision first, then approved, closed last", () => {
+    view([
+      row({ id: 1, number: "RMA-1", status: "refunded" }),
+      row({ id: 2, number: "RMA-2", status: "approved" }),
+      row({ id: 3, number: "RMA-3", status: "requested" }),
+    ], { tab: "all" as ReturnTab });
+    const numbers = screen.getAllByRole("link", { name: /^RMA-\d$/ }).map((l) => l.textContent);
+    expect(numbers).toEqual(["RMA-3", "RMA-2", "RMA-1"]);
+  });
+
   it("shows the stat cards from the read model, including Replacements", () => {
     view([row({})]);
 
