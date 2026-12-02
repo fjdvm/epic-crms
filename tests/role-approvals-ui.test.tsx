@@ -8,8 +8,9 @@ vi.mock("sonner", () => ({ toast }));
 vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn() }));
 vi.mock("@/features/approvals/actions", () => ({ decideApproval: vi.fn() }));
 vi.mock("@/features/returns/actions", () => ({
-  approveReturn: vi.fn(), declineReturn: vi.fn(), decideReturn: vi.fn(), requestReturnDecision: vi.fn(), markReturnGoodsReceived: vi.fn(), markReturnRefunded: vi.fn(), markReturnReplaced: vi.fn(),
+  approveReturn: vi.fn(), declineReturn: vi.fn(), decideReturn: vi.fn(), requestReturnDecision: vi.fn(), markReturnGoodsReceived: vi.fn(), markReturnReplaced: vi.fn(),
 }));
+vi.mock("@/features/returns/xendit-refund-actions", () => ({ refundReturnThroughXendit: vi.fn() }));
 
 import { ApprovalsList } from "@/features/approvals/approvals-list";
 import { decideApproval } from "@/features/approvals/actions";
@@ -17,7 +18,7 @@ import { idCheckToView, kindOf, type ApprovalView } from "@/features/approvals/v
 import { ReturnActions } from "@/features/returns/return-actions";
 import { RoleStrip } from "@/features/dashboard/role-strip";
 import { shopRole } from "@/lib/portal/roles";
-import { approveReturn, markReturnRefunded, requestReturnDecision } from "@/features/returns/actions";
+import { approveReturn, requestReturnDecision } from "@/features/returns/actions";
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
@@ -91,10 +92,10 @@ describe("Staff Request approval", () => {
     expect(screen.queryByRole("button", { name: "Request approval · decide return" })).toBeNull();
   });
 
-  it("lets Staff finish an approved refund with that approval", async () => {
-    vi.mocked(markReturnRefunded).mockResolvedValue({ ok: true } as never);
+  it("lets Staff finish an approved refund through Xendit with that approval, with no proof to save", async () => {
     render(<ReturnActions id={15} number="RMA-15" status="approved" goodsRequired={false} preferredResolution="refund" finalResolution="refund" role="staff" requests={[request({ status: "approved" })]} />);
-    expect(screen.getByRole("button", { name: "Save refund proof" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Refund through Xendit" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save refund proof" })).toBeNull();
   });
 
   it("shows no actions to an unknown Role", () => {

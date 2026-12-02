@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useTrackedTransition } from "@/hooks/use-loading-bar";
-import { toast } from "sonner";
 
 import { Input } from "@/components/ui/input";
 import { NumericInput } from "@/components/ui/numeric-input";
@@ -14,32 +12,28 @@ import { OrderActionDialog } from "@/features/orders/action-dialog";
 import type { ShopRole } from "@/lib/portal/roles";
 import { requiredMark } from "@/lib/required";
 
-import { changeRefundDestination, revealRefundDestination } from "./actions";
-import type { MaskedRefundDestination, RefundDestination } from "./refund-destination";
+import { changeRefundDestination } from "./actions";
+import type { MaskedRefundDestination } from "./refund-destination";
 
 const METHODS = [["gcash", "GCash"], ["maya", "Maya"], ["bank-transfer", "Bank transfer"]] as const;
 const label = (method: string) => METHODS.find(([value]) => value === method)?.[1] ?? method;
 
 /**
- * Where the Customer asked their refund to go. The number is masked; the full number opens only where refund processing needs it
- * (the look is audited). The destination locks at approval: nobody types a different one at refund time. A Manager changes it with a
+ * Where the Customer asked their refund to go. The number stays masked: Xendit sends the money, so nobody types it.
+ * The destination locks at approval: nobody types a different one at refund time. A Manager changes it with a
  * reason and the Customer's confirmation, before money is sent; Staff see "Request approval". The change is never optimistic, because it
- * decides where money goes; the reveal answers instantly with a pending state, and hides again on a click.
+ * decides where money goes.
  */
-export function RefundDestinationCard({ returnId, destination, locked, canReveal, canChange, role, request }: {
+export function RefundDestinationCard({ returnId, destination, locked, canChange, role, request }: {
   returnId: number;
   destination: MaskedRefundDestination | null;
   locked: boolean;
-  /** The refund is ready to be sent, so refund processing may need the whole number. */
-  canReveal: boolean;
   /** An approved refund that has not been sent yet. */
   canChange: boolean;
   role?: ShopRole | null;
   /** The Staff request to change this destination, if any. */
   request?: ApprovalView;
 }) {
-  const [full, setFull] = useState<RefundDestination | null>(null);
-  const [looking, startLooking] = useTrackedTransition();
   const [method, setMethod] = useState<string>("gcash");
   const [accountName, setAccountName] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
@@ -53,25 +47,16 @@ export function RefundDestinationCard({ returnId, destination, locked, canReveal
   const waiting = staff && request && WAITING.includes(request.status);
   const asking = staff && !approved;
 
-  function reveal() {
-    if (full) return setFull(null);
-    startLooking(async () => {
-      const result = await revealRefundDestination(returnId);
-      if (result.ok) setFull(result.destination);
-      else toast.error(result.reason);
-    });
-  }
-
   return (
     <div className="space-y-3">
       {destination ? (
-        <dl className="space-y-1 text-sm text-[#1f1a2e]">
+        <dl className="space-y-2 text-sm text-[#1f1a2e]">
           <div className="flex justify-between gap-3"><dt className="text-[#6e6680]">Method</dt><dd>{label(destination.method)}</dd></div>
           {destination.bankName && <div className="flex justify-between gap-3"><dt className="text-[#6e6680]">Bank</dt><dd>{destination.bankName}</dd></div>}
           <div className="flex justify-between gap-3"><dt className="text-[#6e6680]">Account name</dt><dd>{destination.accountName}</dd></div>
           <div className="flex justify-between gap-3">
             <dt className="text-[#6e6680]">Account number</dt>
-            <dd data-testid="destination-number" className="font-mono">{full ? full.accountNumber : destination.maskedNumber}</dd>
+            <dd data-testid="destination-number" className="font-mono">{destination.maskedNumber}</dd>
           </div>
         </dl>
       ) : (
@@ -81,11 +66,6 @@ export function RefundDestinationCard({ returnId, destination, locked, canReveal
       {destination && locked && <p className="text-xs text-[#6e6680]">Locked when the Return was approved. Only a Manager can change it, with a reason and the Customer&apos;s confirmation, before money is sent.</p>}
 
       <div className="flex flex-wrap items-center gap-2">
-        {destination && canReveal && (role === "manager" || staff) && (
-          <button type="button" onClick={reveal} disabled={looking} className="text-sm font-medium text-[#5b2a86] disabled:opacity-60">
-            {looking ? "Opening…" : full ? "Hide full number" : "Show full number to send the refund"}
-          </button>
-        )}
         {mayAct && waiting && <span className="rounded-full bg-[#fdf1d8] px-3 py-1 text-xs font-medium text-[#8a5a00]">Waiting for approval</span>}
         {mayAct && !waiting && (
           <OrderActionDialog
@@ -98,7 +78,7 @@ export function RefundDestinationCard({ returnId, destination, locked, canReveal
             run={async () => {
               const result = await changeRefundDestination(returnId, { method, accountName, accountNumber, bankName: method === "bank-transfer" ? bankName : null, reason, customerConfirmed: confirmed },
                 approved ? { approvalId: request!.id } : { reason });
-              if (result.ok) { setFull(null); setAccountNumber(""); }
+              if (result.ok) setAccountNumber("");
 
               return !result.ok && result.reason === "Waiting for approval" ? { ok: true as const } : result;
             }}

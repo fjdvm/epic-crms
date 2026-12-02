@@ -5,17 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { requestFileUpload, confirmFileUpload } from "@/features/files/actions";
 import { FulfilmentMove } from "@/features/orders/fulfilment-moves";
 import { deliverOrder } from "@/features/orders/actions";
-import { ReturnActions } from "@/features/returns/return-actions";
-import { saveRefundProof } from "@/features/returns/refund-proof-actions";
-import { selectOption } from "./select-option";
 
 vi.mock("@/features/files/actions", () => ({ requestFileUpload: vi.fn(), confirmFileUpload: vi.fn() }));
 vi.mock("@/features/orders/actions", () => ({ deliverOrder: vi.fn(), dispatchOrder: vi.fn(), startPreparing: vi.fn() }));
-vi.mock("@/features/returns/actions", () => ({
-  approveReturn: vi.fn(), declineReturn: vi.fn(), markReturnGoodsReceived: vi.fn(), markReturnRefunded: vi.fn(), markReturnReplaced: vi.fn(),
-}));
 const { toast, refresh, push } = vi.hoisted(() => ({ toast: { error: vi.fn(), success: vi.fn() }, refresh: vi.fn(), push: vi.fn() }));
-vi.mock("@/features/returns/refund-proof-actions", () => ({ saveRefundProof: vi.fn(), correctRefundReading: vi.fn(), proceedDespiteRefundFlag: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push }) }));
 
@@ -52,7 +45,6 @@ beforeEach(() => {
   vi.mocked(requestFileUpload).mockResolvedValue({ ok: true, reference: "pending-reference", uploadUrl: storageUrl });
   vi.mocked(confirmFileUpload).mockResolvedValue({ ok: true, reference: "ready-reference", filename: "door.png", contentType: "image/png", size: 4 });
   vi.mocked(deliverOrder).mockResolvedValue({ ok: true, order: { id: 1042, status: "delivered", deliveryFeeInCentavos: null } });
-  vi.mocked(saveRefundProof).mockResolvedValue({ ok: true });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -62,21 +54,9 @@ const evidence = [
     render: () => render(<FulfilmentMove order={{ id: 1042, status: "dispatched", paymentMethod: "gcash", total: 10000 }} />),
     submit: deliverOrder,
   },
-  {
-    module: "Returns", label: "Refund proof", trigger: "Save refund proof", confirmLabel: "Save proof", field: "proof", id: 15,
-    render: () => render(<ReturnActions id={15} number="RMA-15" status="goods received" goodsRequired preferredResolution="refund" finalResolution="refund" />),
-    submit: saveRefundProof,
-  },
 ] as const;
 
 function pick(label: string, file: File) {
-  if (label === "Refund proof") {
-    // A refund also records what was sent (#613).
-    const dialog = within(screen.getByRole("alertdialog"));
-    fireEvent.change(dialog.getByLabelText(/Amount sent/), { target: { value: "100.00" } });
-    selectOption(/Sent by/, "GCash", dialog);
-    fireEvent.change(dialog.getByLabelText(/Reference/), { target: { value: "GC-2026-0001" } });
-  }
   fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
 }
 
@@ -128,7 +108,7 @@ for (const picker of evidence) {
       expect(id).toBe(picker.id);
       // The File travels only as its confirmed reference; a refund also carries the details Staff recorded.
       expect((form as FormData).getAll(picker.field)).toEqual(["ready-reference"]);
-      expect(Array.from((form as FormData).keys())).toEqual(picker.module === "Returns" ? [picker.field, "sentAmount", "sentVia", "sentOn", "sentReference"] : [picker.field]);
+      expect(Array.from((form as FormData).keys())).toEqual([picker.field]);
     });
 
     it("cancels without uploading or submitting", () => {
