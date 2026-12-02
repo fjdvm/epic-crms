@@ -8,7 +8,8 @@ import { SortableHead } from "@/components/shared/table-controls/sortable-head";
 import { NoMatches, TableToolbar, useTableState } from "@/components/shared/table-controls/use-table-state";
 import { Table, TableBody, TableCard, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { formatPesos } from "@/features/customer-profiles/format";
-import type { ColumnDef } from "@/lib/table/sort-filter";
+import { PRIORITY, PRIORITY_SORT } from "@/components/shared/table-controls/sort-menu";
+import { rankThenOldest, type ColumnDef } from "@/lib/table/sort-filter";
 import { cn } from "@/lib/utils";
 
 import { PaymentMethodLogo } from "./payment-method-logo";
@@ -31,6 +32,17 @@ const statusText = (e: LedgerEntry, tab: TransactionsTab) =>
 const methodText = (e: LedgerEntry) => LEDGER_METHOD_LABELS[e.method];
 
 type Column = ColumnDef<LedgerEntry> & { align?: "left" | "right" };
+
+const LEDGER_RANK = { failed: 0, pending: 1, successful: 2 } as const;
+
+/** Priority: failed, then pending (oldest first, as they have waited longest), then successful lines newest first. */
+const TRANSACTION_SORTS: ColumnDef<LedgerEntry>[] = [{
+  key: PRIORITY,
+  label: "Priority",
+  sortValue: (e) => e.status === "successful"
+    ? rankThenOldest(LEDGER_RANK.successful, 1e13 - 1 - e.createdAt.getTime())
+    : rankThenOldest(LEDGER_RANK[e.status] ?? 1, e.createdAt),
+}];
 
 /** Which columns each tab shows; every column sorts, and the status and method ones filter. */
 function columns(tab: TransactionsTab): Column[] {
@@ -153,7 +165,7 @@ export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenRe
   aside: React.ReactNode;
 }) {
   const defs = columns(tab);
-  const table = useTableState(entries, defs, { initialSort: { key: "created", dir: "desc" } });
+  const table = useTableState(entries, defs, { sorts: TRANSACTION_SORTS, initialSort: PRIORITY_SORT });
   const shown = table.rows;
 
   const notices = (

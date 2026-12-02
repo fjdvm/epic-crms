@@ -169,3 +169,25 @@ export function idCheckToView(v: {
     declineReason: status === "declined" ? v.declineReason ?? `${v.status[0].toUpperCase()}${v.status.slice(1)}` : null,
   };
 }
+
+/** Priority: waiting before decided, then the most money at stake, then the oldest request. */
+export function byPriority(a: ApprovalView, b: ApprovalView): number {
+  const waiting = (r: ApprovalView) => (WAITING.includes(r.status) ? 0 : 1);
+  return waiting(a) - waiting(b) || b.amountInCentavos - a.amountInCentavos || Date.parse(a.requestedAt) - Date.parse(b.requestedAt);
+}
+
+export const APPROVAL_SORT_OPTIONS = [
+  { key: "priority", label: "Priority" },
+  { key: "requested", label: "Requested" },
+  { key: "amount", label: "Amount" },
+] as const;
+
+/** The requests in the Sort menu's order. Ascending Priority is the most urgent first. */
+export function sortApprovals(rows: readonly ApprovalView[], sort: { key: string; dir: "asc" | "desc" }): ApprovalView[] {
+  const compare =
+    sort.key === "amount" ? (a: ApprovalView, b: ApprovalView) => a.amountInCentavos - b.amountInCentavos
+      : sort.key === "requested" ? (a: ApprovalView, b: ApprovalView) => Date.parse(a.requestedAt) - Date.parse(b.requestedAt)
+        : byPriority;
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => sign * compare(a, b));
+}

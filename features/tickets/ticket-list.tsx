@@ -96,11 +96,7 @@ export function TicketListView({
             ? <EmptyState bare title="No Tickets match this search and these filters." description="Try other words or clear the filters." />
             : <EmptyState bare title="No Tickets here." description="Nothing in this tab right now. Try another tab." />
         ) : (
-          <div className="min-h-0 flex-1 overflow-auto">
-            <div className="min-w-[1130px]">
-              <TicketTable rows={list.rows} viewer={viewer} staffs={staffs} now={now} openId={openId} />
-            </div>
-          </div>
+          <TicketTable rows={list.rows} viewer={viewer} staffs={staffs} now={now} openId={openId} />
         )}
         {list.totalPages > 1 && (
           <div className="flex shrink-0 items-center justify-between text-sm text-muted-foreground">

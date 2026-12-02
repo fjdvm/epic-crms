@@ -46,13 +46,15 @@ it("opens on All: Xendit's lines and COD in one list, with the money cards for t
   expect(within(card(/^Balance$/)).getByText("Xendit cash balance, now · test mode")).toBeTruthy();
 
   const rows = document.querySelectorAll("[data-ledger-row]");
+  // Priority first: a failed line, then the successful ones newest first.
   expect([...rows].map((r) => r.textContent)).toEqual([
+    expect.stringMatching(/Failed.*₱999\.00.*Online payment.*order-5070/),
     expect.stringMatching(/Successful.*₱355\.00.*Online payment.*GCash.*order-5074/),
     expect.stringMatching(/Successful.*₱354\.00.*Online payment.*GCash.*order-5073/),
     expect.stringMatching(/Successful.*₱1,000,000\.00.*Top up.*topupactivity-f47/),
     expect.stringMatching(/Successful.*₱520\.00.*Cash on delivery.*Cash on delivery.*order-4001/),
-    expect.stringMatching(/Failed.*₱999\.00.*Online payment.*order-5070/),
   ]);
+  expect(screen.getByRole("button", { name: "Sort: Priority, Most urgent first" })).toBeTruthy();
   // Every line opens its own transaction page, top-ups and COD included.
   expect(screen.getByRole("link", { name: "order-5074" }).getAttribute("href")).toBe("/transactions/txn_1");
   expect(screen.getByRole("link", { name: "topupactivity-f47" }).getAttribute("href")).toBe("/transactions/txn_3");

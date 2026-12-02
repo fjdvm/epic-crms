@@ -146,6 +146,15 @@ export function filterOptions<Row>(column: ColumnDef<Row>, rows: readonly Row[])
   return fieldOptions(column.filter, rows);
 }
 
+/**
+ * A "Priority" sort value: the rank first (lower is more urgent), then the oldest first within a rank, as one number
+ * so an ascending `sortRows` does both. Times stay well under 1e13 ms, so a rank never mixes with the next.
+ */
+export function rankThenOldest(rank: number, at?: Date | string | number | null): number {
+  const time = at === null || at === undefined ? 0 : new Date(at).getTime();
+  return rank * 1e13 + (Number.isNaN(time) ? 0 : time);
+}
+
 /** The sort after clicking a column: a new column starts descending, the same column flips. */
 export function nextSort(current: SortState | null, key: string): SortState {
   if (current?.key === key) return { key, dir: current.dir === "desc" ? "asc" : "desc" };

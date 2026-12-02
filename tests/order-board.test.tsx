@@ -201,10 +201,10 @@ describe("the Orders board", () => {
 describe("the status button in the list", () => {
   it("is a button with the current status where there is a next phase, and a plain pill otherwise", () => {
     list([row({ id: 1 }), row({ id: 2, status: "delivered" }), row({ id: 3, status: "placed", paymentLabel: "Unpaid" })]);
-    const rows = screen.getAllByRole("link", { name: /^#\d/ }).map((l) => l.closest("[data-order-row]") as HTMLElement);
-    expect(within(rows[0]).getByRole("button", { name: "Paid" })).toBeTruthy();
-    expect(within(rows[1]).queryByRole("button", { name: "Delivered" })).toBeNull();
-    expect(within(rows[2]).queryByRole("button", { name: "Placed" })).toBeNull();
+    const rowOf = (id: number) => screen.getByRole("link", { name: `#${id}` }).closest("[data-order-row]") as HTMLElement;
+    expect(within(rowOf(1)).getByRole("button", { name: "Paid" })).toBeTruthy();
+    expect(within(rowOf(2)).queryByRole("button", { name: "Delivered" })).toBeNull();
+    expect(within(rowOf(3)).queryByRole("button", { name: "Placed" })).toBeNull();
   });
 
   it("is a plain pill for people without the Fulfilment Module", () => {

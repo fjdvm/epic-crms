@@ -27,3 +27,9 @@ export function tickFilter(option: Matcher, name?: Matcher) {
   openFilter(name);
   fireEvent.click(filterChoice(option));
 }
+
+/** Picks a "Sort by" option or an "Order" in the Sort menu, opening it first. */
+export function chooseSort(option: Matcher) {
+  if (!screen.queryByRole("group", { name: "Sort by" })) fireEvent.keyDown(screen.getByRole("button", { name: /^Sort(:|$)/ }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitemradio", { name: option }));
+}

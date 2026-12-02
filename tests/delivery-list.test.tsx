@@ -6,7 +6,7 @@ import { startPreparing } from "@/features/orders/actions";
 import { DeliveryListView } from "@/features/orders/delivery-list";
 import { bookingLabel } from "@/features/orders/delivery-layout";
 import type { FulfilmentOrder } from "@/features/orders/fulfilment";
-import { filterButton, tickFilter } from "./filter-menu-helper";
+import { chooseSort, filterButton, tickFilter } from "./filter-menu-helper";
 
 vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn() }));
 vi.mock("@/features/files/actions", () => ({ importDeliveryPhotoLink: vi.fn() }));
@@ -30,6 +30,22 @@ const order = (overrides: Partial<FulfilmentOrder>): FulfilmentOrder => ({
 const row = (id: number) => screen.getByRole("link", { name: `Delivery of Order #${id}` }).closest("li") as HTMLElement;
 
 describe("the Delivery list", () => {
+  it("opens by Priority: an open failed delivery, then To pack oldest first, then out for delivery", () => {
+    render(<DeliveryListView board={{ orders: [
+      order({ id: 1, status: "dispatched", createdAt: new Date("2026-11-01T00:00:00Z") }),
+      order({ id: 2, status: "paid", createdAt: new Date("2026-11-29T00:00:00Z") }),
+      order({ id: 3, status: "paid", createdAt: new Date("2026-11-20T00:00:00Z") }),
+      order({ id: 4, status: "dispatched", failedOpen: true, createdAt: new Date("2026-11-30T00:00:00Z") }),
+    ] }} />);
+    const ids = () => screen.getAllByRole("link", { name: /^Delivery of Order #/ }).map((l) => l.textContent);
+    expect(screen.getByRole("button", { name: "Sort: Priority, Most urgent first" })).toBeTruthy();
+    expect(ids()).toEqual(["#4", "#3", "#2", "#1"]);
+    chooseSort("Order no.");
+    expect(ids()).toEqual(["#4", "#3", "#2", "#1"]);
+    chooseSort("Ascending");
+    expect(ids()).toEqual(["#1", "#2", "#3", "#4"]);
+  });
+
   it("narrows the rows and the tab counts with the Filter menu, and clears back", () => {
     render(<DeliveryListView board={{ orders: [
       order({ id: 1, status: "dispatched", courier: { name: "Lalamove", trackingUrl: null, rider: null } }),

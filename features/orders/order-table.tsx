@@ -14,7 +14,8 @@ import {
 } from "@/components/shared/table-controls/use-table-state";
 import { formatDate, formatPesos } from "@/features/customer-profiles/format";
 import { orderLabel } from "@/features/customer-profiles/rules";
-import type { ColumnDef } from "@/lib/table/sort-filter";
+import { PRIORITY, PRIORITY_SORT } from "@/components/shared/table-controls/sort-menu";
+import { rankThenOldest, type ColumnDef } from "@/lib/table/sort-filter";
 import { cn } from "@/lib/utils";
 
 import { CELL, COLUMNS, HEAD, ROW } from "./order-layout";
@@ -89,7 +90,13 @@ export function OrderTable({
   const [shown, move] = useOptimistic(rows, (current, { id, status }: { id: number; status: MoveStatus }) =>
     current.map((r) => (r.id === id ? { ...r, status } : r)),
   );
-  const table = useTableState(shown, defs);
+  const sorts = useMemo<ColumnDef<OrderRow>[]>(() => [{
+    key: PRIORITY,
+    label: "Priority",
+    // Earliest stage first (it needs someone next), cancelled last; oldest first within a stage.
+    sortValue: (r) => rankThenOldest(statusOrder.includes(r.status) ? statusOrder.indexOf(r.status) : statusOrder.length, r.createdAt),
+  }], [statusOrder]);
+  const table = useTableState(shown, defs, { sorts, initialSort: PRIORITY_SORT });
 
   return (
     <>

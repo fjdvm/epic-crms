@@ -17,7 +17,10 @@ import { EmptyState } from "@/components/shared/empty-state";
 
 import { ariaSort, SortHeader } from "./sort-header";
 import { FilterMenu } from "./filter-menu";
+import { SortMenu } from "./sort-menu";
 import { ClearFilters, SearchBox, ToolbarRow } from "./table-toolbar";
+
+const NO_SORTS: readonly never[] = [];
 
 export interface TableState<Row> {
   /** The rows after search, filters and sort. */
@@ -26,6 +29,11 @@ export interface TableState<Row> {
   total: number;
   sort: SortState | null;
   sortBy: (key: string) => void;
+  setSort: (sort: SortState | null) => void;
+  /** The sort the table opens with, which the Sort menu marks as the default. */
+  defaultSort: SortState | null;
+  /** Sort-only definitions, such as Priority, that have no column heading. */
+  sorts: readonly ColumnDef<Row>[];
   /** What the search box shows; it applies as it is typed. */
   query: string;
   setQuery: (value: string) => void;
@@ -45,15 +53,17 @@ export interface TableState<Row> {
 export function useTableState<Row>(
   source: readonly Row[],
   columns: readonly ColumnDef<Row>[],
-  options: { initialSort?: SortState | null; initialQuery?: string } = {},
+  options: { initialSort?: SortState | null; initialQuery?: string; sorts?: readonly ColumnDef<Row>[] } = {},
 ): TableState<Row> {
-  const [sort, setSort] = useState<SortState | null>(options.initialSort ?? null);
+  const sorts = options.sorts ?? NO_SORTS;
+  const defaultSort = options.initialSort ?? null;
+  const [sort, setSort] = useState<SortState | null>(defaultSort);
   const [query, setQuery] = useState(options.initialQuery ?? "");
   const [filters, setFilters] = useState<FilterChoices>({});
 
   const rows = useMemo(
-    () => sortRows(filterRows(source, columns, { q: query, filters }), columns, sort),
-    [source, columns, query, filters, sort],
+    () => sortRows(filterRows(source, columns, { q: query, filters }), [...sorts, ...columns], sort),
+    [source, columns, sorts, query, filters, sort],
   );
 
   return {
@@ -61,6 +71,9 @@ export function useTableState<Row>(
     total: source.length,
     sort,
     sortBy: (key) => setSort((current) => nextSort(current, key)),
+    setSort,
+    defaultSort,
+    sorts,
     query,
     setQuery,
     filters,
@@ -100,6 +113,15 @@ export function TableFilterMenu<Row>({ state, label }: { state: TableState<Row>;
   );
 }
 
+/** The Sort menu for a `useTableState` table: its sort-only definitions (Priority) and every sortable column. */
+export function TableSortMenu<Row>({ state }: { state: TableState<Row> }) {
+  const options = [...state.sorts, ...state.columns]
+    .filter((c) => c.sortValue)
+    .map((c) => ({ key: c.key, label: c.label }));
+  if (options.length === 0) return null;
+  return <SortMenu options={options} value={state.sort} defaultSort={state.defaultSort} onChange={state.setSort} />;
+}
+
 /**
  * Search, the Filter menu, and Clear filters, for a table run by `useTableState`. Pass `menu={false}` when the
  * page shows `TableFilterMenu` elsewhere (beside its tabs).
@@ -127,6 +149,7 @@ export function TableToolbar<Row>({
       {searchable && (
         <SearchBox label={searchLabel} placeholder={placeholder} value={state.query} onChange={state.setQuery} />
       )}
+      {menu && <TableSortMenu state={state} />}
       {menu && <TableFilterMenu state={state} />}
       {children}
       {state.filtered && <ClearFilters onClear={state.clear} />}

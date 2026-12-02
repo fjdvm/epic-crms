@@ -14,6 +14,7 @@ import {
 import { formatDate } from "@/features/customer-profiles/format";
 import { orderLabel } from "@/features/customer-profiles/rules";
 import { Pill } from "@/features/tickets/pill";
+import { PRIORITY_SORT } from "@/components/shared/table-controls/sort-menu";
 import type { ColumnDef } from "@/lib/table/sort-filter";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +24,7 @@ import { ReturnFlagNotes } from "./return-flag-notes";
 import type { ReturnFlag } from "./return-flags";
 import { CELL, COLUMNS, HEAD, ROW } from "./return-layout";
 import type { ReturnRow } from "./returns";
-import { STATUS_PILLS } from "./returns-table";
+import { RETURN_SORTS, STATUS_PILLS } from "./returns-table";
 
 const itemsText = (r: ReturnRow) => r.items.map((i) => `${i.product} ×${i.quantity}`).join(", ");
 const resolutionText = (r: ReturnRow) => orderLabel(r.finalResolution ?? r.preferredResolution);
@@ -51,7 +52,7 @@ const COLUMN_DEFS: ColumnDef<ReturnRow>[] = [
 
 /** The Returns on this page, sorted and filtered in the browser. Starts in the order the server sent. */
 export function ReturnTable({ rows, flags }: { rows: ReturnRow[]; flags?: Map<number, ReturnFlag[]> }) {
-  const table = useTableState(rows, COLUMN_DEFS);
+  const table = useTableState(rows, COLUMN_DEFS, { sorts: RETURN_SORTS, initialSort: PRIORITY_SORT });
 
   return (
     <>

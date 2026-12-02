@@ -116,7 +116,7 @@ it("loads a skeleton with four tiles, a search box and rows, and the Open IMS bu
 
 it("shows '2 reserved · 1 Order' and lists the Orders with Customer and status on click", () => {
   render(<StockView page={page} />);
-  const first = document.querySelectorAll("[data-stock-row]")[0] as HTMLElement;
+  const first = [...document.querySelectorAll("[data-stock-row]")].find((r) => r.textContent?.includes("Plenty")) as HTMLElement;
   expect(first.textContent).toContain("2 reserved · 1 Order");
   fireEvent.click(within(first).getByRole("button", { name: /1 Order holding/ }));
   const listed = document.querySelector("[data-holding-order]") as HTMLElement;
@@ -215,7 +215,9 @@ it("has the Products, Price, Stocks, Reserved and Shop shows columns", () => {
 it("shows each product's price from the copy, and a dash when there is none", () => {
   render(<StockView page={{ ...page, rows: [row(1, "Plenty", 40, "In stock"), { ...row(2, "Free", 5, { left: 5 }), price: null }] }} />);
   expect(screen.getByText("₱120.50")).toBeTruthy();
-  expect(document.querySelectorAll("[data-stock-row]")[1].textContent).toContain("–");
+  // Priority puts the low one first.
+  expect(document.querySelectorAll("[data-stock-row]")[0].textContent).toContain("Free");
+  expect(document.querySelectorAll("[data-stock-row]")[0].textContent).toContain("–");
 });
 
 it("never says the IMS could not be reached while it shows the copy", () => {

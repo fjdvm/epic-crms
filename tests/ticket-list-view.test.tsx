@@ -48,6 +48,19 @@ function view(rows: TicketRow[]) {
   return render(<TicketListView list={list} params={{ tab: "open", page: 1 }} viewer={{ id: "me", name: "Me", role: "staff" }} />);
 }
 
+describe("the Tickets list order", () => {
+  it("opens by Priority: Urgent first, Low last", () => {
+    view([
+      row({ id: 1, subject: "Low one", priority: "low" }),
+      row({ id: 2, subject: "Urgent one", priority: "urgent" }),
+      row({ id: 3, subject: "Normal one", priority: "normal" }),
+    ]);
+    expect(screen.getByRole("button", { name: "Sort: Priority, Most urgent first" })).toBeTruthy();
+    const subjects = screen.getAllByText(/^\(#\d\) (Low|Urgent|Normal) one$/).map((e) => e.textContent?.replace(/^\(#\d\) /, ""));
+    expect(subjects).toEqual(["Urgent one", "Normal one", "Low one"]);
+  });
+});
+
 describe("the Tickets list as designed", () => {
   it("opens a Ticket in a drawer, with Claim only on an Unclaimed one", () => {
     view([row({ id: 208 }), row({ id: 207, claimedById: "staff-2", claimedByName: "Rhea" })]);

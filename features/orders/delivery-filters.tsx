@@ -1,0 +1,76 @@
+"use client";
+
+import { useMemo } from "react";
+
+import { FieldFilterMenu, useFilterChoices } from "@/components/shared/table-controls/filter-menu";
+import { PRIORITY, PRIORITY_SORT, SortMenu, useSortState } from "@/components/shared/table-controls/sort-menu";
+import { orderLabel } from "@/features/customer-profiles/rules";
+import { filterByFields, rankThenOldest, sortRows, type ColumnDef, type FilterField } from "@/lib/table/sort-filter";
+
+import { lalamoveStatusLabel, tabOf, type FulfilmentBoard, type FulfilmentOrder } from "./fulfilment";
+
+/** Who carries the Order, as the Courier column shows it. */
+export function courierOf(order: FulfilmentOrder): string {
+  return order.courier?.name ?? (order.fulfillmentMethod === "pickup" ? "Pickup" : "Not booked");
+}
+
+/** The Filter menu's fields on Delivery and the Orders board, read off what each card or row already shows. */
+export const DELIVERY_FILTERS: readonly FilterField<FulfilmentOrder>[] = [
+  { key: "courier", label: "Courier", value: courierOf },
+  { key: "payment", label: "Payment", value: (o) => orderLabel(o.paymentMethod) },
+  { key: "method", label: "Fulfilment", value: (o) => orderLabel(o.fulfillmentMethod) },
+  { key: "lalamove", label: "Lalamove status", value: (o) => (o.lalamove ? lalamoveStatusLabel(o.lalamove.status) : null) },
+  { key: "flags", label: "Needs attention", options: [
+    { value: "failed", label: "Failed delivery open" },
+    { value: "cash", label: "Cash to record" },
+  ], value: (o) => (o.failedOpen ? "failed" : o.cashToRecord ? "cash" : null) },
+  { key: "customer", label: "Customer", value: (o) => o.customerName },
+];
+
+/** When the row last changed, as far as the Delivery page knows. */
+export function updatedAt(order: FulfilmentOrder): Date {
+  const times = [order.createdAt, order.deliveredAt, order.lalamove?.updatedAt].filter((t): t is Date => t instanceof Date);
+  return new Date(Math.max(...times.map((t) => new Date(t).getTime())));
+}
+
+const PHASE_RANK = { "to-pack": 2, preparing: 3, "out-for-delivery": 4, failed: 4, completed: 5 } as const;
+
+/** Needs attention first: an open failed delivery, then cash to record, then each phase in turn; oldest first within. */
+export function deliveryPriority(order: FulfilmentOrder): number {
+  const phase = tabOf(order);
+  const rank = order.failedOpen ? 0 : order.cashToRecord ? 1 : phase ? PHASE_RANK[phase] : 6;
+  return rankThenOldest(rank, order.createdAt);
+}
+
+/** The Sort menu's choices on Delivery and the Orders board; Priority is the default. */
+export const DELIVERY_SORTS: readonly ColumnDef<FulfilmentOrder>[] = [
+  { key: PRIORITY, label: "Priority", sortValue: deliveryPriority },
+  { key: "order", label: "Order no.", sortValue: (o) => o.id },
+  { key: "customer", label: "Customer", sortValue: (o) => o.customerName },
+  { key: "placed", label: "Placed", sortValue: (o) => new Date(o.createdAt) },
+  { key: "updated", label: "Updated", sortValue: updatedAt },
+  { key: "total", label: "Total", sortValue: (o) => o.total },
+];
+
+/**
+ * The board narrowed by the Filter menu, before the tabs split it, so the tab counts and the board's columns count
+ * only what matches. All in the browser: a tick shows in the same frame.
+ */
+export function useDeliveryFilter(board: FulfilmentBoard) {
+  const filter = useFilterChoices();
+  const { sort, setSort, defaultSort } = useSortState(PRIORITY_SORT);
+  const filtered = useMemo<FulfilmentBoard>(
+    () => (filter.count === 0 ? board : { orders: filterByFields(board.orders, DELIVERY_FILTERS, filter.choices) }),
+    [board, filter.choices, filter.count],
+  );
+  /** A tab's or column's Orders in the chosen order. */
+  const sorted = (orders: readonly FulfilmentOrder[]) => sortRows(orders, DELIVERY_SORTS, sort);
+  /** The Sort and Filter menus, for the end of the tab bar. */
+  const menus = (
+    <>
+      <SortMenu options={DELIVERY_SORTS} value={sort} defaultSort={defaultSort} onChange={setSort} />
+      <FieldFilterMenu fields={DELIVERY_FILTERS} rows={board.orders} state={filter} />
+    </>
+  );
+  return { filter, filtered, sorted, menus };
+}

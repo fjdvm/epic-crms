@@ -9,11 +9,12 @@ import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FilterMenu } from "@/components/shared/table-controls/filter-menu";
+import { PRIORITY_SORT, SortMenu, useSortState } from "@/components/shared/table-controls/sort-menu";
 import { OrderActionDialog } from "@/features/orders/action-dialog";
 
 import { decideApproval } from "./actions";
 import {
-  actionLabel, ago, inTab, isMoneyDecision, kindOf, KINDS, KIND_LABELS, pesos, stepFor, summarize, targetOf, waitingLabel, WAITING,
+  actionLabel, ago, APPROVAL_SORT_OPTIONS, sortApprovals, inTab, isMoneyDecision, kindOf, KINDS, KIND_LABELS, pesos, stepFor, summarize, targetOf, waitingLabel, WAITING,
   type ApprovalKind, type ApprovalTab, type ApprovalView, type KindFilter,
 } from "./view";
 
@@ -57,11 +58,12 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
   const [tab, setTab] = useState<ApprovalTab>("waiting");
   const [kinds, setKinds] = useState<string[]>(initialKind === "all" ? [] : [initialKind]);
   const [requesters, setRequesters] = useState<string[]>([]);
+  const { sort, setSort, defaultSort } = useSortState(PRIORITY_SORT);
   const [shown, setStatus] = useOptimistic(requests, (current, change: { id: string; status: string }) =>
     current.map(r => (r.id === change.id ? { ...r, status: change.status } : r)));
   const stats = summarize(shown, now);
   const inStatus = shown.filter(r => inTab(r.status, tab));
-  const visible = inStatus.filter(r =>
+  const visible = sortApprovals(inStatus, sort).filter(r =>
     (kinds.length === 0 || kinds.includes(kindOf(r.action))) && (requesters.length === 0 || requesters.includes(r.requesterName)));
   const requesterNames = [...new Set(shown.map(r => r.requesterName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const countOf = (k: ApprovalKind) => inStatus.filter(r => kindOf(r.action) === k).length;
@@ -87,7 +89,8 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
       </div>
       <StatusTabs label="Request status" active={tab} onSelect={setTab}
         tabs={TABS.map(([key, label]) => ({ key, label, count: key === "waiting" && stats.waiting > 0 ? stats.waiting : undefined }))}
-        actions={
+        actions={<>
+          <SortMenu options={APPROVAL_SORT_OPTIONS} value={sort} defaultSort={defaultSort} onChange={setSort} />
           <FilterMenu
             groups={[
               { key: "kind", label: "Type", options: KINDS.map(k => ({ value: k, label: `${KIND_LABELS[k]} (${countOf(k)})` })), selected: kinds },
@@ -96,7 +99,7 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
             onChange={(key, values) => (key === "kind" ? setKinds(values) : setRequesters(values))}
             onClear={() => { setKinds([]); setRequesters([]); }}
           />
-        }
+        </>}
       />
       {groups.length === 0 && <EmptyState title="No requests here." description="Nothing in this view. Try another status or fewer filters." />}
       {groups.map(([group, rows]) => (
