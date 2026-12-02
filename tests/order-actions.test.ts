@@ -103,7 +103,8 @@ describe("Order actions", () => {
     expect(await startPreparing(id)).toMatchObject({ ok: false, reason: "Your Role can only view shop work." });
     expect(await loadPackingSlip(id)).toMatchObject({ ok: true, slip: { fulfillmentMethod: "delivery", packedBy: null } });
     expect(storefront.requests).toBe(0);
-    expect(events("success")).toEqual([]);
+    // Printing the slip is recorded (#841); packing was refused, so it records nothing else.
+    expect(events("success").map(e => e.action)).toEqual(["order.packing_slip_downloaded"]);
   });
 
   it("does not accept packing confirmation without the expected Staff identity and time", async () => {
@@ -129,7 +130,7 @@ describe("Order actions", () => {
       lines: [{ product: "Halaya", size: "250g", quantity: 2 }], packedBy: { id: "ana", name: "Ana", at: expect.any(Date) } } });
     expect(await startPreparing(id)).toMatchObject({ ok: false });
     expect(storefront.packedEvents).toEqual([{ action: "order.packed", actor: { id: "ana", name: "Ana" }, at: expect.any(String) }]);
-    expect(events("success")).toEqual([expect.objectContaining({ action: "order.preparing" })]);
+    expect(events("success")).toEqual([expect.objectContaining({ action: "order.preparing" }), expect.objectContaining({ action: "order.packing_slip_downloaded" })]);
   });
 
   it("accepts a ₱0 Delivery fee on any subtotal and audits it as free delivery", async () => {
@@ -868,7 +869,9 @@ describe("Fulfilment Audit Events", () => {
     storage.failPromote = false;
     expect(await reconcileDeliveryPhoto(id)).toEqual({ ok: true });
     expect((await deliverOrder(id, deliveryPhoto())).ok).toBe(false);
-    expect(events("success")).toHaveLength(2);
+    // Keeping the photo is its own event (#841); delivery and the attachment are still recorded once.
+    expect(events("success")).toHaveLength(3);
+    expect(events("success").at(-1)).toMatchObject({ action: "order.delivery_photo_reconciled", outcome: "success" });
   });
 });
 

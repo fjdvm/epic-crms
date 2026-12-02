@@ -180,10 +180,10 @@ async function decideChecked(staff: Staff, id: number, decision: ReturnDecision,
         action, module: RETURNS_MODULE, outcome: "success", actor: staffAuditActor(staff),
         target: { type: "return", id: String(id), display_name: `RMA-${id}` },
         description: update.status === "refunded"
-          ? `${staff.name} marked Return RMA-${id} (Order #${orderId}) refunded: items ${formatPesos(refundItems)}, Delivery fee ${update.deliveryFeeReason ? `${formatPesos(refundFee)} (${update.deliveryFeeReason})` : "not included"}; ${formatPesos(update.refundAmountInCentavos)} sent by ${refundMethodLabel(update.refundPaidMethod)} on ${update.refundedOn}, reference ${update.refundReference}.`
+          ? `${staff.name} marked Return RMA-${id} (Order #${orderId}) refunded: items ${formatPesos(refundItems)}, Delivery fee ${update.deliveryFeeReason ? `${formatPesos(refundFee)} (${update.deliveryFeeReason})` : "not included"}; ${formatPesos(update.refundAmountInCentavos)} sent by ${refundMethodLabel(update.refundPaidMethod)} on ${update.refundedOn}.`
           : `${staff.name} marked Return RMA-${id} (Order #${orderId}) ${update.status}.`,
         occurred_at: new Date().toISOString(), operationId: `return:${id}:${action}`,
-        ...(update.status === "refunded" ? { metadata: { amountInCentavos: update.refundAmountInCentavos, method: update.refundPaidMethod, refundedOn: update.refundedOn, reference: update.refundReference, itemsInCentavos: refundItems, deliveryFeeIncluded: Boolean(update.deliveryFeeReason), deliveryFeeInCentavos: refundFee, transferVerified: true, ...(update.deliveryFeeReason ? { deliveryFeeReason: update.deliveryFeeReason } : {}),
+        ...(update.status === "refunded" ? { metadata: { amountInCentavos: update.refundAmountInCentavos, method: update.refundPaidMethod, refundedOn: update.refundedOn, itemsInCentavos: refundItems, deliveryFeeIncluded: Boolean(update.deliveryFeeReason), deliveryFeeInCentavos: refundFee, transferVerified: true, ...(update.deliveryFeeReason ? { deliveryFeeReason: update.deliveryFeeReason } : {}),
           proofChanges: corrections.map(c => ({ kind: c.kind, field: c.field, reason: c.reason, by: c.by, originalValue: c.originalValue, originalFinding: c.originalFinding, ...(c.kind === "correction" ? { correctedValue: c.value } : {}) })) } } : {}),
       });
     }
@@ -320,18 +320,28 @@ export async function markReturnReplaced(id: number, options: ApprovalOptions = 
 /** Settle uncertain proof from the recorded Return without repeating the refund decision. */
 export async function reconcileRefundProof(id: number): Promise<{ ok: true } | { ok: false; reason: string }> {
   const staff = await requireModule(RETURNS_MODULE);
-  if (!canWork(staff)) return { ok: false, reason: "Your Role can only view shop work." };
   if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "Invalid Return number." };
+  const refused = async (reason: string) => {
+    await auditReturnsDenied({ type: "return", id }, staff, "return.refund_proof_reconciled", "keep the refund proof of", reason);
+    return { ok: false as const, reason };
+  };
+  if (!canWork(staff)) return refused("Your Role can only view shop work.");
   try {
     const [record] = await database()<{ status: string; refund_proof_file_id: string | null }[]>`
       select status, refund_proof_file_id from public.order_returns where id = ${id}`;
     if (!record || record.status !== "refunded" || !record.refund_proof_file_id) {
-      return { ok: false, reason: "The Return has no confirmed refund proof. Refresh the Return before trying again." };
+      return refused("The Return has no confirmed refund proof. Refresh the Return before trying again.");
     }
     await gatewayFileStorage.promote(record.refund_proof_file_id);
+    await recordAudit(gatewayAuditTrail, {
+      action: "return.refund_proof_reconciled", module: RETURNS_MODULE, outcome: "success", actor: staffAuditActor(staff),
+      target: { type: "return", id: String(id), display_name: `RMA-${id}` },
+      description: `${staff.name} kept the refund proof of Return RMA-${id} permanently.`, occurred_at: new Date().toISOString(),
+      metadata: { fileId: record.refund_proof_file_id }, operationId: `return:${id}:refund_proof_reconciled:${record.refund_proof_file_id}`,
+    });
     return { ok: true };
   } catch {
-    return { ok: false, reason: "The refund proof could not be made Permanent. Refresh the Return; do not repeat the refund." };
+    return refused("The refund proof could not be made Permanent. Refresh the Return; do not repeat the refund.");
   }
 }
 

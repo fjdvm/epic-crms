@@ -112,7 +112,9 @@ describe("Mark Refunded records the details (#613)", () => {
     expect(await refundVia(db.sql, id, withRefundDetails(proof(), { amount: "250.00", via: "gcash", reference: "GC-9981" }))).toMatchObject({ ok: true });
     expect(await stored(id)).toEqual({ status: "refunded", amount: 25000, method: "gcash", on: todayInManila(), reference: "GC-9981" });
     expect(await getReturnDetail(id)).toMatchObject({ ok: true, detail: { refundRecord: { amountInCentavos: 25000, method: "gcash", refundedOn: todayInManila(), reference: "GC-9981" } } });
-    expect(audit.mock.calls.at(-1)![0]).toMatchObject({ action: "return.refund_approved", metadata: { amountInCentavos: 25000, method: "gcash", reference: "GC-9981" } });
+    expect(audit.mock.calls.at(-1)![0]).toMatchObject({ action: "return.refund_approved", metadata: { amountInCentavos: 25000, method: "gcash" } });
+    // The transfer reference stays on the Return, never in the audit log (#841).
+    expect(JSON.stringify(audit.mock.calls)).not.toContain("GC-9981");
   });
 
   it("does not trust a storefront answer that records different details", async () => {

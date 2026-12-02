@@ -519,24 +519,37 @@ export async function getFulfilmentBoard(): Promise<FulfilmentBoardResult> {
 export async function reconcileDeliveryPhoto(id: number): Promise<{ ok: true } | { ok: false; reason: string }> {
   const staff = await requireModule(FULFILMENT_MODULE);
   if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "Invalid Order number." };
-  if (!canWork(staff)) return { ok: false, reason: READ_ONLY_REASON };
+  const refused = async (reason: string) => {
+    await auditOrderDenied(id, staff, FULFILMENT_MODULE, "order.delivery_photo_reconciled", "keep the Delivery photo of", reason);
+    return { ok: false as const, reason };
+  };
+  if (!canWork(staff)) return refused(READ_ONLY_REASON);
   try {
     const [order] = await database()<{ status: string; file_id: string | null }[]>`
       select status, to_jsonb(o)->>'delivery_photo_file_id' as file_id from public.orders o where id = ${id}`;
     if (!order || !["delivered", "received"].includes(order.status) || !order.file_id) {
-      return { ok: false, reason: "The Order has no confirmed Delivery photo. Refresh the Order before trying again." };
+      return refused("The Order has no confirmed Delivery photo. Refresh the Order before trying again.");
     }
     await gatewayFileStorage.promote(order.file_id);
+    await auditOrder(id, staff, FULFILMENT_MODULE, "order.delivery_photo_reconciled", `${staff.name} kept the Delivery photo of Order #${id} permanently.`, { fileId: order.file_id });
     return { ok: true };
   } catch {
-    return { ok: false, reason: "The Delivery photo could not be made Permanent. Refresh the Order; do not repeat delivery." };
+    return refused("The Delivery photo could not be made Permanent. Refresh the Order; do not repeat delivery.");
   }
 }
 
 /** Packing-slip data omits payment evidence and permits read-only Fulfilment roles. */
 export async function loadPackingSlip(id: number) {
-  await requireModule(FULFILMENT_MODULE);
+  const staff = await requireModule(FULFILMENT_MODULE);
   if (!Number.isSafeInteger(id) || id < 1) return { ok: false as const, reason: "Invalid Order number." };
+  const slip = await packingSlip(id);
+  // A printed slip carries the Customer's name and address out of CREOMS: each one is its own event (#841).
+  if (slip.ok) await recordAudit(gatewayAuditTrail, orderEvent(id, staff, FULFILMENT_MODULE, "order.packing_slip_downloaded",
+    `${staff.name} printed the packing slip for Order #${id}.`, undefined, "success", `order:${id}:packing_slip:${randomUUID()}`));
+  return slip;
+}
+
+async function packingSlip(id: number) {
   const result = await loadOrder(database, id);
   if (!result.ok) return { ok: false as const, reason: "Packing slip is temporarily unavailable." };
   if (!result.order) return { ok: false as const, reason: "Order was not found." };
