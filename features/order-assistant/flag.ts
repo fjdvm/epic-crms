@@ -40,7 +40,7 @@ export async function flagAnswer(
     };
   await recordAudit(deps.audit, {
     module: "Tickets",
-    action: "assistant.answer.marked-wrong",
+    action: "order_assistant.answer_marked_wrong",
     outcome: "success",
     actor: staffAuditActor({ id: staff.username, name: staff.name }),
     target: {

@@ -9,11 +9,16 @@ type Fn = { file: string; name: string; node: ts.Node };
 type Parsed = { fns: Map<string, Fn>; imports: Map<string, { file: string; name: string }>; exported: string[]; useServer: boolean };
 
 const cache = new Map<string, Parsed | null>();
-/** Names of the audit boundary and its helpers. Types and actor builders alone are not evidence of a recorded event. */
-const AUDIT = /audit/i;
-const NOT_EVIDENCE = new Set(["AuditTrail", "AuditEvent", "staffAuditActor", "Audit", "audited", "Audited"]);
+/**
+ * The audit boundary itself (#841): only a call that reaches one of these is evidence of a recorded event. `audit` is the
+ * injected AuditTrail port. A helper whose name merely contains "audit" is followed like any other function, so it
+ * counts only if it really reaches the boundary.
+ */
+const BOUNDARY = new Set(["recordAudit", "deliverGatewayAuditEvent", "gatewayAuditTrail", "savePendingAudit", "audit"]);
 /** Access guards (requireModule and friends) audit refusals for every action, so reaching them says nothing about this action. */
 const GUARD_DIRS = ["lib/portal/"];
+/** Signing in and out are their own events, recorded by these two, not refusals of a guard. */
+const SIGN_IN_OUT = new Set(["lib/portal/access-audit.ts#auditSignIn", "lib/portal/access-audit.ts#auditSignOut"]);
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(path.join(root, dir), { withFileTypes: true })) {
@@ -62,14 +67,14 @@ function identifiers(node: ts.Node, out: string[] = []): string[] {
 }
 
 /** True when the function, or a function it reaches through imports or the same file (up to `depth` hops), names the audit boundary. */
-export function reachesAudit(file: string, name: string, depth = 5, seen = new Set<string>()): boolean {
+export function reachesAudit(file: string, name: string, depth = 8, seen = new Set<string>()): boolean {
   const key = `${file}#${name}`;
-  if (seen.has(key) || depth < 0 || GUARD_DIRS.some((d) => file.startsWith(d))) return false;
+  if (seen.has(key) || depth < 0 || (GUARD_DIRS.some((d) => file.startsWith(d)) && !SIGN_IN_OUT.has(key))) return false;
   seen.add(key);
   const parsed = parse(file); const fn = parsed?.fns.get(name);
   if (!parsed || !fn) return false;
   const ids = identifiers(fn.node);
-  if (ids.some((i) => AUDIT.test(i) && !NOT_EVIDENCE.has(i))) return true;
+  if (ids.some((i) => BOUNDARY.has(i))) return true;
   for (const id of new Set(ids)) {
     if (id === name) continue;
     const imp = parsed.imports.get(id);
@@ -83,6 +88,8 @@ export interface WriteUnit { id: string; audited: boolean }
 const ROUTE_WRITE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 /** Cron routes answer GET but do work, so they count as writes. */
 const isCron = (file: string) => file.startsWith("app/api/cron/");
+/** Downloads and exports carry data out of CREOMS, so their GETs owe an event too (#841). */
+const isDownload = (file: string) => /\/(pdf|export|packing-slip|download|csv)(\/|$)/.test(file);
 
 export function writeUnits(): WriteUnit[] {
   const units: WriteUnit[] = [];
@@ -91,7 +98,7 @@ export function writeUnits(): WriteUnit[] {
     const parsed = parse(file);
     if (!parsed) continue;
     if (isRoute) {
-      for (const name of parsed.exported) if (ROUTE_WRITE.has(name) || (name === "GET" && isCron(file))) units.push({ id: `${file}#${name}`, audited: reachesAudit(file, name) });
+      for (const name of parsed.exported) if (ROUTE_WRITE.has(name) || (name === "GET" && (isCron(file) || isDownload(file)))) units.push({ id: `${file}#${name}`, audited: reachesAudit(file, name) });
     } else if (parsed.useServer) {
       for (const name of parsed.exported) if (parsed.fns.get(name) && ts.isFunctionLike(parsed.fns.get(name)!.node)) units.push({ id: `${file}#${name}`, audited: reachesAudit(file, name) });
     }

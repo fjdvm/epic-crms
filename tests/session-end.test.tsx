@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
 import { POST as logout } from "@/app/api/portal/logout/route";
 import { SidebarProfileFooter } from "@/components/layout/sidebar-profile-footer";
 import { StaffProvider } from "@/components/layout/staff-context";
@@ -159,7 +160,7 @@ describe("signing out", () => {
   it("forgets the session, sends the browser to the Portal, and ends the central session", async () => {
     const handle = await signInAda();
 
-    const response = logout();
+    const response = await logout(new NextRequest("http://localhost:3000/api/portal/logout", { method: "POST" }));
 
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe(`${FAKE_PORTAL_URL}/logout`);

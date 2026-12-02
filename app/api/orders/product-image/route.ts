@@ -1,5 +1,8 @@
 import { storeImageBytes } from "@/features/files/server-upload";
 import { IMAGE_REFUSALS, MAX_IMAGE_BYTES } from "@/features/tickets/attachments";
+import { randomUUID } from "node:crypto";
+import { recordAudit, staffAuditActor } from "@/lib/audit-trail";
+import { gatewayAuditTrail } from "@/lib/gateway";
 import { ORDERS_MODULE, PRODUCTS_STOCKS_MODULE } from "@/lib/portal/config";
 import { canWork, READ_ONLY_REASON } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
@@ -14,6 +17,19 @@ const answer = (body: { ok: true; reference: string } | { ok: false; reason: str
  */
 export async function POST(request: Request) {
   const staff = await requireModule(PRODUCTS_STOCKS_MODULE);
+  const response = await saveImage(staff, request);
+  // #841: one event per image saved or refused; the file name is not recorded.
+  const body = (await response.clone().json()) as { ok: boolean; reason?: string };
+  await recordAudit(gatewayAuditTrail, {
+    module: PRODUCTS_STOCKS_MODULE, action: "product_image.saved", outcome: body.ok ? "success" : "failure", actor: staffAuditActor(staff),
+    target: { type: "product_image", id: "new", display_name: "Product image" },
+    description: body.ok ? `${staff.name} saved a product image.` : `${staff.name} could not save a product image: ${body.reason}`,
+    occurred_at: new Date().toISOString(), ...(body.ok ? {} : { metadata: { reason: body.reason } }), operationId: `product_image:${randomUUID()}`,
+  });
+  return response;
+}
+
+async function saveImage(staff: Awaited<ReturnType<typeof requireModule>>, request: Request): Promise<Response> {
   if (!canWork(staff)) return answer({ ok: false, reason: READ_ONLY_REASON }, 403);
   // Refuse an oversized body before reading it; the form adds a little to the image itself.
   const declared = Number(request.headers.get("content-length") ?? 0);

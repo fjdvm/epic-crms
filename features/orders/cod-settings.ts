@@ -4,6 +4,7 @@ import { recordAudit, staffAuditActor } from "@/lib/audit-trail";
 import { crmsDatabase } from "@/lib/crms-db";
 import { gatewayAuditTrail } from "@/lib/gateway";
 import { shopRole } from "@/lib/portal/roles";
+import { MANAGEMENT_MODULE } from "@/lib/portal/config";
 
 /** Not a server action: callers must already have checked Portal Settings access. */
 export async function changeCodAmount(staff: { id: string; name: string; role: string }, amountInCentavos: number) {
@@ -16,7 +17,7 @@ export async function changeCodAmount(staff: { id: string; name: string; role: s
     return Number(row.amount);
   });
   await recordAudit(gatewayAuditTrail, {
-    module: "Portal Settings", action: "cod_amount.changed", outcome: "success", actor: staffAuditActor(staff),
+    module: MANAGEMENT_MODULE, action: "cod_amount.changed", outcome: "success", actor: staffAuditActor(staff),
     target: { type: "setting", id: "cod-amount", display_name: "Cash on Delivery amount" },
     description: `${staff.name} changed the Cash on Delivery first-order amount from ₱${previous / 100} to ₱${amountInCentavos / 100}.`,
     occurred_at: new Date().toISOString(), metadata: { previous, amountInCentavos }, operationId: `cod-amount:${randomUUID()}`,

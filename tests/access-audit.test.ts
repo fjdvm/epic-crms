@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { GET as callback } from "@/app/api/portal/callback/route";
 import { GET as login } from "@/app/api/portal/login/route";
+import { POST as logout } from "@/app/api/portal/logout/route";
 import { accessFor } from "@/lib/portal/access";
 import { requireModule, requireAnyModule } from "@/lib/portal/staff";
 import { guarded } from "@/lib/portal/in-page";
@@ -73,6 +74,23 @@ it("records one CRMS sign-in for each exchanged code and none for a replay", asy
   await signIn();
   expect(audit).toHaveBeenCalledTimes(2);
   expect(audit.mock.calls[0][0].operationId).not.toBe(audit.mock.calls[1][0].operationId);
+});
+
+it("records the sign-out of a signed-in session once, without the session handle (#841)", async () => {
+  const { handle } = await signIn();
+  audit.mockClear();
+  const out = () => logout(new NextRequest(`${APP}/api/portal/logout`, { method: "POST", headers: { cookie: `creoms_session=${handle}` } }));
+  expect((await out()).status).toBe(303);
+  expect(audit).toHaveBeenCalledTimes(1);
+  expect(audit.mock.calls[0][0]).toMatchObject({
+    action: "crms.signed_out", outcome: "success", actor: { type: "user", id: ada.id, display_name: ada.name },
+    description: "Ada Okafor signed out of CREOMS.",
+  });
+  expect(JSON.stringify(audit.mock.calls)).not.toContain(handle);
+  await out();
+  expect(audit).toHaveBeenCalledTimes(1);
+  expect((await logout(new NextRequest(`${APP}/api/portal/logout`, { method: "POST" }))).status).toBe(303);
+  expect(audit).toHaveBeenCalledTimes(1);
 });
 
 it("records concurrent refusals once per Staff member and Module in a rolling minute", async () => {

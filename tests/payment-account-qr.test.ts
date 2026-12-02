@@ -9,6 +9,8 @@ import { FakeFileStorage } from "./fake-file-storage";
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
 import { expectOnlyFailureEvents } from "./settings-audit-helpers";
 
+const gatewayAudit = vi.hoisted(() => vi.fn(async (_event: unknown) => {}));
+vi.mock("@/lib/gateway", async (original) => ({ ...(await original<typeof import("@/lib/gateway")>()), gatewayAuditTrail: gatewayAudit }));
 vi.mock("@/lib/portal/staff", () => ({ requireModule: vi.fn() }));
 const asRole = (role: string) => vi.mocked(requireModule).mockResolvedValue({ id: "m", username: "mario", name: "Mario", role } as Awaited<ReturnType<typeof requireModule>>);
 
@@ -61,6 +63,9 @@ describe("QR upload checks", () => {
     expect(await confirmFileUpload("Management", ready.reference)).toMatchObject({ ok: false });
     expect(await getFileView("Management", ready.reference)).toMatchObject({ ok: false });
     expect(storage.calls).toHaveLength(calls);
+    // #841: each refusal is recorded as a failure with the reason.
+    const refused = gatewayAudit.mock.calls.map(([event]) => event as { action: string; outcome: string }).filter((e) => e.outcome === "failure");
+    expect(refused.map((e) => e.action)).toEqual(["file.upload_started", "file.uploaded", "file.viewed"]);
   });
 });
 

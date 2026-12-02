@@ -98,12 +98,18 @@ export async function settleDispatchedCancellation(id: number, requestId: string
 
 export async function reconcileCancellationProof(id: number) {
   const staff = await requireModule(FULFILMENT_MODULE);
-  if (shopRole(staff.role) !== "manager") return { ok: false, reason: READ_ONLY_REASON };
   if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "Invalid Order number." };
+  const refused = async (reason: string) => {
+    await auditFulfilmentDenied(id, staff, "order.cancellation_proof_reconciled", "keep the cancellation refund proof of", reason);
+    return { ok: false, reason };
+  };
+  if (shopRole(staff.role) !== "manager") return refused(READ_ONLY_REASON);
   try {
     const [record] = await database()`select refund_proof_file_id from public.order_cancellations where order_id = ${id} and status = 'cancelled'`;
-    if (!record?.refund_proof_file_id) return { ok: false, reason: "No confirmed cancellation refund proof." };
+    if (!record?.refund_proof_file_id) return refused("No confirmed cancellation refund proof.");
     await gatewayFileStorage.promote(record.refund_proof_file_id);
+    await auditFulfilment(id, staff, "order.cancellation_proof_reconciled", `${staff.name} kept the cancellation refund proof of Order #${id} permanently.`,
+      { fileId: record.refund_proof_file_id }, `cancellation_proof:${record.refund_proof_file_id}`);
     return { ok: true };
-  } catch { return { ok: false, reason: "Refund proof could not be made Permanent. Refresh; do not repeat the refund." }; }
+  } catch { return refused("Refund proof could not be made Permanent. Refresh; do not repeat the refund."); }
 }

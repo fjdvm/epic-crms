@@ -2,7 +2,7 @@ import { z } from "zod";
 import type postgres from "postgres";
 
 import { recordAudit, type AuditTrail } from "@/lib/audit-trail";
-import { SENIOR_PWD_MODULE } from "@/lib/portal/config";
+import { MANAGEMENT_MODULE } from "@/lib/portal/config";
 import { structuredOutput, type StructuredModel } from "@/lib/ai/structured";
 import { readImageText } from "@/lib/ocr/read-image-text";
 import { fingerprintImage, fingerprintsSimilar } from "@/features/returns/image-fingerprint";
@@ -153,7 +153,7 @@ export async function readIdPhoto(deps: IdReaderDeps, facts: IdFacts): Promise<I
     where verification_id = ${facts.verificationId}`;
   // No ID number, name, photo or hash goes into the audit event: only what was flagged.
   await recordAudit(deps.audit, {
-    module: SENIOR_PWD_MODULE, action: "pwd.id_read", outcome: result.status === "read" ? "success" : "failure",
+    module: MANAGEMENT_MODULE, action: "pwd.id_read", outcome: result.status === "read" ? "success" : "failure",
     actor: { type: "process", id: "id-reader", display_name: "ID reader" },
     target: { type: "customer", id: facts.customerId, display_name: facts.accountName },
     description: result.status === "read"

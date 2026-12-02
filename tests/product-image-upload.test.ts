@@ -7,6 +7,8 @@ import { uploadProductImage } from "@/features/orders/product-image-upload";
 import { requireModule } from "@/lib/portal/staff";
 import { FakeFileStorage } from "./fake-file-storage";
 
+const gatewayAudit = vi.hoisted(() => vi.fn(async (_event: unknown) => {}));
+vi.mock("@/lib/gateway", async (original) => ({ ...(await original<typeof import("@/lib/gateway")>()), gatewayAuditTrail: gatewayAudit }));
 vi.mock("@/lib/portal/staff", () => ({ requireModule: vi.fn() }));
 
 let storage: FakeFileStorage;

@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AuditEvent } from "@/lib/audit-trail";
 import { requestFileUpload, confirmFileUpload, getFileView } from "@/features/files/actions";
 import { uploadFile } from "@/features/files/client";
 import { requireModule } from "@/lib/portal/staff";
 import sharp from "sharp";
 import { FakeFileStorage } from "./fake-file-storage";
 
+const gatewayAudit = vi.hoisted(() => vi.fn(async (_event: AuditEvent) => {}));
+vi.mock("@/lib/gateway", async (original) => ({ ...(await original<typeof import("@/lib/gateway")>()), gatewayAuditTrail: gatewayAudit }));
 vi.mock("@/lib/portal/staff", () => ({ requireModule: vi.fn(async () => ({ username: "ana", name: "Ana", role: "Staff" })) }));
 let storage: FakeFileStorage;
 beforeEach(() => {
@@ -28,6 +31,28 @@ async function pdfUpload() {
 }
 
 describe("direct-upload server actions", () => {
+  it("records each upload step and each opening, without the file name (#841)", async () => {
+    const { ready } = await pdfUpload();
+    await getFileView("Tickets", ready.reference);
+    await getFileView("Tickets", ready.reference);
+    const events = gatewayAudit.mock.calls.map(([event]) => event);
+    expect(events.map((e) => [e.action, e.outcome])).toEqual([
+      ["file.upload_started", "success"], ["file.uploaded", "success"], ["file.viewed", "success"], ["file.viewed", "success"],
+    ]);
+    expect(events[0]).toMatchObject({ target: { type: "file" }, metadata: { module: "Tickets", contentType: "application/pdf" } });
+    expect(JSON.stringify(events)).not.toContain("evidence.pdf");
+    expect(new Set(events.map((e) => e.operationId)).size).toBe(4);
+  });
+
+  it("records a refused upload as a failure with the reason", async () => {
+    const bytes = new TextEncoder().encode("%PDF-1.7\nthis is not an image");
+    const pending = await requestFileUpload("Tickets", { filename: "fake.jpg", contentType: "image/jpeg", size: bytes.length });
+    if (!pending.ok) throw new Error(pending.reason);
+    await fetch(pending.uploadUrl, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: bytes });
+    await confirmFileUpload("Tickets", pending.reference);
+    expect(gatewayAudit.mock.calls.at(-1)?.[0]).toMatchObject({ action: "file.uploaded", outcome: "failure", metadata: { reason: expect.stringContaining("contents") } });
+  });
+
   it("refuses a renamed file and removes it after checking its real bytes", async () => {
     const bytes = new TextEncoder().encode("%PDF-1.7\nthis is not an image");
     const pending = await requestFileUpload("Tickets", { filename: "fake.jpg", contentType: "image/jpeg", size: bytes.length });

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuditEvent } from "@/lib/audit-trail";
-import { deliverPendingAudits, savePendingAudit } from "@/lib/pending-audit";
+import { deliverPendingAudits, REJECT_AFTER_ATTEMPTS, savePendingAudit } from "@/lib/pending-audit";
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
 
 let db: TestDatabase;
@@ -62,6 +62,31 @@ describe("pending audit record", () => {
     // The retry sends the original event, so the gateway's idempotency key matches the first attempt.
     expect(up.mock.calls[0][0]).toEqual(event());
     expect(await rows()).toEqual([{ state: "delivered", attempts: 2, last_error: null }]);
+  });
+
+  it("sets a record aside as rejected once the service keeps refusing it as invalid, and keeps retrying outages", async () => {
+    await savePendingAudit(db.sql, event());
+    const invalid = vi.fn(async (_e: AuditEvent) => { throw Object.assign(new Error("The gateway refused the audit event order.typo: 400"), { status: 400 }); });
+    for (let attempt = 1; attempt < REJECT_AFTER_ATTEMPTS; attempt++) await deliverPendingAudits(db.sql, invalid);
+    expect((await rows())[0].state).toBe("pending");
+    await deliverPendingAudits(db.sql, invalid);
+    expect(await rows()).toEqual([{ state: "rejected", attempts: REJECT_AFTER_ATTEMPTS, last_error: "The gateway refused the audit event order.typo: 400" }]);
+    expect(await deliverPendingAudits(db.sql, invalid)).toEqual({ delivered: 0, failed: 0 });
+
+    await db.sql`delete from crms.pending_audit_records`;
+    await savePendingAudit(db.sql, event());
+    const busy = vi.fn(async (_e: AuditEvent) => { throw Object.assign(new Error("The gateway refused the audit event: 429"), { status: 429 }); });
+    for (let attempt = 0; attempt < REJECT_AFTER_ATTEMPTS + 1; attempt++) await deliverPendingAudits(db.sql, busy);
+    expect((await rows())[0].state).toBe("pending");
+  });
+
+  it("tries records never attempted before the ones that just failed", async () => {
+    await savePendingAudit(db.sql, event());
+    await deliverPendingAudits(db.sql, vi.fn(async (_e: AuditEvent) => { throw new Error("down"); }));
+    await savePendingAudit(db.sql, event({ operationId: "second" }));
+    const deliver = vi.fn(async (_e: AuditEvent) => {});
+    await deliverPendingAudits(db.sql, deliver, { limit: 1 });
+    expect(deliver.mock.calls[0][0].operationId).toBe("second");
   });
 
   it("lets concurrent deliveries send a record once", async () => {

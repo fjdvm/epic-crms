@@ -7,7 +7,7 @@ import { crmsDatabase } from "@/lib/crms-db";
 import { database } from "@/lib/db";
 import { recordAudit, staffAuditActor } from "@/lib/audit-trail";
 import { gatewayAuditTrail, gatewayFileStorage } from "@/lib/gateway";
-import { SENIOR_PWD_MODULE } from "@/lib/portal/config";
+import { MANAGEMENT_MODULE, SENIOR_PWD_MODULE } from "@/lib/portal/config";
 import type { Staff } from "@/lib/portal/client";
 import { canWork, shopRole, READ_ONLY_REASON } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
@@ -67,7 +67,7 @@ export async function loadVerificationPhoto(id: number): Promise<{ ok: true; url
     // An ID photo is personal data: opening it is audited (who, which ID), once per Staff member per ten minutes.
     const opened = new Date();
     after(() => recordAudit(gatewayAuditTrail, {
-      action: "pwd.photo_viewed", module: SENIOR_PWD_MODULE, outcome: "success", actor: staffAuditActor(staff),
+      action: "pwd.photo_viewed", module: MANAGEMENT_MODULE, outcome: "success", actor: staffAuditActor(staff),
       target: { type: "customer", id: v.customerId, display_name: v.customerName },
       description: `${staff.name} opened the Senior/PWD ID photo of ${v.customerName}.`,
       metadata: { verificationId: id, idType: v.idType },
@@ -110,7 +110,7 @@ async function decide(
   }
   // No ID number, photo or hash ever enters an audit event.
   await recordAudit(gatewayAuditTrail, {
-    action: audit.action, module: SENIOR_PWD_MODULE, outcome: "success", actor: staffAuditActor(staff),
+    action: audit.action, module: MANAGEMENT_MODULE, outcome: "success", actor: staffAuditActor(staff),
     target: { type: "customer", id: verification.customerId, display_name: verification.customerName },
     description: `${staff.name} ${audit.verb} the Senior/PWD verification of ${verification.customerName}.`,
     metadata: { verificationId: id, idType: verification.idType, ...audit.metadata(verification) },

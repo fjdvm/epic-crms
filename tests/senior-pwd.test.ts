@@ -188,7 +188,7 @@ it("audits opening the photo, once per Manager per ten minutes, never with the n
   await loadVerificationPhoto(id);
   const viewed = audit.mock.calls.map(([e]) => e).filter(e => e.action === "pwd.photo_viewed");
   expect(viewed).toHaveLength(2);
-  expect(viewed[0]).toMatchObject({ module: "Senior/PWD", outcome: "success", actor: { display_name: "mario Person" }, target: { type: "customer", id: "c1" } });
+  expect(viewed[0]).toMatchObject({ module: "Management", outcome: "success", actor: { display_name: "mario Person" }, target: { type: "customer", id: "c1" } });
   // Both openings carry one identity, so the audit trail keeps a single event.
   expect(viewed[1].operationId).toBe(viewed[0].operationId);
   expect(everything()).not.toContain(NUMBER);

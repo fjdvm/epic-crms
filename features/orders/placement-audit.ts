@@ -1,9 +1,11 @@
 import type { AuditEvent, AuditTrail } from "@/lib/audit-trail";
-import { ORDERS_MODULE } from "@/lib/portal/config";
+import { FULFILMENT_MODULE, ORDERS_MODULE } from "@/lib/portal/config";
 
 export interface PlacedOrderRow { id: number; created_at: Date }
 /** The storefront saves this row in the same transaction as an automatic expiry, and for nothing else (key `order.expired:<id>`). */
 export interface ExpiryRow { order_id: number; created_at: Date }
+/** A Lalamove booking Lalamove reported Completed; the storefront then marked the Order delivered by itself. */
+export interface CourierDeliveryRow { order_id: number; booking_id: string; completed_at: Date }
 export interface EmailOutcomeRow { order_id: number; kind: string; occurrence?: string | null; status: "sent" | "failed" | (string & {}); reason: string | null; updated_at: Date }
 
 const ACTOR: AuditEvent["actor"] = { type: "process", id: "creoms", display_name: "CREOMS" };
@@ -39,6 +41,20 @@ export function expiredEvent(row: ExpiryRow): AuditEvent {
   };
 }
 
+const COURIER_ACTOR: AuditEvent["actor"] = { type: "process", id: "lalamove", display_name: "Lalamove" };
+
+/**
+ * #841: no person marked this Order delivered: Lalamove reported the booking Completed and the storefront recorded it,
+ * with Lalamove's proof of delivery. CREOMS records it once, so the delivery has a line in the log like a Staff one.
+ */
+export function courierDeliveredEvent(row: CourierDeliveryRow): AuditEvent {
+  return {
+    module: FULFILMENT_MODULE, action: "order.delivered_by_courier", outcome: "success", actor: COURIER_ACTOR, target: target(row.order_id),
+    description: `Lalamove reported Order #${row.order_id} delivered, and it was marked delivered with Lalamove's proof of delivery.`,
+    metadata: { bookingId: row.booking_id }, occurred_at: row.completed_at.toISOString(), operationId: `order:${row.order_id}:delivered_by_courier:${row.booking_id}`,
+  };
+}
+
 /** One event per outcome change; only a sent or failed email is an outcome, so waiting and retrying write nothing. */
 export function emailEvent(row: EmailOutcomeRow): AuditEvent | null {
   if (row.status !== "sent" && row.status !== "failed") return null;
@@ -58,6 +74,7 @@ export interface OrderAuditPorts {
   orders(): Promise<PlacedOrderRow[]>;
   outcomes(): Promise<EmailOutcomeRow[]>;
   expiries(): Promise<ExpiryRow[]>;
+  courierDeliveries(): Promise<CourierDeliveryRow[]>;
   /** Which of these operation ids were already delivered. */
   delivered(operationIds: string[]): Promise<Set<string>>;
   markDelivered(operationId: string): Promise<void>;
@@ -73,6 +90,7 @@ export async function syncOrderAudit(ports: OrderAuditPorts): Promise<{ delivere
   const events = [
     ...(await ports.orders()).map(placedEvent),
     ...(await ports.expiries()).map(expiredEvent),
+    ...(await ports.courierDeliveries()).map(courierDeliveredEvent),
     ...(await ports.outcomes()).map(emailEvent).filter((event): event is AuditEvent => event !== null),
   ];
   const done = await ports.delivered(events.map((event) => event.operationId));
