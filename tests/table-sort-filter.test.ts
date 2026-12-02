@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filterOptions, filterRows, nextSort, sortRows, type ColumnDef } from "@/lib/table/sort-filter";
+import { countChoices, filterByFields, filterOptions, filterRows, nextSort, sortRows, type ColumnDef } from "@/lib/table/sort-filter";
 
 interface Row {
   id: number;
@@ -59,9 +59,31 @@ describe("filterRows", () => {
   });
 
   it("combines the search with each chosen filter", () => {
-    expect(ids(filterRows(rows, columns, { q: "", filters: { status: "Paid" } }))).toEqual([1, 3]);
-    expect(ids(filterRows(rows, columns, { q: "bea", filters: { status: "Paid" } }))).toEqual([3]);
-    expect(ids(filterRows(rows, columns, { q: "ana", filters: { status: "Paid" } }))).toEqual([]);
+    expect(ids(filterRows(rows, columns, { q: "", filters: { status: ["Paid"] } }))).toEqual([1, 3]);
+    expect(ids(filterRows(rows, columns, { q: "bea", filters: { status: ["Paid"] } }))).toEqual([3]);
+    expect(ids(filterRows(rows, columns, { q: "ana", filters: { status: ["Paid"] } }))).toEqual([]);
+  });
+
+  it("keeps a row with any of the values ticked in one filter, and an empty list means Any", () => {
+    expect(ids(filterRows(rows, columns, { q: "", filters: { status: ["Paid", "Cancelled"] } }))).toEqual([1, 3, 4]);
+    expect(ids(filterRows(rows, columns, { q: "", filters: { status: [] } }))).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe("filterByFields", () => {
+  const fields = [
+    { key: "status", label: "Payment", value: (r: Row) => r.status },
+    { key: "name", label: "Customer", value: (r: Row) => r.name.toLowerCase() },
+  ];
+
+  it("needs a match in every field that has values ticked (AND across, OR within)", () => {
+    expect(ids(filterByFields(rows, fields, { status: ["Paid", "Unpaid"], name: ["ana"] }))).toEqual([2]);
+    expect(ids(filterByFields(rows, fields, { status: ["Paid", "Unpaid"] }))).toEqual([1, 2, 3]);
+    expect(ids(filterByFields(rows, fields, {}))).toEqual([1, 2, 3, 4]);
+  });
+
+  it("counts every ticked value", () => {
+    expect(countChoices({ status: ["Paid", "Unpaid"], name: ["ana"] })).toBe(3);
   });
 });
 

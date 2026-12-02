@@ -10,6 +10,7 @@ import type { OrderList, OrderRow } from "@/features/orders/orders";
 import { OrdersSkeleton } from "@/features/orders/orders-skeleton";
 import { rememberView } from "@/features/orders/remember-view";
 import { nextMove } from "@/features/orders/status-move";
+import { tickFilter } from "./filter-menu-helper";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -136,6 +137,14 @@ describe("Cards / List toggle", () => {
 });
 
 describe("the Orders board", () => {
+  it("has the same Filter menu as Delivery, narrowing cards and tab counts", () => {
+    board([card({ id: 1, paymentMethod: "cash-on-delivery" }), card({ id: 2 })]);
+    tickFilter("Cash on delivery");
+    expect(screen.getByRole("link", { name: "#1" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "#2" })).toBeNull();
+    expect(screen.getByRole("tab", { name: /^To pack/ }).textContent).toBe("To pack 1");
+  });
+
   it("has a column for each phase, and its cards open the Order", () => {
     board([card({ id: 1 }), card({ id: 2, status: "preparing" }), card({ id: 3, status: "dispatched" })]);
     expect(within(screen.getByRole("region", { name: "To pack" })).getByRole("link", { name: "#1" }).getAttribute("href")).toBe("/orders/1");

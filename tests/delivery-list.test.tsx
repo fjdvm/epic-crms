@@ -6,6 +6,7 @@ import { startPreparing } from "@/features/orders/actions";
 import { DeliveryListView } from "@/features/orders/delivery-list";
 import { bookingLabel } from "@/features/orders/delivery-layout";
 import type { FulfilmentOrder } from "@/features/orders/fulfilment";
+import { filterButton, tickFilter } from "./filter-menu-helper";
 
 vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn() }));
 vi.mock("@/features/files/actions", () => ({ importDeliveryPhotoLink: vi.fn() }));
@@ -29,6 +30,41 @@ const order = (overrides: Partial<FulfilmentOrder>): FulfilmentOrder => ({
 const row = (id: number) => screen.getByRole("link", { name: `Delivery of Order #${id}` }).closest("li") as HTMLElement;
 
 describe("the Delivery list", () => {
+  it("narrows the rows and the tab counts with the Filter menu, and clears back", () => {
+    render(<DeliveryListView board={{ orders: [
+      order({ id: 1, status: "dispatched", courier: { name: "Lalamove", trackingUrl: null, rider: null } }),
+      order({ id: 2, status: "dispatched", courier: { name: "Grab", trackingUrl: null, rider: null } }),
+      order({ id: 3, status: "paid", paymentMethod: "cash-on-delivery" }),
+    ] }} />);
+    expect(screen.getByRole("tab", { name: /^All active/ }).textContent).toBe("All active 3");
+
+    tickFilter("Lalamove");
+    expect(screen.getByRole("link", { name: "Delivery of Order #1" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Delivery of Order #2" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Delivery of Order #3" })).toBeNull();
+    expect(screen.getByRole("tab", { name: /^All active/ }).textContent).toBe("All active 1");
+
+    tickFilter("Not booked");
+    expect(screen.getByRole("link", { name: "Delivery of Order #3" })).toBeTruthy();
+    expect(filterButton("Filter, 2 on")).toBeTruthy();
+
+    tickFilter("GCash");
+    expect(screen.queryByRole("link", { name: "Delivery of Order #3" })).toBeNull();
+  });
+
+  it("says nothing matches, with Clear filters, when the filters leave a tab empty", () => {
+    render(<DeliveryListView board={{ orders: [
+      order({ id: 1, status: "dispatched", courier: { name: "Lalamove", trackingUrl: null, rider: null } }),
+      order({ id: 2, status: "paid" }),
+    ] }} />);
+    tickFilter("Lalamove");
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    fireEvent.click(screen.getByRole("tab", { name: /^To pack/ }));
+    expect(screen.getByText("No deliveries match.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByRole("link", { name: "Delivery of Order #2" })).toBeTruthy();
+  });
+
   it("shows each delivery's courier, booking, rider and Lalamove status, and opens its details", () => {
     render(<DeliveryListView board={{ orders: [
       order({ id: 1, status: "dispatched", courier: { name: "Lalamove", trackingUrl: "https://share.lalamove.com/x", rider: "Juan" },

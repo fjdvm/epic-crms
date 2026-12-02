@@ -8,6 +8,7 @@ import {
   nextSort,
   sortRows,
   type ColumnDef,
+  type FilterChoices,
   type SortState,
 } from "@/lib/table/sort-filter";
 import { SearchX } from "lucide-react";
@@ -15,7 +16,8 @@ import { SearchX } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 
 import { ariaSort, SortHeader } from "./sort-header";
-import { ClearFilters, OptionFilter, SearchBox, ToolbarRow } from "./table-toolbar";
+import { FilterMenu } from "./filter-menu";
+import { ClearFilters, SearchBox, ToolbarRow } from "./table-toolbar";
 
 export interface TableState<Row> {
   /** The rows after search, filters and sort. */
@@ -27,8 +29,9 @@ export interface TableState<Row> {
   /** What the search box shows; it applies as it is typed. */
   query: string;
   setQuery: (value: string) => void;
-  filters: Record<string, string>;
-  setFilter: (key: string, value: string | undefined) => void;
+  /** Column key → the values ticked in the Filter menu. */
+  filters: FilterChoices;
+  setFilter: (key: string, values: readonly string[]) => void;
   filtered: boolean;
   clear: () => void;
   columns: readonly ColumnDef<Row>[];
@@ -46,7 +49,7 @@ export function useTableState<Row>(
 ): TableState<Row> {
   const [sort, setSort] = useState<SortState | null>(options.initialSort ?? null);
   const [query, setQuery] = useState(options.initialQuery ?? "");
-  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [filters, setFilters] = useState<FilterChoices>({});
 
   const rows = useMemo(
     () => sortRows(filterRows(source, columns, { q: query, filters }), columns, sort),
@@ -61,11 +64,11 @@ export function useTableState<Row>(
     query,
     setQuery,
     filters,
-    setFilter: (key, value) =>
+    setFilter: (key, values) =>
       setFilters((current) => {
         const next = { ...current };
-        if (value === undefined) delete next[key];
-        else next[key] = value;
+        if (values.length === 0) delete next[key];
+        else next[key] = values;
         return next;
       }),
     filtered: Boolean(query.trim()) || Object.keys(filters).length > 0,
@@ -78,18 +81,42 @@ export function useTableState<Row>(
   };
 }
 
-/** Search, one dropdown per filterable column, and Clear filters, for a table run by `useTableState`. */
+/** The Filter menu for a `useTableState` table: a group per filterable column. Search is left alone by its Clear. */
+export function TableFilterMenu<Row>({ state, label }: { state: TableState<Row>; label?: string }) {
+  const columns = state.columns.filter((c) => c.filter);
+  if (columns.length === 0) return null;
+  return (
+    <FilterMenu
+      label={label}
+      groups={columns.map((c) => ({
+        key: c.key,
+        label: c.filter!.label,
+        options: filterOptions(c, state.source),
+        selected: state.filters[c.key] ?? [],
+      }))}
+      onChange={(key, values) => state.setFilter(key, values)}
+      onClear={() => columns.forEach((c) => state.setFilter(c.key, []))}
+    />
+  );
+}
+
+/**
+ * Search, the Filter menu, and Clear filters, for a table run by `useTableState`. Pass `menu={false}` when the
+ * page shows `TableFilterMenu` elsewhere (beside its tabs).
+ */
 export function TableToolbar<Row>({
   state,
   label,
   searchLabel,
   placeholder,
+  menu = true,
   children,
 }: {
   state: TableState<Row>;
   label: string;
   searchLabel: string;
   placeholder: string;
+  menu?: boolean;
   /** Extra controls placed after the filters. */
   children?: React.ReactNode;
 }) {
@@ -100,17 +127,7 @@ export function TableToolbar<Row>({
       {searchable && (
         <SearchBox label={searchLabel} placeholder={placeholder} value={state.query} onChange={state.setQuery} />
       )}
-      {state.columns
-        .filter((c) => c.filter)
-        .map((c) => (
-          <OptionFilter
-            key={c.key}
-            label={c.filter!.label}
-            options={filterOptions(c, state.source)}
-            value={state.filters[c.key]}
-            onChange={(v) => state.setFilter(c.key, v)}
-          />
-        ))}
+      {menu && <TableFilterMenu state={state} />}
       {children}
       {state.filtered && <ClearFilters onClear={state.clear} />}
     </ToolbarRow>

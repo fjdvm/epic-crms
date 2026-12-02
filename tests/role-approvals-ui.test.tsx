@@ -19,6 +19,7 @@ import { ReturnActions } from "@/features/returns/return-actions";
 import { RoleStrip } from "@/features/dashboard/role-strip";
 import { shopRole } from "@/lib/portal/roles";
 import { approveReturn, requestReturnDecision } from "@/features/returns/actions";
+import { filterChoice, openFilter, tickFilter } from "./filter-menu-helper";
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
@@ -184,15 +185,19 @@ describe("Approvals by type", () => {
     expect(screen.getByRole("region", { name: "Refunds" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Cancellations" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "ID checks" })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: /ID checks 1/ })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: /All types 3/ })).toBeTruthy();
+    openFilter();
+    expect(filterChoice("ID checks (1)")).toBeTruthy();
+    expect(filterChoice("Refunds (1)")).toBeTruthy();
   });
 
   it("narrows to one type", () => {
     list([request(), payment, idCheck]);
-    fireEvent.click(screen.getByRole("radio", { name: /Cancellations/ }));
+    tickFilter(/^Cancellations/);
     expect(screen.getByRole("region", { name: "Cancellations" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Refunds" })).toBeNull();
+    tickFilter(/^Refunds/);
+    expect(screen.getByRole("region", { name: "Refunds" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "ID checks" })).toBeNull();
   });
 
   it("opens on the ID checks from the address", () => {
