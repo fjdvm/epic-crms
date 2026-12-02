@@ -33,10 +33,21 @@ export interface SortState {
   dir: SortDirection;
 }
 
+/** A field a list can be filtered on: a table column's filter, or a card view's. */
+export interface FilterField<Row> {
+  key: string;
+  label: string;
+  /** Leave out to list every value the rows have, A–Z. */
+  options?: FilterOption[];
+  value: (row: Row) => string | null | undefined;
+}
+
+/** Field key → the values ticked. A missing key or an empty list means Any. */
+export type FilterChoices = Record<string, readonly string[]>;
+
 export interface FilterState {
   q: string;
-  /** Column key → chosen value. A missing key means Any. */
-  filters: Record<string, string>;
+  filters: FilterChoices;
 }
 
 function comparable(value: SortValue): string | number | null {
@@ -87,9 +98,8 @@ export function filterRows<Row>(
 ): Row[] {
   const needle = state.q.trim().toLocaleLowerCase();
   const searchable = columns.filter((c) => c.searchText);
-  const active = columns.filter(
-    (c) => c.filter && state.filters[c.key] !== undefined && state.filters[c.key] !== "",
-  );
+  const fields = columns.flatMap((c) => (c.filter ? [{ key: c.key, ...c.filter }] : []));
+  const matches = matcher(fields, state.filters);
 
   return rows.filter((row) => {
     if (
@@ -98,21 +108,42 @@ export function filterRows<Row>(
     ) {
       return false;
     }
-    return active.every((c) => (c.filter!.value(row) ?? "") === state.filters[c.key]);
+    return matches(row);
   });
+}
+
+/** True when the row has one of the ticked values in every field that has any ticked (OR within, AND across). */
+function matcher<Row>(fields: readonly FilterField<Row>[], choices: FilterChoices): (row: Row) => boolean {
+  const active = fields.filter((f) => (choices[f.key]?.length ?? 0) > 0);
+  return (row) => active.every((f) => choices[f.key]!.includes(f.value(row) ?? ""));
+}
+
+/** Rows matching every ticked filter field, for lists without columns (the card views). */
+export function filterByFields<Row>(rows: readonly Row[], fields: readonly FilterField<Row>[], choices: FilterChoices): Row[] {
+  const matches = matcher(fields, choices);
+  return rows.filter(matches);
+}
+
+/** A field's choices: its fixed options, or else every distinct value in the rows, A–Z. */
+export function fieldOptions<Row>(field: Pick<FilterField<Row>, "options" | "value">, rows: readonly Row[]): FilterOption[] {
+  if (field.options) return field.options;
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const value = field.value(row);
+    if (value) seen.add(value);
+  }
+  return [...seen].sort(collator.compare).map((value) => ({ value, label: value }));
+}
+
+/** The number of values ticked across every field. */
+export function countChoices(choices: FilterChoices): number {
+  return Object.values(choices).reduce((n, values) => n + values.length, 0);
 }
 
 /** A column's dropdown choices: its fixed options, or else every distinct value in the rows, A–Z. */
 export function filterOptions<Row>(column: ColumnDef<Row>, rows: readonly Row[]): FilterOption[] {
   if (!column.filter) return [];
-  if (column.filter.options) return column.filter.options;
-
-  const seen = new Set<string>();
-  for (const row of rows) {
-    const value = column.filter.value(row);
-    if (value) seen.add(value);
-  }
-  return [...seen].sort(collator.compare).map((value) => ({ value, label: value }));
+  return fieldOptions(column.filter, rows);
 }
 
 /** The sort after clicking a column: a new column starts descending, the same column flips. */

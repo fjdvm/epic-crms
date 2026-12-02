@@ -8,11 +8,14 @@ import { useOptimistic, useState } from "react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ABOVE_ROW_LINK } from "@/components/shared/row-link";
 import { StatusTabs } from "@/components/shared/status-tabs";
+import { FieldFilterMenu } from "@/components/shared/table-controls/filter-menu";
+import { NoMatches } from "@/components/shared/table-controls/use-table-state";
 import { TablePagination, useClientPagination } from "@/components/shared/table-pagination";
 import { formatAgo } from "@/features/customer-profiles/format";
 import { cn } from "@/lib/utils";
 
 import { lalamoveStatusLabel, ordersOnTab, TABS, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
+import { DELIVERY_FILTERS, useDeliveryFilter } from "./delivery-filters";
 import { bookingLabel, DELIVERY_COLUMNS, deliveryHref } from "./delivery-layout";
 import type { MoveStatus } from "./fulfilment-moves";
 import { StatusMoveButton } from "./status-move";
@@ -81,7 +84,8 @@ function Row({ order, onMove }: { order: FulfilmentOrder; onMove: (status: MoveS
  * Lalamove's own status). A move from the Status button shows at once and rolls back if the store refuses it.
  */
 export function DeliveryListView({ board: served }: { board: FulfilmentBoard }) {
-  const [board, move] = useOptimistic(served, moved);
+  const [all, move] = useOptimistic(served, moved);
+  const { filter, filtered: board } = useDeliveryFilter(all);
   const [tab, setTab] = useState<FulfilmentTab>("all-active");
   const orders = ordersOnTab(board, tab);
   const pages = useClientPagination(orders, 25);
@@ -93,10 +97,13 @@ export function DeliveryListView({ board: served }: { board: FulfilmentBoard }) 
         active={tab}
         onSelect={setTab}
         tabs={TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
+        actions={<FieldFilterMenu fields={DELIVERY_FILTERS} rows={all.orders} state={filter} />}
       />
       <div role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label}
         className="flex min-h-0 flex-1 flex-col rounded-xl border border-[#e6e1ee] bg-white px-4 py-2">
-        {orders.length === 0 ? (
+        {orders.length === 0 && filter.count > 0 ? (
+          <NoMatches noun="deliveries" onClear={filter.clear} />
+        ) : orders.length === 0 ? (
           <EmptyState title="No deliveries here." description="Nothing on this tab right now." />
         ) : (
           <>

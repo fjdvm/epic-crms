@@ -9,6 +9,7 @@ import {
   useTableState,
 } from "@/components/shared/table-controls/use-table-state";
 import type { ColumnDef } from "@/lib/table/sort-filter";
+import { openFilter } from "./filter-menu-helper";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
@@ -97,6 +98,7 @@ describe("a table held in memory", () => {
 
   it("offers a dropdown filter for a column with fixed values", () => {
     render(<Table />);
-    expect(screen.getByRole("combobox", { name: "Payment" })).toBeTruthy();
+    openFilter();
+    expect(screen.getByRole("group", { name: "Payment" })).toBeTruthy();
   });
 });

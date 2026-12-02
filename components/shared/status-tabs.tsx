@@ -43,6 +43,7 @@ export function StatusTabs<K extends string>({
   onSelect,
   onLinkClick,
   children,
+  actions,
   plain = false,
   className,
 }: {
@@ -53,6 +54,8 @@ export function StatusTabs<K extends string>({
   /** Lets a link tab highlight at once (optimistic) before the route changes. */
   onLinkClick?: (tab: StatusTab<K>, event: React.MouseEvent<HTMLAnchorElement>) => void;
   children?: React.ReactNode;
+  /** Controls at the right end of the tab strip, such as the Filter menu. */
+  actions?: React.ReactNode;
   /** Inside a panel that already has a border: no card, just the tabs on an underline. */
   plain?: boolean;
   className?: string;
@@ -74,11 +77,18 @@ export function StatusTabs<K extends string>({
     );
   });
 
-  const strip = cn("flex gap-5 overflow-x-auto", plain ? "border-b border-[#e6e1ee]" : "px-4", !plain && children && "border-b border-[#e6e1ee]");
+  const line = plain ? "border-b border-[#e6e1ee]" : children ? "border-b border-[#e6e1ee]" : undefined;
+  const strip = cn("flex gap-5 overflow-x-auto", actions ? "min-w-0 flex-1" : line, !plain && "px-4");
+  const tabList = links ? <nav aria-label={label} className={strip}>{items}</nav> : <div role="tablist" aria-label={label} className={strip}>{items}</div>;
 
   return (
     <div className={cn("shrink-0", !plain && "rounded-xl border border-[#e6e1ee] bg-white", className)}>
-      {links ? <nav aria-label={label} className={strip}>{items}</nav> : <div role="tablist" aria-label={label} className={strip}>{items}</div>}
+      {actions ? (
+        <div className={cn("flex items-stretch gap-3", !plain && "pr-3", line)}>
+          {tabList}
+          <div className="flex shrink-0 items-center gap-2 py-1">{actions}</div>
+        </div>
+      ) : tabList}
       {children && <div className={plain ? "py-3" : "px-4 py-3"}>{children}</div>}
     </div>
   );

@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import Loading from "@/app/(app)/transactions/loading";
 import { TransactionsView } from "@/features/orders/payment-queue";
 import { buildLedger, type LedgerView } from "@/features/orders/transactions-ledger";
+import { filterButton, openFilter, tickFilter } from "./filter-menu-helper";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/orders/refund-actions", () => ({ retryRefund: vi.fn(), checkRefundWithXendit: vi.fn(), recordRefundByHand: vi.fn() }));
@@ -85,11 +86,12 @@ it("filters payments by method and by Pending, with COD still to collect as Pend
   render(<TransactionsView ledger={view({ entries: buildLedger(xendit, cod, null, toCollect) })} initialTab="payment" />);
   expect(document.querySelectorAll("[data-ledger-row]")).toHaveLength(5);
   const filters = screen.getByRole("search", { name: "Search and filter transactions" });
-  const status = within(filters).getByRole("combobox", { name: /Status/ });
-  fireEvent.keyDown(status, { key: "Enter" });
-  fireEvent.click(await screen.findByRole("option", { name: "Status: Pending" }));
+  within(filters).getByRole("button", { name: "Filter" });
+  openFilter();
+  expect(screen.getByRole("group", { name: "Method" })).toBeTruthy();
+  tickFilter("Pending");
   expect([...document.querySelectorAll("[data-ledger-row]")].map((r) => r.textContent)).toEqual([expect.stringMatching(/Pending.*₱300\.00.*Cash on delivery.*order-4002/)]);
-  expect(within(filters).getByRole("combobox", { name: /Method/ })).toBeTruthy();
+  expect(filterButton(/^Filter, 1 on$/)).toBeTruthy();
 });
 
 it("says Xendit could not be reached and still lists COD when the storefront read fails", () => {

@@ -8,7 +8,7 @@ import { StatusTabs } from "@/components/shared/status-tabs";
 import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { FilterMenu } from "@/components/shared/table-controls/filter-menu";
 import { OrderActionDialog } from "@/features/orders/action-dialog";
 
 import { decideApproval } from "./actions";
@@ -55,12 +55,15 @@ function Decide({ request, onOptimistic }: { request: ApprovalView; onOptimistic
 /** The Manager's list of requests (CEO, VP and Admin are Manager-level). */
 export function ApprovalsList({ requests, role, now, initialKind = "all" }: { requests: ApprovalView[]; role: "manager" | "staff" | null; now: number; initialKind?: KindFilter }) {
   const [tab, setTab] = useState<ApprovalTab>("waiting");
-  const [kind, setKind] = useState<KindFilter>(initialKind);
+  const [kinds, setKinds] = useState<string[]>(initialKind === "all" ? [] : [initialKind]);
+  const [requesters, setRequesters] = useState<string[]>([]);
   const [shown, setStatus] = useOptimistic(requests, (current, change: { id: string; status: string }) =>
     current.map(r => (r.id === change.id ? { ...r, status: change.status } : r)));
   const stats = summarize(shown, now);
   const inStatus = shown.filter(r => inTab(r.status, tab));
-  const visible = kind === "all" ? inStatus : inStatus.filter(r => kindOf(r.action) === kind);
+  const visible = inStatus.filter(r =>
+    (kinds.length === 0 || kinds.includes(kindOf(r.action))) && (requesters.length === 0 || requesters.includes(r.requesterName)));
+  const requesterNames = [...new Set(shown.map(r => r.requesterName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const countOf = (k: ApprovalKind) => inStatus.filter(r => kindOf(r.action) === k).length;
   // Only the types with something in this status tab get a heading, in a fixed order.
   const groups = KINDS.map(k => [k, visible.filter(r => kindOf(r.action) === k)] as const).filter(([, rows]) => rows.length > 0);
@@ -83,18 +86,19 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
         ))}
       </div>
       <StatusTabs label="Request status" active={tab} onSelect={setTab}
-        tabs={TABS.map(([key, label]) => ({ key, label, count: key === "waiting" && stats.waiting > 0 ? stats.waiting : undefined }))}>
-        <ToggleGroup type="single" variant="chip" size="sm" aria-label="Approval type" value={kind}
-          onValueChange={v => v && setKind(v as KindFilter)} className="flex-wrap justify-start gap-2">
-          {([["all", "All types", inStatus.length], ...KINDS.map(k => [k, KIND_LABELS[k], countOf(k)] as const)] as const).map(([key, label, count]) => (
-            <ToggleGroupItem key={key} value={key} className="group gap-1.5 text-[13px]">
-              {label}{" "}
-              <span className="rounded-full bg-[#f3f0f7] px-1.5 text-[11px] font-semibold text-[#71717a] group-data-[state=on]:bg-[#5b2a86] group-data-[state=on]:text-white">{count}</span>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </StatusTabs>
-      {groups.length === 0 && <EmptyState title="No requests here." description="Nothing in this view. Try another status or type." />}
+        tabs={TABS.map(([key, label]) => ({ key, label, count: key === "waiting" && stats.waiting > 0 ? stats.waiting : undefined }))}
+        actions={
+          <FilterMenu
+            groups={[
+              { key: "kind", label: "Type", options: KINDS.map(k => ({ value: k, label: `${KIND_LABELS[k]} (${countOf(k)})` })), selected: kinds },
+              { key: "requester", label: "Requested by", options: requesterNames.map(n => ({ value: n, label: n })), selected: requesters },
+            ]}
+            onChange={(key, values) => (key === "kind" ? setKinds(values) : setRequesters(values))}
+            onClear={() => { setKinds([]); setRequesters([]); }}
+          />
+        }
+      />
+      {groups.length === 0 && <EmptyState title="No requests here." description="Nothing in this view. Try another status or fewer filters." />}
       {groups.map(([group, rows]) => (
         <section key={group} aria-label={KIND_LABELS[group]} className="space-y-2.5">
           <h2 className="text-[13px] font-semibold uppercase tracking-wide text-[#71717a]">{KIND_LABELS[group]} · {rows.length}</h2>

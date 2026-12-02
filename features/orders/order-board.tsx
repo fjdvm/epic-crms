@@ -5,11 +5,13 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusTabs } from "@/components/shared/status-tabs";
+import { FieldFilterMenu } from "@/components/shared/table-controls/filter-menu";
 import { TablePagination, useClientPagination } from "@/components/shared/table-pagination";
 import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
 import { formatDate } from "@/features/customer-profiles/format";
 import { orderLabel } from "@/features/customer-profiles/rules";
 
+import { DELIVERY_FILTERS, useDeliveryFilter } from "./delivery-filters";
 import { ordersOnTab, TABS, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
 import { BOARD_COLUMNS, boardStatusLabel, COLUMN_FRAME, COLUMNS_FRAME } from "./fulfilment-layout";
 import type { MoveStatus } from "./fulfilment-moves";
@@ -125,7 +127,8 @@ function moved(board: FulfilmentBoard, { id, status }: { id: number; status: Mov
 
 /** `canMove` is true for people holding the Fulfilment Module, which the moves need; others see the board read-only. */
 export function OrderBoardView({ board: served, params, canMove }: { board: FulfilmentBoard; params: OrderListParams; canMove: boolean }) {
-  const [board, move] = useOptimistic(served, moved);
+  const [all, move] = useOptimistic(served, moved);
+  const { filter, filtered: board } = useDeliveryFilter(all);
   const [tab, setTab] = useState<FulfilmentTab>("all-active");
   const onMove: Move = (id, status) => move({ id, status });
 
@@ -138,6 +141,7 @@ export function OrderBoardView({ board: served, params, canMove }: { board: Fulf
           active={tab}
           onSelect={setTab}
           tabs={TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
+          actions={<FieldFilterMenu fields={DELIVERY_FILTERS} rows={all.orders} state={filter} />}
         />
         <ViewToggle params={params} />
       </div>

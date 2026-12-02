@@ -2,14 +2,9 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { SelectItem } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
-import {
-  ANY,
-  ClearFilters,
-  FilterSelect,
-  UrlSearchInput,
-} from "@/components/shared/table-controls/table-toolbar";
+import { FilterMenu } from "@/components/shared/table-controls/filter-menu";
+import { ClearFilters, UrlSearchInput } from "@/components/shared/table-controls/table-toolbar";
 
 import { PRIORITY_LABELS } from "./pill";
 import {
@@ -47,15 +42,6 @@ export function TicketToolbar({ options }: { options: TicketFilterOptions }) {
 
   const go = (change: Partial<TicketParams>) =>
     router.replace(ticketsHref({ ...params, ...change, page: 1 }));
-  // The address may name a Category or Claimer no Ticket has; keep it selectable so the Select can show it.
-  const categories =
-    params.category && !options.categories.includes(params.category)
-      ? [params.category, ...options.categories]
-      : options.categories;
-  const claimerName = options.claimers.find(
-    (c) => c.id === params.claimedBy,
-  )?.name;
-
   return (
     <div
       role="search"
@@ -67,54 +53,41 @@ export function TicketToolbar({ options }: { options: TicketFilterOptions }) {
         placeholder="Ticket no., customer, email or order"
       />
 
-      <FilterSelect
-        label="Priority"
-        value={params.priority ?? ANY}
-        onChange={(v) =>
-          go({ priority: v === ANY ? undefined : (v as TicketPriority) })
-        }
-      >
-        <SelectItem value={ANY}>Priority: Any</SelectItem>
-        {TICKET_PRIORITIES.map((p) => (
-          <SelectItem key={p} value={p}>
-            Priority: {PRIORITY_LABELS[p]}
-          </SelectItem>
-        ))}
-      </FilterSelect>
-
-      <FilterSelect
-        label="Category"
-        value={params.category ?? ANY}
-        onChange={(v) => go({ category: v === ANY ? undefined : v })}
-      >
-        <SelectItem value={ANY}>Category: Any</SelectItem>
-        {categories.map((c) => (
-          <SelectItem key={c} value={c}>
-            Category: {c}
-          </SelectItem>
-        ))}
-      </FilterSelect>
-
-      <FilterSelect
-        label="Claimed by"
-        value={params.claimedBy ?? ANY}
-        onChange={(v) => go({ claimedBy: v === ANY ? undefined : v })}
-      >
-        <SelectItem value={ANY}>Claimed by: Anyone</SelectItem>
-        <SelectItem value={UNCLAIMED}>Claimed by: Unclaimed</SelectItem>
-        {params.claimedBy &&
-          params.claimedBy !== UNCLAIMED &&
-          claimerName === undefined && (
-            <SelectItem value={params.claimedBy}>
-              Claimed by: {params.claimedBy}
-            </SelectItem>
-          )}
-        {options.claimers.map((c) => (
-          <SelectItem key={c.id} value={c.id}>
-            Claimed by: {c.name}
-          </SelectItem>
-        ))}
-      </FilterSelect>
+      <FilterMenu
+        groups={[
+          {
+            key: "priority",
+            label: "Priority",
+            single: true,
+            options: TICKET_PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] })),
+            selected: params.priority ? [params.priority] : [],
+          },
+          {
+            key: "category",
+            label: "Category",
+            single: true,
+            options: options.categories.map((c) => ({ value: c, label: c })),
+            selected: params.category ? [params.category] : [],
+          },
+          {
+            key: "claimedBy",
+            label: "Claimed by",
+            single: true,
+            options: [
+              { value: UNCLAIMED, label: "Unclaimed" },
+              ...options.claimers.map((c) => ({ value: c.id, label: c.name })),
+            ],
+            selected: params.claimedBy ? [params.claimedBy] : [],
+          },
+        ]}
+        onChange={(key, values) => {
+          const value = values[0];
+          if (key === "priority") go({ priority: value as TicketPriority | undefined });
+          else if (key === "category") go({ category: value });
+          else go({ claimedBy: value });
+        }}
+        onClear={() => go({ priority: undefined, category: undefined, claimedBy: undefined })}
+      />
 
       <Toggle
         variant="chip"

@@ -6,11 +6,13 @@ import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-p
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusTabs } from "@/components/shared/status-tabs";
+import { FieldFilterMenu } from "@/components/shared/table-controls/filter-menu";
 import { TablePagination, useClientPagination } from "@/components/shared/table-pagination";
 import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
 import { formatDate } from "@/features/customer-profiles/format";
 import { orderLabel } from "@/features/customer-profiles/rules";
 
+import { DELIVERY_FILTERS, useDeliveryFilter } from "./delivery-filters";
 import { ordersOnTab, TABS, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
 import { BOARD_COLUMNS, boardStatusLabel, COLUMN_FRAME, COLUMNS_FRAME } from "./fulfilment-layout";
 import { FulfilmentMove, type MoveStatus } from "./fulfilment-moves";
@@ -174,7 +176,8 @@ function moved(board: FulfilmentBoard, { id, status }: { id: number; status: Mov
 
 /** Tabs filter the same Orders; none of them is a status. */
 export function FulfilmentBoardView({ board: served }: { board: FulfilmentBoard }) {
-  const [board, move] = useOptimistic(served, moved);
+  const [all, move] = useOptimistic(served, moved);
+  const { filter, filtered: board } = useDeliveryFilter(all);
   const [tab, setTab] = useState<FulfilmentTab>("all-active");
   const [asking, setAsking] = useState<number | null>(null);
   const moves: Moves = { asking, ask: setAsking, onMove: (id, status) => move({ id, status }) };
@@ -186,6 +189,7 @@ export function FulfilmentBoardView({ board: served }: { board: FulfilmentBoard 
         active={tab}
         onSelect={setTab}
         tabs={TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
+        actions={<FieldFilterMenu fields={DELIVERY_FILTERS} rows={all.orders} state={filter} />}
       />
 
       <div role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label} className="flex min-h-0 flex-1 flex-col">
