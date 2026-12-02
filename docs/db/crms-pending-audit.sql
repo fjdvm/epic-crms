@@ -14,5 +14,9 @@ CREATE TABLE IF NOT EXISTS crms.pending_audit_records (
   last_attempt_at timestamptz,
   delivered_at timestamptz
 );
+-- #841: a record the audit-logs service keeps refusing as invalid (a 4xx other than 408 or 429) is set aside as
+-- 'rejected' after a few attempts, so it stays visible but no longer holds up the records behind it.
+ALTER TABLE crms.pending_audit_records DROP CONSTRAINT IF EXISTS pending_audit_records_state_check;
+ALTER TABLE crms.pending_audit_records ADD CONSTRAINT pending_audit_records_state_check CHECK (state IN ('pending', 'delivered', 'rejected'));
 CREATE INDEX IF NOT EXISTS pending_audit_waiting ON crms.pending_audit_records (created_at) WHERE state = 'pending';
 COMMIT;
