@@ -35,20 +35,24 @@ const live = (overrides: Partial<LalamoveLive> = {}): LalamoveLive => ({
 });
 
 describe("one delivery's details", () => {
-  it("draws the road route the storefront read, and none once delivered (#842)", () => {
+  it("draws the road route the storefront read when there is no live page, and none once delivered (#842)", () => {
     const route = { line: [[14.58, 121.09], [14.575, 121.085], [14.57, 121.08]] as [number, number][], distanceMeters: 1200, durationSeconds: 300, approximate: false };
-    render(<DeliveryDetailView delivery={delivery()} live={live({ route })} photoUrl={undefined} now={now} />);
+    render(<DeliveryDetailView delivery={delivery({ booking: { ...delivery().booking!, shareLink: null } })} live={live({ route, shareLink: null })} photoUrl={undefined} now={now} />);
     expect(map.pins).toMatchObject({ route });
     cleanup();
     render(<DeliveryDetailView delivery={delivery({ status: "delivered", deliveredAt: new Date("2026-11-30T07:00:00Z") })} live={live({ route, status: "COMPLETED" })} photoUrl={undefined} now={now} />);
     expect(map.pins).toMatchObject({ route: null });
   });
 
-  it("puts the shop, the Customer's pin and the rider on the map, with Lalamove's own status and a Refresh", () => {
+  it("while a Lalamove booking runs, the map is Lalamove's own live page, with no Refresh location (owner's decision, 2026-12-02)", () => {
+    map.pins = null;
     render(<DeliveryDetailView delivery={delivery()} live={live()} photoUrl={undefined} now={now} />);
-    expect(map.pins).toEqual({ pickup: expect.any(Object), dropOff: { lat: 14.57, lng: 121.08 }, rider: { lat: 14.58, lng: 121.09 }, route: null });
-    expect(screen.getByText("Rider position 5 min ago")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Refresh location" })).toBeTruthy();
+    const frame = screen.getByTitle("Live delivery map for Order #7") as HTMLIFrameElement;
+    expect(frame.getAttribute("src")).toBe("https://share.lalamove.com/x");
+    expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin allow-popups");
+    expect(frame.getAttribute("referrerpolicy")).toBe("no-referrer");
+    expect(map.pins).toBeNull();
+    expect(screen.queryByRole("button", { name: /Refresh/ })).toBeNull();
     const courier = screen.getByRole("region", { name: "Courier" });
     expect(within(courier).getByText("Picked up")).toBeTruthy();
     expect(within(courier).getByText("Juan Dela Cruz · ABC 1234")).toBeTruthy();
@@ -56,11 +60,16 @@ describe("one delivery's details", () => {
     expect(within(courier).getByText(/Customer paid ₱93\.00 at checkout/)).toBeTruthy();
   });
 
-  it("refreshes the rider's position only when asked", () => {
-    render(<DeliveryDetailView delivery={delivery()} live={live()} photoUrl={undefined} now={now} />);
-    expect(refresh).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Refresh location" }));
-    expect(refresh).toHaveBeenCalledTimes(1);
+  it("puts the shop, the Customer's pin and the rider on the shop's map when the share link cannot be framed", () => {
+    render(<DeliveryDetailView delivery={delivery({ booking: { ...delivery().booking!, shareLink: "https://tracker.example.com/x" } })} live={live({ shareLink: "https://tracker.example.com/x" })} photoUrl={undefined} now={now} />);
+    expect(screen.queryByTitle(/Live delivery map/)).toBeNull();
+    expect(map.pins).toEqual({ pickup: expect.any(Object), dropOff: { lat: 14.57, lng: 121.08 }, rider: { lat: 14.58, lng: 121.09 }, route: null });
+  });
+
+  it("shows the shop's map once the booking has ended", () => {
+    render(<DeliveryDetailView delivery={delivery()} live={live({ status: "EXPIRED" })} photoUrl={undefined} now={now} />);
+    expect(screen.queryByTitle(/Live delivery map/)).toBeNull();
+    expect(screen.getByRole("img", { name: "Map of the delivery of Order #7" })).toBeTruthy();
   });
 
   it("shows the saved booking when Lalamove is down, and asks while the page is still loading", () => {
