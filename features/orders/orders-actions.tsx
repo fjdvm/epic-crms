@@ -234,10 +234,16 @@ function CancelledRefund({ order, role }: { order: OrderDetail; role?: ShopRole 
 }
 
 /** The Orders Module's actions: quote a Delivery fee, and cancel. */
-export function OrdersActions({ order, codFlags = [], role }: { order: OrderDetail; codFlags?: readonly CodFlagLine[]; role?: ShopRole | null }) {
+export function OrdersActions({ order, codFlags = [], role, cancelOffered = false }: {
+  order: OrderDetail;
+  codFlags?: readonly CodFlagLine[];
+  role?: ShopRole | null;
+  /** The viewer also holds Fulfilment, so the header already offers "Cancel order…" on a dispatched Order. */
+  cancelOffered?: boolean;
+}) {
   if (order.status === "cancelled" && order.paidAt) return <CancelledRefund order={order} role={role} />;
   if (order.status === "dispatched") {
-    return <p className="text-sm text-[#6e6680]">A dispatched Order cannot be cancelled.</p>;
+    return cancelOffered ? null : <p className="text-sm text-[#6e6680]">A dispatched Order cannot be cancelled.</p>;
   }
 
   const placed = order.status === "placed";

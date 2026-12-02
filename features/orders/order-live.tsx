@@ -128,7 +128,7 @@ export function LiveActions({ order, modules, role, codFlags }: { codFlags?: rea
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {modules.includes(ORDERS_MODULE) && <OrdersActions order={live} codFlags={codFlags} role={role} />}
+      {modules.includes(ORDERS_MODULE) && <OrdersActions order={live} codFlags={codFlags} role={role} cancelOffered={modules.includes(FULFILMENT_MODULE)} />}
       {modules.includes(FULFILMENT_MODULE) && <PrintPackingSlip id={order.id} />}
       {modules.includes(FULFILMENT_MODULE) && <FulfilmentMove order={live} onMove={move} />}
     </div>

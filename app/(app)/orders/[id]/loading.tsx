@@ -29,8 +29,8 @@ export default function Loading() {
         <Skeleton className="h-10 w-full" />
       </section>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.1fr)_minmax(0,1.25fr)_minmax(0,0.85fr)] grid-rows-[minmax(0,1fr)] gap-5">
-        <div className="min-h-0 space-y-5 overflow-hidden">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-5">
+        <div data-testid="loading-column" className="min-h-0 space-y-5 overflow-hidden">
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Items</h2>
             <Table>
@@ -39,6 +39,7 @@ export default function Loading() {
                   <TableHead>Product</TableHead>
                   <TableHead>Size</TableHead>
                   <TableHead align="right">Qty</TableHead>
+                  <TableHead className="pl-4">Stock</TableHead>
                   <TableHead align="right" className="pr-0">Price</TableHead>
                 </TableRow>
               </TableHeader>
@@ -46,15 +47,16 @@ export default function Loading() {
                 {Array.from({ length: 2 }, (_, i) => (
                   <TableRow key={i}>
                     <TableCell><Skeleton className="h-4 w-40" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-10" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                     <TableCell><Skeleton className="ml-auto h-4 w-6" /></TableCell>
+                    <TableCell className="pl-4"><Skeleton className="h-5 w-24 rounded-full" /></TableCell>
                     <TableCell className="pr-0"><Skeleton className="ml-auto h-4 w-16" /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
             <dl className="ml-auto w-full max-w-[20rem] space-y-1 text-sm text-[#1f1a2e]">
-              {["Subtotal", "Total"].map((label) => (
+              {["Subtotal", "Delivery fee", "Total"].map((label) => (
                 <div key={label} className="flex justify-between">
                   <dt className="text-[#6e6680]">{label}</dt>
                   <dd><Skeleton className="h-4 w-16" /></dd>
@@ -62,33 +64,48 @@ export default function Loading() {
               ))}
             </dl>
           </section>
-          <section className={CARD}>
-            <Skeleton className="h-5 w-32" />
-            <Skeleton className="h-4 w-3/4" />
-          </section>
-        </div>
 
-        <div className="min-h-0 space-y-5 overflow-hidden">
           <section className={CARD}>
             <div className="flex items-center justify-between">
               <h2 className={CARD_TITLE}>Payment</h2>
-              <Skeleton className="h-6 w-20" />
+              <Skeleton className="h-6 w-16 rounded-full" />
             </div>
             <dl className="space-y-1 text-sm text-[#1f1a2e]">
-              {["Method", "Amount"].map((label) => (
+              {["Method", "Amount", "Online payment"].map((label) => (
                 <div key={label} className="flex justify-between">
                   <dt className="text-[#6e6680]">{label}</dt>
-                  <dd><Skeleton className="h-4 w-20" /></dd>
+                  <dd><Skeleton className="h-4 w-28" /></dd>
                 </div>
               ))}
             </dl>
           </section>
+
+          <section className={CARD}>
+            <Skeleton className="h-5 w-24" />
+            <Skeleton className="h-4 w-2/3" />
+          </section>
         </div>
 
-        <div className="min-h-0 space-y-5 overflow-hidden">
+        <div data-testid="loading-column" className="min-h-0 space-y-5 overflow-hidden">
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Customer</h2>
             <Skeleton className="h-4 w-32" />
+            <p className="mt-2 text-xs text-[#6e6680]">Senior/PWD</p>
+            <Skeleton className="h-4 w-24" />
+          </section>
+          <section className={CARD}>
+            <h2 className={CARD_TITLE}>Delivery address</h2>
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-1/2" />
+          </section>
+          <section className={CARD}>
+            <Skeleton className="h-5 w-24" />
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className="flex justify-between">
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="h-4 w-24" />
+              </div>
+            ))}
           </section>
         </div>
       </div>
