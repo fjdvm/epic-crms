@@ -212,8 +212,8 @@ export function OrderDetailView({
       </section>
 
       {/* The page never grows: each column scrolls on its own. */}
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.1fr)_minmax(0,1.25fr)_minmax(0,0.85fr)] grid-rows-[minmax(0,1fr)] gap-5">
-        <section aria-label="Order items" tabIndex={0} className={COLUMN}>
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-5">
+        <section aria-label="Order" tabIndex={0} className={COLUMN}>
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Items</h2>
             <div className="overflow-x-auto">
@@ -268,30 +268,6 @@ export function OrderDetailView({
             </dl>
           </section>
 
-          {order.discount > 0 && <SeniorPwdDiscount order={order} />}
-
-          {/* Staff without the Returns Module still see how this Order's Returns ended, but not the Returns themselves. */}
-          {!modules.includes(RETURNS_MODULE) && returnSummary && returnSummary.returns.length > 0 && (
-            <section className={CARD} aria-label="Return outcome">
-              <h2 className={CARD_TITLE}>Return outcome</h2>
-              <ul className="space-y-1.5 text-sm text-[#1f1a2e]">
-                {returnSummary.returns.map((r) => (
-                  <li key={r.id}>
-                    <span className="font-medium">{r.number}</span> · {r.label}{r.detail ? ` · ${r.detail}` : ""}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {modules.includes(RETURNS_MODULE) && (
-            <section className={CARD}>
-              <h2 className={CARD_TITLE}>Returns</h2>
-              <ReturnsTable returns={returns} empty="No Returns on this Order." />
-            </section>
-          )}
-        </section>
-
-        <section aria-label="Payment" tabIndex={0} className={COLUMN}>
           <section className={CARD}>
             <div className="flex items-center justify-between">
               <h2 className={CARD_TITLE}>Payment</h2>
@@ -343,6 +319,28 @@ export function OrderDetailView({
               </div>
             )}
           </section>
+
+          {order.discount > 0 && <SeniorPwdDiscount order={order} />}
+
+          {/* Staff without the Returns Module still see how this Order's Returns ended, but not the Returns themselves. */}
+          {!modules.includes(RETURNS_MODULE) && returnSummary && returnSummary.returns.length > 0 && (
+            <section className={CARD} aria-label="Return outcome">
+              <h2 className={CARD_TITLE}>Return outcome</h2>
+              <ul className="space-y-1.5 text-sm text-[#1f1a2e]">
+                {returnSummary.returns.map((r) => (
+                  <li key={r.id}>
+                    <span className="font-medium">{r.number}</span> · {r.label}{r.detail ? ` · ${r.detail}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {modules.includes(RETURNS_MODULE) && (
+            <section className={CARD}>
+              <h2 className={CARD_TITLE}>Returns</h2>
+              <ReturnsTable returns={returns} empty="No Returns on this Order." />
+            </section>
+          )}
         </section>
 
         <section aria-label="Customer and delivery" tabIndex={0} className={COLUMN}>

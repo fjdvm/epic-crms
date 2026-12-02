@@ -347,13 +347,13 @@ describe("an Order's detail layout", () => {
   const column = (name: string) => screen.getByRole("region", { name });
   const headings = (name: string) => within(column(name)).queryAllByRole("heading", { level: 2 }).map((h) => h.textContent);
 
-  it("splits the cards into three columns that each scroll on their own", () => {
+  it("splits the cards into two columns that each scroll on their own", () => {
     render(<OrderDetailView role="staff" order={detail({ status: "delivered", packedBy: { id: "s1", name: "Ana", at: new Date("2026-10-21T00:00:00Z") } })} modules={["Orders", "Returns"]} returns={[]} />);
 
-    expect(headings("Order items")).toEqual(["Items", "Returns"]);
-    expect(headings("Payment")).toEqual(["Payment"]);
+    expect(headings("Order")).toEqual(["Items", "Payment", "Returns"]);
+    expect(screen.queryByRole("region", { name: "Payment" })).toBeNull();
     expect(headings("Customer and delivery")).toEqual(["Customer", "Delivery address", "Packing", "Delivery photo"]);
-    for (const name of ["Order items", "Payment", "Customer and delivery"]) {
+    for (const name of ["Order", "Customer and delivery"]) {
       expect(column(name).className).toContain("overflow-y-auto");
       expect(column(name).tabIndex).toBe(0);
     }
@@ -423,6 +423,13 @@ describe("the Orders Module's actions on an Order's detail", () => {
 
     expect(actionButtons()).toHaveLength(0);
     expect(screen.getByText("A dispatched Order cannot be cancelled.")).toBeTruthy();
+  });
+
+  it("drops the 'cannot be cancelled' text when the header offers Cancel order… (Fulfilment held)", () => {
+    render(<OrderDetailView role="manager" order={detail({ status: "dispatched" })} modules={["Orders", "Fulfilment"]} />);
+
+    expect(screen.getByRole("button", { name: /Cancel order/ })).toBeTruthy();
+    expect(screen.queryByText("A dispatched Order cannot be cancelled.")).toBeNull();
   });
 
   it("offers nothing on a delivered or cancelled Order", () => {
@@ -534,6 +541,9 @@ describe("the Orders Module's actions on an Order's detail", () => {
     const { default: Loading } = await import("@/app/(app)/orders/[id]/loading");
     render(<Loading />);
     expect(screen.getByRole("status", { name: "Loading Order" })).toBeTruthy();
+    // The skeleton has the page's two columns: the Order on the left, the Customer and delivery on the right.
+    const columns = screen.getAllByTestId("loading-column").map((c) => within(c).queryAllByRole("heading", { level: 2 }).map((h) => h.textContent));
+    expect(columns).toEqual([["Items", "Payment"], ["Customer", "Delivery address"]]);
   });
 
   it("shows no courier estimate fields; only the fee to charge", () => {
