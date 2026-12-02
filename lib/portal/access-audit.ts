@@ -80,3 +80,22 @@ export async function auditAccessDenied(handle: string, module: string, audit: A
     });
   });
 }
+
+/**
+ * Sign-out (#841), attributed from the sign-in's saved mapping so it needs no Portal call; the mapping is removed with
+ * it. A session that was never mapped (signed in before #741, or the dev bypass) records nothing.
+ */
+export async function auditSignOut(handle: string, audit: AuditTrail = gatewayAuditTrail) {
+  await bestEffort(async () => {
+    const hash = handleHash(handle);
+    const [saved] = await crmsDatabase()<{ staff_id: string; staff_name: string }[]>`
+      delete from crms.access_audit_sessions where handle_hash = ${hash} returning staff_id, staff_name`;
+    if (!saved) return;
+    await recordAudit(audit, {
+      action: "crms.signed_out", outcome: "success", actor: staffAuditActor({ id: saved.staff_id, name: saved.staff_name }),
+      target: { type: "system", id: "CRMS", display_name: "CREOMS" },
+      description: `${saved.staff_name} signed out of CREOMS.`,
+      occurred_at: new Date().toISOString(), operationId: `signed_out:${hash}`,
+    });
+  });
+}

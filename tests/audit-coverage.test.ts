@@ -41,20 +41,6 @@ const exempt: Record<string, string> = {
   "features/notifications/actions.ts#markNotificationRead": "own-state: the reader's own unread flag",
   "features/notifications/actions.ts#markAllNotificationsRead": "own-state: the reader's own unread flags",
   "features/orders/remember-view.ts#rememberView": "own-state: the browser's List or Card view cookie",
-  // Gaps still to close, by #741 group.
-  "features/files/actions.ts#getFileView": "gap: group 1, sensitive read of an uploaded file",
-  "features/files/actions.ts#requestFileUpload": "gap: group 1, upload started",
-  "features/files/actions.ts#confirmFileUpload": "gap: group 1, upload saved",
-  "features/files/actions.ts#importDeliveryPhotoLink": "gap: group 1, delivery photo imported",
-  "features/orders/actions.ts#reconcileDeliveryPhoto": "gap: group 1, evidence promotion",
-  "features/orders/actions.ts#loadPackingSlip": "gap: group 1, packing slip download",
-  "features/orders/cancellation-actions.ts#reconcileCancellationProof": "gap: group 2, evidence promotion",
-  "features/returns/actions.ts#reconcileRefundProof": "gap: group 2, evidence promotion",
-  "app/api/internal/ims-stock/route.ts#POST": "gap: group 1, stock changed from the inventory system",
-  "app/api/internal/ims-stock/route.ts#DELETE": "gap: group 1, deleted product removed from the inventory system",
-  "app/api/notifications/sync/route.ts#POST": "gap: group 1, Staff-requested storefront sync",
-  "app/api/orders/product-image/route.ts#POST": "gap: group 1, product image saved",
-  "app/api/portal/logout/route.ts#POST": "gap: group 1, sign-out",
 };
 
 const units = writeUnits();
@@ -66,6 +52,8 @@ describe("audit coverage of write actions", () => {
     expect(ids).toContain("features/orders/actions.ts#cancelOrder");
     expect(ids).toContain("app/api/cron/proof-reader/route.ts#GET");
     expect(ids).not.toContain("app/api/health/route.ts#GET");
+    // Downloads owe an event too (#841).
+    expect(units.find((u) => u.id === "app/api/orders/[id]/packing-slip/route.ts#GET")?.audited).toBe(true);
     expect(units.find((u) => u.id === "features/orders/actions.ts#cancelOrder")?.audited).toBe(true);
     expect(units.find((u) => u.id === "features/orders/actions.ts#loadPayments")?.audited).toBe(false);
   });

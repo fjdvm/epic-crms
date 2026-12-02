@@ -1,6 +1,7 @@
 # CREOMS Audit Events
 
-Announcement actions and Feedback analysis use `AuditTrail` in `lib/audit-trail.ts`.
+Every CREOMS Audit Event goes through `AuditTrail` in `lib/audit-trail.ts` (Announcements no longer exist in CREOMS; the
+Announcement notes below are kept for history).
 Tests replace that function with a fake. `recordAudit` contains the shared
 best-effort policy, including protection against a throwing injected port.
 The gateway adapter also applies it when called directly.
@@ -215,16 +216,42 @@ expiry first.
 
 `tests/audit-coverage.test.ts` fails when a write has no Audit Event. A write is every exported function in a
 `"use server"` file under `features/` or `lib/`, every `POST`, `PUT`, `PATCH` or `DELETE` route handler under
-`app/api`, and the cron `GET` routes. `tests/audit-coverage-scan.ts` parses the source and follows calls through
-imports (five hops, never into `lib/portal/`, whose guards audit refusals for every action) looking for the
-audit boundary: `recordAudit`, `deliverGatewayAuditEvent`, the injected `AuditTrail` or an audit helper built on
-them. A type or `staffAuditActor` alone does not count. The check is static: it shows the code can record an
+`app/api`, the cron `GET` routes and the download `GET` routes (PDFs, exports, the packing slip).
+`tests/audit-coverage-scan.ts` parses the source and follows calls through imports (eight hops, never into
+`lib/portal/`, whose guards audit refusals for every action, except sign-in and sign-out) looking for the audit
+boundary itself: `recordAudit`, `deliverGatewayAuditEvent`, `gatewayAuditTrail`, `savePendingAudit` or the injected
+`audit` port. Since #841 a helper only counts if it really reaches one of these; a name containing "audit" is not proof. The check is static: it shows the code can record an
 event, not that every branch does, so the behavioural tests through a fake `AuditTrail` still carry that proof.
 
 A unit with no path to the boundary must be on the exemption list at the top of the test, with a reason:
 `read-only:` (changes nothing), `own-state:` (a person's own view state) or `gap: group N` (still to close in
 #741; each group PR deletes its entries). A stale entry (now audited, or the unit is gone) also fails, so the
-list only shrinks. A new write action therefore ships with an Audit Event or a reviewed exemption.
+list only shrinks. A new write action therefore ships with an Audit Event or a reviewed exemption. Since #841 no `gap:`
+entries remain.
+
+## The audit-logs catalog (#841)
+
+The audit-logs service refuses an Action or Module it does not list with 400. Before #841 about 45 CREOMS Actions and
+four Modules were missing, and the best-effort path only logged the refusal, so those events were lost. Now:
+
+- `lib/audit-catalog.ts` is a copy of the CRMS part of the service's catalog (`crmsActionsByModule`,
+  `crmsActionsWithoutModule`). `tests/audit-catalog.test.ts` scans the source for every `action:` value, audit helper
+  argument and runtime-built Action (each template is listed with every value it can take) and fails on one that is not
+  in the copy. Add a new Action to the service first, deploy it, then to the copy.
+- `deliverGatewayAuditEvent` sends the Module through `auditModule`: access names the service knows under another name
+  are translated (Senior/PWD and Portal Settings to Management, Reports to Customer Support) and an unknown Module is
+  left out rather than losing the event. A refusal now names the Action and the service's reason in the server log.
+- A pending audit record the service keeps refusing as invalid (a 4xx other than 408 or 429) is set aside as `rejected`
+  after five attempts, and records are retried least recently tried first, so one bad record never holds up the queue.
+- Events added in #841: file upload started, uploaded and viewed (never the file name); a Delivery photo imported from a
+  courier link (never the link); the packing slip printed; each evidence promotion (`order.delivery_photo_reconciled`,
+  `order.cancellation_proof_reconciled`, `return.refund_proof_reconciled`); sign-out (`crms.signed_out`); the inventory
+  system's stock pushes (`product_stock.synced`, `product.removed`); product images; the notification sync when it found
+  something or failed; each AI insights run; and an Order Lalamove itself reported delivered (`order.delivered_by_courier`).
+- Refund steps (`refund.*`) are saved as pending audit records through `lib/durable-audit.ts`, and Staff's refused
+  attempts are recorded. Transfer references are never written into an event, on refunds or on Returns.
+- Staff actions done through the storefront's internal API are recorded once, by CREOMS; the storefront records what
+  Customers do, its webhooks and its own jobs.
 
 ### Pending audit records (#743)
 
@@ -241,7 +268,8 @@ Retries follow ADR-0005 (no polling): each action delivers its own record and an
 `GET /api/cron/pending-audits` (`.github/workflows/pending-audits.yml`, `Authorization: Bearer $CRON_SECRET`) is the
 server-side backstop.
 
-Proven on Payments "approve anyway" (`payment.approved_anyway`, `features/orders/actions.ts#markPaid`). The change itself
+First proven on Payments "approve anyway" (`payment.approved_anyway`), which was retired with manual payment proofs (#826);
+the same path now carries refunds, write-offs, replacements and cancellations after dispatch. The change itself
 is saved by the storefront, which CREOMS cannot join in a database transaction, so the record is saved right after the
 storefront confirms (a crash in that gap loses the event, as before); if the pending record cannot be saved the event
 falls back to the best-effort path. A refused attempt (Staff "Request approval", a missing reason, no Order chosen, a
@@ -270,6 +298,9 @@ description and as `metadata.reason`, and the operation id `order:<id>:<action>:
 reason>`, so a replayed refusal records once. Resends and COD choices that succeed still get a fresh id per click.
 
 ## Payments gaps (#745)
+
+Manual payment proofs were retired on 2026-11-30 (#826): mark paid, reject proof, approve anyway and the payment review
+events below no longer happen. The section is kept for history.
 
 Mark paid and reject proof (asking the Customer for a new one) record a `failure` event when refused or failed, through
 the same path as #744; an approve-anyway refusal keeps its own `payment.approved_anyway` failure event, never two.
@@ -367,7 +398,7 @@ request id, so a replayed refusal records once. When Customer edit and merge are
 
 CREOMS has two exports: the Dashboard PDF (`/api/dashboard/pdf`) and the AI insights PDF (`/api/dashboard/ai-insights/pdf`). The
 fulfilment and ticket reports only show on screen and have no download yet; when one is built it must record through
-`features/dashboard/export-audit.ts`. Both routes are GETs, so the coverage guard does not scan them; the tests carry the proof.
+`features/dashboard/export-audit.ts`. Since #841 the coverage guard also scans download GETs, so both routes are checked.
 A finished export records `dashboard.pdf_exported` or `dashboard.ai_insights_pdf_exported` (outcome `success`); a refused or failed one
 (a Role that cannot open AI insights, no stored run, or a PDF that could not be made) records the same action with outcome `failure`
 and the reason. Access refused at the Dashboard Module is already recorded by the portal guard. Target id and metadata hold the period

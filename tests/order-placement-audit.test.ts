@@ -8,8 +8,8 @@ type Outcome = { order_id: number; kind: string; status: string; reason: string 
 const run = async (orders: { id: number; created_at: Date }[], outcomes: Outcome[]) =>
   [...orders.map(placedEvent), ...outcomes.map(emailEvent).filter((e): e is AuditEvent => e !== null)];
 
-const ports = (orders: { id: number; created_at: Date }[], outcomes: Outcome[], ledger = new Set<string>(), deliver: (e: AuditEvent) => Promise<void> = vi.fn(async () => {}), expiries: { order_id: number; created_at: Date }[] = []) => ({
-  orders: async () => orders, outcomes: async () => outcomes, expiries: async () => expiries, deliver,
+const ports = (orders: { id: number; created_at: Date }[], outcomes: Outcome[], ledger = new Set<string>(), deliver: (e: AuditEvent) => Promise<void> = vi.fn(async () => {}), expiries: { order_id: number; created_at: Date }[] = [], courier: { order_id: number; booking_id: string; completed_at: Date }[] = []) => ({
+  orders: async () => orders, outcomes: async () => outcomes, expiries: async () => expiries, courierDeliveries: async () => courier, deliver,
   delivered: async (ids: string[]) => new Set(ids.filter((id) => ledger.has(id))),
   markDelivered: async (id: string) => { ledger.add(id); },
 });
@@ -48,6 +48,17 @@ describe("order placement audit", () => {
     expect(JSON.stringify(events)).not.toContain("jane@example.com");
   });
 
+
+  it("records a delivery Lalamove completed once, under Lalamove, not a person (#841)", async () => {
+    const deliver = vi.fn(async (_e: AuditEvent) => {});
+    const p = ports([], [], new Set(), deliver, [], [{ order_id: 9, booking_id: "LLM-1", completed_at: at }]);
+    expect(await syncOrderAudit(p)).toEqual({ delivered: 1, failed: 0 });
+    expect(await syncOrderAudit(p)).toEqual({ delivered: 0, failed: 0 });
+    expect(deliver.mock.calls[0][0]).toMatchObject({
+      action: "order.delivered_by_courier", module: "Fulfilment", actor: { type: "process", id: "lalamove" },
+      target: { type: "order", id: "9" }, occurred_at: at.toISOString(), metadata: { bookingId: "LLM-1" },
+    });
+  });
 
   it("delivers each event once, however often the storefront signals", async () => {
     const deliver = vi.fn(async () => {});
