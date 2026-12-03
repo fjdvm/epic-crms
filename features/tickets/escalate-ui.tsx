@@ -117,7 +117,7 @@ export function EscalateDialog({ ticketId, controlled }: { ticketId: number; /**
             )}
           </label>
 
-          <div className="flex justify-end gap-2">
+          <div className="sticky bottom-0 flex justify-end gap-2 bg-background pt-2">
             <button type="button" className={OUTLINE} onClick={() => setOpen(false)}>
               Cancel
             </button>
@@ -207,7 +207,7 @@ export function EscalationManagerButtons({ ticketId }: { ticketId: number }) {
               </span>
             )}
           </label>
-          <div className="flex justify-end gap-2">
+          <div className="sticky bottom-0 flex justify-end gap-2 bg-background pt-2">
             <button type="button" className={OUTLINE} onClick={() => setSending(false)}>
               Cancel
             </button>

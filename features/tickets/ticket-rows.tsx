@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 import { CELL, COLUMNS, HEAD, ROW } from "./ticket-layout";
@@ -286,6 +287,11 @@ export function TicketRows({ rows, viewer, staffs, now, openId = null }: { rows:
       <Sheet open={row !== null} onOpenChange={(o) => { if (!o) choose(null); }}>
         <SheetContent side="right" className="flex w-[440px] flex-col gap-4 bg-white">
           {row && <TicketDrawerBody key={row.id} row={row} viewer={viewer} staffs={staffs} now={now} />}
+          <SheetFooter className="border-t border-[#f0edf4] pt-4">
+            <SheetClose asChild>
+              <Button type="button" variant="outline" className="h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">Close</Button>
+            </SheetClose>
+          </SheetFooter>
         </SheetContent>
       </Sheet>
     </>

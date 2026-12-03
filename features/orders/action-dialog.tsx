@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Loader2, X } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
@@ -135,8 +135,8 @@ export function OrderActionDialog({
         </Button>
       </AlertDialogTrigger>
       {/* The Figma "Cancel order" dialog's card, which the log out dialog also uses. */}
-      <AlertDialogContent className="flex w-[calc(100%-2rem)] max-w-115 sm:max-w-115 md:max-w-115 lg:max-w-115 flex-col gap-0 overflow-hidden rounded-2xl border-0 p-0! leading-[normal] shadow-[0_20px_48px_rgb(0_0_0/0.2)] sm:rounded-2xl">
-        <AlertDialogHeader className="flex shrink-0 flex-row items-start gap-3 space-y-0 border-b border-[#f0f0f2] pt-5 pr-4.5 pb-4 pl-6 text-left">
+      <AlertDialogContent className="flex w-[calc(100%-2rem)] max-w-115 sm:max-w-115 md:max-w-115 lg:max-w-115 max-h-[90vh] flex-col gap-0 overflow-hidden rounded-2xl border-0 p-0! leading-[normal] shadow-[0_20px_48px_rgb(0_0_0/0.2)] sm:rounded-2xl">
+        <AlertDialogHeader className="flex shrink-0 flex-row items-start gap-3 space-y-0 border-b border-[#f0f0f2] pt-5 pr-6 pb-4 pl-6 text-left">
           <span
             className={cn(
               "flex size-10 shrink-0 items-center justify-center rounded-full [&_svg]:size-5",
@@ -151,15 +151,8 @@ export function OrderActionDialog({
               {description}
             </AlertDialogDescription>
           </div>
-          <AlertDialogCancel
-            disabled={pending}
-            aria-label="Close"
-            className="mt-0 size-auto rounded-md border-0 bg-transparent p-1 text-[#71717a] shadow-none outline-none hover:bg-transparent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:mt-0"
-          >
-            <X aria-hidden className="size-4.5" />
-          </AlertDialogCancel>
         </AlertDialogHeader>
-        {children && <div className="space-y-4 px-6 py-5 text-sm">{children}</div>}
+        {children && <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5 text-sm">{children}</div>}
         <AlertDialogFooter className="flex shrink-0 flex-row items-center justify-end gap-2 space-x-0 border-t border-[#f0f0f2] bg-[#fafafa] px-6 py-3.5 sm:space-x-0">
           <AlertDialogCancel
             disabled={pending}

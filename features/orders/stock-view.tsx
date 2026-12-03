@@ -11,7 +11,8 @@ import { StatusTabs } from "@/components/shared/status-tabs";
 import { PRIORITY, PRIORITY_SORT } from "@/components/shared/table-controls/sort-menu";
 import { CLICKABLE_ROW, RowLink, rowButton } from "@/components/shared/row-link";
 import { ProductThumbnail } from "@/components/product-thumbnail";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ProductEditDrawer } from "./product-edit-drawer";
 import { PILL, Pill } from "@/features/tickets/pill";
 import { cn } from "@/lib/utils";
@@ -102,6 +103,11 @@ function HoldingOrders({ row, onClose }: { row: StockRow | null; onClose: () => 
             </li>
           ))}
         </ul>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline" className="h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">Close</Button>
+          </DialogClose>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

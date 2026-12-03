@@ -5,7 +5,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Sparkles, RotateCcw, SendHorizontal } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 import { safeHref } from "./links";
@@ -162,7 +162,7 @@ export function CopilotDrawer({ permittedPages, initialLeft }: { permittedPages:
       )}
       <Sheet open={open} onOpenChange={(next) => { setOpen(next); if (!next) abort.current?.abort(); }}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-[28rem]">
-          <div className="flex flex-col gap-1 border-b border-[#f0edf4] px-5 pb-4 pt-5 pr-12">
+          <div className="flex flex-col gap-1 border-b border-[#f0edf4] px-5 pb-4 pt-5">
             <div className="flex items-center gap-2">
               <SheetTitle className="text-base font-semibold text-[#18181b]">Copilot</SheetTitle>
               <span className="rounded-full bg-[#f5f0fa] px-2 py-0.5 text-[11px] font-medium text-[#5b2a86]">✦ Advice only</span>
@@ -223,6 +223,11 @@ export function CopilotDrawer({ permittedPages, initialLeft }: { permittedPages:
             <div className="flex items-center justify-between text-[11px] text-[#a1a1aa]">
               <span>{left} {left === 1 ? "question" : "questions"} left today</span>
               <button type="button" onClick={newChat} disabled={turns.length === 0} className="font-medium text-[#5b2a86] hover:underline disabled:opacity-40">New chat</button>
+            </div>
+            <div className="flex justify-end">
+              <SheetClose asChild>
+                <Button type="button" variant="outline" className="h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">Close</Button>
+              </SheetClose>
             </div>
           </div>
         </SheetContent>

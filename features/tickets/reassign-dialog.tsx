@@ -153,7 +153,7 @@ export function ReassignTicketDialog({ ticketId }: { ticketId: number }) {
             )}
           </fieldset>
           <Reason value={reason} onChange={setReason} tried={tried} who={chosen ? `${claimer.name} and ${chosen.name}` : "both people"} />
-          <div className="flex justify-end gap-2">
+          <div className="sticky bottom-0 flex justify-end gap-2 bg-background pt-2">
             <button type="button" className={OUTLINE} onClick={() => setOpen(false)}>Cancel</button>
             <button type="button" className={PRIMARY} onClick={submit}>
               {chosen ? `Reassign to ${chosen.name}` : "Reassign"}
@@ -278,7 +278,7 @@ export function ReassignAllDialog() {
 
           <Reason value={reason} onChange={setReason} tried={tried} who={absentPerson && target ? `${absentPerson.name} and ${target.name}` : "both people"} />
 
-          <div className="flex justify-end gap-2">
+          <div className="sticky bottom-0 flex justify-end gap-2 bg-background pt-2">
             <button type="button" className={OUTLINE} onClick={() => setOpen(false)}>Cancel</button>
             <button type="button" className={PRIMARY} disabled={!tickets?.length} onClick={submit}>
               {tickets?.length ? `Move ${tickets.length} ${tickets.length === 1 ? "Ticket" : "Tickets"}` : "Move Tickets"}

@@ -1,7 +1,7 @@
 "use client";
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Upload, X } from "lucide-react";
+import { Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
@@ -211,7 +211,7 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
           className="fixed top-1/2 left-1/2 z-[99999] flex max-h-[90vh] w-[calc(100vw-32px)] max-w-[600px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-white shadow-[0_20px_48px_rgba(0,0,0,0.2)] focus:outline-none"
         >
           <form onSubmit={submit} className="flex min-h-0 flex-col" noValidate>
-            <div className="flex items-start gap-3 border-b border-[#f0f0f2] pt-5 pr-[18px] pb-4 pl-6">
+            <div className="flex items-start gap-3 shrink-0 border-b border-[#f0f0f2] pt-5 pr-6 pb-4 pl-6">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <DialogPrimitive.Title className="text-lg leading-[normal] font-semibold text-[#18181b]">
                   New ticket
@@ -220,9 +220,6 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
                   For problems that need follow-up. Link the order so everyone sees the full story.
                 </DialogPrimitive.Description>
               </div>
-              <DialogClose type="button" aria-label="Close" className="rounded-md p-1 text-[#71717a]">
-                <X className="size-[18px]" />
-              </DialogClose>
             </div>
 
             <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 py-5">
@@ -359,7 +356,7 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-[#f0f0f2] bg-[#fafafa] px-6 py-[14px]">
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#f0f0f2] bg-[#fafafa] px-6 py-[14px]">
               <DialogClose
                 type="button"
                 className="rounded-lg border border-[#e4e4e7] bg-white px-4 py-[9px] text-sm leading-[normal] font-medium text-[#18181b]"

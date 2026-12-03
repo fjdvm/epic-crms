@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NumericInput } from "@/components/ui/numeric-input";
 import { Label } from "@/components/ui/label";
@@ -55,6 +55,10 @@ export function PaymentAccountForm() {
         <NumericInput id="pa-number" aria-required kind="digits" value={form.accountNumber} onChange={set("accountNumber")} aria-invalid={error ? true : undefined} aria-describedby={error ? "pa-error" : undefined} />
         {error && <p id="pa-error" role="alert" className="text-xs text-[#dc2626]">{error}</p>}
       </div>
+      <DialogFooter className="flex-row gap-2 sm:space-x-0">
+      <DialogClose asChild>
+        <Button type="button" variant="outline" className="h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">Cancel</Button>
+      </DialogClose>
       <OrderActionDialog
         trigger="Add account"
         title="Add this Payment account?"
@@ -78,6 +82,7 @@ export function PaymentAccountForm() {
           </dl>
         )}
       </OrderActionDialog>
+      </DialogFooter>
       </DialogContent>
     </Dialog>
   );

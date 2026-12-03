@@ -135,7 +135,7 @@ export function HoldDialog({ ticketId }: { ticketId: number }) {
 
           <p className="text-xs text-[#6e6680]">Waiting on the customer? Just reply; that status is automatic.</p>
 
-          <div className="flex justify-end gap-2">
+          <div className="sticky bottom-0 flex justify-end gap-2 bg-background pt-2">
             <button type="button" className={OUTLINE} onClick={() => setOpen(false)}>
               Cancel
             </button>

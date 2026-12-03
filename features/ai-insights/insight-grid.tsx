@@ -10,7 +10,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { useClientPagination } from "@/components/shared/table-pagination";
 
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import {
@@ -213,7 +214,7 @@ function EvidenceDrawer({ insight, days, answer, error, onClose, onAnswer, onDis
       <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-[28rem]">
         {insight && (
           <>
-            <div className="flex flex-col gap-2 border-b border-[#f0edf4] px-5 pb-4 pt-5 pr-12">
+            <div className="flex flex-col gap-2 border-b border-[#f0edf4] px-5 pb-4 pt-5">
               <p className="text-xs font-medium text-[#71717a]">Evidence</p>
               <SheetTitle className="text-base font-semibold leading-snug text-[#18181b]">{insight.headline}</SheetTitle>
               <SheetDescription className="sr-only">How this insight was worked out and the records behind it.</SheetDescription>
@@ -295,6 +296,11 @@ function EvidenceDrawer({ insight, days, answer, error, onClose, onAnswer, onDis
               <button type="button" onClick={onDismiss} className="ml-auto flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-[#71717a] hover:bg-[#f4f4f5]">
                 <X className="size-3.5" aria-hidden /> Dismiss for me
               </button>
+            </div>
+            <div className="flex shrink-0 justify-end border-t border-[#f0edf4] px-5 py-3">
+              <SheetClose asChild>
+                <Button type="button" variant="outline" className="h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">Close</Button>
+              </SheetClose>
             </div>
           </>
         )}

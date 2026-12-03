@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useClientPagination } from "@/components/shared/table-pagination";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { INSIGHT_PANEL } from "@/features/ai-insights/insight-grid";
 import { PanelPager } from "@/features/ai-insights/panel-pager";
@@ -48,14 +49,15 @@ function AlertDrawer({ card, pending, canDismiss, onClose, onDismiss }: {
   const whatToDo = card?.explanation?.whatToDo;
   return (
     <Sheet open={card !== null} onOpenChange={open => { if (!open) onClose(); }}>
-      <SheetContent side="right" className="flex w-[440px] flex-col gap-4 overflow-y-auto bg-white">
+      <SheetContent side="right" className="flex w-[440px] flex-col gap-4 bg-white">
         {card && (
           <>
-            <div className="flex flex-col gap-1 pr-8">
+            <div className="flex shrink-0 flex-col gap-1">
               <span className="w-fit rounded-full bg-[#fee2e2] px-2 py-0.5 text-[11px] font-medium text-[#b91c1c]">Alert</span>
               <SheetTitle className="text-base">{card.rule}</SheetTitle>
               <SheetDescription>{card.module}</SheetDescription>
             </div>
+            <SheetBody className="flex flex-col gap-4">
             <section aria-label="Numbers" className="rounded-xl border border-[#e6e1ee] px-4 py-3">
               <h3 className="mb-2 text-[13px] font-medium text-[#18181b]">The numbers</h3>
               <dl className="grid grid-cols-2 gap-2 text-sm">
@@ -84,11 +86,17 @@ function AlertDrawer({ card, pending, canDismiss, onClose, onDismiss }: {
                 ))}
               </ul>
             </section>
-            {canDismiss && (
-              <button type="button" onClick={() => onDismiss(card)} className="w-fit rounded-lg border border-[#e6e1ee] px-3 py-1.5 text-sm font-medium text-[#18181b] hover:bg-[#f4f4f5]">
-                Dismiss alert
-              </button>
-            )}
+            </SheetBody>
+            <SheetFooter className="border-t border-[#f0edf4] pt-4">
+              {canDismiss && (
+                <Button type="button" variant="outline" onClick={() => onDismiss(card)} className="mr-auto h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">
+                  Dismiss alert
+                </Button>
+              )}
+              <SheetClose asChild>
+                <Button type="button" variant="outline" className="h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">Close</Button>
+              </SheetClose>
+            </SheetFooter>
           </>
         )}
       </SheetContent>
