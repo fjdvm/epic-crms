@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { bookLalamoveAndDispatch, dispatchOrder, updateDispatchRecord } from "@/features/orders/actions";
 import { DispatchRecordCard } from "@/features/orders/dispatch-record-card";
-import { checkBooking, linkProblem, type DispatchRecord } from "@/features/orders/dispatch-record";
+import { LINK_REQUIRED_REASON, RIDER_NAME_REQUIRED_REASON, RIDER_PHONE_REQUIRED_REASON, RIDER_PLATE_REQUIRED_REASON, checkBooking, linkProblem, type DispatchRecord } from "@/features/orders/dispatch-record";
 import { FulfilmentBoardView } from "@/features/orders/fulfilment-board";
 import { OrderDetailView } from "@/features/orders/order-detail";
 import type { OrderDetail } from "@/features/orders/orders";
@@ -26,9 +26,16 @@ const record = (overrides: Partial<DispatchRecord> = {}): DispatchRecord => ({
 const deferred = <T,>() => { let settle!: (value: T) => void; const promise = new Promise<T>(r => (settle = r)); return { promise, settle }; };
 
 describe("the booking rules, shared by the form and the server", () => {
-  it("needs a courier, accepts no link or an https link, and limits length", () => {
-    expect(checkBooking({ courier: "Grab" })).toMatchObject({ ok: true, booking: { name: "Grab" } });
-    expect(checkBooking({ courier: "Grab", trackingUrl: "  " })).toMatchObject({ ok: true });
+  const full = { courier: "Grab", trackingUrl: "https://share.grab.com/a", riderName: " Juan ", riderPhone: "0917 123 4567", riderPlate: "ABC 123" };
+  it("needs a courier, an https link and every rider detail, and limits length", () => {
+    expect(checkBooking(full)).toEqual({ ok: true, booking: {
+      name: "Grab", trackingUrl: "https://share.grab.com/a", riderName: "Juan", riderPhone: "09171234567", riderPlate: "ABC 123",
+    } });
+    expect(checkBooking({ courier: "Grab" })).toMatchObject({ ok: false });
+    expect(checkBooking({ ...full, trackingUrl: "  " })).toEqual({ ok: false, reason: LINK_REQUIRED_REASON });
+    expect(checkBooking({ ...full, riderName: "" })).toEqual({ ok: false, reason: RIDER_NAME_REQUIRED_REASON });
+    expect(checkBooking({ ...full, riderPhone: " " })).toEqual({ ok: false, reason: RIDER_PHONE_REQUIRED_REASON });
+    expect(checkBooking({ ...full, riderPlate: undefined })).toEqual({ ok: false, reason: RIDER_PLATE_REQUIRED_REASON });
     expect(checkBooking({ courier: "Other" })).toMatchObject({ ok: false });
     expect(checkBooking(undefined)).toMatchObject({ ok: false });
     expect(linkProblem("https://share.lalamove.com/a?b=1")).toBeNull();
@@ -62,11 +69,11 @@ describe("the Dispatch card", () => {
     render(<DispatchRecordCard orderId={7} record={record()} editable />);
     fireEvent.click(screen.getByRole("button", { name: "Edit dispatch details" }));
     const dialog = screen.getByRole("alertdialog", { name: "Change the dispatch details of Order #7?" });
-    expect((within(dialog).getByLabelText("Rider name (optional)") as HTMLInputElement).value).toBe("Juan");
-    fireEvent.change(within(dialog).getByLabelText("Booking share link (optional)"), { target: { value: "http://bad" } });
+    expect((within(dialog).getByLabelText("Rider name") as HTMLInputElement).value).toBe("Juan");
+    fireEvent.change(within(dialog).getByLabelText("Booking share link"), { target: { value: "http://bad" } });
     expect(within(dialog).getByRole("alert").textContent).toContain("https://");
     expect((within(dialog).getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText("Booking share link (optional)"), { target: { value: "https://share.lalamove.com/z" } });
+    fireEvent.change(within(dialog).getByLabelText("Booking share link"), { target: { value: "https://share.lalamove.com/z" } });
     expect(updateDispatchRecord).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
 
@@ -112,7 +119,7 @@ describe("the Order page", () => {
 });
 
 describe("dispatching from the board", () => {
-  it("needs only the courier; the link and rider stay optional, and the move shows at once", async () => {
+  it("needs the courier, link and every rider detail, and the move shows at once", async () => {
     const pending = deferred<Awaited<ReturnType<typeof dispatchOrder>>>();
     vi.mocked(dispatchOrder).mockReturnValue(pending.promise);
     render(<FulfilmentBoardView board={{ orders: [{
@@ -125,12 +132,22 @@ describe("dispatching from the board", () => {
     const confirm = within(dialog).getByRole("button", { name: "Mark as dispatched" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     fireEvent.click(within(dialog).getByRole("radio", { name: "Grab" }));
-    expect(confirm.disabled).toBe(false);
-    fireEvent.change(within(dialog).getByLabelText("Booking share link (optional)"), { target: { value: "ftp://x" } });
     expect(confirm.disabled).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText("Booking share link (optional)"), { target: { value: "" } });
+    // An empty required box says so only after Staff leave it.
+    const name = within(dialog).getByLabelText("Rider name");
+    expect(within(dialog).queryByText(RIDER_NAME_REQUIRED_REASON)).toBeNull();
+    fireEvent.blur(name);
+    expect(within(dialog).getByText(RIDER_NAME_REQUIRED_REASON)).toBeTruthy();
+    fireEvent.change(name, { target: { value: "Juan" } });
+    fireEvent.change(within(dialog).getByLabelText("Rider contact"), { target: { value: "09171234567" } });
+    fireEvent.change(within(dialog).getByLabelText("Plate no."), { target: { value: "ABC 123" } });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText("Booking share link"), { target: { value: "ftp://x" } });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText("Booking share link"), { target: { value: "https://share.grab.com/x" } });
+    expect(confirm.disabled).toBe(false);
     fireEvent.click(confirm);
-    expect(dispatchOrder).toHaveBeenCalledWith(3, expect.objectContaining({ courier: "Grab", trackingUrl: "" }));
+    expect(dispatchOrder).toHaveBeenCalledWith(3, { courier: "Grab", trackingUrl: "https://share.grab.com/x", riderName: "Juan", riderPhone: "09171234567", riderPlate: "ABC 123" });
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await act(async () => pending.settle({ ok: false, reason: "Another Staff member has already moved this Order." }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Another Staff member has already moved this Order."));
@@ -151,7 +168,7 @@ describe("booking Lalamove from the dispatch dialog", () => {
     const dialog = screen.getByRole("alertdialog");
     // Book Lalamove now is the default.
     expect(within(dialog).getByRole("radio", { name: "Book Lalamove now" }).getAttribute("aria-checked")).toBe("true");
-    expect(within(dialog).queryByLabelText("Booking share link (optional)")).toBeNull();
+    expect(within(dialog).queryByLabelText("Booking share link")).toBeNull();
     expect(within(dialog).getByTestId("lalamove-booking-note").textContent).toContain("tracking link goes to the Customer");
     fireEvent.click(within(dialog).getByRole("button", { name: "Book Lalamove and dispatch" }));
     expect(bookLalamoveAndDispatch).toHaveBeenCalledWith(4);

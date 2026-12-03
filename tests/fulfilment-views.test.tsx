@@ -214,8 +214,12 @@ describe("the Fulfilment board", () => {
     const dialog = screen.getByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("radio", { name: "I booked it myself" }));
     expect(within(dialog).getByRole("radio", { name: "Lalamove" })).toBeTruthy();
-    expect(within(dialog).getByLabelText("Booking share link (optional)")).toBeTruthy();
-    for (const label of ["Rider name (optional)", "Rider contact (optional)", "Plate no. (optional)"]) expect(within(dialog).getByLabelText(label)).toBeTruthy();
+    // The link and every rider detail are required, with the red asterisk on the label.
+    for (const label of ["Booking share link", "Rider name", "Rider contact", "Plate no."]) {
+      const input = within(dialog).getByLabelText(label);
+      expect(input.getAttribute("aria-required"), label).toBe("true");
+      expect(within(dialog).getByText(label).className, label).toContain("after:content-['*']");
+    }
   });
 });
 
@@ -679,18 +683,22 @@ describe("the Fulfilment Module's moves on an Order's detail", () => {
     const confirm = within(dialog).getByRole("button", { name: "Mark as dispatched" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     fireEvent.click(within(dialog).getByRole("radio", { name: "Grab" }));
-    fireEvent.change(within(dialog).getByLabelText("Booking share link (optional)"), { target: { value: "http://grab.test/1" } });
+    fireEvent.change(within(dialog).getByLabelText("Booking share link"), { target: { value: "http://grab.test/1" } });
     expect(within(dialog).getByRole("alert").textContent).toContain("https://");
     expect(confirm.disabled).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText("Booking share link (optional)"), { target: { value: "https://grab.test/1" } });
-    fireEvent.change(within(dialog).getByLabelText("Rider contact (optional)"), { target: { value: "0917 123 4567" } });
+    fireEvent.change(within(dialog).getByLabelText("Booking share link"), { target: { value: "https://grab.test/1" } });
+    fireEvent.change(within(dialog).getByLabelText("Rider contact"), { target: { value: "0917 123 4567" } });
+    // Still missing the rider's name and plate no.
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText("Rider name"), { target: { value: "Juan" } });
+    fireEvent.change(within(dialog).getByLabelText("Plate no."), { target: { value: "ABC 123" } });
     expect(confirm.disabled).toBe(false);
     fireEvent.click(confirm);
 
     // A Delivery dispatch emails the Customer, so it is never shown as done before the server confirms.
     expect(toast.success).not.toHaveBeenCalled();
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Order #1042 dispatched."));
-    expect(dispatchOrder).toHaveBeenCalledWith(1042, { courier: "Grab", trackingUrl: "https://grab.test/1", riderName: "", riderPlate: "", riderPhone: "09171234567" });
+    expect(dispatchOrder).toHaveBeenCalledWith(1042, { courier: "Grab", trackingUrl: "https://grab.test/1", riderName: "Juan", riderPlate: "ABC 123", riderPhone: "09171234567" });
   });
 
   it("says why when the server refuses a Delivery dispatch", async () => {
@@ -700,7 +708,10 @@ describe("the Fulfilment Module's moves on an Order's detail", () => {
     const dialog = screen.getByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("radio", { name: "I booked it myself" }));
     fireEvent.click(within(dialog).getByRole("radio", { name: "Lalamove" }));
-    fireEvent.change(within(dialog).getByLabelText("Booking share link (optional)"), { target: { value: "https://x.test/1" } });
+    fireEvent.change(within(dialog).getByLabelText("Booking share link"), { target: { value: "https://x.test/1" } });
+    fireEvent.change(within(dialog).getByLabelText("Rider name"), { target: { value: "Juan" } });
+    fireEvent.change(within(dialog).getByLabelText("Rider contact"), { target: { value: "09171234567" } });
+    fireEvent.change(within(dialog).getByLabelText("Plate no."), { target: { value: "ABC 123" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Mark as dispatched" }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Enter the booking's share link, starting with https://."));

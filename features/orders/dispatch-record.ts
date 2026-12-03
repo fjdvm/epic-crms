@@ -10,23 +10,27 @@ export const RIDER_PLATE_MAX = 16;
 export const RIDER_NAME_REASON = `Rider name can only contain letters, spaces, hyphens, apostrophes and periods (up to ${RIDER_NAME_MAX}).`;
 export const RIDER_PLATE_REASON = `Plate number can only contain letters, digits, spaces and hyphens (up to ${RIDER_PLATE_MAX}).`;
 export const RIDER_PHONE_REASON = "Enter a Philippine mobile number, like 0917 123 4567.";
+export const LINK_REQUIRED_REASON = "Paste the booking's share link.";
+export const RIDER_NAME_REQUIRED_REASON = "Enter the rider's name.";
+export const RIDER_PHONE_REQUIRED_REASON = "Enter the rider's contact number.";
+export const RIDER_PLATE_REQUIRED_REASON = "Enter the rider's plate number.";
 const NAME_PATTERN = /^[\p{L}\p{M}\s'.-]+$/u;
 const PLATE_PATTERN = /^[A-Za-z0-9 -]+$/;
 const PHONE_PATTERN = /^(\+?63|0)9\d{9}$/;
 /** What the storefront stores for a phone number: separators removed. */
 const phoneDigits = (value: string) => value.replace(/[\s().-]/g, "");
 
-/** Null when the rider detail is fine (empty is fine); otherwise what to tell Staff. */
+/** Null when the rider detail is fine; otherwise what to tell Staff. Every rider detail is required. */
 export function riderProblem(field: "name" | "plate" | "phone", value: string | undefined): string | null {
   const text = (value ?? "").trim();
-  if (!text) return null;
+  if (!text) return field === "name" ? RIDER_NAME_REQUIRED_REASON : field === "plate" ? RIDER_PLATE_REQUIRED_REASON : RIDER_PHONE_REQUIRED_REASON;
   if (field === "name") return text.length <= RIDER_NAME_MAX && NAME_PATTERN.test(text) ? null : RIDER_NAME_REASON;
   if (field === "plate") return text.length <= RIDER_PLATE_MAX && PLATE_PATTERN.test(text) ? null : RIDER_PLATE_REASON;
   return PHONE_PATTERN.test(phoneDigits(text)) ? null : RIDER_PHONE_REASON;
 }
-export const LINK_REASON = `Enter the booking's share link as a web address starting with https:// (up to ${LINK_MAX} characters), or leave it empty.`;
+export const LINK_REASON = `Enter the booking's share link as a web address starting with https:// (up to ${LINK_MAX} characters).`;
 
-/** What Staff typed for the booking. The link and every rider detail are optional. */
+/** What Staff typed for the booking. The courier, link and every rider detail are required. */
 export interface CourierInput { courier: string; trackingUrl?: string; riderName?: string; riderPlate?: string; riderPhone?: string }
 
 /** One Order's booking as stored; the rider is `null` for viewers who may not see it. */
@@ -48,27 +52,25 @@ export function linkProblem(value: string | undefined): string | null {
   return null;
 }
 
-const optional = (value: string | undefined) => value?.trim() || undefined;
+/** Null when the booking's share link is fine; otherwise what to tell Staff. Unlike `linkProblem`, an empty link is refused. */
+export function bookingLinkProblem(value: string | undefined): string | null {
+  return (value ?? "").trim() ? linkProblem(value) : LINK_REQUIRED_REASON;
+}
 
 export type BookingCheck =
-  | { ok: true; booking: { name: CourierName; trackingUrl?: string; riderName?: string; riderPlate?: string; riderPhone?: string } }
+  | { ok: true; booking: { name: CourierName; trackingUrl: string; riderName: string; riderPlate: string; riderPhone: string } }
   | { ok: false; reason: string };
 
-/** Courier is required; the link, when given, must be https. Rider details are trimmed and length-limited. */
+/** Courier, https link and every rider detail are required. Rider details are trimmed and length-limited. */
 export function checkBooking(input: CourierInput | undefined): BookingCheck {
   const name = COURIERS.find(courier => courier === input?.courier);
   if (!name) return { ok: false, reason: "Choose Lalamove or Grab." };
-  const problem = linkProblem(input?.trackingUrl);
+  const problem = bookingLinkProblem(input?.trackingUrl) ?? riderProblem("name", input?.riderName)
+    ?? riderProblem("phone", input?.riderPhone) ?? riderProblem("plate", input?.riderPlate);
   if (problem) return { ok: false, reason: problem };
-  const link = optional(input?.trackingUrl);
-  const riderIssue = riderProblem("name", input?.riderName) ?? riderProblem("plate", input?.riderPlate) ?? riderProblem("phone", input?.riderPhone);
-  if (riderIssue) return { ok: false, reason: riderIssue };
-  const phone = optional(input?.riderPhone);
-  const rider = { riderName: optional(input?.riderName), riderPlate: optional(input?.riderPlate), riderPhone: phone && phoneDigits(phone) };
+  const text = (value: string | undefined) => (value ?? "").trim();
   return { ok: true, booking: {
-    name, ...(link && { trackingUrl: new URL(link).href }),
-    ...(rider.riderName && { riderName: rider.riderName }),
-    ...(rider.riderPlate && { riderPlate: rider.riderPlate }),
-    ...(rider.riderPhone && { riderPhone: rider.riderPhone }),
+    name, trackingUrl: new URL(text(input?.trackingUrl)).href,
+    riderName: text(input?.riderName), riderPlate: text(input?.riderPlate), riderPhone: phoneDigits(text(input?.riderPhone)),
   } };
 }
