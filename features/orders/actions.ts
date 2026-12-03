@@ -213,24 +213,29 @@ export async function quoteDeliveryFee(id: number, deliveryFeeInCentavos: number
 const paidTotal = (order: CurrentOrder) => order.subtotal_in_centavos - (order.discount_in_centavos ?? 0) + (order.delivery_fee_in_centavos ?? 0);
 
 const CANCEL_PAID_NEEDS_MANAGER = "Cancelling a paid Order refunds the Customer, so a Manager decides. Request approval with a reason.";
+const CANCEL_NEEDS_REASON = "Say why you are cancelling this Order.";
+const CANCEL_REASON_INVALID = "Keep the reason under 500 characters, in plain text.";
 
 /**
- * Cancels an Order. A paid one is refunded by the storefront at once, so it is a Manager's decision: a Manager cancels it
- * directly, and Staff request approval with a reason (the Manager's approval then cancels it under the Manager's name).
+ * Cancels an Order, always with a reason: the storefront shows it to the Customer on My orders and in the email. A paid
+ * one is refunded by the storefront at once, so it is a Manager's decision: a Manager cancels it directly, and Staff
+ * request approval with a reason (the Manager's approval then cancels it under the Manager's name, with that reason).
  */
 async function cancel(id: number, module: string, reason?: string): Promise<OrderChangeResult | ApprovalResult> {
+  const text = typeof reason === "string" ? reason.trim() : "";
   return act<OrderChangeResult | ApprovalResult>(id, async (order, staff) => {
     if (!CANCELLABLE_STATUSES.includes(order.status)) {
       return { ok: false, reason: ALREADY_CHANGED };
     }
-    if (!order.paid_at) return changeOrderStatus(id, { status: "cancelled" });
     const manager = shopRole(staff.role) === "manager";
-    if (!manager && !reason?.trim()) return { ok: false, reason: CANCEL_PAID_NEEDS_MANAGER };
+    if (!text) return { ok: false, reason: order.paid_at && !manager ? CANCEL_PAID_NEEDS_MANAGER : CANCEL_NEEDS_REASON };
+    if (text.length > 500 || /[<>\p{Cc}]/u.test(text)) return { ok: false, reason: CANCEL_REASON_INVALID };
+    if (!order.paid_at) return changeOrderStatus(id, { status: "cancelled", reason: text });
     const { approvals } = await import("@/features/approvals/server");
     return approvals().run(staff, { module: ORDERS_MODULE, action: "order.cancel-paid", targetId: String(id), payload: {}, amountInCentavos: paidTotal(order) },
-      { reason }, () => changeOrderStatus(id, { status: "cancelled", staffId: staff.username, staffName: staff.name }));
+      { reason: text }, () => changeOrderStatus(id, { status: "cancelled", reason: text, staffId: staff.username, staffName: staff.name }));
   }, module, {
-    action: "order.cancelled", attempt: "cancel", description: staff => `${staff.name} cancelled Order #${id}.`,
+    action: "order.cancelled", attempt: "cancel", description: staff => `${staff.name} cancelled Order #${id}${text ? `: ${text}` : "."}`, ...(text ? { metadata: { reason: text } } : {}),
   });
 }
 

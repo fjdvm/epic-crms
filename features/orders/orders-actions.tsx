@@ -155,6 +155,38 @@ function QuoteFee({ order, flags }: { order: OrderDetail; flags: readonly CodFla
   );
 }
 
+/** Why the Order is cancelled. Required: the storefront shows it to the Customer on My orders and in the email. */
+function CancelReasonField({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <Label required htmlFor={id} className="text-[13px] font-medium text-foreground">Reason</Label>
+      <Textarea id={id} aria-required aria-describedby={`${id}-hint`} value={value} maxLength={500} rows={3} onChange={(event) => onChange(event.target.value)} className="resize-none" />
+      <p id={`${id}-hint`} className="text-xs text-[#71717a]">The Customer sees this reason on My orders and in the cancellation email.</p>
+    </div>
+  );
+}
+
+/** Cancelling an unpaid Order moves no money, so Staff cancel it directly, saying why. */
+function CancelUnpaidOrder({ order }: { order: OrderDetail }) {
+  const [reason, setReason] = useState("");
+  return (
+    <OrderActionDialog
+      trigger="Cancel order"
+      title={`Cancel Order #${order.id}?`}
+      description="This cannot be undone."
+      confirm="Cancel order"
+      busy="Cancelling…"
+      keepLabel="Keep order"
+      tone="destructive"
+      disabled={!reason.trim()}
+      run={() => cancelOrder(order.id, reason)}
+      successMessage={`Order #${order.id} cancelled.`}
+    >
+      <CancelReasonField id={`cancel-reason-${order.id}`} value={reason} onChange={setReason} />
+    </OrderActionDialog>
+  );
+}
+
 /**
  * Cancelling a paid Order refunds the Customer through Xendit, so it is a Manager's decision and never optimistic: a
  * Manager cancels and refunds (spinner until the storefront confirms); Staff ask a Manager with a reason.
@@ -172,13 +204,16 @@ function CancelPaidOrder({ order, role }: { order: OrderDetail; role?: ShopRole 
         busy="Cancelling and refunding…"
         keepLabel="Keep order"
         tone="destructive"
+        disabled={!reason.trim()}
         run={async () => {
-          const result = await cancelOrder(order.id);
+          const result = await cancelOrder(order.id, reason);
           // Cancelled, but the refund could not start: say so plainly, so a Manager starts it from the Order.
           return result.ok && "refundError" in result && result.refundError ? { ok: false as const, reason: result.refundError } : result;
         }}
         successMessage={`Order #${order.id} cancelled. ${amount} is on its way back to the Customer; follow it in Transactions.`}
-      />
+      >
+        <CancelReasonField id={`cancel-paid-reason-${order.id}`} value={reason} onChange={setReason} />
+      </OrderActionDialog>
     );
   }
   return (
@@ -197,10 +232,7 @@ function CancelPaidOrder({ order, role }: { order: OrderDetail; role?: ShopRole 
       }}
       successMessage="Sent to a Manager. The Order is cancelled and refunded once they approve."
     >
-      <div className="space-y-1.5">
-        <Label required htmlFor={`cancel-paid-reason-${order.id}`} className="text-[13px] font-medium text-foreground">Reason</Label>
-        <Textarea id={`cancel-paid-reason-${order.id}`} aria-required value={reason} maxLength={1000} rows={3} onChange={(event) => setReason(event.target.value)} className="resize-none" />
-      </div>
+      <CancelReasonField id={`cancel-paid-reason-${order.id}`} value={reason} onChange={setReason} />
     </OrderActionDialog>
   );
 }
@@ -261,17 +293,7 @@ export function OrdersActions({ order, codFlags = [], role, cancelOffered = fals
       )}
       {CANCELLABLE_STATUSES.includes(order.status) && order.paidAt && <CancelPaidOrder order={order} role={role} />}
       {CANCELLABLE_STATUSES.includes(order.status) && !order.paidAt && !(placed && !waitingForId && order.deliveryFee === null) && (
-        <OrderActionDialog
-          trigger="Cancel order"
-          title={`Cancel Order #${order.id}?`}
-          description="This cannot be undone."
-          confirm="Cancel order"
-          busy="Cancelling…"
-          keepLabel="Keep order"
-          tone="destructive"
-          run={() => cancelOrder(order.id)}
-          successMessage={`Order #${order.id} cancelled.`}
-        />
+        <CancelUnpaidOrder order={order} />
       )}
       {waitingForId && (placed || order.deliveryFee === null) && (
         <p role="note" aria-label="Senior/PWD review first" className="text-sm text-[#8a5a00]">

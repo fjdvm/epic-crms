@@ -22,7 +22,9 @@ async function settleProductPrice(request: ApprovalRequest) {
 /** A Manager approved cancelling a paid Order: it is cancelled under the Manager's name, and the storefront refunds it. */
 async function settleCancelPaid(request: ApprovalRequest) {
   const { changeOrderStatus } = await import("@/lib/storefront");
-  const result = await changeOrderStatus(Number(request.target_id), { status: "cancelled", staffId: request.manager_id!, staffName: request.manager_name! });
+  const result = await changeOrderStatus(Number(request.target_id), { status: "cancelled", staffId: request.manager_id!, staffName: request.manager_name!,
+    // Staff's reason for asking: the Customer is shown it on My orders and in the cancellation email.
+    ...(request.reason?.trim() ? { reason: request.reason.trim() } : {}) });
   if (!result.ok) throw new Error(result.reason);
   await crmsDatabase()`update crms.approval_requests set status = 'completed', completed_at = now() where id = ${request.id} and status = 'approved'`;
 }
