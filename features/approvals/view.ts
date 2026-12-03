@@ -178,8 +178,8 @@ export function byPriority(a: ApprovalView, b: ApprovalView): number {
 
 export const APPROVAL_SORT_OPTIONS = [
   { key: "priority", label: "Priority" },
-  { key: "requested", label: "Requested" },
-  { key: "amount", label: "Amount" },
+  { key: "requested", label: "Requested", kind: "date" },
+  { key: "amount", label: "Amount", kind: "number" },
 ] as const;
 
 /** The requests in the Sort menu's order. Ascending Priority is the most urgent first. */

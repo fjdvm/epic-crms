@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatSearchInput, TicketToolbar } from "@/features/tickets/ticket-toolbar";
-import { openFilter, tickFilter } from "./filter-menu-helper";
+import { chooseFilter, dropdownButton } from "./filter-menu-helper";
 
 const replace = vi.fn();
 let search = "";
@@ -58,17 +58,18 @@ describe("the Tickets toolbar", () => {
     expect((screen.getByRole("searchbox", { name: "Search Tickets" }) as HTMLInputElement).value).toBe("TKT-208");
   });
 
-  it("picks one Category, Priority or Claimer from the Filter menu, keeping the rest and going to the first page", () => {
+  it("picks one Category, Priority or Claimer from its dropdown, keeping the rest and going to the first page", () => {
     search = "priority=high&page=2";
     render(<TicketToolbar options={OPTIONS} />);
 
-    tickFilter("Damaged item");
+    chooseFilter("Category", "Damaged item");
     expect(replace).toHaveBeenLastCalledWith("/tickets?priority=high&category=Damaged+item");
 
-    tickFilter("Unclaimed");
+    chooseFilter("Claimed by", "Unclaimed");
     expect(replace).toHaveBeenLastCalledWith("/tickets?priority=high&claimed=unclaimed");
 
-    tickFilter("High");
+    expect(dropdownButton("Priority", "High")).toBeTruthy();
+    chooseFilter("Priority", "All");
     expect(replace).toHaveBeenLastCalledWith("/tickets");
   });
 
@@ -106,9 +107,8 @@ describe("the Tickets toolbar", () => {
   it("has Priority, Category and Claimed by filters, the Escalated toggle, and no Channel", () => {
     render(<TicketToolbar options={OPTIONS} />);
 
-    openFilter();
     for (const name of ["Priority", "Category", "Claimed by"]) {
-      expect(screen.getByRole("group", { name })).toBeTruthy();
+      expect(dropdownButton(name, "All")).toBeTruthy();
     }
     expect(screen.queryByText(/channel/i)).toBeNull();
     expect(screen.getByRole("button", { name: "Escalated" })).toBeTruthy();

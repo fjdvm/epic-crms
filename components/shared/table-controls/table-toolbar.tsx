@@ -4,21 +4,12 @@ import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 import type { FilterOption } from "@/lib/table/sort-filter";
+
+import { FilterMenu } from "./filter-menu";
 
 /** How long typing pauses before the search applies. */
 export const TYPING_PAUSE_MS = 150;
-
-/** The Select value for "no filter". */
-export const ANY = "any";
 
 /** The search box look shared by every table. */
 export function SearchBox({
@@ -94,62 +85,25 @@ export function UrlSearchInput({
   return <SearchBox label={label} placeholder={placeholder} value={value} onChange={change} />;
 }
 
-/** A dropdown filter. Highlighted while it narrows the list. */
-export function FilterSelect({
-  label,
-  value,
-  onChange,
-  children,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger
-        aria-label={label}
-        className={cn(
-          "h-9 w-auto min-w-[130px] gap-2 border-[#e6e1ee] bg-white text-sm",
-          value !== ANY && "border-[#5b2a86] bg-[#efe6f8] text-[#5b2a86]",
-        )}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>{children}</SelectContent>
-    </Select>
-  );
-}
-
-/** A dropdown filter built from options; "Any" clears it. */
+/** A filter on one field, as a "Size: All ⌄" dropdown; "All" clears it. */
 export function OptionFilter({
   label,
   options,
   value,
   onChange,
-  anyLabel = "Any",
 }: {
   label: string;
   options: FilterOption[];
   value: string | undefined;
   onChange: (value: string | undefined) => void;
-  anyLabel?: string;
 }) {
-  // The address may name a value no row has; keep it selectable so the Select can show it.
-  const all = value && !options.some((o) => o.value === value) ? [{ value, label: value }, ...options] : options;
-
   return (
-    <FilterSelect label={label} value={value ?? ANY} onChange={(v) => onChange(v === ANY ? undefined : v)}>
-      <SelectItem value={ANY}>
-        {label}: {anyLabel}
-      </SelectItem>
-      {all.map((o) => (
-        <SelectItem key={o.value} value={o.value}>
-          {label}: {o.label}
-        </SelectItem>
-      ))}
-    </FilterSelect>
+    <FilterMenu
+      clear={false}
+      groups={[{ key: label, label, options, selected: value ? [value] : [] }]}
+      onChange={(_key, values) => onChange(values[0])}
+      onClear={() => onChange(undefined)}
+    />
   );
 }
 

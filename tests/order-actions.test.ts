@@ -1082,6 +1082,15 @@ describe("a Customer's cancellation request", () => {
     expect((await requestStatus()).status).toBe("waiting");
   });
 
+  it("Staff cannot approve it once the Order is paid: cancelling refunds, so a Manager decides", async () => {
+    const id = await requested();
+    await db.sql`update orders set paid_at = now() where id = ${id}`;
+    expect(await approveCancelRequest(id, rid)).toEqual({ ok: false, reason: "Cancelling a paid Order refunds the Customer, so a Manager decides. Request approval with a reason." });
+    expect((await requestStatus()).status).toBe("waiting");
+    vi.mocked(requireModule).mockResolvedValue({ id: "mo", username: "mo", name: "Mo", email: "mo@example.com", role: "CREOMS Manager" });
+    expect(await approveCancelRequest(id, rid)).toMatchObject({ ok: true });
+  });
+
   it("a Manager can decide too", async () => {
     const id = await requested("awaiting payment");
     vi.mocked(requireModule).mockResolvedValue({ id: "mo", username: "mo", name: "Mo", email: "mo@example.com", role: "CREOMS Manager" });

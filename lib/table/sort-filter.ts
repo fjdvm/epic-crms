@@ -17,6 +17,8 @@ export interface ColumnDef<Row> {
   label: string;
   /** Present when the column can be sorted. */
   sortValue?: (row: Row) => SortValue;
+  /** How the Sort dropdown names its direction; read off the values when left out. */
+  sortKind?: "priority" | "text" | "date" | "number";
   /** Present when the search box looks in this column. */
   searchText?: (row: Row) => string | null | undefined;
   /** Present when the column has a dropdown filter of fixed values. */

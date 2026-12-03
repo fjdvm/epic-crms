@@ -299,6 +299,8 @@ async function waitingRequest(id: number, requestId: string): Promise<boolean> {
 export async function approveCancelRequest(id: number, requestId: string): Promise<OrderChangeResult> {
   return act(id, async (order, staff) => {
     if (!CANCELLABLE_STATUSES.includes(order.status) || ["paid", "preparing"].includes(order.status)) return { ok: false, reason: ALREADY_CHANGED };
+    // Approving cancels the Order; once it is paid that refunds the Customer, which only a Manager decides.
+    if (order.paid_at && shopRole(staff.role) !== "manager") return { ok: false, reason: CANCEL_PAID_NEEDS_MANAGER };
     if (!(await waitingRequest(id, requestId))) return { ok: false, reason: "This request was already decided or withdrawn. Refresh the Order." };
     return decideCancelRequest(id, { requestId, decision: "approved" }, { id: staff.username, name: staff.name });
   }, ORDERS_MODULE, {

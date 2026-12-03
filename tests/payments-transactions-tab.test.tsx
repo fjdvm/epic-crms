@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import Loading from "@/app/(app)/transactions/loading";
 import { TransactionsView } from "@/features/orders/payment-queue";
 import { buildLedger, type LedgerView } from "@/features/orders/transactions-ledger";
-import { filterButton, openFilter, tickFilter } from "./filter-menu-helper";
+import { chooseFilter, dropdownButton } from "./filter-menu-helper";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/orders/refund-actions", () => ({ retryRefund: vi.fn(), checkRefundWithXendit: vi.fn(), recordRefundByHand: vi.fn() }));
@@ -54,7 +54,7 @@ it("opens on All: Xendit's lines and COD in one list, with the money cards for t
     expect.stringMatching(/Successful.*₱1,000,000\.00.*Top up.*topupactivity-f47/),
     expect.stringMatching(/Successful.*₱520\.00.*Cash on delivery.*Cash on delivery.*order-4001/),
   ]);
-  expect(screen.getByRole("button", { name: "Sort: Priority, Most urgent first" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Sort: Priority" })).toBeTruthy();
   // Every line opens its own transaction page, top-ups and COD included.
   expect(screen.getByRole("link", { name: "order-5074" }).getAttribute("href")).toBe("/transactions/txn_1");
   expect(screen.getByRole("link", { name: "topupactivity-f47" }).getAttribute("href")).toBe("/transactions/txn_3");
@@ -88,12 +88,10 @@ it("filters payments by method and by Pending, with COD still to collect as Pend
   render(<TransactionsView ledger={view({ entries: buildLedger(xendit, cod, null, toCollect) })} initialTab="payment" />);
   expect(document.querySelectorAll("[data-ledger-row]")).toHaveLength(5);
   const filters = screen.getByRole("search", { name: "Search and filter transactions" });
-  within(filters).getByRole("button", { name: "Filter" });
-  openFilter();
-  expect(screen.getByRole("group", { name: "Method" })).toBeTruthy();
-  tickFilter("Pending");
+  expect(within(filters).getByRole("button", { name: "Method: All" })).toBeTruthy();
+  chooseFilter("Status", "Pending");
   expect([...document.querySelectorAll("[data-ledger-row]")].map((r) => r.textContent)).toEqual([expect.stringMatching(/Pending.*₱300\.00.*Cash on delivery.*order-4002/)]);
-  expect(filterButton(/^Filter, 1 on$/)).toBeTruthy();
+  expect(dropdownButton("Status", "Pending")).toBeTruthy();
 });
 
 it("says Xendit could not be reached and still lists COD when the storefront read fails", () => {

@@ -65,12 +65,12 @@ export function useDeliveryFilter(board: FulfilmentBoard) {
   );
   /** A tab's or column's Orders in the chosen order. */
   const sorted = (orders: readonly FulfilmentOrder[]) => sortRows(orders, DELIVERY_SORTS, sort);
-  /** The Sort and Filter menus, for the end of the tab bar. */
+  /** The filter dropdowns and Sort, for the row under the tabs. */
   const menus = (
-    <>
-      <SortMenu options={DELIVERY_SORTS} value={sort} defaultSort={defaultSort} onChange={setSort} />
+    <div role="search" aria-label="Filter and sort deliveries" className="flex flex-wrap items-center gap-2">
       <FieldFilterMenu fields={DELIVERY_FILTERS} rows={board.orders} state={filter} />
-    </>
+      <SortMenu options={DELIVERY_SORTS} rows={board.orders} value={sort} defaultSort={defaultSort} onChange={setSort} />
+    </div>
   );
   return { filter, filtered, sorted, menus };
 }
