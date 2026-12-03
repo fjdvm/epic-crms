@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { someServiceLevel } from "./service-level-fixture";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -411,7 +411,7 @@ describe("Claim and Release show at once", () => {
 describe("On hold", () => {
   const held = {
     status: "on_hold" as const,
-    hold: { reason: "courier" as const, note: "Lalamove is down", until: new Date("2026-10-21T10:00:00Z") },
+    hold: { reason: "courier" as const, note: "Lalamove is down", until: new Date("2099-10-21T10:00:00Z") },
   };
   const view = (t = ticket(), viewer = "bernice") => render(<TicketDetailView ticket={t} viewerId={viewer} viewerName="Bernice" />);
 
@@ -484,6 +484,36 @@ describe("On hold", () => {
     expect(within(panel).getByText(/waiting on Courier \(Lalamove or Grab\)/)).toBeTruthy();
     expect(within(panel).getByText(/Note \(Staff only\): Lalamove is down/)).toBeTruthy();
     expect(within(panel).getByText(/not the reason/)).toBeTruthy();
+  });
+
+  it("returns to Open on screen once its time comes, without asking the server", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-03T08:40:00Z"));
+      view(ticket({ ...held, hold: { ...held.hold, until: new Date("2026-12-03T08:41:00Z") } }));
+      expect(screen.getByRole("region", { name: "On hold" })).toBeTruthy();
+
+      act(() => vi.advanceTimersByTime(59_000));
+      expect(screen.getByRole("button", { name: "Take off hold" })).toBeTruthy();
+
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(screen.queryByRole("region", { name: "On hold" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Take off hold" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Put on hold" })).toBeTruthy();
+      expect(takeOffHold).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
+      fetchSpy.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows Open at once when the hold's time has already passed", () => {
+    view(ticket({ ...held, hold: { ...held.hold, until: new Date(Date.now() - 60_000) } }));
+
+    expect(screen.queryByRole("region", { name: "On hold" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Put on hold" })).toBeTruthy();
   });
 
   it("takes it off hold at once, and rolls back with the reason on a refusal", async () => {

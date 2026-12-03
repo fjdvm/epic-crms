@@ -334,6 +334,20 @@ export async function putTicketOnHold(
   return { ok: false, reason: t?.claimed_by_id === actor.id ? "not-open" : "not-claimed" };
 }
 
+/**
+ * Returns every On hold Ticket whose date and time has come (or only `id`) to Open, and returns their ids.
+ * One conditional UPDATE, the same as the storefront's scheduled job, so running it twice or alongside it is harmless;
+ * the database's hold clock adds the time held.
+ */
+export async function returnDueHolds(sql: postgres.Sql, now: Date = new Date(), id?: number): Promise<number[]> {
+  const rows = await sql<{ id: number }[]>`
+    update tickets set status = 'open', hold_reason = null, hold_note = null, hold_until = null
+    where status = 'on_hold' and hold_until <= ${now} ${id === undefined ? sql`` : sql`and id = ${id}`}
+    returning id`;
+
+  return rows.map((r) => r.id).sort((a, b) => a - b);
+}
+
 /** Only the Claimer takes a Ticket off hold early, back to Open. */
 export async function takeTicketOffHold(sql: postgres.Sql, id: number, actor: Actor, audit?: TicketAudit): Promise<TicketActionResult> {
   const rows = await sql`

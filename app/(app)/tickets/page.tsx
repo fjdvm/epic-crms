@@ -29,6 +29,7 @@ import { heldModules, requireModule } from "@/lib/portal/staff";
 import { ticketsDatabase } from "@/lib/tickets-db";
 import { searchParamsKey } from "@/lib/search-params-key";
 import { Skeleton } from "@/components/ui/skeleton";
+import { returnDueHoldsBeforeRead } from "@/features/tickets/due-holds";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -123,6 +124,8 @@ async function TicketsData({ raw }: { raw: Awaited<SearchParams> }) {
 
     return [] as number[];
   });
+  // Holds whose time has come count as Open in the tabs even when the storefront's scheduled job is late.
+  await returnDueHoldsBeforeRead();
   const result: TicketListResult = levels
     ? await loadTickets(ticketsDatabase, { ...params, viewerId: staff.username, levels, escalatedIds })
     : { ok: false };

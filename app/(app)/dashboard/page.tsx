@@ -13,7 +13,7 @@ import { loadDashboardFigures, visibleWidgets, type DashboardWidgets } from "@/f
 import { PERIOD_LABELS, PERIOD_PRESETS, resolvePeriod } from "@/features/dashboard/period";
 import { SalesChart, SalesChartSkeleton } from "@/features/dashboard/sales-chart";
 import { BuyersTile, OrdersTile, RatingTile, StatTile, StatTileSkeleton } from "@/features/dashboard/stat-tile";
-import { DASHBOARD_DATA_MODULES, DASHBOARD_MODULE } from "@/lib/portal/config";
+import { DASHBOARD_DATA_MODULES, DASHBOARD_MODULE, TICKETS_MODULE } from "@/lib/portal/config";
 import { heldModules, requireModule } from "@/lib/portal/staff";
 import { RoleStrip } from "@/features/dashboard/role-strip";
 import { approvals } from "@/features/approvals/server";
@@ -23,6 +23,7 @@ import { shopRole } from "@/lib/portal/roles";
 import { RETURNS_MODULE } from "@/lib/portal/config";
 import { ticketsDatabase } from "@/lib/tickets-db";
 import { EmptyState } from "@/components/shared/empty-state";
+import { returnDueHoldsBeforeRead } from "@/features/tickets/due-holds";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -124,6 +125,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const modules = await heldModules(DASHBOARD_DATA_MODULES);
   const targets = (await readServiceLevels(crmsDatabase))?.history ?? null;
   const unconfirmedHours = await currentUnconfirmedHours();
+  if (modules.includes(TICKETS_MODULE)) await returnDueHoldsBeforeRead();
   const figures = loadDashboardFigures(ticketsDatabase, { period, modules, now, stream: true, targets, unconfirmedHours, manager: role === "manager" });
   const show = visibleWidgets(modules);
   const attention = hasAttentionQueue(modules, role === "manager");
