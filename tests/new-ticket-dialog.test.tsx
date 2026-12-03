@@ -156,13 +156,27 @@ describe("creating the Ticket", () => {
     expect(toast.error).toHaveBeenCalledWith("Choose a Customer from the search results.");
   });
 
-  it("says why when the Ticket is refused and stays open", async () => {
-    setup({ openNewTicket: vi.fn(async () => ({ ok: false as const, reason: "empty-message" as const })) });
+  it("will not send without a description, which is marked required", async () => {
+    const actions = setup();
     type(/Subject/, "Something");
     await chooseMark();
     fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("description")));
+    expect(actions.openNewTicket).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Write a description, so the Customer has something to read.");
+    const description = screen.getByLabelText("Description");
+    expect(description.getAttribute("aria-required")).toBe("true");
+    expect(screen.getByText("Description").className).toContain("after:content-['*']");
+  });
+
+  it("says why when the Ticket is refused and stays open", async () => {
+    setup({ openNewTicket: vi.fn(async () => ({ ok: false as const, reason: "order-not-theirs" as const })) });
+    type(/Subject/, "Something");
+    type(/Description/, "Customer called.");
+    await chooseMark();
+    fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("That Order does not belong to this Customer."));
     expect(push).not.toHaveBeenCalled();
     expect(screen.getByRole("heading", { name: "New ticket" })).toBeTruthy();
   });
@@ -178,6 +192,7 @@ describe("creating the Ticket", () => {
   it("attaches a picked image to the form", async () => {
     const actions = setup();
     type(/Subject/, "Something");
+    type(/Description/, "Customer called.");
     await chooseMark();
     const file = new File([new Uint8Array([1, 2, 3])], "lid.png", { type: "image/png" });
     fireEvent.change(screen.getByLabelText("Attach an image"), { target: { files: [file] } });
@@ -248,6 +263,7 @@ describe("lookup caching and pending saves", () => {
     let finish!: (result: { ok: true; id: number; emailed: null }) => void;
     const actions = setup({ openNewTicket: vi.fn(() => new Promise<{ ok: true; id: number; emailed: null }>((resolve) => { finish = resolve; })) });
     type(/Subject/, "Cracked lid");
+    type(/Description/, "Customer called.");
     await chooseMark();
     fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
     const saving = screen.getByRole("button", { name: "Creating ticket…" });
@@ -263,6 +279,7 @@ describe("lookup caching and pending saves", () => {
   it("preserves the form and allows retry after a network failure", async () => {
     setup({ openNewTicket: vi.fn().mockRejectedValue(new Error("offline")) });
     type(/Subject/, "Cracked lid");
+    type(/Description/, "Customer called.");
     await chooseMark();
     fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("could not open")));

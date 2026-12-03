@@ -107,7 +107,7 @@ export function CustomerProfileView({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-5 overflow-hidden">
-      <BackButton href="/customer-profiles" label="Clients" />
+      <BackButton href="/customer-profiles" label="Customers" />
 
       <div className="max-h-[35dvh] shrink-0 space-y-5 overflow-y-auto xl:max-h-none">
 

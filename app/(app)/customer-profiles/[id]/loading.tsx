@@ -13,7 +13,7 @@ export default function Loading() {
   return (
     <div role="status" aria-label="Loading customer" className="px-xl py-7">
       <div className="space-y-5">
-        <BackButton href="/customer-profiles" label="Clients" />
+        <BackButton href="/customer-profiles" label="Customers" />
 
         <div className="space-y-2">
           <Skeleton className="h-8 w-64" />

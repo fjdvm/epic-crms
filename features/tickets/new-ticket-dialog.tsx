@@ -24,7 +24,7 @@ import { TICKET_PRIORITIES, type TicketPriority } from "./tickets";
 const REASONS: Record<Exclude<OpenTicketOutcome, { ok: true }>["reason"], string> = {
   "empty-subject": "Give the Ticket a subject.",
   "invalid-priority": "Choose a Priority.",
-  "empty-message": "Write a description or attach an image, so the Customer has something to read.",
+  "empty-message": "Write a description, so the Customer has something to read.",
   "unknown-customer": "Choose a Customer from the search results.",
   "order-not-theirs": "That Order does not belong to this Customer.",
   ...IMAGE_REFUSALS,
@@ -165,6 +165,7 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
 
     if (!subject.trim()) return void toast.error(REASONS["empty-subject"]);
     if (!customer) return void toast.error(REASONS["unknown-customer"]);
+    if (!description.trim()) return void toast.error(REASONS["empty-message"]);
 
     const form = new FormData();
     form.set("subject", subject);
@@ -300,11 +301,12 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor={`${ids}-description`} className={LABEL}>
+                <label htmlFor={`${ids}-description`} className={cn(LABEL, requiredMark)}>
                   Description
                 </label>
                 <textarea
                   id={`${ids}-description`}
+                  aria-required
                   className={cn(CONTROL, "h-16 resize-none")}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}

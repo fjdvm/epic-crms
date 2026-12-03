@@ -55,7 +55,7 @@ const detailLoadings = [
 
 /** These pages keep their static chrome and skeleton only the data. */
 const chromeLoadings = [
-  ["Customer Profiles", CustomerProfilesLoading, "Clients"],
+  ["Customer Profiles", CustomerProfilesLoading, "Customers"],
   ["Tickets", TicketsLoading, "Tickets"],
   ["Fulfilment", FulfilmentLoading, "Delivery"],
 ] as const;

@@ -38,23 +38,23 @@ describe("the sidebar", () => {
   it("lists a page the Staff member holds a Module for", async () => {
     renderSidebar(["/customer-profiles"]);
 
-    expect(await screen.findByRole("link", { name: "Clients" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Customers" })).toBeTruthy();
   });
 
   it("omits pages the Staff member holds no Module for", async () => {
     renderSidebar([]);
     await screen.findByText("Ada Okafor");
 
-    expect(screen.queryByRole("link", { name: "Clients" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Customers" })).toBeNull();
   });
 
   it("no longer lists Senior/PWD checks in the sidebar, even with the Senior/PWD page", async () => {
     renderSidebar(["/customer-profiles", "/customer-profiles/senior-pwd"]);
-    await screen.findByRole("link", { name: "Clients" });
+    await screen.findByRole("link", { name: "Customers" });
     expect(screen.queryByRole("link", { name: "Senior/PWD checks" })).toBeNull();
   });
 
-  it("groups Clients under BUSINESS and shows the system name", async () => {
+  it("groups Customers under BUSINESS and shows the system name", async () => {
     renderSidebar(["/customer-profiles"]);
 
     expect(await screen.findByText("BUSINESS")).toBeTruthy();
@@ -78,7 +78,7 @@ describe("the sidebar", () => {
 
   it("hides the Tickets and Conversations tabs without the Tickets Module", async () => {
     renderSidebar(["/customer-profiles"]);
-    await screen.findByRole("link", { name: "Clients" });
+    await screen.findByRole("link", { name: "Customers" });
 
     expect(screen.queryByRole("link", { name: "Tickets" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Conversations" })).toBeNull();
@@ -92,7 +92,7 @@ describe("the sidebar", () => {
 
     expect(business.compareDocumentPosition(support) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Clients",
+      "Customers",
       "Tickets",
       "Conversations",
     ]);
@@ -117,7 +117,7 @@ describe("the sidebar", () => {
     expect(screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Summary", "/dashboard"],
       ["AI insights", "/dashboard/ai-insights"],
-      ["Clients", "/customer-profiles"],
+      ["Customers", "/customer-profiles"],
       ["Orders", "/orders"],
       ["Products", "/orders/stock"],
       ["Transactions", "/transactions"],
@@ -164,7 +164,7 @@ describe("the sidebar", () => {
     unmount();
 
     renderSidebar(["/customer-profiles"]);
-    await screen.findByRole("link", { name: "Clients" });
+    await screen.findByRole("link", { name: "Customers" });
 
     expect(screen.queryByText("Summary")).toBeNull();
   });
@@ -194,21 +194,21 @@ describe("the sidebar", () => {
     expect((await screen.findByRole("link", { name: "Returns" })).getAttribute("href")).toBe("/returns");
     cleanup();
     renderSidebar(["/customer-profiles"]);
-    await screen.findByRole("link", { name: "Clients" });
+    await screen.findByRole("link", { name: "Customers" });
 
     expect(screen.queryByText("Returns")).toBeNull();
   });
 
   it("hides Orders, Transactions and Delivery entirely, not even dimmed, without their Modules", async () => {
     renderSidebar(["/customer-profiles"]);
-    await screen.findByRole("link", { name: "Clients" });
+    await screen.findByRole("link", { name: "Customers" });
 
     for (const name of ["Orders", "Transactions", "Delivery"]) expect(screen.queryByText(name)).toBeNull();
   });
 
   it("never shows a Feedback item: Feedback lives in AI insights and each customer's profile", async () => {
     renderSidebar(["/customer-profiles", "/feedback"]);
-    await screen.findByRole("link", { name: "Clients" });
+    await screen.findByRole("link", { name: "Customers" });
 
     expect(screen.queryByRole("link", { name: "Feedback" })).toBeNull();
   });
@@ -222,7 +222,7 @@ describe("the sidebar", () => {
 
   it("never shows Email Campaigns, even when a stale Marketing page is permitted", async () => {
     renderSidebar(["/customer-profiles", "/email-campaigns"]);
-    await screen.findByRole("link", { name: "Clients" });
+    await screen.findByRole("link", { name: "Customers" });
 
     expect(screen.queryByText("Email Campaigns")).toBeNull();
   });
