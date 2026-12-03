@@ -147,6 +147,32 @@ describe("live updates", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it("clears every cached page, not only the open one, when something new arrives", async () => {
+    // A new Ticket must reach Conversations → Unclaimed too, even when that page was cached before it arrived.
+    const refreshAll = vi.fn().mockResolvedValue(undefined);
+    const alert: Notification = { ...note("3", "Cy Tan"), kind: "ticket-new", ticketId: 255 };
+    mount(vi.fn().mockResolvedValue(feedOf(alert, ada)), true, { refreshAll });
+
+    await nudge();
+    expect(refreshAll).toHaveBeenCalledTimes(1);
+    expect(refresh).not.toHaveBeenCalled();
+
+    await nudge();
+    expect(refreshAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes the open page when clearing every page fails", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const refreshAll = vi.fn().mockRejectedValue(new Error("offline"));
+    mount(vi.fn().mockResolvedValue(feedOf(ben, ada)), true, { refreshAll });
+
+    await nudge();
+    expect(refreshAll).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith("Refreshing every page failed", expect.any(Error));
+    error.mockRestore();
+  });
+
   it("toasts a Ticket alert once without marking any Customer as New", async () => {
     const alert: Notification = { ...note("3", "Cy Tan"), kind: "ticket-message", ticketId: 208 };
     mount(vi.fn().mockResolvedValue(feedOf(alert, ada)));

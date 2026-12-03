@@ -37,6 +37,15 @@ export async function markAllNotificationsRead() {
 }
 
 /**
+ * A new event arrived: every page the browser has cached may be out of date, not only the open one, so the whole
+ * client cache is cleared and the open page re-rendered. Called only when the live feed brings something new.
+ */
+export async function refreshAllPages() {
+  await getShell();
+  revalidatePath("/", "layout");
+}
+
+/**
  * What the browser polls: looks for newly verified Customers and new Ticket, Order and Return events and low-rating Feedback, then returns
  * the latest feed. A failed sync is logged and the feed is still returned, so the bell keeps working.
  */

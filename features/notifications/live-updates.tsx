@@ -53,6 +53,7 @@ export function LiveUpdatesProvider({
   liveUrl,
   markRead,
   markAllRead,
+  refreshAll,
   children,
 }: {
   initialFeed: NotificationFeed | null;
@@ -63,6 +64,11 @@ export function LiveUpdatesProvider({
   liveUrl?: () => Promise<string | null>;
   markRead?: (id: string) => Promise<unknown>;
   markAllRead?: () => Promise<unknown>;
+  /**
+   * Clears every page the browser has cached, not only the open one. `router.refresh()` alone leaves a page
+   * visited a moment ago (Conversations, say) showing what it held before the new event for up to `staleTimes`.
+   */
+  refreshAll?: () => Promise<unknown>;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -75,11 +81,13 @@ export function LiveUpdatesProvider({
   const pollRef = useRef(poll);
   const liveUrlRef = useRef(liveUrl);
   const refreshRef = useRef(router.refresh);
+  const refreshAllRef = useRef(refreshAll);
 
   useEffect(() => {
     pollRef.current = poll;
     liveUrlRef.current = liveUrl;
     refreshRef.current = router.refresh;
+    refreshAllRef.current = refreshAll;
   });
 
   const feed = useMemo(() => {
@@ -147,7 +155,14 @@ export function LiveUpdatesProvider({
         highlightTimers.add(expire);
       }
 
-      refreshRef.current();
+      // Every cached page may be out of date now, so all of them are cleared; the open page alone is the fallback.
+      const refreshAllPages = refreshAllRef.current;
+      if (!refreshAllPages) return refreshRef.current();
+      refreshAllPages().catch((error: unknown) => {
+        if (offerRefreshIfStale(error)) return;
+        console.error("Refreshing every page failed", error);
+        refreshRef.current();
+      });
     };
 
     // Asks for the latest feed. A request that lands mid-fetch is queued, since the fetch in

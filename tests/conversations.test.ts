@@ -2,6 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { allowedScope, inboxTime, scopesFor, listConversations, loadConversations } from "@/features/tickets/conversations";
 
+import { listTickets } from "@/features/tickets/tickets";
+
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
 import { shopRole } from "@/lib/portal/roles";
 
@@ -57,6 +59,18 @@ describe("the inbox tabs", () => {
     // All never lists a chat someone else Claimed.
     expect(await ids("all")).toEqual([mine, open]);
     expect(await ids("all")).not.toContain(theirs);
+  });
+
+  it("lists a Customer's new unassigned Ticket on Unclaimed and All, as the Tickets list shows it under Open", async () => {
+    // The storefront opens it with the Customer's first Message and nobody Claimed.
+    const opened = await chat("c1", "Container have crack", [{ body: "111111111", minutes: 1 }], 1, null);
+    const ids = async (scope: "mine" | "unclaimed" | "all") =>
+      (await listConversations(db.sql, ME, undefined, scope)).map((r) => r.ticketId);
+
+    expect((await listTickets(db.sql, { tab: "open", viewerId: ME })).rows.map((r) => r.id)).toEqual([opened]);
+    expect(await ids("unclaimed")).toEqual([opened]);
+    expect(await ids("all")).toEqual([opened]);
+    expect(await ids("mine")).toEqual([]);
   });
 });
 

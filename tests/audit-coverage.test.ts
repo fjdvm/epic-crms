@@ -12,6 +12,7 @@ const exempt: Record<string, string> = {
   // Reads: nothing changes.
   "features/customer-profiles/task-actions.ts#listTaskOwners": "read-only: lists Staff to assign",
   "features/notifications/actions.ts#staffNotificationsLiveUrl": "read-only: returns a socket URL",
+  "features/notifications/actions.ts#refreshAllPages": "read-only: clears the browser's page cache, changes no data",
   "features/orders/actions.ts#loadCancellableOrderItems": "read-only",
   "features/orders/cancel-reason-ai.ts#draftCancelReason": "read-only: drafts text into the field; the cancellation that submits it logs ai_suggestion.accepted",
   "features/orders/actions.ts#loadPayments": "read-only",
