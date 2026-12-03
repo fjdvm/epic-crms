@@ -454,18 +454,32 @@ describe("the Orders Module's actions on an Order's detail", () => {
     expect(cancelOrder).not.toHaveBeenCalled();
   });
 
+  it("asks why before cancelling: the reason is required, and the Customer is shown it", () => {
+    render(<OrderDetailView order={detail({ status: "confirmed" })} modules={ORDERS} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
+    const dialog = screen.getByRole("alertdialog");
+    const confirm = within(dialog).getByRole("button", { name: "Cancel order" }) as HTMLButtonElement;
+    expect(within(dialog).getByText(/The Customer sees this reason/)).toBeTruthy();
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: "   " } });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: "Customer unreachable" } });
+    expect(confirm.disabled).toBe(false);
+  });
+
   it("shows a spinner at once while cancelling, and the result only once the server confirms", async () => {
     const pending = deferred<Awaited<ReturnType<typeof cancelOrder>>>();
     vi.mocked(cancelOrder).mockReturnValue(pending.promise);
     render(<OrderDetailView order={detail({ status: "confirmed" })} modules={ORDERS} />);
     fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
+    fireEvent.change(within(screen.getByRole("alertdialog")).getByLabelText(/Reason/), { target: { value: "Customer asked to cancel" } });
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel order" }));
 
     // Synchronously after the click: the spinner, and nothing shown as done yet.
     const busy = within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancelling…" });
     expect(busy.getAttribute("aria-busy")).toBe("true");
     expect(busy.querySelector("svg.animate-spin")).toBeTruthy();
-    expect(cancelOrder).toHaveBeenCalledWith(1042);
+    expect(cancelOrder).toHaveBeenCalledWith(1042, "Customer asked to cancel");
     expect(toast.success).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
 
@@ -480,6 +494,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
     vi.mocked(cancelOrder).mockResolvedValue({ ok: false, reason: "Order already changed; refresh it before trying again." });
     render(<OrderDetailView order={detail({ status: "confirmed" })} modules={ORDERS} />);
     fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
+    fireEvent.change(within(screen.getByRole("alertdialog")).getByLabelText(/Reason/), { target: { value: "Customer asked to cancel" } });
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel order" }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Order already changed; refresh it before trying again."));
@@ -494,6 +509,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
     vi.mocked(cancelOrder).mockRejectedValue(new Error("offline"));
     render(<OrderDetailView order={detail({ status: "confirmed" })} modules={ORDERS} />);
     fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
+    fireEvent.change(within(screen.getByRole("alertdialog")).getByLabelText(/Reason/), { target: { value: "Customer asked to cancel" } });
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel order" }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("CREOMS could not save that. Try again in a moment."));

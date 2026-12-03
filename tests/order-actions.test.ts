@@ -327,14 +327,27 @@ describe("Order actions", () => {
   it("cancels up to preparing, and refuses dispatched, delivered and cancelled Orders", async () => {
     for (const status of ["placed", "confirmed", "awaiting payment", "paid", "preparing"]) {
       const id = await order("delivery", status, status === "dispatched" ? "gcash" : "cash-on-delivery");
-      expect(await cancelOrder(id)).toEqual({ ok: true, order: { id, status: "cancelled", deliveryFeeInCentavos: null } });
+      expect(await cancelOrder(id, "Customer asked to cancel")).toEqual({ ok: true, order: { id, status: "cancelled", deliveryFeeInCentavos: null } });
     }
     for (const status of ["dispatched", "delivered", "cancelled"]) {
       const id = await order("delivery", status, status === "dispatched" ? "gcash" : "cash-on-delivery");
       const requests = storefront.requests;
-      expect(await cancelOrder(id)).toEqual({ ok: false, reason: "Order already changed; refresh it before trying again." });
+      expect(await cancelOrder(id, "Customer asked to cancel")).toEqual({ ok: false, reason: "Order already changed; refresh it before trying again." });
       expect(storefront.requests).toBe(requests);
     }
+  });
+  it("cancels only with a plain-text reason, and sends the reason to the storefront for the Customer", async () => {
+    const id = await order("delivery", "confirmed", "cash-on-delivery");
+    const requests = storefront.requests;
+    for (const reason of [undefined, "", "   "]) {
+      expect(await cancelOrder(id, reason)).toEqual({ ok: false, reason: "Say why you are cancelling this Order." });
+    }
+    for (const reason of ["x".repeat(501), "<b>no</b>"]) {
+      expect(await cancelOrder(id, reason)).toEqual({ ok: false, reason: "Keep the reason under 500 characters, in plain text." });
+    }
+    expect(storefront.requests).toBe(requests);
+    expect(await cancelOrder(id, " Customer unreachable ")).toMatchObject({ ok: true, order: { id, status: "cancelled" } });
+    expect(storefront.cancellations.at(-1)).toMatchObject({ id, reason: "Customer unreachable" });
   });
   it("rejects a placed Order only with a reason, and sends the reason to the storefront", async () => {
     const id = await order();
@@ -772,7 +785,7 @@ describe("the Payments Module after manual proofs were retired (#826)", () => {
 describe("Order and Payment Audit Events", () => {
   const cases = [
     { action: "order.confirmed", module: "Orders", method: "delivery", status: "placed", run: (id: number) => quoteDeliveryFee(id, 15000), description: "Ana quoted a Delivery fee of ₱150.00 and confirmed Order #" },
-    { action: "order.cancelled", module: "Orders", method: "delivery", status: "confirmed", run: cancelOrder, description: "Ana cancelled Order #" },
+    { action: "order.cancelled", module: "Orders", method: "delivery", status: "confirmed", run: (id: number) => cancelOrder(id, "Out of stock"), description: "Ana cancelled Order #" },
   ];
   async function ready(test: typeof cases[number]) {
     const id = await order(test.method, test.status, "gcash");
@@ -787,9 +800,10 @@ describe("Order and Payment Audit Events", () => {
       action: test.action, module: test.module, outcome: "success",
       actor: { type: "user", id: "portal-user-123", display_name: "Ana" },
       target: { type: "order", id: String(id), display_name: `Order #${id}` },
-      description: `${test.description}${id}${test.action === "payment.marked_paid" ? " paid" : ""}.`,
+      description: test.action === "order.cancelled" ? `${test.description}${id}: Out of stock` : `${test.description}${id}${test.action === "payment.marked_paid" ? " paid" : ""}.`,
       occurred_at: expect.any(String), operationId: `order:${id}:${test.action}`,
       ...(test.action === "order.confirmed" ? { metadata: expect.objectContaining({ total_in_centavos: expect.any(Number) }) } : {}),
+      ...(test.action === "order.cancelled" ? { metadata: { reason: "Out of stock" } } : {}),
     });
     expect((await test.run(id)).ok).toBe(false);
     expect(events("success")).toHaveLength(1);

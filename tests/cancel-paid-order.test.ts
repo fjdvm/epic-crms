@@ -79,7 +79,8 @@ it("a Manager approving the request cancels the Order and refunds it under the M
   const [waiting] = await getApprovalRequests("Orders");
   expect(waiting).toMatchObject({ id: (asked as { approvalId: string }).approvalId, action: "order.cancel-paid" });
   expect(await decideApproval("Orders", waiting.id, "approve")).toMatchObject({ ok: true });
-  expect(storefront.cancellations).toEqual([{ id, staffId: "mario", staffName: "mario Person" }]);
+  // Staff's reason reaches the storefront, so the Customer sees why.
+  expect(storefront.cancellations).toEqual([{ id, staffId: "mario", staffName: "mario Person", reason: "Out of stock" }]);
   const [order] = await db.sql`select status from orders where id = ${id}`;
   expect(order.status).toBe("cancelled");
   const [done] = await db.sql`select status from crms.approval_requests where id = ${waiting.id}`;
@@ -89,13 +90,15 @@ it("a Manager approving the request cancels the Order and refunds it under the M
 it("a Manager cancels a paid Order directly and sees the refund", async () => {
   const id = await paidOrder();
   await signIn("mario");
-  expect(await cancelOrder(id)).toMatchObject({ ok: true, order: { id, status: "cancelled" }, refund: { status: "pending", amountInCentavos: 35500, approvedByName: "mario Person" } });
-  expect(storefront.cancellations).toEqual([{ id, staffId: "mario", staffName: "mario Person" }]);
+  expect(await cancelOrder(id)).toMatchObject({ ok: false, reason: "Say why you are cancelling this Order." });
+  expect(storefront.cancellations).toEqual([]);
+  expect(await cancelOrder(id, "Customer changed their mind")).toMatchObject({ ok: true, order: { id, status: "cancelled" }, refund: { status: "pending", amountInCentavos: 35500, approvedByName: "mario Person" } });
+  expect(storefront.cancellations).toEqual([{ id, staffId: "mario", staffName: "mario Person", reason: "Customer changed their mind" }]);
 });
 
 it("an unpaid Order still cancels for Staff, with no approval", async () => {
   const [row] = await db.sql`insert into orders (customer_id, fulfillment_method, status, payment_method) values ('c1','pickup','confirmed','cash-on-delivery') returning id`;
   await signIn("ana");
-  expect(await cancelOrder(row.id)).toMatchObject({ ok: true, order: { status: "cancelled" } });
+  expect(await cancelOrder(row.id, "Customer asked to cancel")).toMatchObject({ ok: true, order: { status: "cancelled" } });
   expect(await db.sql`select 1 from crms.approval_requests`).toHaveLength(0);
 });

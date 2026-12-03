@@ -13,7 +13,7 @@ export class FakeStorefront {
   /** Each Return refund CREOMS asked the storefront to send through Xendit. */
   returnRefunds: { id: number; staffId: string; staffName: string; deliveryFeeReason?: string }[] = [];
   /** Each Order cancellation the storefront received, with who it names. */
-  cancellations: { id: number; staffId?: string; staffName?: string }[] = [];
+  cancellations: { id: number; staffId?: string; staffName?: string; reason?: string }[] = [];
   packedEvents: { action: string; actor: { id: string; name: string }; at: string }[] = [];
   /** Courier bookings the fake storefront has recorded, by Order id. */
   couriers = new Map<number, Record<string, string>>();
@@ -619,7 +619,7 @@ export class FakeStorefront {
     // Like the storefront: a paid Order that is cancelled is refunded at once, named after whoever cancelled it.
     let refund: Record<string, unknown> | undefined;
     if (mayCancel) {
-      this.cancellations.push({ id, staffId: update.staffId, staffName: update.staffName });
+      this.cancellations.push({ id, staffId: update.staffId, staffName: update.staffName, ...(update.reason ? { reason: update.reason } : {}) });
       if (order.paid_at) {
         refund = { id: `ref_${id}`, orderId: id, source: "cancellation", sourceId: `order-${id}`, amountInCentavos: order.subtotal_in_centavos - (order.discount_in_centavos ?? 0) + (order.delivery_fee_in_centavos ?? 0),
           rail: "xendit-refund", status: "pending", xenditId: "rfd_fake", destinationMethod: order.payment_method === "maya" ? "maya" : "gcash", destinationMasked: null, failureReason: null,
