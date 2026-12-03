@@ -13,6 +13,7 @@ import { ActivityTimeline } from "./activity-timeline";
 import { CartTab } from "./cart-tab";
 import { FeedbackTab } from "./feedback-tab";
 import { Field } from "./field";
+import { formatMobile } from "./mobile";
 import { formatAgo, formatDate, formatMonthYear, formatPesos } from "./format";
 import { orderAnchor } from "./orders";
 import { NotesTab, type VisibleCustomerNote } from "./notes-tab";
@@ -120,7 +121,7 @@ export function CustomerProfileView({
         </div>
         <p className="text-sm text-muted-foreground">
           Customer since {formatMonthYear(p.customerSince)} · {p.email} ·{" "}
-          {p.contactNumber} · {p.defaultCity ?? "No default city"}
+          {formatMobile(p.contactNumber)} · {p.defaultCity ?? "No default city"}
         </p>
       </div>
 
@@ -230,7 +231,7 @@ export function CustomerProfileView({
                   <Field label="Middle name">{p.middleName ?? "—"}</Field>
                   <Field label="Last name">{p.lastName}</Field>
                   <Field label="Email">{p.email}</Field>
-                  <Field label="Contact number">{p.contactNumber}</Field>
+                  <Field label="Contact number">{formatMobile(p.contactNumber)}</Field>
                   <Field label="Customer since">
                     {formatDate(p.customerSince)}
                   </Field>

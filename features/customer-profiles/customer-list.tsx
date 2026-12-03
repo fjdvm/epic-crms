@@ -15,6 +15,7 @@ import { StageBadge } from "./stage-badge";
 import { CustomerSort } from "./customer-sort";
 import { PendingList, StageNavigation } from "./stage-tabs";
 import { formatDate, formatWholePesos } from "./format";
+import { formatMobile } from "./mobile";
 
 export interface ListParams {
   search: string;
@@ -137,7 +138,7 @@ export function CustomerListView({ list, params }: { list: CustomerList; params:
                     </Link>
                   </div>
                   <div className={cn(CELL, COLUMNS[1].className, "truncate")}>
-                    {row.email ? `${row.email} · ${row.contactNumber}` : row.contactNumber}
+                    {row.email ? `${row.email} · ${formatMobile(row.contactNumber)}` : formatMobile(row.contactNumber)}
                   </div>
                   <div className={cn(COLUMNS[2].className)}>
                     <StageBadge stage={row.stage} />

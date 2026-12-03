@@ -5,3 +5,10 @@ export function normaliseMobile(raw: string): string | null {
 
   return /^09\d{9}$/.test(local) ? local : null;
 }
+
+/** A contact number for display: a PH mobile always reads 0917 123 4567; anything else shows as saved. */
+export function formatMobile(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const local = normaliseMobile(raw);
+  return local ? `${local.slice(0, 4)} ${local.slice(4, 7)} ${local.slice(7)}` : raw;
+}
