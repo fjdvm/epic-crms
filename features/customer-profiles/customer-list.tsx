@@ -8,10 +8,11 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import type { CustomerList, SortKey } from "./customers";
-import { STAGES } from "./customers";
+import { SORT_KEYS, STAGES } from "./customers";
 import { STAGE_LABELS, type Stage } from "./rules";
 import { LiveRow } from "./live-row";
 import { StageBadge } from "./stage-badge";
+import { CustomerSort } from "./customer-sort";
 import { PendingList, StageNavigation } from "./stage-tabs";
 import { formatDate, formatWholePesos } from "./format";
 
@@ -66,6 +67,13 @@ export function CustomerListView({ list, params }: { list: CustomerList; params:
           <input type="hidden" name="sort" value={params.sort} />
           <input type="hidden" name="dir" value={params.direction} />
         </form>
+        <CustomerSort
+          sort={params.sort}
+          direction={params.direction}
+          hrefs={Object.fromEntries(SORT_KEYS.flatMap((key) => (["asc", "desc"] as const).map((dir) => [
+            `${key}:${dir}`, href(params, { sort: key, direction: dir, page: 1 }),
+          ])))}
+        />
       </div>
 
       <StageNavigation

@@ -94,13 +94,16 @@ export function useTableState<Row>(
   };
 }
 
-/** The Filter menu for a `useTableState` table: a group per filterable column. Search is left alone by its Clear. */
-export function TableFilterMenu<Row>({ state, label }: { state: TableState<Row>; label?: string }) {
+/**
+ * The filter dropdowns for a `useTableState` table: one per filterable column. Their Clear is the toolbar's
+ * (`TableToolbar`), which also empties the search; standing alone (beside tabs) they bring their own.
+ */
+export function TableFilterMenu<Row>({ state, clear = true }: { state: TableState<Row>; clear?: boolean }) {
   const columns = state.columns.filter((c) => c.filter);
   if (columns.length === 0) return null;
   return (
     <FilterMenu
-      label={label}
+      clear={clear}
       groups={columns.map((c) => ({
         key: c.key,
         label: c.filter!.label,
@@ -117,9 +120,9 @@ export function TableFilterMenu<Row>({ state, label }: { state: TableState<Row>;
 export function TableSortMenu<Row>({ state }: { state: TableState<Row> }) {
   const options = [...state.sorts, ...state.columns]
     .filter((c) => c.sortValue)
-    .map((c) => ({ key: c.key, label: c.label }));
+    .map((c) => ({ key: c.key, label: c.label, kind: c.sortKind, sortValue: c.sortValue }));
   if (options.length === 0) return null;
-  return <SortMenu options={options} value={state.sort} defaultSort={state.defaultSort} onChange={state.setSort} />;
+  return <SortMenu options={options} rows={state.source} value={state.sort} defaultSort={state.defaultSort} onChange={state.setSort} />;
 }
 
 /**
@@ -149,8 +152,8 @@ export function TableToolbar<Row>({
       {searchable && (
         <SearchBox label={searchLabel} placeholder={placeholder} value={state.query} onChange={state.setQuery} />
       )}
+      {menu && <TableFilterMenu state={state} clear={false} />}
       {menu && <TableSortMenu state={state} />}
-      {menu && <TableFilterMenu state={state} />}
       {children}
       {state.filtered && <ClearFilters onClear={state.clear} />}
     </ToolbarRow>

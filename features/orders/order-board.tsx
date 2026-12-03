@@ -140,7 +140,7 @@ export function OrderBoardView({ board: served, params, canMove }: { board: Fulf
           active={tab}
           onSelect={setTab}
           tabs={TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
-          actions={menus}
+          children={menus}
         />
         <ViewToggle params={params} />
       </div>

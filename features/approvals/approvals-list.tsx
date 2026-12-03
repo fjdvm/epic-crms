@@ -90,7 +90,6 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
       <StatusTabs label="Request status" active={tab} onSelect={setTab}
         tabs={TABS.map(([key, label]) => ({ key, label, count: key === "waiting" && stats.waiting > 0 ? stats.waiting : undefined }))}
         actions={<>
-          <SortMenu options={APPROVAL_SORT_OPTIONS} value={sort} defaultSort={defaultSort} onChange={setSort} />
           <FilterMenu
             groups={[
               { key: "kind", label: "Type", options: KINDS.map(k => ({ value: k, label: `${KIND_LABELS[k]} (${countOf(k)})` })), selected: kinds },
@@ -99,6 +98,7 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
             onChange={(key, values) => (key === "kind" ? setKinds(values) : setRequesters(values))}
             onClear={() => { setKinds([]); setRequesters([]); }}
           />
+          <SortMenu options={APPROVAL_SORT_OPTIONS} value={sort} defaultSort={defaultSort} onChange={setSort} />
         </>}
       />
       {groups.length === 0 && <EmptyState title="No requests here." description="Nothing in this view. Try another status or fewer filters." />}

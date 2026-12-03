@@ -55,7 +55,7 @@ describe("the Tickets list order", () => {
       row({ id: 2, subject: "Urgent one", priority: "urgent" }),
       row({ id: 3, subject: "Normal one", priority: "normal" }),
     ]);
-    expect(screen.getByRole("button", { name: "Sort: Priority, Most urgent first" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sort: Priority" })).toBeTruthy();
     const subjects = screen.getAllByText(/^\(#\d\) (Low|Urgent|Normal) one$/).map((e) => e.textContent?.replace(/^\(#\d\) /, ""));
     expect(subjects).toEqual(["Urgent one", "Normal one", "Low one"]);
   });
@@ -125,7 +125,8 @@ describe("the Tickets list as designed", () => {
     expect(screen.getByRole("link", { name: "Mine 4" })).toBeTruthy();
     expect(screen.queryByText("Channel")).toBeNull();
     for (const header of ["Details", "Service level", "Assigned", "Priority", "Activity status", "Status"]) {
-      expect(screen.getByText(header)).toBeTruthy();
+      // "Priority" is also the Sort dropdown's value; the heading is the one outside it.
+      expect(screen.getAllByText(header).filter((e) => !e.closest("[aria-haspopup]"))).toHaveLength(1);
     }
   });
 

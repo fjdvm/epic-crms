@@ -9,7 +9,7 @@ import { allowsDrop, FulfilmentBoardView } from "@/features/orders/fulfilment-bo
 import type { FulfilmentBoard, FulfilmentOrder } from "@/features/orders/fulfilment";
 import { OrderDetailView } from "@/features/orders/order-detail";
 import type { OrderDetail } from "@/features/orders/orders";
-import { tickFilter } from "./filter-menu-helper";
+import { chooseFilter } from "./filter-menu-helper";
 
 const refresh = vi.fn();
 vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn(async () => ({ ok: true, reference: "confirmed-image" })) }));
@@ -88,13 +88,13 @@ const dropOn = (id: number, from: string, to: string | null) =>
   act(() => drag.end({ draggableId: String(id), source: { droppableId: from, index: 0 }, destination: to && { droppableId: to, index: 0 } }));
 
 describe("the Fulfilment board", () => {
-  it("narrows the cards, the columns and the tab counts with the Filter menu", () => {
+  it("narrows the cards, the columns and the tab counts with the filter dropdowns", () => {
     board({ ready: [
       card({ id: 1, status: "paid", paymentMethod: "cash-on-delivery" }),
       card({ id: 2, status: "paid" }),
       card({ id: 3, status: "dispatched", courier: { name: "Grab", trackingUrl: null, rider: null } }),
     ] });
-    tickFilter("Grab");
+    chooseFilter("Courier", "Grab");
     expect(screen.queryByRole("link", { name: "#1" })).toBeNull();
     expect(screen.queryByRole("link", { name: "#2" })).toBeNull();
     expect(within(column("Out for delivery")).getByRole("link", { name: "#3" })).toBeTruthy();

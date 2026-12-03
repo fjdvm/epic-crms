@@ -1,107 +1,99 @@
 "use client";
 
-import { ArrowUpDown, ChevronDown } from "lucide-react";
 import { useState } from "react";
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
-import type { SortDirection, SortState } from "@/lib/table/sort-filter";
+import type { SortDirection, SortState, SortValue } from "@/lib/table/sort-filter";
+
+import { ViewDropdown } from "./view-dropdown";
 
 /** The key of the "needs attention" sort every list opens with. */
 export const PRIORITY = "priority";
 
+/** What a sort compares, which says how its direction reads: "(A–Z)", "(newest)", "(highest)". */
+export type SortKind = "priority" | "text" | "date" | "number";
+
 export interface SortOption {
   key: string;
   label: string;
+  /** Leave out to read it off the rows' first value (or Priority by its key). */
+  kind?: SortKind;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any row type; only read to tell the kind
+  sortValue?: (row: any) => SortValue;
 }
 
-const ITEM = "cursor-pointer text-[13px] text-[#18181b] focus:bg-[#f3f0f7] data-[state=checked]:font-medium data-[state=checked]:text-[#5b2a86]";
-const HEADING = "px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#71717a]";
+const HINTS: Record<Exclude<SortKind, "priority">, Record<SortDirection, string>> = {
+  text: { asc: "A–Z", desc: "Z–A" },
+  date: { asc: "oldest", desc: "newest" },
+  number: { asc: "lowest", desc: "highest" },
+};
 
-/** Priority ascends from the most urgent; anything else starts descending, like a column heading's first click. */
-const firstDirection = (key: string): SortDirection => (key === PRIORITY ? "asc" : "desc");
+/** The way a sort first runs: Priority and names from the top, dates and amounts from the largest. */
+export const firstDirection = (kind: SortKind): SortDirection => (kind === "priority" || kind === "text" ? "asc" : "desc");
 
-function directionLabels(key: string | undefined): Record<SortDirection, string> {
-  return key === PRIORITY
-    ? { asc: "Most urgent first", desc: "Least urgent first" }
-    : { asc: "Ascending", desc: "Descending" };
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
+
+/** The kind of a sort option: given, Priority by its key, or read off the first row that has a value. */
+export function sortKind(option: SortOption, rows: readonly unknown[] = []): SortKind {
+  if (option.kind) return option.kind;
+  if (option.key === PRIORITY) return "priority";
+  if (!option.sortValue) return "text";
+  for (const row of rows) {
+    const value = option.sortValue(row);
+    if (value === null || value === undefined || value === "") continue;
+    if (value instanceof Date) return "date";
+    if (typeof value === "number") return "number";
+    return ISO_DATE.test(value) ? "date" : "text";
+  }
+  return "text";
 }
+
+/** How a sort reads in the list and on the button: "Priority", "Customer (A–Z)", "Date (newest)". */
+export function sortLabel(label: string, kind: SortKind, dir: SortDirection): string {
+  if (kind === "priority") return dir === "asc" ? label : `${label} (least urgent)`;
+  return `${label} (${HINTS[kind][dir]})`;
+}
+
+const encode = (sort: SortState) => `${sort.key}:${sort.dir}`;
 
 /**
- * The one Sort dropdown, beside the Filter menu: what to sort by, then which way. A table's column headings change
- * the same sort, so the two always agree. Highlighted while the sort is not the list's default.
+ * The one Sort dropdown, beside the filters: "Sort: Priority ⌄", opening one flat list where each row names its
+ * direction. A table's column headings change the same sort; a heading's reversed sort shows on the button
+ * ("Sort: Date (oldest)") with no row ticked. Highlighted while the sort is not the list's default.
  */
 export function SortMenu({
   options,
   value,
   defaultSort,
   onChange,
+  rows,
 }: {
   options: readonly SortOption[];
   value: SortState | null;
   defaultSort?: SortState | null;
   onChange: (sort: SortState) => void;
+  /** The rows being sorted, so each option's kind can be read off its values. */
+  rows?: readonly unknown[];
 }) {
-  const current = options.find((o) => o.key === value?.key);
+  const choices = options.map((o) => {
+    const kind = sortKind(o, rows);
+    return { key: o.key, label: o.label, kind, dir: firstDirection(kind) };
+  });
+  const current = choices.find((c) => c.key === value?.key);
   const changed = Boolean(value) && (value?.key !== defaultSort?.key || value?.dir !== defaultSort?.dir);
-  const labels = directionLabels(value?.key);
-  const keepOpen = (event: Event) => event.preventDefault();
 
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger
-        aria-label={current ? `Sort: ${current.label}, ${labels[value!.dir]}` : "Sort"}
-        className={cn(
-          "flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm font-medium leading-[normal] outline-none focus-visible:ring-2 focus-visible:ring-[#5b2a86]/40",
-          changed
-            ? "border-[#5b2a86] bg-[#efe6f8] text-[#5b2a86]"
-            : "border-[#e6e1ee] bg-white text-[#18181b] hover:bg-[#f9f7fc]",
-        )}
-      >
-        <ArrowUpDown aria-hidden className="size-4" />
-        {current ? `Sort: ${current.label}` : "Sort"}
-        <ChevronDown aria-hidden className="size-3.5 opacity-60" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60 border-[#e6e1ee] p-1">
-        <DropdownMenuLabel className={HEADING}>Sort by</DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          aria-label="Sort by"
-          value={value?.key ?? ""}
-          onValueChange={(key) => key !== value?.key && onChange({ key, dir: firstDirection(key) })}
-        >
-          {options.map((o) => (
-            <DropdownMenuRadioItem key={o.key} value={o.key} onSelect={keepOpen} className={ITEM}>
-              {o.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        {value && (
-          <>
-            <DropdownMenuSeparator className="bg-[#efecf3]" />
-            <DropdownMenuLabel className={HEADING}>Order</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              aria-label="Order"
-              value={value.dir}
-              onValueChange={(dir) => onChange({ key: value.key, dir: dir as SortDirection })}
-            >
-              {(["asc", "desc"] as const).map((dir) => (
-                <DropdownMenuRadioItem key={dir} value={dir} onSelect={keepOpen} className={ITEM}>
-                  {labels[dir]}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ViewDropdown
+      label="Sort"
+      align="end"
+      value={value ? encode(value) : ""}
+      display={current && value ? sortLabel(current.label, current.kind, value.dir) : "None"}
+      changed={changed}
+      options={choices.map((c) => ({ value: encode(c), label: sortLabel(c.label, c.kind, c.dir) }))}
+      onChoose={(chosen) => {
+        const choice = choices.find((c) => encode(c) === chosen);
+        if (choice) onChange({ key: choice.key, dir: choice.dir });
+      }}
+    />
   );
 }
 

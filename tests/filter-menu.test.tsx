@@ -5,15 +5,15 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { FilterMenu, type FilterGroup } from "@/components/shared/table-controls/filter-menu";
 
-import { filterButton, filterChoice, openFilter, tickFilter } from "./filter-menu-helper";
+import { chooseFilter, dropdownButton, dropdownChoice, openDropdown } from "./filter-menu-helper";
 
 afterEach(cleanup);
 
-function Menu({ single = false }: { single?: boolean }) {
-  const [chosen, setChosen] = useState<Record<string, string[]>>({});
+function Menu({ initial = {} }: { initial?: Record<string, string[]> }) {
+  const [chosen, setChosen] = useState<Record<string, string[]>>(initial);
   const groups: FilterGroup[] = [
-    { key: "courier", label: "Courier", single, options: [{ value: "lalamove", label: "Lalamove" }, { value: "grab", label: "Grab" }], selected: chosen.courier ?? [] },
-    { key: "payment", label: "Payment", single, options: [{ value: "cod", label: "Cash on Delivery" }], selected: chosen.payment ?? [] },
+    { key: "courier", label: "Courier", options: [{ value: "lalamove", label: "Lalamove" }, { value: "grab", label: "Grab" }], selected: chosen.courier ?? [] },
+    { key: "payment", label: "Payment", options: [{ value: "cod", label: "Cash on Delivery" }], selected: chosen.payment ?? [] },
     { key: "empty", label: "Nothing here", options: [], selected: [] },
   ];
   return (
@@ -26,47 +26,47 @@ function Menu({ single = false }: { single?: boolean }) {
 
 const chosen = () => JSON.parse(screen.getByLabelText("chosen").textContent ?? "{}");
 
-describe("the Filter menu", () => {
-  it("shows a group per field with choices, and hides a field with nothing to choose", () => {
+describe("the filter dropdowns", () => {
+  it("shows one 'Field: All' dropdown per field with choices, and none for a field with nothing to choose", () => {
     render(<Menu />);
-    expect(filterButton("Filter")).toBeTruthy();
-    openFilter();
-    expect(screen.getByRole("group", { name: "Courier" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Payment" })).toBeTruthy();
-    expect(screen.queryByRole("group", { name: "Nothing here" })).toBeNull();
-    expect(screen.queryByRole("menuitem", { name: "Clear filters" })).toBeNull();
+    expect(dropdownButton("Courier", "All")).toBeTruthy();
+    expect(dropdownButton("Payment", "All")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Nothing here/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+    openDropdown("Courier");
+    expect(screen.getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual(["All", "Lalamove", "Grab"]);
+    expect(dropdownChoice("All").getAttribute("aria-checked")).toBe("true");
   });
 
-  it("ticks several values in a group, stays open, and counts them on the button", () => {
+  it("chooses one value per field, names it on the button and ticks it", () => {
     render(<Menu />);
-    tickFilter("Lalamove");
-    tickFilter("Grab");
-    tickFilter("Cash on Delivery");
-    expect(screen.getByRole("menu")).toBeTruthy();
-    expect(chosen()).toEqual({ courier: ["lalamove", "grab"], payment: ["cod"] });
-    expect(filterChoice("Lalamove").getAttribute("aria-checked")).toBe("true");
-    expect(filterButton("Filter, 3 on")).toBeTruthy();
-
-    tickFilter("Lalamove");
+    chooseFilter("Courier", "Lalamove");
+    expect(screen.queryByRole("menu")).toBeNull();
+    chooseFilter("Courier", "Grab");
+    chooseFilter("Payment", "Cash on Delivery");
     expect(chosen()).toEqual({ courier: ["grab"], payment: ["cod"] });
+    expect(dropdownButton("Courier", "Grab").className).toContain("border-[#5b2a86]");
+    openDropdown("Courier");
+    expect(dropdownChoice("Grab").getAttribute("aria-checked")).toBe("true");
+    expect(dropdownChoice("Lalamove").getAttribute("aria-checked")).toBe("false");
   });
 
-  it("clears every group at once", () => {
+  it("'All' clears a field, and Clear filters clears them all", () => {
     render(<Menu />);
-    tickFilter("Grab");
-    tickFilter("Cash on Delivery");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Clear filters" }));
+    chooseFilter("Courier", "Grab");
+    chooseFilter("Courier", "All");
+    expect(chosen()).toEqual({ courier: [] });
+    chooseFilter("Courier", "Grab");
+    chooseFilter("Payment", "Cash on Delivery");
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(chosen()).toEqual({});
-    expect(filterButton("Filter")).toBeTruthy();
+    expect(dropdownButton("Courier", "All")).toBeTruthy();
   });
 
-  it("keeps one value in a one-value group: a new choice replaces it, the same one clears it", () => {
-    render(<Menu single />);
-    tickFilter("Lalamove");
-    tickFilter("Grab");
-    expect(chosen()).toEqual({ courier: ["grab"] });
-    expect(filterChoice("Grab").getAttribute("aria-checked")).toBe("true");
-    tickFilter("Grab");
+  it("keeps a chosen value no row has, so it shows and can be cleared", () => {
+    render(<Menu initial={{ courier: ["Grab Express"] }} />);
+    expect(dropdownButton("Courier", "Grab Express")).toBeTruthy();
+    chooseFilter("Courier", "All");
     expect(chosen()).toEqual({ courier: [] });
   });
 });
