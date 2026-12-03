@@ -2,71 +2,40 @@ import type postgres from "postgres";
 import { customerNameSql } from "@/lib/deleted-customer";
 
 import type { ShopRole } from "@/lib/portal/roles";
-import { formatDate } from "@/features/customer-profiles/format";
-import { searchParamsKey } from "@/lib/search-params-key";
 
 import type { FileStorage } from "./attachments";
+import { inboxChats, type ChatScope, type ConversationRow } from "./inbox";
 import { loadTicket, type TicketDetail } from "./ticket";
-import { ticketSearch } from "./tickets";
 
-/** The inbox tabs: the viewer's own chats, chats nobody has claimed, or every chat. */
-export type ChatScope = "mine" | "unclaimed" | "all";
-
-export const CHAT_SCOPES: ChatScope[] = ["mine", "unclaimed", "all"];
+export { allowedScope, CHAT_SCOPES, inboxChats, inboxTime, scopesFor, type ChatScope, type ConversationRow } from "./inbox";
 
 /**
- * The tabs a Role may open: Mine for Staff and Managers, Unclaimed for everyone with the Tickets Module, All
- * (Resolved and Closed too) for Managers (CEO and VP included) and Admin. The first one is the Role's default tab.
+ * Every chat this Role may see, unordered: a Manager-level Role every Ticket (the All tab), Staff their own and
+ * the Unclaimed active ones, anyone else the Unclaimed active ones. The tabs, the search and the order are the
+ * browser's (`inboxChats`). A chat is a Ticket's Conversation; there is none without a Ticket.
  */
-export function scopesFor(role: ShopRole | null): ChatScope[] {
-  switch (role) {
-    case "staff":
-      return ["mine", "unclaimed"];
-    case "manager":
-      return ["mine", "unclaimed", "all"];
-    default:
-      return ["unclaimed"];
-  }
-}
-
-/** The tab asked for when the Role may open it, otherwise the Role's default; the page never trusts the address. */
-export function allowedScope(role: ShopRole | null, asked: string | undefined): ChatScope {
-  const allowed = scopesFor(role);
-
-  return allowed.find((s) => s === asked) ?? allowed[0];
-}
-
-export interface ConversationRow {
-  /** The Ticket number is this id, written TKT-<id>. */
-  ticketId: number;
-  customerName: string;
-  /** The last Message's text, "Sent a photo" for an image alone, or the subject before any Message. */
-  preview: string;
-  lastActivity: Date;
-}
-
-/**
- * The chats of the Tickets this Staff member Claimed (or the Unclaimed ones; All adds Resolved and Closed too, but never a Ticket someone else Claimed), by `scope`, newest activity first, narrowed by the same search as
- * the Tickets list when one is given. A chat is a Ticket's Conversation; there is none without a Ticket.
- */
-export async function listConversations(
+export async function visibleConversations(
   sql: postgres.Sql,
   viewerId: string,
-  search?: string,
-  scope: ChatScope = "mine",
+  role: ShopRole | null,
 ): Promise<ConversationRow[]> {
-  const owner =
-    scope === "mine"
-      ? sql`t.claimed_by_id = ${viewerId} and t.status in ('open', 'on_hold')`
-      : scope === "unclaimed"
-        ? sql`t.claimed_by_id is null and t.status in ('open', 'on_hold')`
-        : sql`(t.claimed_by_id is null or t.claimed_by_id = ${viewerId})`;
+  const active = sql`t.status in ('open', 'on_hold')`;
+  const visible =
+    role === "manager"
+      ? sql`true`
+      : role === "staff"
+        ? sql`(t.claimed_by_id is null or t.claimed_by_id = ${viewerId}) and ${active}`
+        : sql`t.claimed_by_id is null and ${active}`;
 
   const rows = await sql<Record<string, unknown>[]>`
     select
       t.id,
       t.subject,
+      t.order_id,
+      t.claimed_by_id,
+      ${active} as active,
       ${sql.unsafe(customerNameSql('c'))} as customer_name,
+      c.email,
       m.body,
       (m.file_id is not null or m.attachment_pathname is not null) as has_attachment,
       coalesce(m.created_at, t.created_at) as last_activity
@@ -78,12 +47,15 @@ export async function listConversations(
       order by created_at desc, id desc
       limit 1
     ) m on true
-    where ${owner} and ${ticketSearch(sql, search)}
-    order by last_activity desc, t.id desc`;
+    where ${visible}`;
 
   return rows.map((r) => ({
     ticketId: r.id as number,
     customerName: r.customer_name as string,
+    customerEmail: (r.email as string | null) ?? "",
+    orderId: (r.order_id as number | null) ?? null,
+    claimedById: (r.claimed_by_id as string | null) ?? null,
+    active: r.active as boolean,
     preview:
       r.body === null
         ? (r.subject as string)
@@ -92,16 +64,14 @@ export async function listConversations(
   }));
 }
 
-/** "5m", "3h", "Yesterday", then the date, as the inbox shows when a chat last moved. */
-export function inboxTime(at: Date, now: Date = new Date()): string {
-  const minutes = Math.max(0, Math.floor((now.getTime() - at.getTime()) / 60_000));
-
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes}m`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`;
-  if (minutes < 48 * 60) return "Yesterday";
-
-  return formatDate(at);
+/** One tab of a Manager's inbox, narrowed by `search`, newest first: what the browser shows for that tab. */
+export async function listConversations(
+  sql: postgres.Sql,
+  viewerId: string,
+  search?: string,
+  scope: ChatScope = "mine",
+): Promise<ConversationRow[]> {
+  return inboxChats(await visibleConversations(sql, viewerId, "manager"), scope, viewerId, search);
 }
 
 export interface Conversations {
@@ -111,13 +81,6 @@ export interface Conversations {
 }
 
 export type ConversationsResult = { ok: true; conversations: Conversations } | { ok: false };
-
-/** The Suspense key of the inbox: its tab and search reload it, opening a chat does not. */
-export function inboxKey(raw: Record<string, string | string[] | undefined>): string {
-  const { ticket: _ticket, ...inbox } = raw;
-
-  return searchParamsKey(inbox);
-}
 
 /** The chat to open: the one asked for, else the newest. A Manager-level Role may open any Ticket by id, even one outside the list. */
 export function openChatId(chats: ConversationRow[], asked: number | undefined, openAny: boolean): number | undefined {
@@ -137,11 +100,10 @@ function unreadable(error: unknown): { ok: false } {
 export async function loadChats(
   connect: () => postgres.Sql,
   viewerId: string,
-  search?: string,
-  scope: ChatScope = "mine",
+  role: ShopRole | null,
 ): Promise<{ ok: true; chats: ConversationRow[] } | { ok: false }> {
   try {
-    return { ok: true, chats: await listConversations(connect(), viewerId, search, scope) };
+    return { ok: true, chats: await visibleConversations(connect(), viewerId, role) };
   } catch (error) {
     return unreadable(error);
   }
@@ -174,8 +136,13 @@ export async function loadConversations(
   scope: ChatScope = "mine",
   openAny = false,
 ): Promise<ConversationsResult> {
-  const inbox = await loadChats(connect, viewerId, search, scope);
-  if (!inbox.ok) return inbox;
+  let chats: ConversationRow[];
+  try {
+    chats = await listConversations(connect(), viewerId, search, scope);
+  } catch (error) {
+    return unreadable(error);
+  }
+  const inbox = { chats };
 
   const chat = await loadOpenChat(connect, openChatId(inbox.chats, selectedId, openAny), storage);
   if (!chat.ok) return chat;

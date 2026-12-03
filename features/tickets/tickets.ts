@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { customerNameSql } from "@/lib/deleted-customer";
 
+import { searchNumber } from "./inbox";
 import { DEFAULT_HISTORY, firstReplyHoursSql, type ServiceLevel } from "./service-level";
 import { withServiceLevels, type ServiceLevels } from "./service-level-store";
 
@@ -117,16 +118,6 @@ export interface TicketList {
 }
 
 export type TicketListResult = { ok: true; list: TicketList } | { ok: false };
-
-/** What a search term's number names: "TKT-208" a Ticket, "#1042" an Order, a bare number either. */
-function searchNumber(term: string): { value: number; ticket: boolean; order: boolean } | null {
-  const match = /^(tkt-?|#)?(\d{1,9})$/i.exec(term);
-  if (!match) return null;
-
-  const prefix = match[1]?.toLowerCase();
-
-  return { value: Number(match[2]), ticket: prefix !== "#", order: !prefix?.startsWith("t") };
-}
 
 /**
  * The search condition over a Ticket `t` joined to its Customer `c`: the Ticket number, the Linked

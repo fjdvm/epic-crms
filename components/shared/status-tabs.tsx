@@ -45,6 +45,7 @@ export function StatusTabs<K extends string>({
   children,
   actions,
   plain = false,
+  fit = false,
   className,
 }: {
   label: string;
@@ -58,27 +59,30 @@ export function StatusTabs<K extends string>({
   actions?: React.ReactNode;
   /** Inside a panel that already has a border: no card, just the tabs on an underline. */
   plain?: boolean;
+  /** For a narrow column: the tabs share the width equally and the strip never scrolls. */
+  fit?: boolean;
   className?: string;
 }) {
   const links = tabs.some((t) => t.href);
+  const tabClass = (on: boolean) => cn(TAB, on ? ON : OFF, fit && "min-w-0 flex-1 justify-center");
   const items = tabs.map((tab) => {
     const on = tab.key === active;
     const body = <>{tab.label}{tab.count !== undefined && <>{" "}<TabCount value={tab.count} active={on} /></>}</>;
 
     return tab.href ? (
       <Link key={tab.key} href={tab.href} prefetch aria-current={on ? "page" : undefined}
-        onClick={onLinkClick ? (e) => onLinkClick(tab, e) : undefined} className={cn(TAB, on ? ON : OFF)}>
+        onClick={onLinkClick ? (e) => onLinkClick(tab, e) : undefined} className={tabClass(on)}>
         {body}
       </Link>
     ) : (
-      <button key={tab.key} type="button" role="tab" aria-selected={on} onClick={() => onSelect?.(tab.key)} className={cn(TAB, on ? ON : OFF)}>
+      <button key={tab.key} type="button" role="tab" aria-selected={on} onClick={() => onSelect?.(tab.key)} className={tabClass(on)}>
         {body}
       </button>
     );
   });
 
   const line = plain ? "border-b border-[#e6e1ee]" : children ? "border-b border-[#e6e1ee]" : undefined;
-  const strip = cn("flex gap-5 overflow-x-auto", actions ? "min-w-0 flex-1" : line, !plain && "px-4");
+  const strip = cn("flex", fit ? "gap-1" : "gap-5 overflow-x-auto", actions ? "min-w-0 flex-1" : line, !plain && "px-4");
   const tabList = links ? <nav aria-label={label} className={strip}>{items}</nav> : <div role="tablist" aria-label={label} className={strip}>{items}</div>;
 
   return (

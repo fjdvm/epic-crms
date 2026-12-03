@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { allowedScope, inboxTime, scopesFor, listConversations, loadConversations } from "@/features/tickets/conversations";
+import { allowedScope, inboxTime, scopesFor, listConversations, loadConversations, visibleConversations } from "@/features/tickets/conversations";
 
 import { listTickets } from "@/features/tickets/tickets";
 
@@ -47,7 +47,7 @@ async function chat(
 }
 
 describe("the inbox tabs", () => {
-  it("shows the viewer's chats on Mine, nobody's on Unclaimed and all but other people's on All", async () => {
+  it("shows the viewer's chats on Mine, nobody's on Unclaimed and everyone's on All", async () => {
     const mine = await chat("c1", "Leak", [{ body: "hi", minutes: 5 }]);
     const open = await chat("c2", "Receipt", [{ body: "hi", minutes: 6 }], 1_000, null);
     const theirs = await chat("c2", "Late", [{ body: "hi", minutes: 7 }], 1_000, "staff-2");
@@ -56,9 +56,22 @@ describe("the inbox tabs", () => {
 
     expect(await ids("mine")).toEqual([mine]);
     expect(await ids("unclaimed")).toEqual([open]);
-    // All never lists a chat someone else Claimed.
-    expect(await ids("all")).toEqual([mine, open]);
-    expect(await ids("all")).not.toContain(theirs);
+    // All is every chat of the team, someone else's included.
+    expect(await ids("all")).toEqual([mine, open, theirs]);
+  });
+
+  it("keeps a reassigned chat on the Manager's All after it leaves their Mine", async () => {
+    const moved = await chat("c1", "Leak", [{ body: "hi", minutes: 5 }]);
+    const kept = await chat("c2", "Receipt", [{ body: "hi", minutes: 6 }]);
+    const ids = async (scope: "mine" | "unclaimed" | "all") =>
+      (await listConversations(db.sql, ME, undefined, scope)).map((r) => r.ticketId);
+
+    // A Manager reassigns it to a Staff member.
+    await db.sql`update tickets set claimed_by_id = 'staff-2' where id = ${moved}`;
+
+    expect(await ids("mine")).toEqual([kept]);
+    expect(await ids("all")).toEqual([moved, kept]);
+    expect((await listConversations(db.sql, "staff-2", undefined, "mine")).map((r) => r.ticketId)).toEqual([moved]);
   });
 
   it("lists a Customer's new unassigned Ticket on Unclaimed and All, as the Tickets list shows it under Open", async () => {
@@ -71,6 +84,32 @@ describe("the inbox tabs", () => {
     expect(await ids("unclaimed")).toEqual([opened]);
     expect(await ids("all")).toEqual([opened]);
     expect(await ids("mine")).toEqual([]);
+  });
+});
+
+describe("what the server sends the browser", () => {
+  it("sends Managers every chat, Staff their own and the Unclaimed active ones, anyone else the Unclaimed", async () => {
+    const mine = await chat("c1", "Leak", [{ body: "hi", minutes: 5 }]);
+    const open = await chat("c2", "Receipt", [{ body: "hi", minutes: 6 }], 1_000, null);
+    const theirs = await chat("c2", "Late", [{ body: "hi", minutes: 7 }], 1_000, "staff-2");
+    const done = await chat("c1", "Done", [{ body: "hi", minutes: 8 }]);
+    await db.sql`update tickets set status = 'resolved' where id = ${done}`;
+    const ids = async (role: "staff" | "manager" | null) =>
+      (await visibleConversations(db.sql, ME, role)).map((r) => r.ticketId).sort((a, b) => a - b);
+
+    expect(await ids("manager")).toEqual([mine, open, theirs, done]);
+    expect(await ids("staff")).toEqual([mine, open]);
+    expect(await ids(null)).toEqual([open]);
+  });
+
+  it("carries what the browser filters on: Claimer, active, email and Linked order", async () => {
+    const [order] = await db.sql<{ id: number }[]>`insert into orders (customer_id) values ('c1') returning id`;
+    const id = await chat("c1", "Leak", [{ body: "hi", minutes: 5 }]);
+    await db.sql`update tickets set order_id = ${order.id} where id = ${id}`;
+
+    const [row] = await visibleConversations(db.sql, ME, "manager");
+
+    expect(row).toMatchObject({ claimedById: ME, active: true, customerEmail: "maria@example.com", orderId: order.id });
   });
 });
 

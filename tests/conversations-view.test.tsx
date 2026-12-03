@@ -14,9 +14,12 @@ vi.mock("@/features/tickets/actions", () => ({
   resolve: vi.fn(),
   liveUrl: vi.fn(async () => null),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); });
 
 const NOW = new Date("2026-10-20T12:00:00Z");
 
@@ -52,8 +55,8 @@ const ticket = (overrides: Partial<TicketDetail> = {}): TicketDetail => ({
 function view(selected: TicketDetail | null = ticket(), viewerId = "bernice", canDraft = false, escalatedIds: number[] = []) {
   const conversations: Conversations = {
     chats: [
-      { ticketId: 208, customerName: "Maria Santos", preview: "Replacement please", lastActivity: new Date(NOW.getTime() - 5 * 60_000) },
-      { ticketId: 206, customerName: "Ana Reyes", preview: "My receipt was rejected", lastActivity: new Date(NOW.getTime() - 3 * 3_600_000) },
+      { ticketId: 208, customerName: "Maria Santos", customerEmail: "", orderId: null, claimedById: viewerId, active: true, preview: "Replacement please", lastActivity: new Date(NOW.getTime() - 5 * 60_000) },
+      { ticketId: 206, customerName: "Ana Reyes", customerEmail: "", orderId: null, claimedById: viewerId, active: true, preview: "My receipt was rejected", lastActivity: new Date(NOW.getTime() - 3 * 3_600_000) },
     ],
     selected,
   };
@@ -112,13 +115,13 @@ describe("the Conversations page as designed", () => {
   });
 
   it("offers Mine, Unclaimed and All tabs that keep the open chat's search", () => {
+    window.history.replaceState(null, "", "/conversations?tab=unclaimed&q=maria");
     render(
       <ConversationsView
         conversations={{ chats: [], selected: null }}
         viewerId="bernice"
         viewerName="Bernice"
         query="maria"
-        scope="unclaimed"
         scopes={["mine", "unclaimed", "all"]}
       />,
     );

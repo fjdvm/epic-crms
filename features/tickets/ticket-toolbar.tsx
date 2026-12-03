@@ -31,8 +31,11 @@ function useTicketParams(): TicketParams {
  * address follows what is typed, and the list shows its skeleton until the matches arrive. The open chat
  * may not match the new search, so it closes and the first match opens instead.
  */
-export function ChatSearchInput({ label, placeholder }: { label: string; placeholder: string }) {
-  return <UrlSearchInput label={label} placeholder={placeholder} clear={["ticket"]} />;
+export function ChatSearchInput({ label, placeholder, shallow = false }: { label: string; placeholder: string; shallow?: boolean }) {
+  // The Conversations inbox filters in the browser: the address follows the search and the open chat stays.
+  return shallow
+    ? <UrlSearchInput label={label} placeholder={placeholder} shallow />
+    : <UrlSearchInput label={label} placeholder={placeholder} clear={["ticket"]} />;
 }
 
 /** Search, the filters and Clear filters over the Tickets list. Each change goes to the first page. */
