@@ -17,7 +17,8 @@ import {
   type Verification, type VerificationList,
 } from "./verifications";
 import type { IdReadState } from "./id-read-types";
-import { loadIdRead } from "./id-reader";
+import { loadIdRead, readPendingIdPhotos } from "./id-reader";
+import { idReaderDeps } from "./id-read-start";
 
 /**
  * Senior/PWD review belongs to the Orders Module: Staff review the ID before the Order confirms.
@@ -50,6 +51,23 @@ export async function loadVerificationDetail(id: number): Promise<{ ok: true; ve
     const idRead = await loadIdRead(crmsDatabase(), id).catch(() => null);
     return { ok: true, verification: { ...v, status: currentStatus(v, now) }, now, idRead };
   } catch { return { ok: false, reason: UNAVAILABLE }; }
+}
+
+/**
+ * Reads a waiting check that the background reader has not reached yet, when someone opens it; one request per opening,
+ * never repeated. Reading is idempotent (one claimed row per check), so a check already read or being read is only loaded.
+ */
+export async function readIdNow(id: number): Promise<IdReadState> {
+  await requireModule(SENIOR_PWD_MODULE);
+  if (!Number.isSafeInteger(id) || id < 1) return null;
+  try {
+    const v = await loadVerification(database(), id);
+    if (v && v.status === "pending" && currentStatus(v, new Date()) === "pending") await readPendingIdPhotos(idReaderDeps(), id);
+    return await loadIdRead(crmsDatabase(), id);
+  } catch (error) {
+    console.error(`The ID reader could not read Senior/PWD check ${id}`, error instanceof Error ? error.message : "unknown");
+    return null;
+  }
 }
 
 /** A short-lived private address for the photo, only while the photo exists and is still waiting for review. */

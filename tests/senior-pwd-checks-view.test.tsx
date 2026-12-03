@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { approveVerification, declineVerification, loadVerificationPhoto } from "@/features/senior-pwd/actions";
+import { approveVerification, declineVerification, loadVerificationPhoto, readIdNow } from "@/features/senior-pwd/actions";
 import { SeniorPwdCheckDetail } from "@/features/senior-pwd/check-detail";
 import { readIdPhoto } from "@/features/senior-pwd/read-id-photo";
 import { formatRemaining } from "@/features/senior-pwd/shared";
@@ -12,7 +12,7 @@ import type { IdReadState } from "@/features/senior-pwd/id-read-types";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/senior-pwd/actions", () => ({
   approveVerification: vi.fn(), declineVerification: vi.fn(), overrideVerification: vi.fn(),
-  revokeVerification: vi.fn(), loadVerificationPhoto: vi.fn(),
+  revokeVerification: vi.fn(), loadVerificationPhoto: vi.fn(), readIdNow: vi.fn(async () => null),
 }));
 vi.mock("@/features/senior-pwd/read-id-photo", () => ({ readIdPhoto: vi.fn() }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
@@ -146,7 +146,7 @@ describe("the Senior/PWD check screen", () => {
     detail(v(), { idRead: { verificationId: 1, status: "read", model: "gemini", flags: ["name-mismatch", "possible-edit"], findings: {
       name: "SANTOS, JOSE", nameMatches: false, expiresOn: "2031-03-15", idKind: "senior", editNote: "Name looks pasted over", reusedPhotoVerificationIds: [],
     } } });
-    const panel = screen.getByRole("region", { name: "ID reader" });
+    const panel = screen.getByRole("region", { name: "AI check" });
     expect(within(panel).getByText("2 to check")).toBeTruthy();
     expect(within(panel).getByText("The name on the ID does not match the account.")).toBeTruthy();
     expect(within(panel).getByText("The photo may have been edited.")).toBeTruthy();
@@ -158,12 +158,46 @@ describe("the Senior/PWD check screen", () => {
     photo();
     vi.mocked(readIdPhoto).mockReturnValue(new Promise(() => {}));
     const { unmount } = detail(v(), { idRead: { status: "reading" } });
-    expect(screen.getByText(/Reading the photo… The findings appear here/)).toBeTruthy();
+    expect(screen.getByText(/Reading the photo… The message appears here/)).toBeTruthy();
     unmount();
     detail(v(), { idRead: { verificationId: 1, status: "read", model: "gemini", flags: [], findings: {
       name: "SANTOS, MARIA L.", nameMatches: true, expiresOn: "2031-03-15", idKind: "senior", editNote: null, reusedPhotoVerificationIds: [],
     } } });
     expect(screen.getByText("Nothing flagged")).toBeTruthy();
+  });
+
+  it("shows the AI's message with the sparkle, and fills the fields from what it read", async () => {
+    photo();
+    detail(v({ idNumberRead: "matched" }), { idRead: { verificationId: 1, status: "read", model: "gemini", flags: [], findings: {
+      name: "SANTOS, MARIA L.", nameMatches: true, expiresOn: "2031-03-15", idKind: "senior", editNote: null, reusedPhotoVerificationIds: [],
+      summary: "A clear Senior Citizen ID, complete and readable.",
+    } } });
+    const panel = screen.getByRole("region", { name: "AI check" });
+    expect(within(panel).getByText("A clear Senior Citizen ID, complete and readable.")).toBeTruthy();
+    expect(panel.querySelector("svg.lucide-sparkles")).toBeTruthy();
+    expect(within(panel).getByText(/matches the account/)).toBeTruthy();
+    expect(within(panel).getByText("Matches the number the Customer typed")).toBeTruthy();
+    expect((screen.getByLabelText("Full name") as HTMLInputElement).value).toBe("SANTOS, MARIA L.");
+    expect((screen.getByLabelText("Valid until") as HTMLInputElement).value).toBe("2031-03-15");
+    // The AI check already read it, so the browser does not read the photo again, and nothing is asked of the server.
+    await screen.findByAltText("ID photo of Maria Santos");
+    expect(readIdPhoto).not.toHaveBeenCalled();
+    expect(readIdNow).not.toHaveBeenCalled();
+  });
+
+  it("reads a waiting check once when it was not read before it was opened", async () => {
+    photo();
+    vi.mocked(readIdPhoto).mockReturnValue(new Promise(() => {}));
+    vi.mocked(readIdNow).mockResolvedValueOnce({ verificationId: 1, status: "read", model: "gemini", flags: ["type-mismatch"], findings: {
+      name: "SANTOS, MARIA L.", nameMatches: true, expiresOn: "2031-03-15", idKind: "pwd", editNote: null, reusedPhotoVerificationIds: [7], summary: null,
+    } });
+    detail(v());
+    const panel = screen.getByRole("region", { name: "AI check" });
+    await within(panel).findByText("This looks like a PWD ID for SANTOS, MARIA L., valid until 2031-03-15.");
+    expect(readIdNow).toHaveBeenCalledTimes(1);
+    expect(within(panel).getByText("The ID looks like a different type than the Customer chose.")).toBeTruthy();
+    expect(within(panel).getByRole("link", { name: "check 7" }).getAttribute("href")).toBe("/customer-profiles/senior-pwd/7");
+    await waitFor(() => expect((screen.getByLabelText("Valid until") as HTMLInputElement).value).toBe("2031-03-15"));
   });
 
   it("shows the name the ID was verified under once approved", () => {
@@ -216,7 +250,9 @@ describe("an ID number already used by another account", () => {
   it("tells the reviewer who else used it and links to that check", () => {
     vi.mocked(loadVerificationPhoto).mockResolvedValue({ ok: false, reason: "n/a" } as never);
     render(<SeniorPwdCheckDetail verification={v({ sameIdAs: holder })} now={NOW} readOnly={false} role="staff" />);
-    const alert = screen.getByRole("alert", { name: "" });
+    const panel = screen.getByRole("region", { name: "AI check" });
+    expect(within(panel).getByText("1 to check")).toBeTruthy();
+    const alert = within(panel).getByRole("alert", { name: "" });
     expect(alert.textContent).toContain("This ID number is already used by another account.");
     expect(alert.textContent).toContain("Lito Ramos (lito.r@...) · Revoked");
     expect(within(alert).getByRole("link", { name: "Open their check" }).getAttribute("href")).toBe("/customer-profiles/senior-pwd/9");
