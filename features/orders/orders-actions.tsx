@@ -4,12 +4,10 @@ import Link from "next/link";
 import { Check, X } from "lucide-react";
 import { useState } from "react";
 
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { orderLabel } from "@/features/customer-profiles/rules";
 import { NumericInput } from "@/components/ui/numeric-input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { formatPesos, parsePesos } from "@/features/customer-profiles/format";
 import type { ShopRole } from "@/lib/portal/roles";
 
@@ -19,6 +17,7 @@ import { restartCancelledOrderRefund } from "./refund-actions";
 import { recordAskGcashFirst } from "./cod-actions";
 import { CodConfirmPanel, type CodFlagLine } from "./cod-confirm";
 import type { CodChoice } from "./cod-flags";
+import { CancelReasonField, useCancelReason } from "./cancel-reason-field";
 import { CANCELLABLE_STATUSES, type OrderDetail } from "./orders";
 
 /** With flags, Staff must pick what to do first; "ask for GCash" leaves the Order as it is and only logs the choice. */
@@ -68,7 +67,7 @@ function OrderSummary({ order }: { order: OrderDetail }) {
 }
 
 function RejectOrder({ order }: { order: OrderDetail }) {
-  const [reason, setReason] = useState("");
+  const { reason, setReason, filled } = useCancelReason();
   return (
     <OrderActionDialog
       trigger={<><X aria-hidden className="size-4" />Reject</>}
@@ -78,14 +77,11 @@ function RejectOrder({ order }: { order: OrderDetail }) {
       busy="Rejecting…"
       keepLabel="Keep order"
       tone="destructive"
-      disabled={!reason.trim()}
-      run={() => rejectOrder(order.id, reason)}
+      disabled={!filled}
+      run={() => rejectOrder(order.id, reason.text, reason.aiDrafted)}
       successMessage={`Order #${order.id} rejected.`}
     >
-      <div className="space-y-1.5">
-        <Label required htmlFor="reject-reason" className="text-[13px] font-medium text-foreground">Reason</Label>
-        <Input id="reject-reason" aria-required autoComplete="off" maxLength={500} placeholder="For example, we cannot deliver to this address" value={reason} onChange={(e) => setReason(e.target.value)} />
-      </div>
+      <CancelReasonField id="reject-reason" orderId={order.id} kind="reject" value={reason} onChange={setReason} placeholder="For example, we cannot deliver to this address" />
     </OrderActionDialog>
   );
 }
@@ -155,20 +151,9 @@ function QuoteFee({ order, flags }: { order: OrderDetail; flags: readonly CodFla
   );
 }
 
-/** Why the Order is cancelled. Required: the storefront shows it to the Customer on My orders and in the email. */
-function CancelReasonField({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
-  return (
-    <div className="space-y-1.5">
-      <Label required htmlFor={id} className="text-[13px] font-medium text-foreground">Reason</Label>
-      <Textarea id={id} aria-required aria-describedby={`${id}-hint`} value={value} maxLength={500} rows={3} onChange={(event) => onChange(event.target.value)} className="resize-none" />
-      <p id={`${id}-hint`} className="text-xs text-[#71717a]">The Customer sees this reason on My orders and in the cancellation email.</p>
-    </div>
-  );
-}
-
 /** Cancelling an unpaid Order moves no money, so Staff cancel it directly, saying why. */
 function CancelUnpaidOrder({ order }: { order: OrderDetail }) {
-  const [reason, setReason] = useState("");
+  const { reason, setReason, filled } = useCancelReason();
   return (
     <OrderActionDialog
       trigger="Cancel order"
@@ -178,11 +163,11 @@ function CancelUnpaidOrder({ order }: { order: OrderDetail }) {
       busy="Cancelling…"
       keepLabel="Keep order"
       tone="destructive"
-      disabled={!reason.trim()}
-      run={() => cancelOrder(order.id, reason)}
+      disabled={!filled}
+      run={() => cancelOrder(order.id, reason.text, reason.aiDrafted)}
       successMessage={`Order #${order.id} cancelled.`}
     >
-      <CancelReasonField id={`cancel-reason-${order.id}`} value={reason} onChange={setReason} />
+      <CancelReasonField id={`cancel-reason-${order.id}`} orderId={order.id} kind="cancel" value={reason} onChange={setReason} />
     </OrderActionDialog>
   );
 }
@@ -192,7 +177,7 @@ function CancelUnpaidOrder({ order }: { order: OrderDetail }) {
  * Manager cancels and refunds (spinner until the storefront confirms); Staff ask a Manager with a reason.
  */
 function CancelPaidOrder({ order, role }: { order: OrderDetail; role?: ShopRole | null }) {
-  const [reason, setReason] = useState("");
+  const { reason, setReason, filled } = useCancelReason();
   const amount = formatPesos(order.subtotal - order.discount + (order.deliveryFee ?? 0));
   if (role === "manager") {
     return (
@@ -204,15 +189,15 @@ function CancelPaidOrder({ order, role }: { order: OrderDetail; role?: ShopRole 
         busy="Cancelling and refunding…"
         keepLabel="Keep order"
         tone="destructive"
-        disabled={!reason.trim()}
+        disabled={!filled}
         run={async () => {
-          const result = await cancelOrder(order.id, reason);
+          const result = await cancelOrder(order.id, reason.text, reason.aiDrafted);
           // Cancelled, but the refund could not start: say so plainly, so a Manager starts it from the Order.
           return result.ok && "refundError" in result && result.refundError ? { ok: false as const, reason: result.refundError } : result;
         }}
         successMessage={`Order #${order.id} cancelled. ${amount} is on its way back to the Customer; follow it in Transactions.`}
       >
-        <CancelReasonField id={`cancel-paid-reason-${order.id}`} value={reason} onChange={setReason} />
+        <CancelReasonField id={`cancel-paid-reason-${order.id}`} orderId={order.id} kind="cancel-paid" value={reason} onChange={setReason} />
       </OrderActionDialog>
     );
   }
@@ -224,15 +209,15 @@ function CancelPaidOrder({ order, role }: { order: OrderDetail; role?: ShopRole 
       description={`The Customer already paid ${amount}. Cancelling refunds them, so a Manager decides. Say why.`}
       confirm="Send request"
       busy="Sending…"
-      disabled={!reason.trim()}
+      disabled={!filled}
       run={async () => {
-        const result = await cancelOrder(order.id, reason);
+        const result = await cancelOrder(order.id, reason.text, reason.aiDrafted);
         // A waiting request is the expected answer here, not a refusal.
         return !result.ok && result.reason === "Waiting for approval" ? { ok: true as const } : result;
       }}
       successMessage="Sent to a Manager. The Order is cancelled and refunded once they approve."
     >
-      <CancelReasonField id={`cancel-paid-reason-${order.id}`} value={reason} onChange={setReason} />
+      <CancelReasonField id={`cancel-paid-reason-${order.id}`} orderId={order.id} kind="cancel-paid" value={reason} onChange={setReason} />
     </OrderActionDialog>
   );
 }

@@ -221,7 +221,26 @@ const CANCEL_REASON_INVALID = "Keep the reason under 500 characters, in plain te
  * one is refunded by the storefront at once, so it is a Manager's decision: a Manager cancels it directly, and Staff
  * request approval with a reason (the Manager's approval then cancels it under the Manager's name, with that reason).
  */
-async function cancel(id: number, module: string, reason?: string): Promise<OrderChangeResult | ApprovalResult> {
+/** The audit's note that the reason came from the ✨ draft: the person who submitted it accepted it, under their name. */
+const aiDraftedMetadata = (aiDrafted: unknown) => (aiDrafted === true ? { ai_drafted_reason: true } : {});
+
+/**
+ * A submitted ✨ reason is an accepted AI suggestion: logged as `ai_suggestion.accepted` under the person's name, once
+ * the cancellation (or its request to a Manager) went through. Logging never undoes or blocks the cancellation.
+ */
+async function acceptedAiReason<R extends { ok: boolean }>(staff: Staff, module: string, id: number, kind: string, aiDrafted: unknown, result: R): Promise<R> {
+  const sent = result.ok || (result as { approvalId?: string }).approvalId !== undefined;
+  if (aiDrafted !== true || !sent) return result;
+  try {
+    const { approvals } = await import("@/features/approvals/server");
+    await approvals().acceptAI(staff, module, `cancel-reason:${kind}`, `order:${id}`);
+  } catch {
+    // The reason is already in the cancellation's own audit with ai_drafted_reason; this event is a second record.
+  }
+  return result;
+}
+
+async function cancel(id: number, module: string, reason?: string, aiDrafted?: boolean): Promise<OrderChangeResult | ApprovalResult> {
   const text = typeof reason === "string" ? reason.trim() : "";
   return act<OrderChangeResult | ApprovalResult>(id, async (order, staff) => {
     if (!CANCELLABLE_STATUSES.includes(order.status)) {
@@ -230,12 +249,12 @@ async function cancel(id: number, module: string, reason?: string): Promise<Orde
     const manager = shopRole(staff.role) === "manager";
     if (!text) return { ok: false, reason: order.paid_at && !manager ? CANCEL_PAID_NEEDS_MANAGER : CANCEL_NEEDS_REASON };
     if (text.length > 500 || /[<>\p{Cc}]/u.test(text)) return { ok: false, reason: CANCEL_REASON_INVALID };
-    if (!order.paid_at) return changeOrderStatus(id, { status: "cancelled", reason: text });
+    if (!order.paid_at) return acceptedAiReason(staff, module, id, "cancel", aiDrafted, await changeOrderStatus(id, { status: "cancelled", reason: text }));
     const { approvals } = await import("@/features/approvals/server");
-    return approvals().run(staff, { module: ORDERS_MODULE, action: "order.cancel-paid", targetId: String(id), payload: {}, amountInCentavos: paidTotal(order) },
-      { reason: text }, () => changeOrderStatus(id, { status: "cancelled", reason: text, staffId: staff.username, staffName: staff.name }));
+    return acceptedAiReason(staff, module, id, "cancel-paid", aiDrafted, await approvals().run(staff, { module: ORDERS_MODULE, action: "order.cancel-paid", targetId: String(id), payload: {}, amountInCentavos: paidTotal(order) },
+      { reason: text }, () => changeOrderStatus(id, { status: "cancelled", reason: text, staffId: staff.username, staffName: staff.name })));
   }, module, {
-    action: "order.cancelled", attempt: "cancel", description: staff => `${staff.name} cancelled Order #${id}${text ? `: ${text}` : "."}`, ...(text ? { metadata: { reason: text } } : {}),
+    action: "order.cancelled", attempt: "cancel", description: staff => `${staff.name} cancelled Order #${id}${text ? `: ${text}` : "."}`, ...(text ? { metadata: { reason: text, ...aiDraftedMetadata(aiDrafted) } } : {}),
   });
 }
 
@@ -278,15 +297,15 @@ export async function cancelOrderItems(id: number, lineIds: number[]): Promise<O
 }
 
 /** Staff turn a placed Order down. It is a cancellation with a required reason the Customer is shown; only a placed Order can be rejected. */
-export async function rejectOrder(id: number, reason: string): Promise<OrderChangeResult> {
+export async function rejectOrder(id: number, reason: string, aiDrafted?: boolean): Promise<OrderChangeResult> {
   const text = typeof reason === "string" ? reason.trim() : "";
-  return act(id, async (order) => {
+  return act(id, async (order, staff) => {
     if (!text) return { ok: false, reason: "Say why you are rejecting this Order." };
     if (text.length > 500) return { ok: false, reason: "Keep the reason under 500 characters." };
     if (order.status !== "placed") return { ok: false, reason: ALREADY_CHANGED };
-    return changeOrderStatus(id, { status: "cancelled", reason: text });
+    return acceptedAiReason(staff, ORDERS_MODULE, id, "reject", aiDrafted, await changeOrderStatus(id, { status: "cancelled", reason: text }));
   }, ORDERS_MODULE, {
-    action: "order.rejected", attempt: "reject", description: staff => `${staff.name} rejected Order #${id}: ${text}`, metadata: { reason: text },
+    action: "order.rejected", attempt: "reject", description: staff => `${staff.name} rejected Order #${id}: ${text}`, metadata: { reason: text, ...aiDraftedMetadata(aiDrafted) },
   });
 }
 
@@ -326,8 +345,8 @@ export async function declineCancelRequest(id: number, requestId: string, reason
   });
 }
 
-export async function cancelOrder(id: number, reason?: string): Promise<OrderChangeResult | ApprovalResult> {
-  return cancel(id, ORDERS_MODULE, reason);
+export async function cancelOrder(id: number, reason?: string, aiDrafted?: boolean): Promise<OrderChangeResult | ApprovalResult> {
+  return cancel(id, ORDERS_MODULE, reason, aiDrafted);
 }
 
 /** Everything the Payments page counts and lists, authorized like the queue. */

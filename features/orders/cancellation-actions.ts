@@ -14,7 +14,7 @@ import { changeDispatchedCancellation, type CancellationResult } from "@/lib/sto
 import { gatewayFileStorage } from "@/lib/gateway";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export async function requestDispatchedCancellation(id: number, reason: string): Promise<CancellationResult | ApprovalResult> {
+export async function requestDispatchedCancellation(id: number, reason: string, aiDrafted?: boolean): Promise<CancellationResult | ApprovalResult> {
   const staff = await requireModule(FULFILMENT_MODULE);
   const refused = async <T extends { ok: false; reason: string }>(refusal: T): Promise<T> => {
     if (Number.isSafeInteger(id) && id >= 1) await auditFulfilmentDenied(id, staff, "order.cancellation_requested", "request cancellation of", refusal.reason);
@@ -26,7 +26,11 @@ export async function requestDispatchedCancellation(id: number, reason: string):
     const result = await changeDispatchedCancellation(id, { action: "request", reason: reason.trim() }, staff);
     if (!result.ok) return refused(result);
     // A request starts a Manager approval, so its event is a pending audit record (#743). The request id makes a replay one event.
-    await auditFulfilment(id, staff, "order.cancellation_requested", `${staff.name} asked to cancel dispatched Order #${id}.`, { request_id: result.requestId, status: result.status }, result.requestId, true);
+    await auditFulfilment(id, staff, "order.cancellation_requested", `${staff.name} asked to cancel dispatched Order #${id}.`, { request_id: result.requestId, status: result.status, ...(aiDrafted === true ? { ai_drafted_reason: true } : {}) }, result.requestId, true);
+    if (aiDrafted === true) {
+      // A submitted ✨ reason is an accepted AI suggestion, logged under the person's name.
+      await approvals().acceptAI(staff, FULFILMENT_MODULE, "cancel-reason:dispatched", `order:${id}`).catch(() => undefined);
+    }
     await syncCancellationRequests();
     revalidatePath("/approvals"); revalidatePath(`/orders/${id}`);
     return { ok: false, reason: result.status === "approved" ? "Cancellation approved; settlement pending" : result.status === "declined" ? "Cancellation request declined" : "Waiting for approval", status: result.status, approvalId: result.requestId };
