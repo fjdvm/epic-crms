@@ -14,7 +14,7 @@ import { gatewayAuditTrail } from "@/lib/gateway";
 import { TICKETS_MODULE } from "@/lib/portal/config";
 import { canWork, READ_ONLY_REFUSAL, shopRole } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
-import { ticketsWriterDatabase } from "@/lib/tickets-db";
+import { ticketsDatabase, ticketsWriterDatabase } from "@/lib/tickets-db";
 
 import { auditTicketDenied } from "./tickets-audit";
 import { escalateTicket, sendBackEscalation, takeEscalation, type ManagerRecipient } from "./escalate";
@@ -34,7 +34,7 @@ async function managers(): Promise<ManagerRecipient[]> {
 }
 
 function deps() {
-  return { tickets: ticketsWriterDatabase(), crms: crmsDatabase(), audit: gatewayAuditTrail };
+  return { tickets: ticketsWriterDatabase(), read: ticketsDatabase(), crms: crmsDatabase(), audit: gatewayAuditTrail };
 }
 
 /** Run one escalation action as a Staff member who holds the Tickets Module, then refresh what it touches. */

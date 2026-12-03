@@ -42,7 +42,24 @@ async function ticket(claimer: string | null = "liza", name = "Liza", status = "
     values ('c1', 'Cake', ${status}, ${claimer}, ${claimer ? name : null}) returning id`;
   return row.id;
 }
-const deps = () => ({ tickets: db.sql, crms: db.sql, audit });
+const deps = () => ({ tickets: db.sql, read: db.sql, crms: db.sql, audit });
+
+/**
+ * The writer connection as production's `creoms_tickets` role sees the database: it holds only
+ * `tickets` and `ticket_messages`, so any query touching `customers` is refused.
+ */
+function ticketsRoleOnly(sql: typeof db.sql): typeof db.sql {
+  return new Proxy(sql, {
+    apply(target, self, args: unknown[]) {
+      const strings = args[0];
+      if (Array.isArray(strings) && /\bcustomers\b/i.test(strings.join(" "))) {
+        return Promise.reject(new Error("permission denied for table customers"));
+      }
+      return Reflect.apply(target, self, args);
+    },
+  });
+}
+const productionDeps = () => ({ ...deps(), tickets: ticketsRoleOnly(db.sql) });
 const escalate = (id: number, actor = liza, over: Partial<typeof input> = {}, op = crypto.randomUUID()) =>
   escalateTicket(deps(), actor, id, { ...input, ...over }, managers, op);
 const alerts = async (who: string) => (await listNotifications(db.sql, "crms", 20, viewer(who))).notifications;
@@ -211,6 +228,18 @@ describe("Send back", () => {
 
     expect(await escalate(id)).toEqual({ ok: true, alerted: 2 });
     expect(await listEscalations(db.sql, id)).toHaveLength(2);
+  });
+});
+
+describe("With production's narrow creoms_tickets role", () => {
+  it("escalates, takes and sends back without the writer reading customers", async () => {
+    const id = await ticket();
+    expect(await escalateTicket(productionDeps(), liza, id, input, managers, crypto.randomUUID())).toEqual({ ok: true, alerted: 2 });
+    expect(await sendBackEscalation(productionDeps(), mara, id, "Offer a voucher", crypto.randomUUID())).toEqual({ ok: true });
+
+    await escalateTicket(productionDeps(), liza, id, input, managers, crypto.randomUUID());
+    expect(await takeEscalation(productionDeps(), mara, id, crypto.randomUUID())).toEqual({ ok: true });
+    expect(await openEscalatedIds(db.sql)).toEqual([]);
   });
 });
 
