@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AiMark, AiPill } from "@/components/ui/ai-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/features/customer-profiles/format";
 import { loadTicketSummary } from "./summary-client";
@@ -27,11 +28,7 @@ export function SummaryCard({ ticketId }: { ticketId: number }) {
     <section aria-label="Ticket summary" className="max-h-[45%] shrink-0 space-y-2.5 overflow-y-auto rounded-xl border border-[#e9ddf7] bg-[#f7f3fb] p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="flex-1 text-sm font-semibold text-foreground">Summary</h2>
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#ede4f7] px-2 py-0.5 text-xs font-medium text-primary">
-          {/* The reference's static icon keeps its native 12 × 12 geometry. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/ai-spark.svg" alt="" /> AI-written
-        </span>
+        <AiPill />
         <span className="text-xs text-muted-foreground">made when you opened this ticket</span>
       </div>
       {!result ? (
@@ -45,7 +42,7 @@ export function SummaryCard({ ticketId }: { ticketId: number }) {
             <p className="whitespace-pre-wrap break-words text-[13px] text-[#3f3f46]">{result.summary.text}</p>
             <p className="text-xs text-muted-foreground">Made {formatDate(new Date(result.summary.createdAt))} · Check against the Messages.</p>
             <details className="text-xs text-muted-foreground">
-              <summary className="cursor-pointer">What the AI saw</summary>
+              <summary className="cursor-pointer"><AiMark size="xs" className="mr-1" />What the AI saw</summary>
               <p className="mt-2">Only masked Ticket text. No Internal notes or Linked order details.</p>
               <pre className="mt-2 whitespace-pre-wrap break-words">{result.summary.sentText}</pre>
               <p className="mt-2 font-medium">Instructions sent with the text</p>

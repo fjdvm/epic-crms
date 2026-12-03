@@ -8,6 +8,7 @@ import { useClientPagination } from "@/components/shared/table-pagination";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AiMark } from "@/components/ui/ai-mark";
 import { INSIGHT_PANEL } from "@/features/ai-insights/insight-grid";
 import { PanelPager } from "@/features/ai-insights/panel-pager";
 
@@ -67,17 +68,17 @@ function AlertDrawer({ card, pending, canDismiss, onClose, onDismiss }: {
               </dl>
             </section>
             <section aria-label="Why" className="rounded-xl border border-[#e6e1ee] px-4 py-3">
-              <h3 className="mb-2 text-[13px] font-medium text-[#18181b]">Why (AI-written, check before acting)</h3>
+              <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-[#18181b]"><AiMark />Why (AI-written, check before acting)</h3>
               {why ? <p className="text-sm text-[#3f3f46]">{why}</p>
                 : pending ? <Skeleton role="status" aria-label="Loading explanation" className="h-10 w-full" />
                 : <p className="text-sm text-[#71717a]">No explanation yet. The rule and numbers above still apply.</p>}
             </section>
             <section aria-label="What to do" className="rounded-xl border border-[#e6e1ee] px-4 py-3">
-              <h3 className="mb-2 text-[13px] font-medium text-[#18181b]">What to do (AI-written, check before acting)</h3>
+              <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-[#18181b]"><AiMark />What to do (AI-written, check before acting)</h3>
               {whatToDo ? <p className="text-sm text-[#3f3f46]">{whatToDo}</p>
                 : pending && !why ? <Skeleton className="h-10 w-full" />
                 : <p className="text-sm text-[#71717a]">No suggestion yet. Use the links below.</p>}
-              {(why || whatToDo) && <p className="mt-2 text-[11px] text-[#a1a1aa]">AI suggestion. Nothing has been changed.</p>}
+              {(why || whatToDo) && <p className="mt-2 flex items-center gap-1 text-[11px] text-[#a1a1aa]"><AiMark size="xs" />AI suggestion. Nothing has been changed.</p>}
               <ul className="mt-3 flex flex-wrap gap-2">
                 {card.links.slice(0, MAX_LINKS).map(link => (
                   <li key={link.href}>
@@ -121,9 +122,9 @@ function Card({ card, canDismiss, onDismiss, onOpen }: { card: UnusualActivityCa
       </div>
       {(card.explanation?.why || card.explanation?.whatToDo) && (
         <div className="flex flex-col gap-1 text-xs text-[#3f3f46]">
-          {card.explanation.why && <p><span className="font-medium">Why:</span> {card.explanation.why}</p>}
-          {card.explanation.whatToDo && <p><span className="font-medium">What to do:</span> {card.explanation.whatToDo}</p>}
-          <p className="text-[11px] text-[#a1a1aa]">AI suggestion. Nothing has been changed.</p>
+          {card.explanation.why && <p><AiMark size="xs" className="mr-1" /><span className="font-medium">Why:</span> {card.explanation.why}</p>}
+          {card.explanation.whatToDo && <p><AiMark size="xs" className="mr-1" /><span className="font-medium">What to do:</span> {card.explanation.whatToDo}</p>}
+          <p className="flex items-center gap-1 text-[11px] text-[#a1a1aa]"><AiMark size="xs" />AI suggestion. Nothing has been changed.</p>
         </div>
       )}
       <p className="text-xs text-[#71717a]">{numbers.map(([k, v]) => `${k.replace(/([A-Z])/g, " $1").toLowerCase()}: ${v}`).join(" · ")}</p>

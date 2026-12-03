@@ -1,5 +1,6 @@
 import { Check, CircleHelp, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
+import { AiMark } from "@/components/ui/ai-mark";
 
 import { formatPesos } from "@/features/customer-profiles/format";
 import type { ShopRole } from "@/lib/portal/roles";
@@ -46,7 +47,7 @@ export function explain(field: Field, f: { finding: Finding; read: string | null
  */
 export function ProofReadFindings({ read, role, subject = "order", changes }: { read: ProofReadView | null | undefined; role: ShopRole | null; subject?: "order" | "refund"; changes?: ProofChanges }) {
   if (!role) return null;
-  const heading = <h3 className="font-semibold">Proof reader findings</h3>;
+  const heading = <h3 className="flex items-center gap-1.5 font-semibold"><AiMark label />Proof reader findings</h3>;
   const shell = "space-y-2 rounded-lg border border-[#e4e4e7] px-4 py-3 text-sm";
 
   if (!read || read.status === "pending") {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Sparkles, RotateCcw, SendHorizontal } from "lucide-react";
 
+import { AiMark } from "@/components/ui/ai-mark";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -164,8 +165,8 @@ export function CopilotDrawer({ permittedPages, initialLeft }: { permittedPages:
         <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-[28rem]">
           <div className="flex flex-col gap-1 border-b border-[#f0edf4] px-5 pb-4 pt-5">
             <div className="flex items-center gap-2">
-              <SheetTitle className="text-base font-semibold text-[#18181b]">Copilot</SheetTitle>
-              <span className="rounded-full bg-[#f5f0fa] px-2 py-0.5 text-[11px] font-medium text-[#5b2a86]">✦ Advice only</span>
+              <SheetTitle className="flex items-center gap-1.5 text-base font-semibold text-[#18181b]"><AiMark size="md" />Copilot</SheetTitle>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#f5f0fa] px-2 py-0.5 text-[11px] font-medium text-[#5b2a86]"><AiMark size="xs" />Advice only</span>
             </div>
             <SheetDescription className="text-xs text-[#71717a]">Advice from your shop&apos;s data. It can&apos;t change anything or message a customer.</SheetDescription>
           </div>
@@ -188,12 +189,12 @@ export function CopilotDrawer({ permittedPages, initialLeft }: { permittedPages:
               <Fragment key={i}>
                 {t.role === "user"
                   ? <div data-turn="user" className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-[#5b2a86] px-3 py-2 text-white">{t.text}</div>
-                  : <div data-turn="assistant" className="max-w-[95%] rounded-2xl rounded-bl-sm border border-[#ece8f1] bg-white px-3 py-2 text-[#18181b]"><Answer text={t.text} permittedPages={permittedPages} /></div>}
+                  : <div data-turn="assistant" className="max-w-[95%] rounded-2xl rounded-bl-sm border border-[#ece8f1] bg-white px-3 py-2 text-[#18181b]"><p className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[#5b2a86]"><AiMark size="xs" />Copilot</p><Answer text={t.text} permittedPages={permittedPages} /></div>}
               </Fragment>
             ))}
             {status.kind === "thinking" && (
               <div role="status" className="flex items-center gap-2 text-xs text-[#71717a]">
-                <span className="size-2 animate-pulse rounded-full bg-[#b794d6]" aria-hidden /> Thinking…
+                <AiMark size="xs" className="animate-pulse" /> Thinking…
               </div>
             )}
             {status.kind === "failed" && (

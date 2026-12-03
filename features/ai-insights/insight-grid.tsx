@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { useClientPagination } from "@/components/shared/table-pagination";
 
+import { AiMark } from "@/components/ui/ai-mark";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -160,7 +161,7 @@ function InsightCard({ card, onEvidence, onDismiss }: { card: Insight; onEvidenc
       <p className="text-xs text-[#52525b]"><span className="font-medium text-[#18181b]">Based on:</span> {card.basedOn}</p>
       <div className="flex flex-1 flex-col gap-1.5 rounded-xl bg-[#f8f5fc] px-3 py-2.5">
         <div className="flex items-center gap-2">
-          <Sparkles className="size-3.5 text-[#5b2a86]" aria-hidden />
+          <AiMark />
           <span className="min-w-0 flex-1 text-xs font-semibold text-[#5b2a86]">Why and what to do</span>
           <ConfidenceBadge confidence={card.confidence} />
         </div>
@@ -226,7 +227,7 @@ function EvidenceDrawer({ insight, days, answer, error, onClose, onAnswer, onDis
             </div>
             <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-4 text-sm">
               <div className="flex flex-col gap-2">
-                <h3 className="text-xs font-semibold text-[#18181b]">How the AI got here</h3>
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[#18181b]"><AiMark />How the AI got here</h3>
                 <ol className="flex flex-col gap-1.5">
                   {insight.steps.map((step, i) => (
                     <li key={i} className="flex gap-2 text-xs text-[#3f3f46]">
@@ -270,7 +271,7 @@ function EvidenceDrawer({ insight, days, answer, error, onClose, onAnswer, onDis
 
               <div className="flex flex-col gap-2 rounded-xl bg-[#f8f5fc] px-3 py-3">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="size-3.5 text-[#5b2a86]" aria-hidden />
+                  <AiMark />
                   <span className="min-w-0 flex-1 text-xs font-semibold text-[#5b2a86]">Suggested next step</span>
                   <ConfidenceBadge confidence={insight.confidence} />
                 </div>

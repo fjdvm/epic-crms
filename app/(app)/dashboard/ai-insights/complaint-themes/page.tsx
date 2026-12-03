@@ -7,6 +7,7 @@ import { FEEDBACK_MODULE } from "@/lib/portal/config";
 import { requireModule } from "@/lib/portal/staff";
 import { shopRole } from "@/lib/portal/roles";
 import { toggleVariants } from "@/components/ui/toggle-variants";
+import { AiPill } from "@/components/ui/ai-mark";
 import { cn } from "@/lib/utils";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -30,7 +31,7 @@ export default async function ComplaintThemesPage({ searchParams }: { searchPara
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
       <div className="shrink-0 space-y-1">
         <BackButton href="/dashboard/ai-insights?category=feedback" label="AI insights" />
-        <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Complaint themes <span className="ml-1 rounded-full bg-[#ede4f7] px-2 py-0.5 align-middle text-xs font-medium text-[#5b2a86]">AI</span></h1>
+        <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Complaint themes <AiPill className="ml-1 align-middle text-[#5b2a86]">AI</AiPill></h1>
         <p className="text-sm text-[#6e6680]">AI reads the period&apos;s tickets, returns and feedback and groups the same problems. Made when you open this page, not on a timer.</p>
       </div>
       <nav aria-label="Period" className="flex shrink-0 flex-wrap gap-2">
