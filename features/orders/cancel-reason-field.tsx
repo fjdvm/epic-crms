@@ -1,6 +1,8 @@
 
 import { Loader2, Sparkles } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
+
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,7 +32,7 @@ export function CancelReasonField({ id, orderId, kind, value, onChange, placehol
   onChange: (value: CancelReason) => void;
   placeholder?: string;
 }) {
-  const [drafting, startDrafting] = useTransition();
+  const [drafting, startDrafting] = useTrackedTransition();
   const [problem, setProblem] = useState<string | null>(null);
   const [before, setBefore] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);

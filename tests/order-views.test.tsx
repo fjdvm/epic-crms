@@ -401,7 +401,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
     expect(submit.disabled).toBe(true);
     fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: "We cannot deliver there" } });
     fireEvent.click(submit);
-    await waitFor(() => expect(rejectOrder).toHaveBeenCalledWith(1042, "We cannot deliver there"));
+    await waitFor(() => expect(rejectOrder).toHaveBeenCalledWith(1042, "We cannot deliver there", false));
   });
 
   it("shows the Order's details in the Confirm dialog", () => {
@@ -479,7 +479,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
     const busy = within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancelling…" });
     expect(busy.getAttribute("aria-busy")).toBe("true");
     expect(busy.querySelector("svg.animate-spin")).toBeTruthy();
-    expect(cancelOrder).toHaveBeenCalledWith(1042, "Customer asked to cancel");
+    expect(cancelOrder).toHaveBeenCalledWith(1042, "Customer asked to cancel", false);
     expect(toast.success).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
 

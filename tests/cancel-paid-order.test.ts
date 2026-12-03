@@ -102,3 +102,22 @@ it("an unpaid Order still cancels for Staff, with no approval", async () => {
   expect(await cancelOrder(row.id, "Customer asked to cancel")).toMatchObject({ ok: true, order: { status: "cancelled" } });
   expect(await db.sql`select 1 from crms.approval_requests`).toHaveLength(0);
 });
+
+it("a submitted ✨ reason is logged as an accepted AI suggestion under the person's name; a typed one is not", async () => {
+  const typed = await paidOrder();
+  await signIn("ana");
+  await cancelOrder(typed, "Customer asked to cancel");
+  expect(await db.sql`select 1 from crms.approval_events where action = 'ai_suggestion.accepted'`).toHaveLength(0);
+
+  const drafted = await paidOrder();
+  expect(await cancelOrder(drafted, "We are sorry, we cannot fill this Order.", true)).toMatchObject({ reason: "Waiting for approval" });
+  const [accepted] = await db.sql`select actor_id, actor_name, details from crms.approval_events where action = 'ai_suggestion.accepted'`;
+  expect(accepted).toMatchObject({ actor_id: "ana", actor_name: "ana Person", details: { module: "Orders", suggestionId: "cancel-reason:cancel-paid", targetId: `order:${drafted}` } });
+});
+
+it("a refused cancellation logs no accepted AI suggestion", async () => {
+  const id = await paidOrder();
+  await signIn("ana");
+  await cancelOrder(id, "<b>no</b>", true);
+  expect(await db.sql`select 1 from crms.approval_events where action = 'ai_suggestion.accepted'`).toHaveLength(0);
+});
