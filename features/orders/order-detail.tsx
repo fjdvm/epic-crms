@@ -35,9 +35,9 @@ const SENIOR_PWD_STATUS: Record<string, string> = {
   pending: "Waiting for review", approved: "Verified", declined: "Declined", revoked: "Revoked", expired: "Expired",
 };
 
-/** "Senior Citizen · Verified", or "Not verified" when the Order carries no verification. */
+/** "Senior Citizen · Verified", or "Regular" when the Customer sent no Senior/PWD ID for this Order. */
 export function seniorPwdLabel(order: OrderDetail): string {
-  if (!order.seniorPwd) return "Not verified";
+  if (!order.seniorPwd) return "Regular";
   const kind = order.seniorPwd.idType === "senior" ? "Senior Citizen" : "PWD";
   return `${kind} · ${SENIOR_PWD_STATUS[order.seniorPwd.status]}`;
 }
@@ -356,7 +356,7 @@ export function OrderDetailView({
                 {order.customer.name}
               </Link>
             )}
-            <p className="mt-2 text-xs text-[#6e6680]">Senior/PWD</p>
+            <p className="mt-2 text-xs text-[#6e6680]">Customer type</p>
             <p data-testid="senior-pwd-status" className="text-sm text-[#1f1a2e]">{seniorPwdLabel(order)}</p>
             {order.seniorPwd?.status === "pending" && (role === "manager"
               ? <Link href="/approvals?type=id-check" className="text-xs font-medium text-[#5b2a86]">Review this ID</Link>
