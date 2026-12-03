@@ -44,6 +44,7 @@ const input = (overrides: Partial<NewTicketInput> = {}): NewTicketInput => ({
   customerId: "c1",
   orderId: null,
   priority: "high",
+  category: "Order Issue",
   description: "Customer called. One tub had a cracked lid.",
   ...overrides,
 });
@@ -85,12 +86,13 @@ describe("opening a Ticket as Staff", () => {
     expect(result).toEqual({ ok: true, id: expect.any(Number), emailed: true });
     if (!result.ok) return;
 
-    const [t] = await db.sql`select subject, customer_id, priority, status, order_id, claimed_by_id, claimed_by_name
+    const [t] = await db.sql`select subject, customer_id, priority, category, status, order_id, claimed_by_id, claimed_by_name
       from tickets where id = ${result.id}`;
     expect(t).toEqual({
       subject: "Halaya tub lid cracked on arrival",
       customer_id: "c1",
       priority: "high",
+      category: "Order Issue",
       status: "open",
       order_id: null,
       claimed_by_id: "bernice",
@@ -115,10 +117,20 @@ describe("opening a Ticket as Staff", () => {
     expect(await db.sql`select 1 from tickets`).toHaveLength(0);
   });
 
+  it("saves the chosen Category, which the tickets table requires", async () => {
+    const result = await open({ category: "Payment Issue" });
+    if (!result.ok) throw new Error("not opened");
+    const [t] = await db.sql`select category from tickets where id = ${result.id}`;
+    expect(t.category).toBe("Payment Issue");
+  });
+
   it("needs a subject, something to say and a real Priority", async () => {
     expect(await open({ subject: "  " })).toEqual({ ok: false, reason: "empty-subject" });
     expect(await open({ description: " " })).toEqual({ ok: false, reason: "empty-message" });
     expect(await open({ priority: "asap" as never })).toEqual({ ok: false, reason: "invalid-priority" });
+    expect(await open({ category: "" })).toEqual({ ok: false, reason: "invalid-category" });
+    expect(await open({ category: "Damaged item" })).toEqual({ ok: false, reason: "invalid-category" });
+    expect(await db.sql`select 1 from tickets`).toHaveLength(0);
   });
 
   it("emails the Customer once, with a link to the Ticket", async () => {

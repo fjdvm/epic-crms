@@ -2,7 +2,7 @@ import type postgres from "postgres";
 
 import { checkImage, type FileStorage, type ImageRefusal, type ImageUpload } from "./attachments";
 import { discard, type Actor, type SendAppEmail } from "./ticket-actions";
-import { TICKET_PRIORITIES } from "./tickets";
+import { TICKET_CATEGORIES, TICKET_PRIORITIES } from "./tickets";
 
 const SEARCH_LIMIT = 8;
 
@@ -56,6 +56,8 @@ export interface NewTicketInput {
   orderId: number | null;
   /** As received from the form; checked against the Priorities by openTicket. */
   priority: string;
+  /** As received from the form; checked against the Categories by openTicket. */
+  category: string;
   /** Becomes the first Message, written for the Customer to read. */
   description: string;
   image?: ImageUpload;
@@ -66,6 +68,7 @@ export interface NewTicketInput {
 export type OpenTicketFailure =
   | "empty-subject"
   | "invalid-priority"
+  | "invalid-category"
   | "empty-message"
   | "invalid-attachment"
   /** Not a verified Customer: unknown or a Lead. */
@@ -106,6 +109,7 @@ export async function openTicket(
 
   if (!subject) return { ok: false, reason: "empty-subject" };
   if (!(TICKET_PRIORITIES as string[]).includes(input.priority)) return { ok: false, reason: "invalid-priority" };
+  if (!(TICKET_CATEGORIES as readonly string[]).includes(input.category)) return { ok: false, reason: "invalid-category" };
   if (input.image && input.fileId) return { ok: false, reason: "invalid-attachment" };
   if (!description) return { ok: false, reason: "empty-message" };
 
@@ -150,8 +154,8 @@ export async function openTicket(
   try {
     saved = await writer.begin(async (tx) => {
       const [ticket] = await tx<{ id: number }[]>`
-        insert into tickets (customer_id, subject, order_id, priority, claimed_by_id, claimed_by_name)
-        values (${input.customerId}, ${subject}, ${input.orderId}, ${input.priority}, ${actor.id}, ${actor.name})
+        insert into tickets (customer_id, subject, order_id, priority, category, claimed_by_id, claimed_by_name)
+        values (${input.customerId}, ${subject}, ${input.orderId}, ${input.priority}, ${input.category}, ${actor.id}, ${actor.name})
         returning id`;
       const [message] = await tx<{ id: number }[]>`
         insert into ticket_messages (ticket_id, sender, body, file_id)
