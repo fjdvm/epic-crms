@@ -73,6 +73,8 @@ export function ReturnTable({ rows, flags }: { rows: ReturnRow[]; flags?: Map<nu
               className={cn(
                 ROW,
                 TABLE_HEAD_ROW,
+                // Above the rows' own links (z-10), so nothing scrolls through the header.
+                "z-20",
               )}
             >
               {COLUMNS.map((col) => (
@@ -91,7 +93,7 @@ export function ReturnTable({ rows, flags }: { rows: ReturnRow[]; flags?: Map<nu
                 key={row.id}
                 id={returnAnchor(row.id)}
                 data-return-row
-                className={cn(CLICKABLE_ROW, ROW, TABLE_ROW, "scroll-mt-10")}
+                className={cn(CLICKABLE_ROW, ROW, TABLE_ROW, "scroll-mt-10 items-start")}
               >
                 <div className={cn(CELL, COLUMNS[0].className, "flex-col font-medium text-[#5b2a86]")}>
                   <RowLink href={`/returns/${row.id}`} className="hover:underline">
