@@ -96,12 +96,6 @@ it("a Manager cancels a paid Order directly and sees the refund", async () => {
   expect(storefront.cancellations).toEqual([{ id, staffId: "mario", staffName: "mario Person", reason: "Customer changed their mind" }]);
 });
 
-it("an unpaid Order still cancels for Staff, with no approval", async () => {
-  const [row] = await db.sql`insert into orders (customer_id, fulfillment_method, status, payment_method) values ('c1','pickup','confirmed','cash-on-delivery') returning id`;
-  await signIn("ana");
-  expect(await cancelOrder(row.id, "Customer asked to cancel")).toMatchObject({ ok: true, order: { status: "cancelled" } });
-  expect(await db.sql`select 1 from crms.approval_requests`).toHaveLength(0);
-});
 
 it("a submitted ✨ reason is logged as an accepted AI suggestion under the person's name; a typed one is not", async () => {
   const typed = await paidOrder();

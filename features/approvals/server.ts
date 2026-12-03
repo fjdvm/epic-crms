@@ -19,8 +19,12 @@ async function settleProductPrice(request: ApprovalRequest) {
   await nudgeStorefront().catch((error: unknown) => console.error("The storefront could not be told about the price", error));
 }
 
-/** A Manager approved cancelling a paid Order: it is cancelled under the Manager's name, and the storefront refunds it. */
-async function settleCancelPaid(request: ApprovalRequest) {
+/**
+ * A Manager approved cancelling or rejecting an Order: it is cancelled under the Manager's name, with Staff's reason for the
+ * Customer, and the storefront refunds it when it was paid.
+ */
+const CANCEL_ACTIONS = new Set<string>(["order.cancel-paid", "order.cancel-unpaid", "order.reject"]);
+async function settleCancel(request: ApprovalRequest) {
   const { changeOrderStatus } = await import("@/lib/storefront");
   const result = await changeOrderStatus(Number(request.target_id), { status: "cancelled", staffId: request.manager_id!, staffName: request.manager_name!,
     // Staff's reason for asking: the Customer is shown it on My orders and in the cancellation email.
@@ -39,7 +43,7 @@ export function approvals() {
       if (!result.ok) throw new Error(result.reason);
     }
     if (audience === "requester" && request.action === "product.price" && request.status === "approved") await settleProductPrice(request);
-    if (audience === "requester" && request.action === "order.cancel-paid" && request.status === "approved") await settleCancelPaid(request);
+    if (audience === "requester" && CANCEL_ACTIONS.has(request.action) && request.status === "approved") await settleCancel(request);
     if (audience === "requester" && request.requester_id.startsWith("customer:")) return;
     const portal = portalGateway();
     const people = await portal.recipients();
