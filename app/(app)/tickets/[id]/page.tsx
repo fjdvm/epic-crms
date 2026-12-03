@@ -17,12 +17,15 @@ import { canWork, shopRole } from "@/lib/portal/roles";
 import { TICKETS_MODULE } from "@/lib/portal/config";
 import { canOpenOrders, requireModule } from "@/lib/portal/staff";
 import { ticketsDatabase } from "@/lib/tickets-db";
+import { returnDueHoldsBeforeRead } from "@/features/tickets/due-holds";
 
 export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
   const staff = await requireModule(TICKETS_MODULE);
 
   const { id } = await params;
   if (!/^\d{1,9}$/.test(id)) notFound();
+  // A hold whose time has come shows as Open even when the storefront's scheduled job is late.
+  await returnDueHoldsBeforeRead(Number(id));
 
   const levels = await readServiceLevels(crmsDatabase);
   const result: TicketResult = levels

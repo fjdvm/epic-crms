@@ -7,6 +7,7 @@ import {
   putTicketOnHold,
   releaseTicket,
   replyToTicket,
+  returnDueHolds,
   takeTicketOffHold,
   type Actor,
 } from "@/features/tickets/ticket-actions";
@@ -165,5 +166,52 @@ describe("While On hold", () => {
       now: NOW,
     });
     expect(figures.attention?.openTickets).toEqual({ ok: true, count: 0, overdue: 0, oldest: null });
+  });
+});
+
+describe("Returning due holds to Open", () => {
+  const due = new Date("2026-10-20T11:00:00Z");
+
+  async function held(until: Date, status = "on_hold") {
+    const id = await claimed();
+    await db.sql`update tickets set status = ${status}, hold_reason = 'supplier', hold_note = 'Ube batch', hold_until = ${until} where id = ${id}`;
+    return id;
+  }
+
+  it("returns a Ticket whose time has passed to Open and clears the hold", async () => {
+    const id = await held(due);
+
+    expect(await returnDueHolds(db.sql, NOW)).toEqual([id]);
+    expect(await row(id)).toEqual({ status: "open", hold_reason: null, hold_note: null, hold_until: null });
+  });
+
+  it("returns a Ticket exactly at its time", async () => {
+    const id = await held(NOW);
+
+    expect(await returnDueHolds(db.sql, NOW)).toEqual([id]);
+  });
+
+  it("leaves a hold that is still in the future, and Tickets that are not on hold", async () => {
+    const future = await held(later);
+    const resolved = await held(due, "resolved");
+
+    expect(await returnDueHolds(db.sql, NOW)).toEqual([]);
+    expect(await row(future)).toMatchObject({ status: "on_hold", hold_until: later });
+    expect(await row(resolved)).toMatchObject({ status: "resolved" });
+  });
+
+  it("returns only the given Ticket when one is named", async () => {
+    const one = await held(due);
+    const other = await held(due);
+
+    expect(await returnDueHolds(db.sql, NOW, one)).toEqual([one]);
+    expect(await row(other)).toMatchObject({ status: "on_hold" });
+  });
+
+  it("changes nothing the second time", async () => {
+    await held(due);
+    await returnDueHolds(db.sql, NOW);
+
+    expect(await returnDueHolds(db.sql, NOW)).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { useOptimisticAction } from "@/hooks/use-optimistic-action";
@@ -53,10 +53,13 @@ export function HoldProvider({
     hold: hold ? { reason: hold.reason, note: hold.note, until: new Date(hold.until).toISOString() } : null,
   };
   const { state, pending, run } = useOptimisticAction(server);
+  const lapsed = useHoldLapsed(state.status === "on_hold" ? state.hold?.until : undefined);
+  // The server returns a hold to Open by its next read or action; the page shows it Open the moment its time comes.
+  const shown = lapsed ? { status: "open" as const, hold: null } : state;
 
   const value: HoldContext = {
-    status: state.status,
-    hold: state.hold,
+    status: shown.status,
+    hold: shown.hold,
     pending,
     putOnHold: (request, onDone) =>
       run(
@@ -85,6 +88,29 @@ export function HoldProvider({
   };
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+/** The longest delay setTimeout keeps; a later time re-arms when it fires. */
+const MAX_DELAY = 2_147_483_647;
+
+/** True once `until` has passed. One timer at the hold's time, which never touches the network. */
+function useHoldLapsed(until: string | undefined): boolean {
+  const [lapsedUntil, setLapsedUntil] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!until) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      const left = Date.parse(until) - Date.now();
+      if (left <= 0) setLapsedUntil(until);
+      else timer = setTimeout(arm, Math.min(left, MAX_DELAY));
+    };
+    arm();
+
+    return () => clearTimeout(timer);
+  }, [until]);
+
+  return until !== undefined && lapsedUntil === until;
 }
 
 export function useHold(): HoldContext {

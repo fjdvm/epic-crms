@@ -43,6 +43,7 @@ import {
   type TicketAudit,
   type TicketActionResult,
 } from "./ticket-actions";
+import { returnDueHoldsBeforeRead } from "./due-holds";
 
 export type TicketActionOutcome = TicketActionResult | { ok: false; reason: "unavailable" | "read-only" };
 export type ReplyOutcome = DraftSendResult | { ok: false; reason: "unavailable" | "read-only" };
@@ -64,6 +65,8 @@ async function act<R extends TicketActionResult | DraftSendResult>(
     return READ_ONLY_REFUSAL;
   }
   try {
+    // A hold whose time has come is Open before anyone acts on it, even when the storefront's scheduled job is late.
+    await returnDueHoldsBeforeRead(id);
     const result = await run({ id: staff.username, name: staff.name, role: staff.role }, { trail: gatewayAuditTrail, staff, operationId });
     if (result.ok) {
       revalidatePath(`/tickets/${id}`);

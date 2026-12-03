@@ -14,6 +14,7 @@ import { searchParamsKey } from "@/lib/search-params-key";
 import { openEscalatedIds } from "@/features/tickets/escalate";
 import { crmsDatabase } from "@/lib/crms-db";
 import { ChatSkeleton, InboxSkeleton } from "@/features/tickets/conversations-skeleton";
+import { returnDueHoldsBeforeRead } from "@/features/tickets/due-holds";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -63,6 +64,8 @@ const loadInbox = cache(async (raw: Awaited<SearchParams>) => {
   const role = shopRole(staff.role);
   const scope = allowedScope(role, first(raw.tab));
 
+  // Holds whose time has come show as Open even when the storefront's scheduled job is late.
+  await returnDueHoldsBeforeRead();
   const result = await loadChats(ticketsDatabase, staff.username, query, scope);
   const openId = result.ok ? openChatId(result.chats, selectedId, role === "manager") : undefined;
 
