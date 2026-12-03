@@ -83,3 +83,9 @@ it("has no Emails tab and no Marketing opt-in line, while the other tabs remain"
   expect(screen.queryByText(/marketing emails/i)).toBeNull();
   expect(screen.queryByText(/opted in/i)).toBeNull();
 });
+
+it("shows a contact number saved as +63 in the one local format", () => {
+  render(<CustomerProfileView profile={{ ...profile, contactNumber: "+639171234567" }} noteAuthor={{ id: "r", name: "Rhea" }} />);
+  expect(screen.getAllByText(/0917 123 4567/).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/\+639171234567/)).toBeNull();
+});
