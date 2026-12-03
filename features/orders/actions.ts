@@ -249,16 +249,15 @@ type CancelAction = "order.cancel-paid" | "order.cancel-unpaid" | "order.reject"
  * Manager's name with that reason for the Customer. One waiting request per Order, so a Manager never decides it twice.
  */
 async function cancelThroughApproval(staff: Staff, order: CurrentOrder, id: number, action: CancelAction, text: string): Promise<OrderChangeResult | ApprovalResult> {
-  if (shopRole(staff.role) !== "manager") {
-    const [waiting] = await crmsDatabase()`select 1 from crms.approval_requests where module = ${ORDERS_MODULE} and target_id = ${String(id)}
-      and action in ('order.cancel-paid', 'order.cancel-unpaid', 'order.reject') and status in ('waiting-manager', 'waiting-ceo') limit 1`;
-    if (waiting) return { ok: false, reason: ALREADY_REQUESTED };
-  }
-  const { approvals } = await import("@/features/approvals/server");
   // An unpaid Order is cancelled as before; a paid one names who cancelled it, because its refund is named after them.
   const named = order.paid_at ? { staffId: staff.username, staffName: staff.name } : {};
-  return approvals().run(staff, { module: ORDERS_MODULE, action, targetId: String(id), payload: {}, amountInCentavos: paidTotal(order) },
-    { reason: text }, () => changeOrderStatus(id, { status: "cancelled", reason: text, ...named }));
+  const execute = () => changeOrderStatus(id, { status: "cancelled", reason: text, ...named });
+  if (shopRole(staff.role) === "manager") return execute();
+  const [waiting] = await crmsDatabase()`select 1 from crms.approval_requests where module = ${ORDERS_MODULE} and target_id = ${String(id)}
+    and action in ('order.cancel-paid', 'order.cancel-unpaid', 'order.reject') and status in ('waiting-manager', 'waiting-ceo') limit 1`;
+  if (waiting) return { ok: false, reason: ALREADY_REQUESTED };
+  const { approvals } = await import("@/features/approvals/server");
+  return approvals().run(staff, { module: ORDERS_MODULE, action, targetId: String(id), payload: {}, amountInCentavos: paidTotal(order) }, { reason: text }, execute);
 }
 
 async function cancel(id: number, module: string, reason?: string, aiDrafted?: boolean): Promise<OrderChangeResult | ApprovalResult> {
