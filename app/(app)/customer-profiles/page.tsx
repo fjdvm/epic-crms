@@ -48,7 +48,7 @@ async function CustomerProfilesData({ raw }: { raw: Awaited<SearchParams> }) {
   if (!result.ok) {
     return (
       <div className="p-md sm:p-lg space-y-md">
-        <h1 className="text-2xl font-semibold leading-[normal] text-foreground">Clients</h1>
+        <h1 className="text-2xl font-semibold leading-[normal] text-foreground">Customers</h1>
         <Alert variant="destructive">
           <AlertTitle>Customers are temporarily unavailable</AlertTitle>
           <AlertDescription>
@@ -65,7 +65,7 @@ async function CustomerProfilesData({ raw }: { raw: Awaited<SearchParams> }) {
   return (
     <div className="space-y-5 px-xl py-7">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold leading-[normal] text-foreground">Clients</h1>
+        <h1 className="text-2xl font-semibold leading-[normal] text-foreground">Customers</h1>
         <p className="text-sm text-muted-foreground">
           {list.profileCount} customers · one profile per person, matched by email or phone at checkout
         </p>

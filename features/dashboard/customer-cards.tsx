@@ -34,7 +34,7 @@ export function CustomersByStageCard({ widget }: { widget: Breakdown<CustomersBy
             ))}
           </ul>
           <Link href="/customer-profiles?stage=at-risk" className="rounded-lg bg-[#f5f0fa] px-3 py-2 text-sm font-medium text-[#5b2a86] hover:underline">
-            {count(widget.counts["at-risk"])} At risk Customers · View Clients →
+            {count(widget.counts["at-risk"])} At risk Customers · View Customers →
           </Link>
         </>
       ) : <p className="text-sm text-[#71717a]">Couldn&apos;t load</p>}

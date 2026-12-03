@@ -75,7 +75,7 @@ it("does not accept a reply upload as the first Message on a new Ticket", async 
 
 it("uses a new-Ticket upload as its first Message without uploading the bytes again", async () => {
   const form = await attachment(null);
-  form.set("subject", "Evidence"); form.set("customerId", "c1"); form.set("priority", "normal");
+  form.set("subject", "Evidence"); form.set("customerId", "c1"); form.set("priority", "normal"); form.set("description", "Photos of the lid.");
   expect(await openNewTicket(form)).toMatchObject({ ok: true });
   expect(await db.sql`select file_id from ticket_messages`).toEqual([{ file_id: "direct-1" }]);
   expect(storage.calls.filter(call => call.method === "PUT")).toHaveLength(1);

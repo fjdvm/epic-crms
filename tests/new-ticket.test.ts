@@ -156,10 +156,11 @@ describe("the optional image", () => {
     expect(storage.files.get(m.file_id)).toMatchObject({ contentType: "image/png", link: m.id });
   });
 
-  it("can be the whole first Message", async () => {
+  it("does not replace the description", async () => {
     const result = await open({ description: "", image: { filename: "lid.png", bytes: PNG } });
 
-    expect(result).toMatchObject({ ok: true });
+    expect(result).toEqual({ ok: false, reason: "empty-message" });
+    expect(storage.files.size).toBe(0);
   });
 
   it("refuses a file that is not a JPG or PNG, saving nothing", async () => {

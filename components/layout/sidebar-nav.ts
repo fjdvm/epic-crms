@@ -60,7 +60,7 @@ export const aiInsightsItem: NavItem = {
 
 export const customerProfilesItem: NavItem = {
   group: "BUSINESS",
-  name: "Clients",
+  name: "Customers",
   href: "/customer-profiles",
   icon: Users,
 };

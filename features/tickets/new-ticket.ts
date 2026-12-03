@@ -107,7 +107,7 @@ export async function openTicket(
   if (!subject) return { ok: false, reason: "empty-subject" };
   if (!(TICKET_PRIORITIES as string[]).includes(input.priority)) return { ok: false, reason: "invalid-priority" };
   if (input.image && input.fileId) return { ok: false, reason: "invalid-attachment" };
-  if (!description && !input.image && !input.fileId) return { ok: false, reason: "empty-message" };
+  if (!description) return { ok: false, reason: "empty-message" };
 
   const [customer] = await reader<{ email: string; first_name: string; full_name: string }[]>`
     select c.email, c.first_name, c.full_name
