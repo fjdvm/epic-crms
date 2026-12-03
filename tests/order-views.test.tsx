@@ -382,8 +382,9 @@ const confirmed = (id: number, deliveryFeeInCentavos: number | null = null) =>
   ({ ok: true as const, order: { id, status: "confirmed", deliveryFeeInCentavos } });
 
 describe("the Orders Module's actions on an Order's detail", () => {
+  // Rejecting or cancelling at once is the Manager's view; Staff send a request instead (owner's decision, 2026-12-04, tests below).
   it("offers a placed Delivery Order Confirm and Reject, but no plain cancel", () => {
-    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null })} modules={ORDERS} role="manager" />);
 
     expect(screen.getByRole("button", { name: "Confirm" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Reject" })).toBeTruthy();
@@ -393,7 +394,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
 
   it("Reject needs a reason and sends it", async () => {
     vi.mocked(rejectOrder).mockResolvedValue({ ok: true, order: { id: 1042, status: "cancelled", deliveryFeeInCentavos: null } });
-    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null })} modules={ORDERS} role="manager" />);
 
     fireEvent.click(screen.getByRole("button", { name: "Reject" }));
     const dialog = screen.getByRole("alertdialog", { name: "Reject Order #1042?" });
@@ -405,7 +406,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
   });
 
   it("shows the Order's details in the Confirm dialog", () => {
-    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     const dialog = screen.getByRole("alertdialog", { name: "Confirm Order #1042?" });
     expect(within(dialog).getByLabelText("Order details")).toBeTruthy();
@@ -414,14 +415,14 @@ describe("the Orders Module's actions on an Order's detail", () => {
 
   it("offers cancel up to preparing, and nothing to confirm once past placed", () => {
     for (const status of ["confirmed", "awaiting payment", "paid", "preparing"]) {
-      const { unmount } = render(<OrderDetailView order={detail({ status })} modules={ORDERS} />);
+      const { unmount } = render(<OrderDetailView order={detail({ status })} modules={ORDERS} role="manager" />);
       expect(actionButtons().map((b) => b.textContent)).toEqual(["Cancel order"]);
       unmount();
     }
   });
 
   it("never offers cancel once dispatched, and says so plainly", () => {
-    render(<OrderDetailView order={detail({ status: "dispatched" })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "dispatched" })} modules={ORDERS} role="manager" />);
 
     expect(actionButtons()).toHaveLength(0);
     expect(screen.getByText("A dispatched Order cannot be cancelled.")).toBeTruthy();
@@ -436,14 +437,14 @@ describe("the Orders Module's actions on an Order's detail", () => {
 
   it("offers nothing on a delivered or cancelled Order", () => {
     for (const status of ["delivered", "cancelled"]) {
-      const { unmount } = render(<OrderDetailView order={detail({ status })} modules={ORDERS} />);
+      const { unmount } = render(<OrderDetailView order={detail({ status })} modules={ORDERS} role="manager" />);
       expect(actionButtons()).toHaveLength(0);
       unmount();
     }
   });
 
   it("asks before cancelling, as in the Figma dialog, and sends nothing if Staff keep the Order", () => {
-    render(<OrderDetailView order={detail({ status: "paid" })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "paid" })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
 
     const dialog = screen.getByRole("alertdialog", { name: "Cancel Order #1042?" });
@@ -455,7 +456,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
   });
 
   it("asks why before cancelling: the reason is required, and the Customer is shown it", () => {
-    render(<OrderDetailView order={detail({ status: "confirmed" })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "confirmed" })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
     const dialog = screen.getByRole("alertdialog");
     const confirm = within(dialog).getByRole("button", { name: "Cancel order" }) as HTMLButtonElement;
@@ -470,7 +471,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
   it("shows a spinner at once while cancelling, and the result only once the server confirms", async () => {
     const pending = deferred<Awaited<ReturnType<typeof cancelOrder>>>();
     vi.mocked(cancelOrder).mockReturnValue(pending.promise);
-    render(<OrderDetailView order={detail({ status: "confirmed" })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "confirmed" })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
     fireEvent.change(within(screen.getByRole("alertdialog")).getByLabelText(/Reason/), { target: { value: "Customer asked to cancel" } });
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel order" }));
@@ -492,7 +493,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
 
   it("shows a refusal's reason and does not show the Order as changed", async () => {
     vi.mocked(cancelOrder).mockResolvedValue({ ok: false, reason: "Order already changed; refresh it before trying again." });
-    render(<OrderDetailView order={detail({ status: "confirmed" })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "confirmed" })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
     fireEvent.change(within(screen.getByRole("alertdialog")).getByLabelText(/Reason/), { target: { value: "Customer asked to cancel" } });
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel order" }));
@@ -507,7 +508,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
 
   it("tells Staff when the action could not be reached at all", async () => {
     vi.mocked(cancelOrder).mockRejectedValue(new Error("offline"));
-    render(<OrderDetailView order={detail({ status: "confirmed" })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "confirmed" })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
     fireEvent.change(within(screen.getByRole("alertdialog")).getByLabelText(/Reason/), { target: { value: "Customer asked to cancel" } });
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel order" }));
@@ -518,7 +519,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
 
   it("locks the fee at ₱0 and shows Free delivery for a qualifying Order, with the total before confirming", async () => {
     vi.mocked(quoteDeliveryFee).mockResolvedValue(confirmed(1042, 0));
-    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, total: 100_000, freeDelivery: { qualifies: true, thresholdInCentavos: 50_000 } })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, total: 100_000, freeDelivery: { qualifies: true, thresholdInCentavos: 50_000 } })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm free delivery" }));
 
     const dialog = screen.getByRole("alertdialog", { name: "Confirm Order #1042?" });
@@ -534,7 +535,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
 
   it("locks the fee to the live Lalamove quote the Customer saw at checkout", async () => {
     vi.mocked(quoteDeliveryFee).mockResolvedValue(confirmed(1042, 9_350));
-    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, total: 100_000, lalamoveQuote: 9_350, freeDelivery: { qualifies: false, thresholdInCentavos: 200_000 } })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, total: 100_000, lalamoveQuote: 9_350, freeDelivery: { qualifies: false, thresholdInCentavos: 200_000 } })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     const dialog = screen.getByRole("alertdialog", { name: "Confirm Order #1042?" });
     const fee = within(dialog).getByLabelText(/Delivery fee to charge/) as HTMLInputElement;
@@ -546,7 +547,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
   });
 
   it("keeps the fee editable for a Delivery Order that does not qualify", () => {
-    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, total: 100_000, freeDelivery: { qualifies: false, thresholdInCentavos: 200_000 } })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, total: 100_000, freeDelivery: { qualifies: false, thresholdInCentavos: 200_000 } })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     const dialog = screen.getByRole("alertdialog", { name: "Confirm Order #1042?" });
     const fee = within(dialog).getByLabelText(/Delivery fee to charge/) as HTMLInputElement;
@@ -565,7 +566,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
   });
 
   it("shows no courier estimate fields; only the fee to charge", () => {
-    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, total: 100_000 })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, total: 100_000 })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     const dialog = screen.getByRole("alertdialog", { name: "Confirm Order #1042?" });
     expect(within(dialog).queryByLabelText("Lalamove estimate")).toBeNull();
@@ -577,7 +578,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
 
   it("lists only the Payment accounts for the Customer's method and sends the one chosen", () => {
     const order = { ...detail({ status: "placed", deliveryFee: null, total: 100_000 }), paymentAccounts: [{ id: "acc-1", label: "Shop GCash", accountName: "Bren R.", maskedNumber: "•••••••4321" }] };
-    render(<OrderDetailView order={order} modules={ORDERS} />);
+    render(<OrderDetailView order={order} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     const dialog = screen.getByRole("alertdialog", { name: "Confirm Order #1042?" });
     expect(within(dialog).getByRole("combobox", { name: "Payment account" })).toBeTruthy();
@@ -589,7 +590,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
   it("quotes a Delivery fee in pesos, sends centavos, and confirms once the server does", async () => {
     const pending = deferred<Awaited<ReturnType<typeof quoteDeliveryFee>>>();
     vi.mocked(quoteDeliveryFee).mockReturnValue(pending.promise);
-    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, total: 100_000 })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, total: 100_000 })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
     const dialog = screen.getByRole("alertdialog", { name: "Confirm Order #1042?" });
@@ -611,7 +612,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
   });
 
   it("sends the discounted total when quoting a Delivery fee", () => {
-    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, discount: 5_000, total: 95_000 })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, discount: 5_000, total: 95_000 })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     const dialog = screen.getByRole("alertdialog");
     fireEvent.change(within(dialog).getByLabelText(/Delivery fee/), { target: { value: "0" } });
@@ -621,7 +622,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
   });
 
   it("will not send a fee that is not an amount in pesos", () => {
-    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     const dialog = screen.getByRole("alertdialog");
 
@@ -639,7 +640,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
 
   it("shows a refused quote's reason and keeps the fee pending", async () => {
     vi.mocked(quoteDeliveryFee).mockResolvedValue({ ok: false, reason: "Storefront refused the change." });
-    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null })} modules={ORDERS} />);
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     const dialog = screen.getByRole("alertdialog");
     fireEvent.change(within(dialog).getByLabelText(/Delivery fee/), { target: { value: "150" } });
@@ -647,6 +648,47 @@ describe("the Orders Module's actions on an Order's detail", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Storefront refused the change."));
     expect(screen.getAllByText("Delivery fee")[0].nextElementSibling?.textContent).toBe("Pending");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  // Owner's decision, 2026-12-04: Staff never reject or cancel an Order themselves; they ask a Manager with a reason.
+  it("Staff see Request approval instead of Reject, and their reason goes to a Manager", async () => {
+    vi.mocked(rejectOrder).mockResolvedValue({ ok: false, reason: "Waiting for approval", approvalId: "a1", status: "waiting-manager" } as never);
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null })} modules={ORDERS} role="staff" />);
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Request approval to reject…" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Ask a Manager to reject Order #1042?" });
+    const submit = within(dialog).getByRole("button", { name: "Send request" }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: "We cannot deliver there" } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(rejectOrder).toHaveBeenCalledWith(1042, "We cannot deliver there", false));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Sent to a Manager. The Order is rejected once they approve."));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("Staff see Request approval instead of Cancel order on an unpaid Order", async () => {
+    vi.mocked(cancelOrder).mockResolvedValue({ ok: false, reason: "Waiting for approval", approvalId: "a1", status: "waiting-manager" } as never);
+    render(<OrderDetailView order={detail({ status: "confirmed" })} modules={ORDERS} role="staff" />);
+    expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Request approval to cancel…" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Ask a Manager to cancel Order #1042?" });
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: "Customer asked to cancel" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
+    await waitFor(() => expect(cancelOrder).toHaveBeenCalledWith(1042, "Customer asked to cancel", false));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Sent to a Manager. The Order is cancelled once they approve."));
+  });
+
+  it("shows Staff why a request could not be sent", async () => {
+    vi.mocked(rejectOrder).mockResolvedValue({ ok: false, reason: "A Manager is already reviewing a request to cancel this Order." });
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null })} modules={ORDERS} role="staff" />);
+    fireEvent.click(screen.getByRole("button", { name: "Request approval to reject…" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Ask a Manager to reject Order #1042?" });
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: "Out of stock" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("A Manager is already reviewing a request to cancel this Order."));
     expect(toast.success).not.toHaveBeenCalled();
   });
 

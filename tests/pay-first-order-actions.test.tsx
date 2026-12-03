@@ -20,7 +20,7 @@ const order = {
 
 describe("an online Order that pays first", () => {
   it("shows it is waiting for Xendit, with no Confirm, Quote or Reject", () => {
-    render(<OrdersActions order={order} />);
+    render(<OrdersActions order={order} role="manager" />);
     expect(screen.getByRole("note", { name: "Waiting for Xendit payment" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Reject/ })).toBeNull();

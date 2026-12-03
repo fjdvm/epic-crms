@@ -48,7 +48,7 @@ export const KINDS = Object.keys(KIND_LABELS) as ApprovalKind[];
 export function kindOf(action: ApprovalListAction): ApprovalKind {
   if (action === "id-check") return "id-check";
   if (action === "return.refund") return "refund";
-  if (action === "order.cancel-paid" || action === "order.cancel-after-dispatch" || action === "order.cancel-settle") return "cancellation";
+  if (action === "order.cancel-paid" || action === "order.cancel-unpaid" || action === "order.reject" || action === "order.cancel-after-dispatch" || action === "order.cancel-settle") return "cancellation";
   if (action === "write-off") return "write-off";
   if (action === "product.price") return "price";
   return "return";
@@ -74,6 +74,8 @@ export function actionLabel(action: ApprovalListAction): string {
 
 export const ACTION_LABELS: Record<ApprovalAction, string> = {
   "order.cancel-paid": "Cancel and refund paid order",
+  "order.cancel-unpaid": "Cancel order",
+  "order.reject": "Reject order",
   "order.cancel-after-dispatch": "Cancel after dispatch",
   "order.cancel-settle": "Cancellation refund and stock",
   "return.approve": "Approve return",
@@ -89,7 +91,7 @@ export const ACTION_LABELS: Record<ApprovalAction, string> = {
 
 /** Refunds and write-offs move money or stock, so their approval waits for the server. */
 export function isMoneyDecision(action: ApprovalListAction): boolean {
-  return action === "order.cancel-paid" || action === "return.refund" || action === "write-off" || action === "product.price" || action === "order.cancel-after-dispatch" || action === "order.cancel-settle";
+  return action === "order.cancel-paid" || action === "order.cancel-unpaid" || action === "order.reject" || action === "return.refund" || action === "write-off" || action === "product.price" || action === "order.cancel-after-dispatch" || action === "order.cancel-settle";
 }
 
 export const pesos = (centavos: number) =>

@@ -240,8 +240,30 @@ async function acceptedAiReason<R extends { ok: boolean }>(staff: Staff, module:
   return result;
 }
 
+const ALREADY_REQUESTED = "A Manager is already reviewing a request to cancel this Order.";
+type CancelAction = "order.cancel-paid" | "order.cancel-unpaid" | "order.reject";
+
+/**
+ * Turning an Order down is a Manager's decision (owner's decision, 2026-12-04; a paid one also refunds the Customer).
+ * A Manager cancels at once; Staff send a request with their reason, and the Manager's approval cancels the Order under the
+ * Manager's name with that reason for the Customer. One waiting request per Order, so a Manager never decides it twice.
+ */
+async function cancelThroughApproval(staff: Staff, order: CurrentOrder, id: number, action: CancelAction, text: string): Promise<OrderChangeResult | ApprovalResult> {
+  // An unpaid Order is cancelled as before; a paid one names who cancelled it, because its refund is named after them.
+  const named = order.paid_at ? { staffId: staff.username, staffName: staff.name } : {};
+  const execute = () => changeOrderStatus(id, { status: "cancelled", reason: text, ...named });
+  if (shopRole(staff.role) === "manager") return execute();
+  const [waiting] = await crmsDatabase()`select 1 from crms.approval_requests where module = ${ORDERS_MODULE} and target_id = ${String(id)}
+    and action in ('order.cancel-paid', 'order.cancel-unpaid', 'order.reject') and status in ('waiting-manager', 'waiting-ceo') limit 1`;
+  if (waiting) return { ok: false, reason: ALREADY_REQUESTED };
+  const { approvals } = await import("@/features/approvals/server");
+  return approvals().run(staff, { module: ORDERS_MODULE, action, targetId: String(id), payload: {}, amountInCentavos: paidTotal(order) }, { reason: text }, execute);
+}
+
 async function cancel(id: number, module: string, reason?: string, aiDrafted?: boolean): Promise<OrderChangeResult | ApprovalResult> {
   const text = typeof reason === "string" ? reason.trim() : "";
+  // A request sent to a Manager is not a refused cancellation, so it is not audited as one.
+  let requested = false;
   return act<OrderChangeResult | ApprovalResult>(id, async (order, staff) => {
     if (!CANCELLABLE_STATUSES.includes(order.status)) {
       return { ok: false, reason: ALREADY_CHANGED };
@@ -249,12 +271,11 @@ async function cancel(id: number, module: string, reason?: string, aiDrafted?: b
     const manager = shopRole(staff.role) === "manager";
     if (!text) return { ok: false, reason: order.paid_at && !manager ? CANCEL_PAID_NEEDS_MANAGER : CANCEL_NEEDS_REASON };
     if (text.length > 500 || /[<>\p{Cc}]/u.test(text)) return { ok: false, reason: CANCEL_REASON_INVALID };
-    if (!order.paid_at) return acceptedAiReason(staff, module, id, "cancel", aiDrafted, await changeOrderStatus(id, { status: "cancelled", reason: text }));
-    const { approvals } = await import("@/features/approvals/server");
-    return acceptedAiReason(staff, module, id, "cancel-paid", aiDrafted, await approvals().run(staff, { module: ORDERS_MODULE, action: "order.cancel-paid", targetId: String(id), payload: {}, amountInCentavos: paidTotal(order) },
-      { reason: text }, () => changeOrderStatus(id, { status: "cancelled", reason: text, staffId: staff.username, staffName: staff.name })));
+    const result = await cancelThroughApproval(staff, order, id, order.paid_at ? "order.cancel-paid" : "order.cancel-unpaid", text);
+    if ("approvalId" in result) requested = true;
+    return acceptedAiReason(staff, module, id, order.paid_at ? "cancel-paid" : "cancel", aiDrafted, result);
   }, module, {
-    action: "order.cancelled", attempt: "cancel", description: staff => `${staff.name} cancelled Order #${id}${text ? `: ${text}` : "."}`, ...(text ? { metadata: { reason: text, ...aiDraftedMetadata(aiDrafted) } } : {}),
+    action: "order.cancelled", attempt: "cancel", saved: () => requested, description: staff => `${staff.name} cancelled Order #${id}${text ? `: ${text}` : "."}`, ...(text ? { metadata: { reason: text, ...aiDraftedMetadata(aiDrafted) } } : {}),
   });
 }
 
@@ -296,16 +317,22 @@ export async function cancelOrderItems(id: number, lineIds: number[]): Promise<O
   }, ORDERS_MODULE, { action: "order.items_cancelled", attempt: "cancel items on" });
 }
 
-/** Staff turn a placed Order down. It is a cancellation with a required reason the Customer is shown; only a placed Order can be rejected. */
-export async function rejectOrder(id: number, reason: string, aiDrafted?: boolean): Promise<OrderChangeResult> {
+/**
+ * Turn a placed Order down. It is a cancellation with a required reason the Customer is shown; only a placed Order can be rejected.
+ * A Manager rejects it at once; Staff request approval (owner's decision, 2026-12-04).
+ */
+export async function rejectOrder(id: number, reason: string, aiDrafted?: boolean): Promise<OrderChangeResult | ApprovalResult> {
   const text = typeof reason === "string" ? reason.trim() : "";
-  return act(id, async (order, staff) => {
+  let requested = false;
+  return act<OrderChangeResult | ApprovalResult>(id, async (order, staff) => {
     if (!text) return { ok: false, reason: "Say why you are rejecting this Order." };
     if (text.length > 500) return { ok: false, reason: "Keep the reason under 500 characters." };
     if (order.status !== "placed") return { ok: false, reason: ALREADY_CHANGED };
-    return acceptedAiReason(staff, ORDERS_MODULE, id, "reject", aiDrafted, await changeOrderStatus(id, { status: "cancelled", reason: text }));
+    const result = await cancelThroughApproval(staff, order, id, "order.reject", text);
+    if ("approvalId" in result) requested = true;
+    return acceptedAiReason(staff, ORDERS_MODULE, id, "reject", aiDrafted, result);
   }, ORDERS_MODULE, {
-    action: "order.rejected", attempt: "reject", description: staff => `${staff.name} rejected Order #${id}: ${text}`, metadata: { reason: text, ...aiDraftedMetadata(aiDrafted) },
+    action: "order.rejected", attempt: "reject", saved: () => requested, description: staff => `${staff.name} rejected Order #${id}: ${text}`, metadata: { reason: text, ...aiDraftedMetadata(aiDrafted) },
   });
 }
 

@@ -5,7 +5,7 @@ import { canManage, shopRole } from "@/lib/portal/roles";
 import { recordAudit, staffAuditActor, type AuditEvent, type AuditTrail } from "@/lib/audit-trail";
 import { deliverPendingAudits, savePendingAudit } from "@/lib/pending-audit";
 
-export type ApprovalAction = "order.cancel-paid" | "order.cancel-after-dispatch" | "order.cancel-settle" | "return.approve" | "return.decline" | "return.refund" | "return.replace" | "return.extend-window" | "return.change-destination" | "return.decide" | "write-off" | "product.price";
+export type ApprovalAction = "order.cancel-paid" | "order.cancel-unpaid" | "order.reject" | "order.cancel-after-dispatch" | "order.cancel-settle" | "return.approve" | "return.decline" | "return.refund" | "return.replace" | "return.extend-window" | "return.change-destination" | "return.decide" | "write-off" | "product.price";
 export type ApprovalInput = { module: string; action: ApprovalAction; targetId: string; payload: Record<string, unknown>; amountInCentavos: number };
 export type ApprovalOptions = { reason?: string; approvalId?: string };
 export type ApprovalResult = { ok: false; reason: string; approvalId?: string; status?: string };

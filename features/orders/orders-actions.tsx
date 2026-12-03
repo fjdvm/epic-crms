@@ -66,8 +66,33 @@ function OrderSummary({ order }: { order: OrderDetail }) {
   );
 }
 
-function RejectOrder({ order }: { order: OrderDetail }) {
+/** Staff's request to a Manager is the expected answer, not a refusal. */
+const sentForApproval = (result: ChangeResult): ChangeResult => (!result.ok && result.reason === "Waiting for approval" ? { ok: true } : result);
+
+/**
+ * Turning a placed Order down is a Manager's decision (owner's decision, 2026-12-04): a Manager rejects it at once; Staff ask a
+ * Manager with the reason the Customer will be shown. Never optimistic: the storefront releases stock and emails the Customer.
+ */
+function RejectOrder({ order, role }: { order: OrderDetail; role?: ShopRole | null }) {
   const { reason, setReason, filled } = useCancelReason();
+  const field = <CancelReasonField id="reject-reason" orderId={order.id} kind="reject" value={reason} onChange={setReason} placeholder="For example, we cannot deliver to this address" />;
+  if (role !== "manager") {
+    return (
+      <OrderActionDialog
+        trigger="Request approval to reject…"
+        triggerVariant="outline"
+        title={`Ask a Manager to reject Order #${order.id}?`}
+        description="Rejecting cancels the Order and releases its stock, so a Manager decides. Say why; the Customer is told your reason once a Manager approves."
+        confirm="Send request"
+        busy="Sending…"
+        disabled={!filled}
+        run={async () => sentForApproval(await rejectOrder(order.id, reason.text, reason.aiDrafted))}
+        successMessage="Sent to a Manager. The Order is rejected once they approve."
+      >
+        {field}
+      </OrderActionDialog>
+    );
+  }
   return (
     <OrderActionDialog
       trigger={<><X aria-hidden className="size-4" />Reject</>}
@@ -81,7 +106,7 @@ function RejectOrder({ order }: { order: OrderDetail }) {
       run={() => rejectOrder(order.id, reason.text, reason.aiDrafted)}
       successMessage={`Order #${order.id} rejected.`}
     >
-      <CancelReasonField id="reject-reason" orderId={order.id} kind="reject" value={reason} onChange={setReason} placeholder="For example, we cannot deliver to this address" />
+      {field}
     </OrderActionDialog>
   );
 }
@@ -152,8 +177,27 @@ function QuoteFee({ order, flags }: { order: OrderDetail; flags: readonly CodFla
 }
 
 /** Cancelling an unpaid Order moves no money, so Staff cancel it directly, saying why. */
-function CancelUnpaidOrder({ order }: { order: OrderDetail }) {
+/** Cancelling an Order that is not paid yet is a Manager's decision too (owner's decision, 2026-12-04); Staff ask a Manager. */
+function CancelUnpaidOrder({ order, role }: { order: OrderDetail; role?: ShopRole | null }) {
   const { reason, setReason, filled } = useCancelReason();
+  const field = <CancelReasonField id={`cancel-reason-${order.id}`} orderId={order.id} kind="cancel" value={reason} onChange={setReason} />;
+  if (role !== "manager") {
+    return (
+      <OrderActionDialog
+        trigger="Request approval to cancel…"
+        triggerVariant="outline"
+        title={`Ask a Manager to cancel Order #${order.id}?`}
+        description="Cancelling cannot be undone, so a Manager decides. Say why; the Customer is told your reason once a Manager approves."
+        confirm="Send request"
+        busy="Sending…"
+        disabled={!filled}
+        run={async () => sentForApproval(await cancelOrder(order.id, reason.text, reason.aiDrafted))}
+        successMessage="Sent to a Manager. The Order is cancelled once they approve."
+      >
+        {field}
+      </OrderActionDialog>
+    );
+  }
   return (
     <OrderActionDialog
       trigger="Cancel order"
@@ -167,7 +211,7 @@ function CancelUnpaidOrder({ order }: { order: OrderDetail }) {
       run={() => cancelOrder(order.id, reason.text, reason.aiDrafted)}
       successMessage={`Order #${order.id} cancelled.`}
     >
-      <CancelReasonField id={`cancel-reason-${order.id}`} orderId={order.id} kind="cancel" value={reason} onChange={setReason} />
+      {field}
     </OrderActionDialog>
   );
 }
@@ -278,7 +322,7 @@ export function OrdersActions({ order, codFlags = [], role, cancelOffered = fals
       )}
       {CANCELLABLE_STATUSES.includes(order.status) && order.paidAt && <CancelPaidOrder order={order} role={role} />}
       {CANCELLABLE_STATUSES.includes(order.status) && !order.paidAt && !(placed && !waitingForId && order.deliveryFee === null) && (
-        <CancelUnpaidOrder order={order} />
+        <CancelUnpaidOrder order={order} role={role} />
       )}
       {waitingForId && (placed || order.deliveryFee === null) && (
         <p role="note" aria-label="Senior/PWD review first" className="text-sm text-[#8a5a00]">
@@ -291,7 +335,7 @@ export function OrdersActions({ order, codFlags = [], role, cancelOffered = fals
         </p>
       )}
       {!waitingForId && order.deliveryFee === null && CANCELLABLE_STATUSES.includes(order.status) && <QuoteFee order={order} flags={codFlags} />}
-      {placed && !waitingForId && order.deliveryFee === null && <RejectOrder order={order} />}
+      {placed && !waitingForId && order.deliveryFee === null && <RejectOrder order={order} role={role} />}
     </>
   );
 }

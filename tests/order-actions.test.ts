@@ -325,6 +325,8 @@ describe("Order actions", () => {
     expect(storefront.requests).toBe(0);
   });
   it("cancels up to preparing, and refuses dispatched, delivered and cancelled Orders", async () => {
+    // Cancelling or rejecting directly is a Manager's decision; Staff send a request (tests/staff-cancel-approval.test.ts).
+    vi.mocked(requireModule).mockResolvedValue({ id: "ana", username: "ana", name: "Ana", email: "ana@example.com", role: "CREOMS Manager" });
     for (const status of ["placed", "confirmed", "awaiting payment", "paid", "preparing"]) {
       const id = await order("delivery", status, status === "dispatched" ? "gcash" : "cash-on-delivery");
       expect(await cancelOrder(id, "Customer asked to cancel")).toEqual({ ok: true, order: { id, status: "cancelled", deliveryFeeInCentavos: null } });
@@ -337,6 +339,8 @@ describe("Order actions", () => {
     }
   });
   it("cancels only with a plain-text reason, and sends the reason to the storefront for the Customer", async () => {
+    // Cancelling or rejecting directly is a Manager's decision; Staff send a request (tests/staff-cancel-approval.test.ts).
+    vi.mocked(requireModule).mockResolvedValue({ id: "ana", username: "ana", name: "Ana", email: "ana@example.com", role: "CREOMS Manager" });
     const id = await order("delivery", "confirmed", "cash-on-delivery");
     const requests = storefront.requests;
     for (const reason of [undefined, "", "   "]) {
@@ -350,6 +354,8 @@ describe("Order actions", () => {
     expect(storefront.cancellations.at(-1)).toMatchObject({ id, reason: "Customer unreachable" });
   });
   it("rejects a placed Order only with a reason, and sends the reason to the storefront", async () => {
+    // Cancelling or rejecting directly is a Manager's decision; Staff send a request (tests/staff-cancel-approval.test.ts).
+    vi.mocked(requireModule).mockResolvedValue({ id: "ana", username: "ana", name: "Ana", email: "ana@example.com", role: "CREOMS Manager" });
     const id = await order();
     expect(await rejectOrder(id, "   ")).toEqual({ ok: false, reason: "Say why you are rejecting this Order." });
     const requests = storefront.requests;
@@ -790,7 +796,8 @@ describe("Order and Payment Audit Events", () => {
   async function ready(test: typeof cases[number]) {
     const id = await order(test.method, test.status, "gcash");
     await db.sql`update orders set payment_proof_submitted_at = now() where id = ${id}`;
-    vi.mocked(requireModule).mockResolvedValue({ id: "portal-user-123", username: "ana", name: "Ana", email: "ana@example.com", role: "Staff" });
+    // Only a Manager cancels directly (owner's decision, 2026-12-04).
+    vi.mocked(requireModule).mockResolvedValue({ id: "portal-user-123", username: "ana", name: "Ana", email: "ana@example.com", role: test.action === "order.cancelled" ? "CREOMS Manager" : "Staff" });
     return id;
   }
   it.each(cases)("records exactly one $action event in $module, including after a retry", async test => {
