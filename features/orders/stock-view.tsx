@@ -51,7 +51,7 @@ const showsText = (row: StockRow) =>
 const STOCK_COLUMNS: ColumnDef<StockRow>[] = [
   { key: "product", label: "Products", sortValue: rowLabel, searchText: rowLabel },
   { key: "price", label: "Price", sortValue: (r) => r.price },
-  { key: "stock", label: "Stocks", sortValue: (r) => r.inStock },
+  { key: "stock", label: "Stocks", sortValue: (r) => r.available },
   { key: "reserved", label: "Reserved", sortValue: (r) => r.reserved },
   { key: "shows", label: "Shop shows", sortValue: showsText, filter: { label: "Shop shows", value: showsText } },
   { key: "size", label: "Size", filter: { label: "Size", value: (r) => r.size || null } },
@@ -61,7 +61,7 @@ const STOCK_COLUMNS: ColumnDef<StockRow>[] = [
 const STOCK_SORTS: ColumnDef<StockRow>[] = [{
   key: PRIORITY,
   label: "Priority",
-  sortValue: (r) => (isSoldOut(r) ? 0 : isLow(r) ? 1 : 2) * 1e13 + (r.inStock ?? 1e12),
+  sortValue: (r) => (isSoldOut(r) ? 0 : isLow(r) ? 1 : 2) * 1e13 + (r.available ?? 1e12),
 }];
 
 const quantity = (value: number | null) => (value === null ? "–" : value);
@@ -69,18 +69,15 @@ const sizes = (count: number) => `${count} ${count === 1 ? "size" : "sizes"}`;
 
 const orderCount = (count: number) => `${count} ${count === 1 ? "Order" : "Orders"}`;
 
-/** "12 reserved · 5 Orders"; the Order count opens the list of Orders holding those units. */
+/** "12 reserved"; with Orders holding it, the figure opens the list of those Orders. */
 function ReservedCell({ row, onOpen }: { row: StockRow; onOpen: (row: StockRow) => void }) {
   if (row.reserved === null) return <>–</>;
   const count = row.orders?.length ?? 0;
   if (row.orders === null || count === 0) return <>{row.reserved} reserved</>;
   return (
-    <>
-      {row.reserved} reserved ·{" "}
-      <button type="button" onClick={() => onOpen(row)} aria-label={`${orderCount(count)} holding ${rowLabel(row)}`} className="font-medium text-[#5b2a86] underline-offset-2 hover:underline">
-        {orderCount(count)}
-      </button>
-    </>
+    <button type="button" onClick={(event) => { event.stopPropagation(); onOpen(row); }} aria-label={`${row.reserved} reserved: ${orderCount(count)} holding ${rowLabel(row)}`} className="font-medium text-[#5b2a86] underline-offset-2 hover:underline">
+      {row.reserved} reserved
+    </button>
   );
 }
 
@@ -137,7 +134,7 @@ export function StockHeader() {
           <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Products</h1>
           <Pill className="bg-[#e1f5ee] text-[#0f6e56]"><Link2 className="mr-1 inline size-3" aria-hidden />From IMS</Pill>
         </div>
-        <p className="text-sm text-[#6e6680]">What the online shop can sell. Products and stock come live from the IMS. CREOMS sets the shop name, image and description, and Managers set the price; these stay in CREOMS. Reserved is what open Orders hold.</p>
+        <p className="text-sm text-[#6e6680]">What the online shop can sell. Products and stock come live from the IMS. CREOMS sets the shop name, image and description, and Managers set the price; these stay in CREOMS. Reserved is what open Orders hold; Stocks is what is left after them.</p>
       </div>
       <a href={IMS_FINISHED_PRODUCTS_URL} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-2 rounded-lg border border-[#e4e4e7] bg-white px-3.5 py-[9px] text-sm font-medium text-[#18181b]">
         <Link2 className="size-4" aria-hidden />
@@ -245,7 +242,7 @@ export function StockView({ page, canEdit = false, canPrice = false, initialQuer
                 </div>
               </div>
               <div className={COLUMN.price}>{peso(row.price)}</div>
-              <div className={COLUMN.stock}>{quantity(row.inStock)}</div>
+              <div className={COLUMN.stock}>{quantity(row.available)}</div>
               <div className={COLUMN.reserved}><ReservedCell row={row} onOpen={setOpened} /></div>
               <div className={COLUMN.shows}><ShowsPill row={row} /></div>
               <div className={COLUMN.edit}>
