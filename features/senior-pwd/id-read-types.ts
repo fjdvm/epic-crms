@@ -19,6 +19,8 @@ export interface IdFindings {
   editNote: string | null;
   /** Other verifications whose photo looks like this one. */
   reusedPhotoVerificationIds: number[];
+  /** The model's short note for the Manager; never holds the ID number. Missing on readings before 2026-12-04. */
+  summary?: string | null;
 }
 
 /** One stored reading. The ID number is never part of it. */

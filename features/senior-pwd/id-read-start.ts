@@ -17,11 +17,11 @@ export const idReaderDeps = () => ({
  * never waits. The storefront signals right after an ID is sent; reading is idempotent (one claimed row per verification),
  * so repeated or concurrent signals never read an ID twice.
  */
-export function startIdRead(): void {
+export function startIdRead(only?: number): void {
   try {
     after(async () => {
       try {
-        await readPendingIdPhotos(idReaderDeps());
+        await readPendingIdPhotos(idReaderDeps(), only);
       } catch (error) {
         console.error("The Senior/PWD ID reader could not run", error);
       }

@@ -180,6 +180,13 @@ describe("Approvals by type", () => {
       .toEqual(["refund", "cancellation", "cancellation", "write-off", "return", "id-check", "price"]);
   });
 
+  it("says on a waiting ID check that another account used the same ID", () => {
+    const base = { id: 8, customerName: "Jose Cruz", idType: "pwd" as const, submittedAt: new Date(NOW), decidedByName: null, declineReason: null };
+    expect(idCheckToView({ ...base, status: "pending", sameIdAs: { customerName: "Lito Ramos" } }, 2).reason)
+      .toBe("PWD ID uploaded for review · Same ID as Lito Ramos's account · ID reader flagged 2 things to check");
+    expect(idCheckToView({ ...base, status: "declined", sameIdAs: { customerName: "Lito Ramos" } }).reason).toBe("PWD ID uploaded for review");
+  });
+
   it("groups rows under a heading per type, with counts on the type filter", () => {
     list([request(), payment, idCheck]);
     expect(screen.getByRole("region", { name: "Refunds" })).toBeTruthy();

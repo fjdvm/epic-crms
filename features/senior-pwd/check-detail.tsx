@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
+
 import { BackButton } from "@/components/shared/back-button";
 
-import { Check, IdCard, Lock, ScanSearch, Sparkles, TriangleAlert } from "lucide-react";
+import { Check, IdCard, Lock, Sparkles, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ImageViewer } from "@/components/image-viewer";
@@ -11,11 +13,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_PRODUCT_IMAGE } from "@/lib/brand-images";
 import { OrderActionDialog } from "@/features/orders/action-dialog";
-import { APPROVALS_ID_CHECKS } from "@/lib/portal/pages";
+import { APPROVALS_ID_CHECKS, SENIOR_PWD_PAGE } from "@/lib/portal/pages";
 import type { ShopRole } from "@/lib/portal/roles";
 
-import { approveVerification, loadVerificationPhoto } from "./actions";
-import { ID_FLAG_TEXT, type IdReadState } from "./id-read-types";
+import { approveVerification, loadVerificationPhoto, readIdNow } from "./actions";
+import { ID_FLAG_TEXT, type IdFindings, type IdReadState } from "./id-read-types";
 import { nameMatches, parseIdText } from "./id-reading";
 import { readIdPhoto } from "./read-id-photo";
 import { DecidedActions, DeclineDialog, ID_KIND, ReadOnlyBadge, STATUS_LABEL, SameIdWarning, StatusPill, formatUploadedFull } from "./shared";
@@ -83,16 +85,28 @@ function Hint({ children, tone = "muted" }: { children: React.ReactNode; tone?: 
  * confirm each field; they can type over any of them, and a failed reading leaves them empty. The image never leaves
  * the browser, and the ID number is never read into a field: Staff read it off the photo, and it is not stored.
  */
-function CheckFields({ v, photos, readOnly, canDecide }: { v: Verification; photos: Photos | { error: string } | null; readOnly: boolean; canDecide: boolean }) {
-  const [reading, setReading] = useState<"idle" | "reading" | "failed" | "done">("idle");
-  const [name, setName] = useState("");
-  const [expiresOn, setExpiresOn] = useState(v.expiryDeclared ?? "");
+function CheckFields({ v, photos, readOnly, canDecide, findings }: {
+  v: Verification; photos: Photos | { error: string } | null; readOnly: boolean; canDecide: boolean; findings: IdFindings | null;
+}) {
+  const [reading, setReading] = useState<"idle" | "reading" | "failed" | "done">(findings ? "done" : "idle");
+  const [name, setName] = useState(findings?.name ?? "");
+  const [expiresOn, setExpiresOn] = useState(findings?.expiresOn ?? v.expiryDeclared ?? "");
   const [confirmed, setConfirmed] = useState({ name: false, expiresOn: false });
   const started = useRef(false);
   const photoUrl = photos && "url" in photos ? photos.url : null;
 
+  // The AI check's reading fills the fields when it arrives, over nothing the person has typed.
   useEffect(() => {
-    if (!photoUrl || started.current) return;
+    if (!findings) return;
+    started.current = true;
+    if (findings.name) setName((current) => current || findings.name || "");
+    if (findings.expiresOn) setExpiresOn((current) => (current && current !== v.expiryDeclared ? current : findings.expiresOn ?? current));
+    setReading("done");
+  }, [findings, v.expiryDeclared]);
+
+  // Without the AI check's reading, the browser reads the photo itself.
+  useEffect(() => {
+    if (findings || !photoUrl || started.current) return;
     started.current = true;
     setReading("reading");
     let live = true;
@@ -100,14 +114,14 @@ function CheckFields({ v, photos, readOnly, canDecide }: { v: Verification; phot
       (text) => {
         if (!live) return;
         const f = parseIdText(text);
-        setName(f.name ?? "");
-        setExpiresOn(f.expiresOn ?? v.expiryDeclared ?? "");
+        setName((current) => current || (f.name ?? ""));
+        setExpiresOn((current) => current || (f.expiresOn ?? v.expiryDeclared ?? ""));
         setReading("done");
       },
       () => live && setReading("failed"),
     );
     return () => { live = false; };
-  }, [photoUrl]);
+  }, [photoUrl, findings, v.expiryDeclared]);
 
   const matches = name.trim() !== "" && nameMatches(name, v.customerName);
   const mismatch = confirmed.name && !matches;
@@ -166,7 +180,7 @@ function CheckFields({ v, photos, readOnly, canDecide }: { v: Verification; phot
       </div>
 
       {mismatch && <p role="alert" className="text-[13px] text-[#b91c1c]">The name on the ID does not match the account. Decline it, or correct the name.</p>}
-      <p className="text-xs text-[#71717a]">The reading only fills in fields. It does not judge if the ID is genuine: you do. The image never leaves your browser.</p>
+      <p className="text-xs text-[#71717a]">The reading only fills in fields. It does not judge if the ID is genuine: you do.</p>
 
       {!readOnly && !canDecide && (
         <p className="pt-1 text-[13px] font-medium text-[#5b2a86]">Request approval · a Manager approves or declines this ID.</p>
@@ -190,52 +204,104 @@ function CheckFields({ v, photos, readOnly, canDecide }: { v: Verification; phot
   );
 }
 
+const KIND_READ = (kind: IdFindings["idKind"]) =>
+  kind === "senior" || kind === "pwd" ? `${ID_KIND[kind]} ID` : kind === "other" ? "another kind of card" : null;
+
 /**
- * The ID reader's findings: what it read off the photo in the background and what it flagged. They are hints for the
- * person checking, never a decision; the ID number is never read or shown.
+ * The AI's message for the person checking: the model's own note when it wrote one, otherwise what it read, put in words.
+ * Never holds the ID number.
+ */
+export function aiMessage(idRead: IdReadState, v: Verification): string {
+  if (idRead === null) {
+    return v.status === "pending"
+      ? "Reading the photo… The message appears here when it finishes. You can check the ID meanwhile."
+      : "This ID was not read before it was decided.";
+  }
+  if (idRead.status === "reading") return "Reading the photo… The message appears here when it finishes. You can check the ID meanwhile.";
+  const { findings } = idRead;
+  if (idRead.status === "needs-review") return "I could not read this photo. Check every detail by eye before deciding.";
+  if (findings.summary) return findings.summary;
+  const kind = KIND_READ(findings.idKind);
+  const parts = [
+    kind ? `This looks like a ${kind}` : "I read this ID",
+    findings.name ? ` for ${findings.name}` : "",
+    findings.expiresOn ? `, valid until ${findings.expiresOn}.` : ", with no expiry date I could read.",
+  ];
+  return parts.join("");
+}
+
+const NUMBER_READ: Record<NonNullable<Verification["idNumberRead"]>, { text: string; tone: "good" | "bad" | "muted" }> = {
+  matched: { text: "Matches the number the Customer typed", tone: "good" },
+  differs: { text: "Differs from the number the Customer typed", tone: "bad" },
+  unread: { text: "Not read off the photo", tone: "muted" },
+};
+
+/**
+ * The AI check: the ID reader's message, what it flagged, and whether the same ID is used on another account. Hints for
+ * the person checking, never a decision; the ID number is never read here or shown.
  */
 export function IdReadFindings({ idRead, v }: { idRead: IdReadState; v: Verification }) {
-  const box = "space-y-2 rounded-xl border p-4 text-[13px]";
-  if (idRead === null || idRead.status === "reading") {
-    return (
-      <section aria-label="ID reader" className={`${box} border-[#e6e1ee] bg-white`}>
-        <p className="inline-flex items-center gap-1.5 font-semibold text-[#5b2a86]"><ScanSearch aria-hidden className="size-4" /> ID reader</p>
-        <p role="status" className="text-[#6e6680]">
-          {idRead === null && v.status !== "pending"
-            ? "This ID was not read before it was decided."
-            : "Reading the photo… The findings appear here when it finishes. You can check the ID meanwhile."}
-        </p>
-      </section>
-    );
-  }
-  const { findings, flags } = idRead;
-  const flagged = flags.length > 0;
+  const read = idRead !== null && idRead.status !== "reading" ? idRead : null;
+  const flags = read?.flags ?? [];
+  const reused = read?.findings.reusedPhotoVerificationIds ?? [];
+  const toCheck = flags.length + (v.sameIdAs ? 1 : 0);
+  const flagged = toCheck > 0 || read?.status === "needs-review";
+  const tone = read === null && !v.sameIdAs ? "border-[#e6e1ee] bg-white" : flagged ? "border-[#f5d38b] bg-[#fef9e7]" : "border-[#bfe5ca] bg-[#f0fbf3]";
+  const tone2 = (t: "good" | "bad" | "muted") => (t === "good" ? "text-[#15803d]" : t === "bad" ? "text-[#b91c1c]" : "text-[#71717a]");
+  const kindRead = read ? KIND_READ(read.findings.idKind) : null;
   return (
-    <section aria-label="ID reader" className={`${box} ${flagged ? "border-[#f5d38b] bg-[#fef9e7]" : "border-[#bfe5ca] bg-[#f0fbf3]"}`}>
+    <section aria-label="AI check" className={`space-y-3 rounded-xl border p-4 text-[13px] ${tone}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="inline-flex items-center gap-1.5 font-semibold text-[#1f1a2e]"><ScanSearch aria-hidden className="size-4" /> ID reader</p>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${flagged ? "bg-[#fde68a] text-[#92400e]" : "bg-[#dcfce7] text-[#166534]"}`}>
-          {idRead.status === "needs-review" ? "Needs review" : flagged ? `${flags.length} to check` : "Nothing flagged"}
-        </span>
+        <p className="inline-flex items-center gap-1.5 font-semibold text-[#5b2a86]"><Sparkles aria-hidden className="size-4" /> AI check</p>
+        {(read || v.sameIdAs) && (
+          <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${flagged ? "bg-[#fde68a] text-[#92400e]" : "bg-[#dcfce7] text-[#166534]"}`}>
+            {read?.status === "needs-review" ? "Needs review" : toCheck > 0 ? `${toCheck} to check` : "Nothing flagged"}
+          </span>
+        )}
       </div>
-      {flagged && (
+      <p role="status" className="text-[#3f3a4d]">{aiMessage(idRead, v)}</p>
+      {v.sameIdAs && <SameIdWarning holder={v.sameIdAs} />}
+      {flags.length > 0 && (
         <ul className="space-y-1 text-[#92400e]">
           {flags.map((flag) => (
             <li key={flag} className="flex gap-1.5"><TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />{ID_FLAG_TEXT[flag]}</li>
           ))}
         </ul>
       )}
-      {findings.editNote && <p className="text-[#92400e]">Reader&apos;s note: {findings.editNote}</p>}
-      {idRead.status === "read" && (
+      {reused.length > 0 && (
+        <p className="text-[#92400e]">
+          Photo like:{" "}
+          {reused.map((id, i) => (
+            <span key={id}>{i > 0 && ", "}<Link href={`${SENIOR_PWD_PAGE}/${id}`} className="font-medium underline">{`check ${id}`}</Link></span>
+          ))}
+        </p>
+      )}
+      {read?.findings.editNote && <p className="text-[#92400e]">Reader&apos;s note: {read.findings.editNote}</p>}
+      {read?.status === "read" && (
         <dl className="grid grid-cols-[7rem_1fr] gap-y-1 text-[#3f3a4d]">
-          <dt className="text-[#71717a]">Name read</dt><dd>{findings.name ?? "—"}</dd>
-          <dt className="text-[#71717a]">Valid until</dt><dd>{findings.expiresOn ?? "—"}</dd>
-          {v.expiryDeclared && <><dt className="text-[#71717a]">Customer typed</dt><dd>{v.expiryDeclared}</dd></>}
-          <dt className="text-[#71717a]">Looks like</dt>
-          <dd>{findings.idKind === "senior" || findings.idKind === "pwd" ? `${ID_KIND[findings.idKind]} ID` : findings.idKind === "other" ? "Another kind of card" : "—"}</dd>
+          <dt className="text-[#71717a]">ID type</dt>
+          <dd>
+            {`${ID_KIND[v.idType]} chosen`}
+            {kindRead && <span className={tone2(flags.includes("type-mismatch") ? "bad" : "good")}>{` · reads as ${kindRead}`}</span>}
+          </dd>
+          <dt className="text-[#71717a]">Name read</dt>
+          <dd>
+            {read.findings.name ?? "—"}
+            {read.findings.nameMatches !== null && (
+              <span className={tone2(read.findings.nameMatches ? "good" : "bad")}>{read.findings.nameMatches ? " · matches the account" : " · does not match the account"}</span>
+            )}
+          </dd>
+          {v.idNumberRead && (
+            <><dt className="text-[#71717a]">ID number</dt><dd className={tone2(NUMBER_READ[v.idNumberRead].tone)}>{NUMBER_READ[v.idNumberRead].text}</dd></>
+          )}
+          <dt className="text-[#71717a]">Valid until</dt>
+          <dd>
+            {read.findings.expiresOn ?? "—"}
+            {v.expiryDeclared && <span className="text-[#71717a]">{` · Customer typed ${v.expiryDeclared}`}</span>}
+          </dd>
         </dl>
       )}
-      <p className="text-xs text-[#71717a]">The reader only points things out. It does not approve or decline; a Manager decides.</p>
+      <p className="text-xs text-[#71717a]">The AI only points things out. It does not approve or decline; a Manager decides.</p>
     </section>
   );
 }
@@ -271,9 +337,10 @@ function Decision({ v, role }: { v: Verification; role: ShopRole | null }) {
 }
 
 /** One ID: the private photo beside the fields Staff check. Built from the Figma "Review ID" frame. */
-export function SeniorPwdCheckDetail({ verification: v, idRead = null, readOnly, role }: {
+export function SeniorPwdCheckDetail({ verification: v, idRead: initialRead = null, readOnly, role }: {
   verification: Verification; idRead?: IdReadState; now: string; readOnly: boolean; role: ShopRole | null;
 }) {
+  const [idRead, setIdRead] = useState<IdReadState>(initialRead);
   const [photos, setPhotos] = useState<Photos | { error: string } | null>(v.status === "pending" ? null : { error: "The ID photo was deleted." });
   const waiting = v.status === "pending";
 
@@ -286,6 +353,17 @@ export function SeniorPwdCheckDetail({ verification: v, idRead = null, readOnly,
     return () => { live = false; };
   }, [v.id]);
   useEffect(() => (waiting ? load() : undefined), [waiting, load]);
+
+  // A waiting check the background reader has not reached is read once, now that someone opened it. Never repeated.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!waiting || initialRead !== null || asked.current) return;
+    asked.current = true;
+    let live = true;
+    readIdNow(v.id).then((r) => { if (live && r) setIdRead(r); }, () => {});
+    return () => { live = false; };
+  }, [waiting, initialRead, v.id]);
+  const findings = idRead !== null && idRead.status === "read" ? idRead.findings : null;
 
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-4 overflow-auto px-8 py-7">
@@ -301,7 +379,6 @@ export function SeniorPwdCheckDetail({ verification: v, idRead = null, readOnly,
           {v.orderId !== null && waiting && ` · holds order BR-${v.orderId}`}
         </p>
       </div>
-      {v.sameIdAs && <SameIdWarning holder={v.sameIdAs} />}
       <IdReadFindings idRead={idRead} v={v} />
       <div className="grid items-start gap-5 md:grid-cols-[1.35fr_1fr]">
         {/* The photo is not shown at all once the ID is decided: it has been deleted. */}
@@ -313,7 +390,7 @@ export function SeniorPwdCheckDetail({ verification: v, idRead = null, readOnly,
         )}
         <section aria-label="Check each field" className="min-w-0 space-y-4 rounded-xl border border-[#e6e1ee] bg-white p-5">
           <h2 className="text-[15px] font-semibold text-[#18181b]">{waiting ? "Check each field" : "Decision"}</h2>
-          {waiting ? <CheckFields v={v} photos={photos} readOnly={readOnly} canDecide={role === "manager"} /> : <Decision v={v} role={role} />}
+          {waiting ? <CheckFields v={v} photos={photos} readOnly={readOnly} canDecide={role === "manager"} findings={findings} /> : <Decision v={v} role={role} />}
         </section>
       </div>
     </div>
