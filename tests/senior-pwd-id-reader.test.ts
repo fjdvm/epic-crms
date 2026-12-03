@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { MockLanguageModelV4 } from "ai/test";
 import sharp from "sharp";
 
-import { combineReadings, judgeReading, readIdPhoto, readPendingIdPhotos, type IdFacts, type IdModelReading, type IdReaderDeps } from "@/features/senior-pwd/id-reader";
+import { cleanSummary, combineReadings, judgeReading, readIdPhoto, readPendingIdPhotos, type IdFacts, type IdModelReading, type IdReaderDeps } from "@/features/senior-pwd/id-reader";
 
 const NUMBER = "SC-123-456-789";
 const facts: IdFacts = { verificationId: 5, customerId: "c1", accountName: "Maria Dela Cruz", idType: "senior", fileId: "f5", idNumberRead: "matched" };
 const f = (value: string | null, unclear = false) => ({ value, unclear });
 const clean: IdModelReading = {
   isIdCard: true, idKind: "senior", name: f("DELA CRUZ, MARIA S."), expiresOn: f("2030-05-01"), looksEdited: false, editNote: null,
+  summary: "A clear Senior Citizen ID from the city OSCA, complete and readable.",
 };
 const TODAY = "2026-11-23";
 
@@ -24,9 +25,12 @@ function fakeDb(opts: { existing?: number[]; sibling?: { verification_id: number
     if (q.includes("image_fingerprint")) return opts.sibling ?? [];
     throw new Error(`unexpected crms sql: ${q}`);
   }, { json: (x: unknown) => x });
-  const storefront = async (strings: TemplateStringsArray) => {
+  const storefront = async (strings: TemplateStringsArray, ...v: unknown[]) => {
     const q = strings.join("?");
-    if (q.includes("from public.senior_pwd_verifications v")) return opts.pending ?? [];
+    if (q.includes("from public.senior_pwd_verifications v")) {
+      const done = (v.find(Array.isArray) ?? []) as number[];
+      return (opts.pending ?? []).filter(r => !done.includes(r.id as number)).slice(0, 25);
+    }
     throw new Error(`unexpected storefront sql: ${q}`);
   };
   return { rows, crms: crms as never, storefront: storefront as never };
@@ -113,6 +117,24 @@ describe("reading an uploaded ID in the background", () => {
   it("sweeps waiting checks with a photo, skipping ones already read", async () => {
     const pending = [5, 6].map(id => ({ id, customer_id: `c${id}`, full_name: "Maria Dela Cruz", id_type: "senior", photo_file_id: `f${id}`, id_number_read: "matched" }));
     const db = fakeDb({ existing: [6], pending });
-    expect(await readPendingIdPhotos(deps(db, modelReturning(clean)))).toEqual({ read: 1, needsReview: 0, skipped: 1 });
+    expect(await readPendingIdPhotos(deps(db, modelReturning(clean)))).toEqual({ read: 1, needsReview: 0, skipped: 0 });
+    expect(db.rows.get(5)).toMatchObject({ status: "read" });
+  });
+
+  it("reaches a new check even when 25 older waiting checks were already read", async () => {
+    const row = (id: number) => ({ id, customer_id: `c${id}`, full_name: "Maria Dela Cruz", id_type: "senior", photo_file_id: `f${id}`, id_number_read: "matched" });
+    const older = Array.from({ length: 30 }, (_, i) => i + 100);
+    const db = fakeDb({ existing: older, pending: [...older.map(row), row(7)] });
+    expect(await readPendingIdPhotos(deps(db, modelReturning(clean)))).toEqual({ read: 1, needsReview: 0, skipped: 0 });
+    expect(db.rows.get(7)).toMatchObject({ status: "read" });
+  });
+
+  it("keeps the model's note for the Manager, without anything that looks like an ID number", async () => {
+    const db = fakeDb();
+    await readIdPhoto(deps(db, modelReturning({ ...clean, summary: `A Senior Citizen ID, number ${NUMBER}, valid until 2030-05-01.` })), facts);
+    const findings = db.rows.get(5)?.findings as { summary: string };
+    expect(findings.summary).toBe("A Senior Citizen ID, number [number hidden], valid until 2030-05-01.");
+    expect(cleanSummary("  ")).toBeNull();
+    expect(cleanSummary("x".repeat(500))).toHaveLength(398);
   });
 });

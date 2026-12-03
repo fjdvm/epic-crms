@@ -27,6 +27,7 @@ export const idReadSchema = z.object({
   expiresOn: z.object({ value: z.string().nullable(), unclear: z.boolean() }),
   looksEdited: z.boolean(),
   editNote: z.string().nullable(),
+  summary: z.string().nullable(),
 });
 export type IdModelReading = z.infer<typeof idReadSchema>;
 
@@ -34,6 +35,7 @@ const SYSTEM = "You look at a photo of a Philippine Senior Citizen (OSCA) ID or 
   + "isIdCard is false when the photo is not an ID card at all. idKind is senior for an OSCA / Senior Citizen ID, pwd for a PWD ID, other for any other card. "
   + "Copy the holder's name as printed; set unclear to true when it is blurred or cut off. Write the expiry date as YYYY-MM-DD, or null when none is printed. "
   + "looksEdited is true only for visible signs of tampering: pasted or mismatched text, a replaced photo, inconsistent fonts, or a screen photo of an edited image; explain briefly in editNote. "
+  + "summary is one or two short plain sentences for the Manager checking the ID: what the photo shows (kind of card, whether it is clear and complete) and anything that looks off. "
   + "Never copy, guess or mention the ID number.";
 const PROMPT = "Read this ID photo: is it an ID card, which kind, the holder's name, the expiry date, and any signs of editing.";
 
@@ -67,6 +69,14 @@ const validDate = (value: string | null | undefined) => {
   return v && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v ? v : null;
 };
 
+/** The model's note for the Manager, kept short and without anything that looks like an ID number. */
+export function cleanSummary(text: string | null | undefined): string | null {
+  const tidy = text?.replace(/\s+/g, " ").trim();
+  if (!tidy) return null;
+  const masked = tidy.replace(/\b[A-Z0-9][A-Z0-9-]*\d[A-Z0-9-]{2,}\b/gi, (word) => (/^(?:\d{4}-\d{2}-\d{2}|\d{1,4})$/.test(word) ? word : "[number hidden]"));
+  return masked.length > 400 ? `${masked.slice(0, 397)}…` : masked;
+}
+
 /** The model's reading with what OCR found filling a name or expiry the model left out. */
 export function combineReadings(model: IdModelReading | null, ocrText: string | null) {
   const ocr = ocrText ? parseIdText(ocrText) : null;
@@ -79,6 +89,7 @@ export function combineReadings(model: IdModelReading | null, ocrText: string | 
     isIdCard: model?.isIdCard ?? null,
     looksEdited: model?.looksEdited ?? false,
     editNote: model?.looksEdited ? model.editNote?.trim() || null : null,
+    summary: cleanSummary(model?.summary),
   };
 }
 
@@ -91,6 +102,7 @@ export function judgeReading(reading: ReturnType<typeof combineReadings>, facts:
     idKind: reading.idKind,
     editNote: reading.editNote,
     reusedPhotoVerificationIds: reused,
+    summary: reading.summary,
   };
   const flags: IdFlag[] = [];
   if (!reading.name && !reading.expiresOn && reading.idKind === null) flags.push("unreadable");
@@ -106,7 +118,7 @@ export function judgeReading(reading: ReturnType<typeof combineReadings>, facts:
 }
 
 const emptyFindings = (reused: number[] = []): IdFindings => ({
-  name: null, nameMatches: null, expiresOn: null, idKind: null, editNote: null, reusedPhotoVerificationIds: reused,
+  name: null, nameMatches: null, expiresOn: null, idKind: null, editNote: null, reusedPhotoVerificationIds: reused, summary: null,
 });
 
 /**
@@ -178,26 +190,31 @@ const STALE_MINUTES = 15;
 
 /**
  * Reads every waiting verification that still has its photo and no result yet. Runs right after the storefront's
- * signal and on the backstop schedule; opening a check never calls it.
+ * signal, on the backstop schedule, and for one check when a Manager opens it before it was read.
  */
 export async function readPendingIdPhotos(deps: IdReaderDeps, only?: number): Promise<{ read: number; needsReview: number; skipped: number }> {
   // A run that died mid-read leaves a claim; it becomes Needs Review, never a second read.
   await deps.crms`update crms.senior_pwd_id_reads set status = 'needs-review', finished_at = now()
     where status = 'reading' and created_at < now() - ${`${STALE_MINUTES} minutes`}::interval`;
-  const done = new Set((await deps.crms<{ verification_id: number }[]>`select verification_id from crms.senior_pwd_id_reads`).map(r => r.verification_id));
+  // Checks already read are left out before the batch limit, so a newer check is never stuck behind 25 read ones.
+  const done = (await deps.crms<{ verification_id: number }[]>`select verification_id from crms.senior_pwd_id_reads
+    where ${only ?? null}::int is null or verification_id = ${only ?? null}::int`).map(r => r.verification_id);
   const rows = await deps.storefront<{ id: number; customer_id: string; full_name: string; id_type: IdType; photo_file_id: string; id_number_read: IdFacts["idNumberRead"]; expiry_declared: string | null }[]>`
     select v.id, v.customer_id, c.full_name, v.id_type, v.photo_file_id, v.id_number_read, to_char(v.expiry_declared, 'YYYY-MM-DD') as expiry_declared
     from public.senior_pwd_verifications v join public.customers c on c.id = v.customer_id
     where v.status = 'pending' and v.photo_file_id is not null and v.submitted_at > now() - interval '7 days'
       and (${only ?? null}::int is null or v.id = ${only ?? null}::int)
+      and not (v.id = any(${done}::int[]))
     order by v.submitted_at limit 25`;
   const counts = { read: 0, needsReview: 0, skipped: 0 };
   for (const r of rows) {
-    if (done.has(r.id)) { counts.skipped++; continue; }
     const result = await readIdPhoto(deps, {
       verificationId: r.id, customerId: r.customer_id, accountName: r.full_name, idType: r.id_type, fileId: r.photo_file_id, idNumberRead: r.id_number_read ?? null,
       expiryDeclared: r.expiry_declared ?? null,
-    }).catch(() => null);
+    }).catch((error: unknown) => {
+      console.error(`The ID reader could not read Senior/PWD check ${r.id}`, error instanceof Error ? error.message : "unknown");
+      return null;
+    });
     if (!result) counts.skipped++; else if (result.status === "read") counts.read++; else counts.needsReview++;
   }
   return counts;
