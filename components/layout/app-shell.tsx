@@ -11,6 +11,7 @@ import { StaffProvider } from "./staff-context";
 import type { Staff } from "@/lib/portal/client";
 import {
   markAllNotificationsRead,
+  refreshAllPages,
   markNotificationRead,
   pollNotifications,
   staffNotificationsLiveUrl,
@@ -80,6 +81,7 @@ export function AppShell({
         liveUrl={staffNotificationsLiveUrl}
         markRead={markNotificationRead}
         markAllRead={markAllNotificationsRead}
+        refreshAll={refreshAllPages}
       >
         <SidebarProvider defaultOpen={true}>
           <div className="flex min-h-screen w-full bg-background text-foreground relative">
