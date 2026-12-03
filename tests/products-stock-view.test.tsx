@@ -16,7 +16,7 @@ import { StockSkeleton, StockView, StockHeader } from "@/features/orders/stock-v
 afterEach(cleanup);
 
 const row = (sizeId: number, product: string, available: number | null, shows: StockPage["rows"][number]["shows"]) =>
-  ({ sizeId, product, imsName: product, size: "250 g", image: null, hasShopImage: true, price: 120.5, description: "", marker: null, inStock: available, reserved: available === null ? null : 2, available, shows, orders: available === null ? null : [{ orderId: 40 + sizeId, customer: `Customer ${sizeId}`, status: "Awaiting payment" as const, quantity: 2 }] });
+  ({ sizeId, product, imsName: product, size: "250 g", image: null, hasShopImage: true, price: 120.5, description: "", marker: null, inStock: available === null ? null : available + 2, reserved: available === null ? null : 2, available, shows, orders: available === null ? null : [{ orderId: 40 + sizeId, customer: `Customer ${sizeId}`, status: "Awaiting payment" as const, quantity: 2 }] });
 const page: StockPage = {
   hasStock: true,
   summary: { sizes: 3, soldOut: 1, reserved: 6, low: 1 },
@@ -114,14 +114,23 @@ it("loads a skeleton with four tiles, a search box and rows, and the Open IMS bu
   expect(document.querySelectorAll("[data-skeleton-row]")).toHaveLength(7);
 });
 
-it("shows '2 reserved · 1 Order' and lists the Orders with Customer and status on click", () => {
+it("makes '2 reserved' the link to the Orders holding it, with Customer and status, and no Order count", () => {
   render(<StockView page={page} />);
   const first = [...document.querySelectorAll("[data-stock-row]")].find((r) => r.textContent?.includes("Plenty")) as HTMLElement;
-  expect(first.textContent).toContain("2 reserved · 1 Order");
-  fireEvent.click(within(first).getByRole("button", { name: /1 Order holding/ }));
+  expect(first.textContent).toContain("2 reserved");
+  expect(first.textContent).not.toMatch(/\d+ Orders?\b/);
+  fireEvent.click(within(first).getByRole("button", { name: /^2 reserved: 1 Order holding/ }));
   const listed = document.querySelector("[data-holding-order]") as HTMLElement;
   expect(listed.textContent).toContain("Customer 1");
   expect(listed.textContent).toContain("Awaiting payment");
+});
+
+it("shows Stocks with reserved units taken off", () => {
+  render(<StockView page={{ ...page, rows: [{ ...row(1, "Plenty", 7, "In stock"), inStock: 10, reserved: 3 }] }} />);
+  const r = document.querySelector("[data-stock-row]") as HTMLElement;
+  expect(r.textContent).toContain("3 reserved");
+  expect(Array.from(r.children).map((cell) => cell.textContent)).toContain("7");
+  expect(Array.from(r.children).map((cell) => cell.textContent)).not.toContain("10");
 });
 
 it("shows only the reserved units when the Orders could not be read", () => {
