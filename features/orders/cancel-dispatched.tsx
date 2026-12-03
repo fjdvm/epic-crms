@@ -11,6 +11,7 @@ import type { ShopRole } from "@/lib/portal/roles";
 import { requiredMark } from "@/lib/required";
 
 import { OrderActionDialog } from "./action-dialog";
+import { CancelReasonField, useCancelReason } from "./cancel-reason-field";
 import { requestDispatchedCancellation, settleDispatchedCancellation } from "./cancellation-actions";
 import type { CancellationState } from "./cancellation-state";
 import { isPrepaid } from "./payment-methods";
@@ -40,7 +41,7 @@ function Steps() {
 
 /** Staff and Managers both start it; a Staff request goes to a Manager. A request emails and alerts people, so it waits for the server. */
 function Request({ id, role }: { id: number; role?: ShopRole | null }) {
-  const [reason, setReason] = useState("");
+  const { reason, setReason, filled } = useCancelReason();
   const staff = role === "staff";
   return (
     <OrderActionDialog
@@ -50,19 +51,16 @@ function Request({ id, role }: { id: number; role?: ShopRole | null }) {
       description="Cancelling after dispatch needs a Manager. Staff can send this as a request."
       confirm={staff ? "Send request" : "Cancel order"} busy="Sending…"
       keepLabel="Keep order"
-      disabled={!reason.trim()}
+      disabled={!filled}
       run={async () => {
-        const result = await requestDispatchedCancellation(id, reason);
+        const result = await requestDispatchedCancellation(id, reason.text, reason.aiDrafted);
         // A new request always answers "Waiting for approval"; that is the success here.
         return !result.ok && result.reason === "Waiting for approval" ? { ok: true as const } : result;
       }}
       successMessage="Sent to a Manager. The Order shows Waiting for approval."
     >
       <Steps />
-      <div className="space-y-1.5">
-        <Label required htmlFor={`cancel-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason</Label>
-        <Textarea id={`cancel-reason-${id}`} aria-required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why the Order should be cancelled" />
-      </div>
+      <CancelReasonField id={`cancel-reason-${id}`} orderId={id} kind="dispatched" value={reason} onChange={setReason} placeholder="Why the Order should be cancelled, or a few words for ✨ to write it" />
       <p className="text-xs text-[#71717a]">The Customer is emailed once a Manager decides.</p>
     </OrderActionDialog>
   );

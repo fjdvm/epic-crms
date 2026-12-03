@@ -33,7 +33,7 @@ it("Staff see Request approval, and the request shows a spinner at once and wait
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "Wrong address" } });
   fireEvent.click(send);
   expect((await screen.findByRole("button", { name: "Sending…" })).getAttribute("aria-busy")).toBe("true");
-  expect(requestDispatchedCancellation).toHaveBeenCalledWith(7, "Wrong address");
+  expect(requestDispatchedCancellation).toHaveBeenCalledWith(7, "Wrong address", false);
 });
 
 it("a refused request says why", async () => {
