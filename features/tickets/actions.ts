@@ -1,5 +1,6 @@
 "use server";
 
+import { signalStaff } from "@/features/live/staff-signal";
 import { randomUUID } from "node:crypto";
 import { draftReply, type DraftRequest, type DraftResult } from "./draft";
 import { sendWithDraft, type DraftSendResult } from "./draft-send";
@@ -64,7 +65,10 @@ async function act<R extends TicketActionResult | DraftSendResult>(
   }
   try {
     const result = await run({ id: staff.username, name: staff.name, role: staff.role }, { trail: gatewayAuditTrail, staff, operationId });
-    if (result.ok) revalidatePath(`/tickets/${id}`);
+    if (result.ok) {
+      revalidatePath(`/tickets/${id}`);
+      signalStaff("tickets");
+    }
     else await denied(result.reason);
 
     return result;
@@ -183,6 +187,7 @@ export async function openNewTicket(form: FormData): Promise<OpenTicketOutcome> 
     );
     if (result.ok) {
       revalidatePath("/tickets");
+      signalStaff("tickets");
       await auditTicketSuccess(staff, { type: "ticket", id: result.id }, "ticket.opened", "opened", { customerId, orderId: linkedOrderId, priority: String(form.get("priority") ?? "normal") }, JSON.stringify(["opened", result.id]));
     } else await denied(result.reason);
 
@@ -365,7 +370,10 @@ export async function applySuggestedField(
       suggestionId === null ? null : Number(suggestionId),
       String(operationId),
     );
-    if (result.ok) revalidatePath(`/tickets/${id}`);
+    if (result.ok) {
+      revalidatePath(`/tickets/${id}`);
+      signalStaff("tickets");
+    }
     else await denied(result.reason);
 
     return result;

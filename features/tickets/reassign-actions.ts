@@ -1,5 +1,6 @@
 "use server";
 
+import { signalStaff } from "@/features/live/staff-signal";
 import { randomUUID } from "node:crypto";
 
 import { revalidatePath } from "next/cache";
@@ -125,6 +126,7 @@ async function move(
 
     if (result.ok) {
       revalidatePath("/tickets");
+      signalStaff("tickets");
       for (const id of result.moved) revalidatePath(`/tickets/${id}`);
       // Best effort: the alerts are already saved; these only make them appear sooner.
       after(async () => {

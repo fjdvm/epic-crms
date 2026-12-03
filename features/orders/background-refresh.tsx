@@ -6,8 +6,14 @@ import { offerRefreshIfStale } from "@/lib/stale-build";
 
 import { staffOrdersLiveUrl } from "./live-actions";
 
-/** Order and Return pages catch up on connect and refresh only when ecommerce signals a change. */
-export function BackgroundRefresh() {
+export type StaffTopic = "orders" | "tickets" | "customers";
+
+/**
+ * A page catches up on connect and refreshes only when the Staff socket signals a change to one of its lists:
+ * Orders and Returns by default, or the Tickets or Customers list. Signals carry no data; the page rereads its own.
+ */
+export function BackgroundRefresh({ topics = ["orders"] }: { topics?: StaffTopic[] }) {
+  const wanted = topics.map((topic) => `${topic}.changed`).sort().join(" ");
   const router = useRouter();
   const refresh = useRef(router.refresh);
   useEffect(() => { refresh.current = router.refresh; });
@@ -44,8 +50,9 @@ export function BackgroundRefresh() {
       };
       ws.onmessage = ({ data }) => {
         try {
-          if (JSON.parse(data).type === "orders.changed") refresh.current();
-        } catch { /* Ignore frames outside the Orders signal contract. */ }
+          const { type } = JSON.parse(data);
+          if (typeof type === "string" && wanted.split(" ").includes(type)) refresh.current();
+        } catch { /* Ignore frames outside the Staff signal contract. */ }
       };
       ws.onclose = () => {
         if (socket !== ws) return;
@@ -63,6 +70,6 @@ export function BackgroundRefresh() {
         socket.close();
       }
     };
-  }, []);
+  }, [wanted]);
   return null;
 }
