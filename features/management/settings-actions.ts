@@ -7,6 +7,7 @@ import { gatewayAuditTrail } from "@/lib/gateway";
 import { requireManagement } from "@/lib/portal/staff";
 
 import { changePaymentWindow } from "./payment-window";
+import { changeHoliday, refreshHolidaysAsManager, setWorkingHours, type HolidayChange } from "./working-hours";
 
 type Saved = { ok: true } | { ok: false; reason: string };
 
@@ -42,5 +43,38 @@ export async function changePaymentWindowHours(input: string): Promise<Saved> {
   } catch (error) {
     console.error("Payment window could not be saved", error);
     return { ok: false, reason: "CREOMS could not save the payment window. Nothing was saved." };
+  }
+}
+
+/** Working hours (#881): when the team is away, the AI answers Conversations. Never optimistic. */
+export async function changeWorkingHours(week: unknown): Promise<Saved> {
+  const staff = await requireManagement();
+  try {
+    return await setWorkingHours(crmsDatabase(), gatewayAuditTrail, staff, week);
+  } catch (error) {
+    console.error("Working hours could not be saved", error);
+    return { ok: false, reason: "CREOMS could not save the Working hours. Nothing was saved." };
+  }
+}
+
+/** Add, observe or remove a holiday. Never optimistic. */
+export async function changeHolidays(change: HolidayChange): Promise<Saved> {
+  const staff = await requireManagement();
+  try {
+    return await changeHoliday(crmsDatabase(), gatewayAuditTrail, staff, change);
+  } catch (error) {
+    console.error("Holidays could not be saved", error);
+    return { ok: false, reason: "CREOMS could not save the holiday. Nothing was saved." };
+  }
+}
+
+/** Fetch the Philippines' holidays again from the online list. Never optimistic. */
+export async function refreshHolidayList(): Promise<Saved & { added?: number }> {
+  const staff = await requireManagement();
+  try {
+    return await refreshHolidaysAsManager(crmsDatabase(), gatewayAuditTrail, staff);
+  } catch (error) {
+    console.error("Holidays could not be refreshed", error);
+    return { ok: false, reason: "CREOMS could not save the holidays. The saved list still applies." };
   }
 }

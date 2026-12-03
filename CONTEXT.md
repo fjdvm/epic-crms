@@ -245,8 +245,16 @@ Up to five groups of similar complaints an AI finds in a chosen period, each wit
 _Avoid_: Trends, insights, alerts
 
 **Order assistant**:
-A chat on the storefront's Support page and My orders where a signed-in Customer asks about their own Orders (status, payment, pickup, courier link, delivery fee estimates) and about the shop (product details, hours, rules). The Customer's questions are answered by an AI from the live records, with the facts shown by the system itself; it never changes, cancels or refunds anything, never promises a refund, discount or replacement, and never reads another Customer's Order. It hands over to a person, as a Ticket with the Order as its Linked order, when the Customer asks for one, the question is about damaged, spoiled or wrong items, food safety, refunds, discounts or replacements, or it cannot answer from the records. Staff can mark an answer wrong, with a reason; a Manager sees those and the counts. It is the one place an AI writes words a Customer reads without a person reviewing them, an exception the owner agreed.
+A chat on the storefront's Support page and My orders where a signed-in Customer asks about their own Orders (status, payment, pickup, courier link, delivery fee estimates) and about the shop (product details, hours, rules). The Customer's questions are answered by an AI from the live records, with the facts shown by the system itself; it never changes, cancels or refunds anything, never promises a refund, discount or replacement, and never reads another Customer's Order. It hands over to a person, as a Ticket with the Order as its Linked order, when the Customer asks for one, the question is about damaged, spoiled or wrong items, food safety, refunds, discounts or replacements, or it cannot answer from the records. Staff can mark an answer wrong, with a reason; a Manager sees those and the counts. It and the Auto-reply are the places an AI writes words a Customer reads without a person reviewing them, exceptions the owner agreed.
 _Avoid_: Chatbot, bot
+
+**Auto-reply**:
+The Order assistant answering a Customer's Ticket Message in Conversations by itself, with the same limits. It answers outside the Working hours, on a Holiday, when no Staff have used CREOMS for 15 minutes, or when a Message has waited 15 minutes with no Staff reply. It also answers whenever Staff switch the Ticket's **Auto** on. Its Messages are signed "AI assistant", never count as a Staff reply, and after a handoff it stays quiet until Staff reply.
+_Avoid_: Bot reply, autoresponder
+
+**Working hours**:
+The days and hours, in Philippine time, when the team answers Conversations; a Manager sets them in Commerce Settings. **Holidays** close a whole day: the Philippines' holidays are fetched online, and a Manager adds proclaimed special days or turns a day off.
+_Avoid_: Store hours, office hours
 
 **Handoff summary**:
 The short account of the Order assistant's chat that the Customer sees and sends to the team when they ask for a person, so they do not repeat themselves. It states facts from their own chat and the Order's record and promises nothing. It is attached to the Ticket it opens, separate from the Staff-facing Ticket summary.

@@ -7,7 +7,17 @@ import type { Staff } from "./client";
 import { LOGIN_PATH, MANAGEMENT_MODULE, NO_ACCESS_PATH, ORDER_DETAIL_MODULES, SESSION_COOKIE, UNAVAILABLE_PATH } from "./config";
 import { AI_INSIGHTS_PAGE } from "./pages";
 import { safeReturnTo } from "./return-to";
-import { shopRole } from "./roles";
+import { isAssignable, shopRole } from "./roles";
+import { crmsDatabase } from "@/lib/crms-db";
+import { noteStaffActivity } from "@/features/tickets/staff-activity";
+
+/**
+ * Someone who can answer Tickets is using CREOMS, so the AI does not answer for the team (#881). Written from this
+ * request, at most once a minute, never awaited and never on a timer.
+ */
+function noteActive(staff: Staff) {
+  if (isAssignable(staff.role)) void noteStaffActivity(crmsDatabase, staff);
+}
 
 /** One access checker per page load, so the Portal is asked once however many callers there are. */
 const requestAccess = cache(async () => {
@@ -47,6 +57,7 @@ export async function requireModule(module: string): Promise<Staff> {
     redirect(NO_ACCESS_PATH);
   }
 
+  noteActive(result.staff);
   return result.staff;
 }
 
@@ -65,6 +76,7 @@ export async function requireAnyModule(modules: readonly string[]): Promise<Staf
     redirect(NO_ACCESS_PATH);
   }
 
+  noteActive(result.staff);
   return result.staff;
 }
 

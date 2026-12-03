@@ -15,7 +15,7 @@ Roles: Staff / Employee, CREOMS Manager (General Manager, CEO, VP and Admin have
 - **Manager** (also General Manager, CEO, VP and Admin) = Staff plus approvals (money, removing stock, overriding an AI warning, moving someone else's work), reports and Management (Approvals and Commerce Settings). One Manager-level approval is final at any amount; there is no separate CEO step. CEO, VP and Admin are never assigned Tickets.
 - **Admin** runs the system (Portal: users, logs, health, full control). In CREOMS acts exactly as a Manager (since 2026-11-29) and is never assigned Tickets; Managers do not get the Portal.
 - **Read the Figma notes.** Every CRM prototype screen has a dark note card with who can open it and what each role may do, and the "Roles & access" section (node `577:10412`) has the full guide. Read the notes on a screen before building or changing it. Details in AGENTS.md.
-- **AI never acts on its own.** Anything sent to a customer, or that changes an order, ticket or payment, needs a person; accepted AI suggestions are logged with that person's name.
+- **AI never acts on its own.** Anything sent to a customer, or that changes an order, ticket or payment, needs a person; accepted AI suggestions are logged with that person's name. Exceptions, with their limits, are in AGENTS.md (Order assistant, Proof reader, ID reader, and since 2026-12-04 the Auto-reply in Conversations).
 
 ## Instant UI (rule)
 

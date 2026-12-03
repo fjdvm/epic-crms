@@ -7,11 +7,13 @@ import type { FileStorage } from "./attachments";
 import { DEFAULT_HISTORY, type ServiceLevel } from "./service-level";
 import { withServiceLevels, type ServiceLevels } from "./service-level-store";
 import type { HoldReason, TicketHold, TicketPriority, TicketStatus } from "./tickets";
+import { AI_ASSISTANT_NAME } from "./assistant-name";
 
 export interface TicketMessage {
   id: number;
-  sender: "customer" | "staff";
-  /** The Customer's first name, or the Claimer's name for Staff ("Staff" while Unclaimed). */
+  /** `assistant`: an AI auto-reply sent while the team was away or Auto was on (#881). */
+  sender: "customer" | "staff" | "assistant";
+  /** The Customer's first name, the Claimer's name for Staff ("Staff" while Unclaimed), or "AI assistant". */
   senderName: string;
   body: string;
   /** The Message carries an image, PDF or video. */
@@ -177,7 +179,8 @@ export async function getTicket(
             holdStartedAt: (t.hold_started_at as Date | null) ?? null,
             // An Internal note is not a Message to the Customer, so it never starts, stops or restarts a clock.
             messages: messages
-              .filter((m) => !m.internal)
+              // Nor is an AI auto-reply a Staff reply: the targets are the team's.
+              .filter((m) => !m.internal && m.sender !== "assistant")
               .map((m) => ({ sender: m.sender as "customer" | "staff", at: m.created_at as Date })),
           },
         },
@@ -206,10 +209,10 @@ export async function getTicket(
     serviceLevel,
     messages: messages.map((m) => ({
       id: m.id as number,
-      sender: m.sender as "customer" | "staff",
+      sender: m.sender as TicketMessage["sender"],
       internal: m.internal === true,
       senderName:
-        m.sender === "customer" ? customerFirstName : m.internal ? ((m.author_name as string | null) ?? "Staff") : (claimerName ?? "Staff"),
+        m.sender === "customer" ? customerFirstName : m.sender === "assistant" ? AI_ASSISTANT_NAME : m.internal ? ((m.author_name as string | null) ?? "Staff") : (claimerName ?? "Staff"),
       body: m.body as string,
       hasAttachment: m.file_id !== null || m.attachment_pathname !== null,
       fileId: (m.file_id as string | null) ?? null,

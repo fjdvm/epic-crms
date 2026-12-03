@@ -3,7 +3,7 @@ export type LiveConversationUrl = (ticketId: number, staffId: string) => Promise
 
 /** What the relay sends the browser; the only frames CREOMS reads. */
 export type LiveEvent =
-  | { type: "message"; id: string; from: { userId: string; role: "Customer" | "Staff" }; text: string; sentAt: string }
+  | { type: "message"; id: string; from: { userId: string; role: "Customer" | "Staff" | "Assistant" }; text: string; sentAt: string }
   | { type: "message.delivered"; id: string; delivered: number }
   | { type: "presence"; event: "connected" | "disconnected"; userId: string; role: "Customer" | "Staff" }
   | { type: "error"; code: string; message: string; id?: string };

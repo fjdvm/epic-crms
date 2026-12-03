@@ -44,9 +44,9 @@ export type OrderChangeResult =
   | { ok: false; reason: string };
 
 /** Mint the storefront's scoped, five-minute HS256 credential for this request. Never sent to a browser. */
-const READ_SCOPES: Partial<Record<string, string>> = { stock: "stock:read", xendit: "xendit:read", refunds: "refunds:write" };
+const READ_SCOPES: Partial<Record<string, string>> = { stock: "stock:read", xendit: "xendit:read", refunds: "refunds:write", "ticket-replies": "tickets:auto-reply" };
 
-function credential(secret: string, resource: "orders" | "returns" | "stock" | "senior-pwd" | "xendit" | "refunds" = "orders"): string {
+function credential(secret: string, resource: "orders" | "returns" | "stock" | "senior-pwd" | "xendit" | "refunds" | "ticket-replies" = "orders"): string {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const iat = Math.floor(Date.now() / 1000);
   const input = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
@@ -864,4 +864,30 @@ export async function listStorefrontRefunds(range: { from?: Date; to?: Date } = 
     console.error("The storefront refunds could not be read", error);
     return null;
   }
+}
+
+export type AutoReplyResult =
+  | { replied: true; messageId: number; outcome: string; reason?: string }
+  | { replied: false; skipped: string };
+
+/**
+ * Asks the storefront to answer a Customer's latest Ticket Message with the Order assistant (#881). The storefront
+ * enforces its limits and answers each Message at most once, so asking again is safe.
+ */
+export async function requestAutoReply(input: { ticketId: number; customerMessageId: number; trigger: string; teamBackAt?: string }): Promise<AutoReplyResult> {
+  const origin = process.env.CREOMS_STOREFRONT_URL;
+  const secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) throw new Error("Storefront is not configured.");
+  const response = await fetch(new URL("/api/internal/ticket-auto-reply", origin), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${credential(secret, "ticket-replies")}` },
+    body: JSON.stringify(input),
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!response.ok) throw new Error(`The storefront refused the auto-reply: ${response.status}`);
+  const body = (await response.json()) as AutoReplyResult;
+  if (typeof body?.replied !== "boolean") throw new Error("The storefront sent an unexpected auto-reply answer.");
+  return body;
 }
