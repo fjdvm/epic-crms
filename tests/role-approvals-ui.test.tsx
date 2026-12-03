@@ -19,7 +19,7 @@ import { ReturnActions } from "@/features/returns/return-actions";
 import { RoleStrip } from "@/features/dashboard/role-strip";
 import { shopRole } from "@/lib/portal/roles";
 import { approveReturn, requestReturnDecision } from "@/features/returns/actions";
-import { chooseSort, filterChoice, openFilter, tickFilter } from "./filter-menu-helper";
+import { chooseFilter, chooseSort, dropdownChoice, openDropdown } from "./filter-menu-helper";
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
@@ -185,9 +185,9 @@ describe("Approvals by type", () => {
     expect(screen.getByRole("region", { name: "Refunds" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Cancellations" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "ID checks" })).toBeTruthy();
-    openFilter();
-    expect(filterChoice("ID checks (1)")).toBeTruthy();
-    expect(filterChoice("Refunds (1)")).toBeTruthy();
+    openDropdown("Type");
+    expect(dropdownChoice("ID checks (1)")).toBeTruthy();
+    expect(dropdownChoice("Refunds (1)")).toBeTruthy();
   });
 
   it("opens by Priority: waiting first, the most money first, then the oldest", () => {
@@ -198,17 +198,18 @@ describe("Approvals by type", () => {
     ]);
     const targets = () => within(screen.getByRole("region", { name: "Refunds" })).getAllByRole("link").map((l) => l.textContent).filter((t) => /^RMA-1[123]$/.test(t ?? ""));
     expect(targets()).toEqual(["RMA-12", "RMA-13", "RMA-11"]);
-    chooseSort("Requested");
+    chooseSort("Requested (newest)");
     expect(targets()).toEqual(["RMA-12", "RMA-11", "RMA-13"]);
   });
 
   it("narrows to one type", () => {
     list([request(), payment, idCheck]);
-    tickFilter(/^Cancellations/);
+    chooseFilter("Type", /^Cancellations/);
     expect(screen.getByRole("region", { name: "Cancellations" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Refunds" })).toBeNull();
-    tickFilter(/^Refunds/);
+    chooseFilter("Type", /^Refunds/);
     expect(screen.getByRole("region", { name: "Refunds" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Cancellations" })).toBeNull();
     expect(screen.queryByRole("region", { name: "ID checks" })).toBeNull();
   });
 

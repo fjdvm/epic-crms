@@ -140,9 +140,31 @@ describe("creating the Ticket", () => {
       customerId: "c2",
       orderId: "1033",
       priority: "high",
+      category: "Order Issue",
       description: "Customer called.",
     });
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it("sends the Category Staff picked, and Other when there is no Order and none was picked", async () => {
+    const actions = setup();
+    type(/Subject/, "Late reply");
+    await chooseMark();
+    type("Description", "Customer called.");
+    fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
+    await waitFor(() => expect(actions.openNewTicket).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(actions.openNewTicket).mock.calls[0][0].get("category")).toBe("Other");
+  });
+
+  it("sends a Category chosen from the list", async () => {
+    const actions = setup();
+    type(/Subject/, "Paid twice");
+    await chooseMark();
+    selectOption("Category", "Payment Issue");
+    type("Description", "Customer called.");
+    fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
+    await waitFor(() => expect(actions.openNewTicket).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(actions.openNewTicket).mock.calls[0][0].get("category")).toBe("Payment Issue");
   });
 
   it("will not send without a Customer chosen from the results", async () => {

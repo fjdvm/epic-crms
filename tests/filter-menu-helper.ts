@@ -8,28 +8,33 @@ if (typeof window !== "undefined") {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 }
 
-/** The shared Filter menu's button; its name gains ", N on" while filters are ticked. */
-export const filterButton = (name: Matcher = /^Filter/) => screen.getByRole("button", { name });
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Opens the Filter menu (Radix opens a menu from the keyboard in jsdom). */
-export function openFilter(name?: Matcher) {
-  if (screen.queryByRole("menu")) return;
-  fireEvent.keyDown(filterButton(name), { key: "Enter" });
+/** A "Field: value ⌄" dropdown's button: Sort, or one filter field ("Courier: All"). */
+export const dropdownButton = (field: string, value?: Matcher) =>
+  screen.getByRole("button", {
+    name: value === undefined ? new RegExp(`^${escape(field)}: `)
+      : typeof value === "string" ? `${field}: ${value}` : new RegExp(`^${escape(field)}: ${value.source}`),
+  });
+
+/** Opens a dropdown (Radix opens a menu from the keyboard in jsdom), closing any other first. */
+export function openDropdown(field: string) {
+  const open = screen.queryByRole("menu");
+  if (open?.getAttribute("aria-label") === field) return;
+  if (open) fireEvent.keyDown(open, { key: "Escape" });
+  fireEvent.keyDown(dropdownButton(field), { key: "Enter" });
 }
 
-/** A choice in the open Filter menu: a checkbox, or a radio in a one-value group. */
-export function filterChoice(option: Matcher): HTMLElement {
-  return screen.queryByRole("menuitemcheckbox", { name: option }) ?? screen.getByRole("menuitemradio", { name: option });
+/** A row in the open dropdown. */
+export const dropdownChoice = (option: Matcher) => screen.getByRole("menuitemradio", { name: option });
+
+/** Chooses a value on a filter field's dropdown ("All" clears it). The dropdown closes. */
+export function chooseFilter(field: string, option: Matcher) {
+  openDropdown(field);
+  fireEvent.click(dropdownChoice(option));
 }
 
-/** Ticks (or unticks) a choice in the Filter menu, opening it first. The menu stays open. */
-export function tickFilter(option: Matcher, name?: Matcher) {
-  openFilter(name);
-  fireEvent.click(filterChoice(option));
-}
-
-/** Picks a "Sort by" option or an "Order" in the Sort menu, opening it first. */
+/** Chooses a row on the Sort dropdown, such as "Customer (A–Z)". */
 export function chooseSort(option: Matcher) {
-  if (!screen.queryByRole("group", { name: "Sort by" })) fireEvent.keyDown(screen.getByRole("button", { name: /^Sort(:|$)/ }), { key: "Enter" });
-  fireEvent.click(screen.getByRole("menuitemradio", { name: option }));
+  chooseFilter("Sort", option);
 }

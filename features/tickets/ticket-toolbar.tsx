@@ -54,25 +54,23 @@ export function TicketToolbar({ options }: { options: TicketFilterOptions }) {
       />
 
       <FilterMenu
+        clear={false}
         groups={[
           {
             key: "priority",
             label: "Priority",
-            single: true,
             options: TICKET_PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] })),
             selected: params.priority ? [params.priority] : [],
           },
           {
             key: "category",
             label: "Category",
-            single: true,
             options: options.categories.map((c) => ({ value: c, label: c })),
             selected: params.category ? [params.category] : [],
           },
           {
             key: "claimedBy",
             label: "Claimed by",
-            single: true,
             options: [
               { value: UNCLAIMED, label: "Unclaimed" },
               ...options.claimers.map((c) => ({ value: c.id, label: c.name })),

@@ -24,7 +24,8 @@ vi.mock("sonner", () => ({ toast }));
 /** Every button except the Back navigation and the column sort headings, which are not actions. */
 const NAV = new Set(["Orders", "Returns", "Tickets"]);
 const isSortHeading = (b: HTMLElement) => /^Sort by |, sorted /.test(b.getAttribute("aria-label") ?? "");
-const isFilterMenu = (b: HTMLElement) => /^(Filter|Sort)/.test(b.getAttribute("aria-label") ?? "");
+/** A Sort or filter dropdown's button ("Payment: All"): it opens a list, it never acts on an Order. */
+const isFilterMenu = (b: HTMLElement) => b.getAttribute("aria-haspopup") === "menu";
 const actionButtons = () =>
   screen.queryAllByRole("button").filter((b) => !NAV.has(b.textContent ?? "") && !isSortHeading(b) && !isFilterMenu(b));
 

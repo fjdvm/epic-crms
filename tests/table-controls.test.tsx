@@ -9,7 +9,7 @@ import {
   useTableState,
 } from "@/components/shared/table-controls/use-table-state";
 import type { ColumnDef } from "@/lib/table/sort-filter";
-import { openFilter } from "./filter-menu-helper";
+import { dropdownButton } from "./filter-menu-helper";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
@@ -81,7 +81,7 @@ describe("a table held in memory", () => {
 
   it("shows a column that cannot sort as plain text", () => {
     render(<Table />);
-    expect(screen.queryByRole("button", { name: /Payment/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Sort by Payment|^Payment, sorted/ })).toBeNull();
   });
 
   it("searches as it is typed, and Clear filters brings every row back", () => {
@@ -98,7 +98,6 @@ describe("a table held in memory", () => {
 
   it("offers a dropdown filter for a column with fixed values", () => {
     render(<Table />);
-    openFilter();
-    expect(screen.getByRole("group", { name: "Payment" })).toBeTruthy();
+    expect(dropdownButton("Payment", "All")).toBeTruthy();
   });
 });

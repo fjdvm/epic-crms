@@ -6,7 +6,7 @@ import { startPreparing } from "@/features/orders/actions";
 import { DeliveryListView } from "@/features/orders/delivery-list";
 import { bookingLabel } from "@/features/orders/delivery-layout";
 import type { FulfilmentOrder } from "@/features/orders/fulfilment";
-import { chooseSort, filterButton, tickFilter } from "./filter-menu-helper";
+import { chooseFilter, chooseSort, dropdownButton } from "./filter-menu-helper";
 
 vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn() }));
 vi.mock("@/features/files/actions", () => ({ importDeliveryPhotoLink: vi.fn() }));
@@ -38,15 +38,15 @@ describe("the Delivery list", () => {
       order({ id: 4, status: "dispatched", failedOpen: true, createdAt: new Date("2026-11-30T00:00:00Z") }),
     ] }} />);
     const ids = () => screen.getAllByRole("link", { name: /^Delivery of Order #/ }).map((l) => l.textContent);
-    expect(screen.getByRole("button", { name: "Sort: Priority, Most urgent first" })).toBeTruthy();
+    expect(dropdownButton("Sort", "Priority")).toBeTruthy();
     expect(ids()).toEqual(["#4", "#3", "#2", "#1"]);
-    chooseSort("Order no.");
+    chooseSort("Order no. (highest)");
     expect(ids()).toEqual(["#4", "#3", "#2", "#1"]);
-    chooseSort("Ascending");
-    expect(ids()).toEqual(["#1", "#2", "#3", "#4"]);
+    chooseSort("Placed (newest)");
+    expect(ids()).toEqual(["#4", "#2", "#3", "#1"]);
   });
 
-  it("narrows the rows and the tab counts with the Filter menu, and clears back", () => {
+  it("narrows the rows and the tab counts with the filter dropdowns", () => {
     render(<DeliveryListView board={{ orders: [
       order({ id: 1, status: "dispatched", courier: { name: "Lalamove", trackingUrl: null, rider: null } }),
       order({ id: 2, status: "dispatched", courier: { name: "Grab", trackingUrl: null, rider: null } }),
@@ -54,17 +54,18 @@ describe("the Delivery list", () => {
     ] }} />);
     expect(screen.getByRole("tab", { name: /^All active/ }).textContent).toBe("All active 3");
 
-    tickFilter("Lalamove");
+    chooseFilter("Courier", "Lalamove");
     expect(screen.getByRole("link", { name: "Delivery of Order #1" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Delivery of Order #2" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Delivery of Order #3" })).toBeNull();
     expect(screen.getByRole("tab", { name: /^All active/ }).textContent).toBe("All active 1");
 
-    tickFilter("Not booked");
+    chooseFilter("Courier", "Not booked");
     expect(screen.getByRole("link", { name: "Delivery of Order #3" })).toBeTruthy();
-    expect(filterButton("Filter, 2 on")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Delivery of Order #1" })).toBeNull();
+    expect(dropdownButton("Courier", "Not booked")).toBeTruthy();
 
-    tickFilter("GCash");
+    chooseFilter("Payment", "GCash");
     expect(screen.queryByRole("link", { name: "Delivery of Order #3" })).toBeNull();
   });
 
@@ -73,11 +74,10 @@ describe("the Delivery list", () => {
       order({ id: 1, status: "dispatched", courier: { name: "Lalamove", trackingUrl: null, rider: null } }),
       order({ id: 2, status: "paid" }),
     ] }} />);
-    tickFilter("Lalamove");
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    chooseFilter("Courier", "Lalamove");
     fireEvent.click(screen.getByRole("tab", { name: /^To pack/ }));
     expect(screen.getByText("No deliveries match.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" }).at(-1)!);
     expect(screen.getByRole("link", { name: "Delivery of Order #2" })).toBeTruthy();
   });
 

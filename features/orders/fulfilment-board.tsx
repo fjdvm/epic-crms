@@ -188,7 +188,7 @@ export function FulfilmentBoardView({ board: served }: { board: FulfilmentBoard 
         active={tab}
         onSelect={setTab}
         tabs={TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
-        actions={menus}
+        children={menus}
       />
 
       <div role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label} className="flex min-h-0 flex-1 flex-col">
