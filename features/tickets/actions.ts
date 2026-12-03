@@ -174,6 +174,7 @@ export async function openNewTicket(form: FormData): Promise<OpenTicketOutcome> 
         customerId,
         orderId: linkedOrderId,
         priority: String(form.get("priority") ?? "normal"),
+        category: String(form.get("category") ?? ""),
         description: String(form.get("description") ?? ""),
         image: picked
           ? { filename: picked.name || "image", bytes: new Uint8Array(await picked.arrayBuffer()) }
@@ -183,7 +184,7 @@ export async function openNewTicket(form: FormData): Promise<OpenTicketOutcome> 
     );
     if (result.ok) {
       revalidatePath("/tickets");
-      await auditTicketSuccess(staff, { type: "ticket", id: result.id }, "ticket.opened", "opened", { customerId, orderId: linkedOrderId, priority: String(form.get("priority") ?? "normal") }, JSON.stringify(["opened", result.id]));
+      await auditTicketSuccess(staff, { type: "ticket", id: result.id }, "ticket.opened", "opened", { customerId, orderId: linkedOrderId, priority: String(form.get("priority") ?? "normal"), category: String(form.get("category") ?? "") }, JSON.stringify(["opened", result.id]));
     } else await denied(result.reason);
 
     return result;

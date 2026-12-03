@@ -39,6 +39,17 @@ export type TicketPriority = "low" | "normal" | "high" | "urgent";
 
 export const TICKET_PRIORITIES: TicketPriority[] = ["low", "normal", "high", "urgent"];
 
+/** The Categories a Ticket can have; the same list the storefront offers Customers. Every Ticket needs one. */
+export const TICKET_CATEGORIES = [
+  "Order Issue",
+  "Payment Issue",
+  "Delivery Issue",
+  "Product Question",
+  "Account",
+  "Other",
+] as const;
+export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
+
 /** The Claimed by filter value for Tickets nobody has claimed. */
 export const UNCLAIMED = "unclaimed";
 

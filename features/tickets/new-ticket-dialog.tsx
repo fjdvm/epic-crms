@@ -19,11 +19,12 @@ import { findCustomerOrders, findCustomers } from "./ticket-choices-client";
 import { IMAGE_REFUSALS, MAX_IMAGE_BYTES } from "./attachments";
 import type { CustomerChoice, OrderChoice } from "./new-ticket";
 import { PRIORITY_LABELS } from "./pill";
-import { TICKET_PRIORITIES, type TicketPriority } from "./tickets";
+import { TICKET_CATEGORIES, TICKET_PRIORITIES, type TicketCategory, type TicketPriority } from "./tickets";
 
 const REASONS: Record<Exclude<OpenTicketOutcome, { ok: true }>["reason"], string> = {
   "empty-subject": "Give the Ticket a subject.",
   "invalid-priority": "Choose a Priority.",
+  "invalid-category": "Choose a Category.",
   "empty-message": "Write a description, so the Customer has something to read.",
   "unknown-customer": "Choose a Customer from the search results.",
   "order-not-theirs": "That Order does not belong to this Customer.",
@@ -80,6 +81,9 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
   const [orders, setOrders] = useState<OrderChoice[]>([]);
   const [orderId, setOrderId] = useState("");
   const [priority, setPriority] = useState<TicketPriority>("normal");
+  // Until Staff pick one, a linked Order suggests "Order Issue" and no Order "Other".
+  const [pickedCategory, setCategory] = useState<TicketCategory | null>(null);
+  const category: TicketCategory = pickedCategory ?? (orderId ? "Order Issue" : "Other");
   const [description, setDescription] = useState("");
   const [image, setImage] = useState<File | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -96,6 +100,7 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
     setOrders([]);
     setOrderId("");
     setPriority("normal");
+    setCategory(null);
     setDescription("");
     setImage(null);
   };
@@ -172,6 +177,7 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
     form.set("customerId", customer.id);
     form.set("orderId", orderId);
     form.set("priority", priority);
+    form.set("category", category);
     form.set("description", description);
     if (image) form.set("image", image);
 
@@ -277,6 +283,24 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
                   </Select>
                   <p className="text-xs leading-[normal] text-[#71717a]">Only this customer&apos;s orders are listed.</p>
                 </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor={`${ids}-category`} className={cn(LABEL, requiredMark)}>
+                  Category
+                </label>
+                <Select value={category} onValueChange={(v) => setCategory(v as TicketCategory)}>
+                  <SelectTrigger id={`${ids}-category`} aria-required className={TRIGGER}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TICKET_CATEGORIES.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="flex flex-col gap-1.5">

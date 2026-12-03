@@ -53,7 +53,7 @@ export async function declineAsCourierDamage(id: number): Promise<(ReturnChangeR
   try {
     const ticket = await openTicket(ticketsWriterDatabase(), ticketsDatabase(), { id: staff.username, name: staff.name }, {
       subject: `Courier damage on Order #${current.order_id} (RMA-${id}): help raise it with ${courier}`,
-      customerId: current.customer_id, orderId: current.order_id, priority: "normal",
+      customerId: current.customer_id, orderId: current.order_id, priority: "normal", category: "Delivery Issue",
       description: `We're sorry your order arrived damaged. ${COURIER_DAMAGE_REASON} We'll contact ${courier} about Order #${current.order_id}${booking ? ` (${booking})` : ""} and keep you posted here. Reply with anything that helps, like photos of the package as it arrived.`,
     }, { storefrontTicketUrl, sendEmail: sendAppEmail, storage: gatewayFileStorage, afterSave: after });
     if (!ticket.ok) return { ...declined, ticketError: `The Return was declined, but the Ticket could not be opened (${ticket.reason}). Open one from Support.` };
