@@ -1,94 +1,20 @@
 import Link from "next/link";
 
-import { ArrowRight, MessageCircle, MessagesSquare, SearchX } from "lucide-react";
+import { ArrowRight, MessagesSquare, SearchX } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
-import { StatusTabs } from "@/components/shared/status-tabs";
 
 import { Conversation } from "./conversation";
-import { ChatLink } from "./conversations-navigation";
+import { ConversationInbox } from "./conversations-inbox";
 import { draftDisabledReason } from "./draft";
 import { NotesProvider } from "./notes";
-import { CHAT_SCOPES, inboxTime, type ChatScope, type ConversationRow, type Conversations } from "./conversations";
+import type { ChatScope, Conversations } from "./conversations";
 import { ClaimedBy, ClaimProvider } from "./claim";
 import { HoldProvider, HoldSummary } from "./hold";
 import { TicketActions } from "./ticket-controls";
 import { TicketMoreMenu } from "./ticket-more-menu";
 
-const TAB_LABELS: Record<ChatScope, string> = { mine: "Mine", unclaimed: "Unclaimed", all: "All" };
-
-/** The inbox column: the tabs and the chats. */
-export function ConversationInbox({
-  chats,
-  selectedId,
-  now = new Date(),
-  query = "",
-  scope = "mine",
-  scopes = CHAT_SCOPES,
-}: {
-  chats: ConversationRow[];
-  /** The chat the page has open, highlighted until another is clicked. */
-  selectedId?: number;
-  now?: Date;
-  /** The search narrowing the chats: opening a chat keeps it, and an empty inbox says nothing matched. */
-  query?: string;
-  /** The inbox tab: kept in every link so opening a chat stays on the same tab. */
-  scope?: ChatScope;
-  /** The tabs this Role may open, in order; the server has already clamped `scope` to one of them. */
-  scopes?: ChatScope[];
-}) {
-  const searching = query !== "";
-  const href = (tab: ChatScope, ticket?: number) => {
-    const params = new URLSearchParams();
-    if (ticket !== undefined) params.set("ticket", String(ticket));
-    if (tab !== scopes[0]) params.set("tab", tab);
-    if (searching) params.set("q", query);
-    const text = params.toString();
-
-    return text ? `/conversations?${text}` : "/conversations";
-  };
-
-  return (
-    <div className="flex h-[40vh] w-full min-h-0 flex-col border-b border-[#e6e1ee] lg:col-start-1 lg:row-start-2 lg:h-auto lg:border-r lg:border-b-0">
-      <StatusTabs plain label="Inbox" active={scope} className="px-3" tabs={scopes.map((tab) => ({ key: tab, label: TAB_LABELS[tab], href: href(tab) }))} />
-      <nav aria-label="Chats" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {chats.length === 0 && (
-          searching
-            ? <EmptyState bare compact icon={SearchX} title="No chats match this search." description="Try other words." />
-            : <EmptyState bare compact icon={MessagesSquare} title="No chats yet." description="Chats appear when a Customer opens a Ticket." />
-        )}
-        {chats.map((chat) => (
-          <ChatLink
-            key={chat.ticketId}
-            ticketId={chat.ticketId}
-            href={href(scope, chat.ticketId)}
-            current={chat.ticketId === selectedId}
-            className="flex items-start gap-3 border-b border-[#f0ecf5] px-3 py-2.5 aria-[current=true]:bg-[#efe6f8]"
-          >
-            <span
-              aria-hidden
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#e6e1ee] text-[#3e3650]"
-            >
-              <MessageCircle className="size-4" />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-              <span className="flex items-start gap-1.5">
-                <span className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-[normal] text-[#1f1a2e]">
-                  {chat.customerName}{" "}
-                  <span className="text-[13px] font-medium text-[#5b2a86]">TKT-{chat.ticketId}</span>
-                </span>
-                <span className="shrink-0 text-[13px] leading-[normal] whitespace-nowrap text-[#6e6680]">
-                  {inboxTime(chat.lastActivity, now)}
-                </span>
-              </span>
-              <span className="truncate text-sm leading-[normal] text-[#6e6680]">{chat.preview}</span>
-            </span>
-          </ChatLink>
-        ))}
-      </nav>
-    </div>
-  );
-}
+export { ConversationInbox };
 
 interface ChatProps {
   viewerId: string;
@@ -127,13 +53,12 @@ export function ConversationChat({
 export function ConversationsView({
   conversations,
   now,
-  scope,
   scopes,
   ...chat
-}: ChatProps & { conversations: Conversations; now?: Date; scope?: ChatScope; scopes?: ChatScope[] }) {
+}: ChatProps & { conversations: Conversations; now?: Date; scopes?: ChatScope[] }) {
   return (
     <>
-      <ConversationInbox chats={conversations.chats} selectedId={conversations.selected?.id} now={now} query={chat.query} scope={scope} scopes={scopes} />
+      <ConversationInbox chats={conversations.chats} viewerId={chat.viewerId} selectedId={conversations.selected?.id} now={now} scopes={scopes} />
       <ConversationChat selected={conversations.selected} {...chat} />
     </>
   );

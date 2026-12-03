@@ -41,15 +41,18 @@ export function SearchBox({
 /**
  * A search box that writes `?q=` once typing pauses. It stays mounted while the list under it reloads, so
  * typing is never interrupted. `clear` names other params the new search makes stale (always `page`).
+ * `shallow` only rewrites the address, with no trip to the server, for a list the browser filters itself.
  */
 export function UrlSearchInput({
   label,
   placeholder,
   clear = [],
+  shallow = false,
 }: {
   label: string;
   placeholder: string;
   clear?: string[];
+  shallow?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -78,7 +81,9 @@ export function UrlSearchInput({
       else query.delete("q");
       for (const key of ["page", ...clear]) query.delete(key);
       const text = query.toString();
-      router.replace(text ? `${pathname}?${text}` : pathname);
+      const href = text ? `${pathname}?${text}` : pathname;
+      if (shallow) window.history.replaceState(null, "", href);
+      else router.replace(href);
     }, TYPING_PAUSE_MS);
   };
 
