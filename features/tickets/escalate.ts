@@ -19,8 +19,10 @@ export type EscalateResult<T = object> = ({ ok: true } & T) | { ok: false; reaso
 export type Actor = Mover;
 
 export interface EscalateDeps {
-  /** The ecommerce database as `creoms_tickets`; owns the Claimer. */
+  /** The ecommerce database as `creoms_tickets`; owns the Claimer. That role cannot read `customers`. */
   tickets: postgres.Sql;
+  /** The ecommerce database as the read-only role, which reads Tickets with their Customer. */
+  read: postgres.Sql;
   /** CREOMS's own `crms` schema; owns the escalations and the alerts. */
   crms: postgres.Sql;
   audit: AuditTrail;
@@ -111,7 +113,7 @@ export async function escalateTicket(
   if ("failure" in checked) return { ok: false, reason: checked.failure };
   const { note } = checked;
 
-  const [ticket] = await deps.tickets<{ status: string; claimed_by_id: string | null; customer_id: string; full_name: string }[]>`
+  const [ticket] = await deps.read<{ status: string; claimed_by_id: string | null; customer_id: string; full_name: string }[]>`
     select t.status, t.claimed_by_id, c.id as customer_id, c.full_name
     from tickets t join customers c on c.id = t.customer_id where t.id = ${ticketId}`;
   if (!ticket) return { ok: false, reason: "not-found" };
@@ -188,7 +190,7 @@ export async function takeEscalation(deps: EscalateDeps, manager: Actor, ticketI
   const open = await openEscalation(deps.crms, ticketId);
   if (!open) return { ok: false, reason: "not-escalated" };
 
-  const [ticket] = await deps.tickets<{ status: string; claimed_by_id: string | null; customer_id: string; full_name: string }[]>`
+  const [ticket] = await deps.read<{ status: string; claimed_by_id: string | null; customer_id: string; full_name: string }[]>`
     select t.status, t.claimed_by_id, c.id as customer_id, c.full_name
     from tickets t join customers c on c.id = t.customer_id where t.id = ${ticketId}`;
   if (!ticket) return { ok: false, reason: "not-found" };
@@ -241,7 +243,7 @@ export async function sendBackEscalation(
   if ("failure" in checked) return { ok: false, reason: checked.failure };
   const { note } = checked;
 
-  const [ticket] = await deps.tickets<{ claimed_by_id: string | null; customer_id: string; full_name: string }[]>`
+  const [ticket] = await deps.read<{ claimed_by_id: string | null; customer_id: string; full_name: string }[]>`
     select t.claimed_by_id, c.id as customer_id, c.full_name
     from tickets t join customers c on c.id = t.customer_id where t.id = ${ticketId}`;
   if (!ticket) return { ok: false, reason: "not-found" };
