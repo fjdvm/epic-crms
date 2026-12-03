@@ -402,7 +402,7 @@ export async function startPreparing(id: number): Promise<OrderChangeResult> {
 /** A booking's audit values: the courier and link, never the rider's name, phone or plate. */
 const bookingAudit = (booking: CourierBooking | undefined) => ({ courier: booking?.name ?? null, tracking_url: booking?.trackingUrl ?? null });
 
-/** A Delivery Order needs its courier; the https link and rider details are optional and its storefront emails the link once. */
+/** A Delivery Order needs its courier, https link and rider details; its storefront emails the link once. */
 export async function dispatchOrder(id: number, courier?: CourierInput): Promise<OrderChangeResult> {
   let booking: CourierBooking | undefined;
   return act(id, async (order) => {

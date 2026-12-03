@@ -5,6 +5,7 @@ import {
   resendStatusEmail, loadPackingSlip, startPreparing, dispatchOrder, bookLalamoveAndDispatch, updateDispatchRecord, deliverOrder, getFulfilmentBoard, reconcileDeliveryPhoto,
 } from "@/features/orders/actions";
 import { loadOrder, loadOrders } from "@/features/orders/orders";
+import { LINK_REQUIRED_REASON, RIDER_NAME_REQUIRED_REASON, RIDER_PLATE_REQUIRED_REASON } from "@/features/orders/dispatch-record";
 import { loadDispatchRecord } from "@/features/orders/dispatch-record-read";
 import { database } from "@/lib/db";
 import { revalidatePath } from "next/cache";
@@ -394,14 +395,14 @@ describe("Book Lalamove and dispatch", () => {
   });
 });
 
-const COURIER = { courier: "Lalamove", trackingUrl: "https://share.lalamove.com/abc" };
+const COURIER = { courier: "Lalamove", trackingUrl: "https://share.lalamove.com/abc", riderName: "Juan", riderPhone: "0917 123 4567", riderPlate: "ABC 123" };
 const dispatch = (id: number) => dispatchOrder(id, COURIER);
 
 describe("Courier details at dispatch", () => {
-  it("refuses a Delivery dispatch without a courier or an https link, before the storefront", async () => {
+  it("refuses a Delivery dispatch without a courier, an https link or any rider detail, before the storefront", async () => {
     const id = await order("delivery", "preparing");
     const requests = storefront.requests;
-    for (const input of [undefined, { ...COURIER, courier: "" }, { ...COURIER, courier: "Other" },
+    for (const input of [undefined, { courier: "Grab" }, { ...COURIER, trackingUrl: " " }, { ...COURIER, riderName: "" }, { ...COURIER, riderPhone: "" }, { ...COURIER, riderPlate: "" }, { ...COURIER, courier: "" }, { ...COURIER, courier: "Other" },
       { ...COURIER, trackingUrl: "http://share.lalamove.com/abc" }, { ...COURIER, trackingUrl: "not a link" }, { ...COURIER, trackingUrl: "https://a.com/" + "x".repeat(2100) },
       { ...COURIER, trackingUrl: "https://user:pw@share.lalamove.com/abc" }, { ...COURIER, riderName: "x".repeat(121) }, { ...COURIER, riderName: "Juan 3" }, { ...COURIER, riderPlate: "A".repeat(17) }, { ...COURIER, riderPhone: "12345" }]) {
       expect((await dispatchOrder(id, input)).ok).toBe(false);
@@ -409,76 +410,76 @@ describe("Courier details at dispatch", () => {
     expect(storefront.requests).toBe(requests);
     expect(await loadOrder(() => db.sql, id)).toMatchObject({ ok: true, order: { status: "preparing" } });
   });
-  it("sends the booking with optional rider details and audits only the courier", async () => {
+  it("sends the booking with the rider details and audits only the courier", async () => {
     const id = await order("delivery", "preparing");
-    expect(await dispatchOrder(id, { ...COURIER, courier: "Grab", riderName: " Juan ", riderPhone: "0917 123 4567", riderPlate: "" })).toEqual({ ok: true, order: { id, status: "dispatched", deliveryFeeInCentavos: null } });
-    expect(storefront.couriers.get(id)).toEqual({ name: "Grab", trackingUrl: COURIER.trackingUrl, riderName: "Juan", riderPhone: "09171234567" });
+    expect(await dispatchOrder(id, { ...COURIER, courier: "Grab", riderName: " Juan " })).toEqual({ ok: true, order: { id, status: "dispatched", deliveryFeeInCentavos: null } });
+    expect(storefront.couriers.get(id)).toEqual({ name: "Grab", trackingUrl: COURIER.trackingUrl, riderName: "Juan", riderPhone: "09171234567", riderPlate: "ABC 123" });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "order.dispatched", metadata: { old: { courier: null, tracking_url: null }, new: { courier: "Grab", tracking_url: COURIER.trackingUrl } } }));
     expect(JSON.stringify(audit.mock.calls)).not.toContain("0917");
     expect(JSON.stringify(audit.mock.calls)).not.toContain("Juan");
   });
-  it("dispatches with the courier alone: no link, no rider", async () => {
+  it("says which detail is missing when only the courier is given", async () => {
     const id = await order("delivery", "preparing");
-    expect(await dispatchOrder(id, { courier: "Grab" })).toMatchObject({ ok: true });
-    expect(await loadDispatchRecord(db.sql, id, true)).toEqual({ courier: "Grab", trackingUrl: null, rider: { name: null, plate: null, phone: null } });
+    expect(await dispatchOrder(id, { courier: "Grab" })).toEqual({ ok: false, reason: LINK_REQUIRED_REASON });
+    expect(await dispatchOrder(id, { ...COURIER, riderPlate: " " })).toEqual({ ok: false, reason: RIDER_PLATE_REQUIRED_REASON });
   });
 });
 
 describe("Changing the dispatch record later", () => {
   const dispatched = async () => {
     const id = await order("delivery", "preparing");
-    await dispatchOrder(id, { courier: "Lalamove", riderName: "Juan", riderPhone: "0917 123 4567" });
+    await dispatchOrder(id, COURIER);
     audit.mockClear(); storefront.requests = 0;
     return id;
   };
-  it("adds a link and fixes the rider while dispatched, auditing old and new values without rider details", async () => {
+  it("changes the link and fixes the rider while dispatched, auditing old and new values without rider details", async () => {
     const id = await dispatched();
-    expect(await updateDispatchRecord(id, { courier: "Grab", trackingUrl: "https://grab.example/ride/9", riderName: "Pedro", riderPhone: "0917 123 4567" })).toMatchObject({ ok: true });
-    expect(await loadDispatchRecord(db.sql, id, true)).toEqual({ courier: "Grab", trackingUrl: "https://grab.example/ride/9", rider: { name: "Pedro", plate: null, phone: "09171234567" } });
+    expect(await updateDispatchRecord(id, { ...COURIER, courier: "Grab", trackingUrl: "https://grab.example/ride/9", riderName: "Pedro" })).toMatchObject({ ok: true });
+    expect(await loadDispatchRecord(db.sql, id, true)).toEqual({ courier: "Grab", trackingUrl: "https://grab.example/ride/9", rider: { name: "Pedro", plate: "ABC 123", phone: "09171234567" } });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({
       action: "order.dispatch_updated",
-      metadata: { old: { courier: "Lalamove", tracking_url: null }, new: { courier: "Grab", tracking_url: "https://grab.example/ride/9" }, rider_details_changed: true },
+      metadata: { old: { courier: "Lalamove", tracking_url: COURIER.trackingUrl }, new: { courier: "Grab", tracking_url: "https://grab.example/ride/9" }, rider_details_changed: true },
     }));
     expect(JSON.stringify(audit.mock.calls)).not.toMatch(/Pedro|Juan|0917/);
     expect(JSON.stringify(audit.mock.calls)).toContain("Ana");
   });
-  it("can clear the link again, and refuses an unchanged save without calling the storefront", async () => {
+  it("refuses clearing the link or a rider detail, and an unchanged save, without calling the storefront", async () => {
     const id = await dispatched();
-    expect(await updateDispatchRecord(id, { courier: "Lalamove", trackingUrl: "https://share.lalamove.com/a", riderName: "Juan", riderPhone: "0917 123 4567" })).toMatchObject({ ok: true });
-    expect(await updateDispatchRecord(id, { courier: "Lalamove", riderName: "Juan", riderPhone: "0917 123 4567" })).toMatchObject({ ok: true });
-    expect((await loadDispatchRecord(db.sql, id, false))?.trackingUrl).toBeNull();
     const requests = storefront.requests;
-    expect(await updateDispatchRecord(id, { courier: "Lalamove", riderName: "Juan", riderPhone: "0917 123 4567" })).toMatchObject({ ok: false, reason: expect.stringContaining("Nothing changed") });
+    expect(await updateDispatchRecord(id, { ...COURIER, trackingUrl: "" })).toEqual({ ok: false, reason: LINK_REQUIRED_REASON });
+    expect(await updateDispatchRecord(id, { ...COURIER, riderName: "" })).toEqual({ ok: false, reason: RIDER_NAME_REQUIRED_REASON });
+    expect(await updateDispatchRecord(id, COURIER)).toMatchObject({ ok: false, reason: expect.stringContaining("Nothing changed") });
     expect(storefront.requests).toBe(requests);
+    expect((await loadDispatchRecord(db.sql, id, false))?.trackingUrl).toBe(COURIER.trackingUrl);
   });
   it("refuses a bad link and an Order that is not dispatched, before the storefront", async () => {
     const id = await dispatched();
     const preparing = await order("delivery", "preparing");
     const delivered = await order("delivery", "delivered", "gcash");
     const requests = storefront.requests;
-    expect(await updateDispatchRecord(id, { courier: "Grab", trackingUrl: "http://x.example/a" })).toMatchObject({ ok: false });
-    for (const other of [preparing, delivered]) expect(await updateDispatchRecord(other, { courier: "Grab" })).toMatchObject({ ok: false });
+    expect(await updateDispatchRecord(id, { ...COURIER, courier: "Grab", trackingUrl: "http://x.example/a" })).toMatchObject({ ok: false });
+    for (const other of [preparing, delivered]) expect(await updateDispatchRecord(other, { ...COURIER, courier: "Grab" })).toMatchObject({ ok: false });
     expect(storefront.requests).toBe(requests);
     expect(events("success")).toEqual([]);
   });
   it("keeps the old record and the audit empty when the storefront refuses", async () => {
     const id = await dispatched();
     storefront.refusal = "Order already changed.";
-    expect(await updateDispatchRecord(id, { courier: "Grab", trackingUrl: "https://grab.example/ride/9" })).toEqual({ ok: false, reason: "Order already changed." });
+    expect(await updateDispatchRecord(id, { ...COURIER, courier: "Grab", trackingUrl: "https://grab.example/ride/9" })).toEqual({ ok: false, reason: "Order already changed." });
     expect((await loadDispatchRecord(db.sql, id, true))?.courier).toBe("Lalamove");
     expect(events("success")).toEqual([]);
   });
   it.each(["Auditor"])("is read-only for %s", async role => {
     const id = await dispatched();
     vi.mocked(requireModule).mockResolvedValue({ id: "o", username: "o", name: "Owner", email: "o@example.com", role });
-    expect(await updateDispatchRecord(id, { courier: "Grab" })).toMatchObject({ ok: false, reason: "Your Role can only view shop work." });
+    expect(await updateDispatchRecord(id, { ...COURIER, courier: "Grab" })).toMatchObject({ ok: false, reason: "Your Role can only view shop work." });
     expect(events("success")).toEqual([]);
   });
   it("hands rider details only to a reader who may see them", async () => {
     const id = await dispatched();
     expect(await loadDispatchRecord(db.sql, id, true)).toMatchObject({ rider: { name: "Juan", phone: "09171234567" } });
     const hidden = await loadDispatchRecord(db.sql, id, false);
-    expect(hidden).toEqual({ courier: "Lalamove", trackingUrl: null, rider: null });
+    expect(hidden).toEqual({ courier: "Lalamove", trackingUrl: COURIER.trackingUrl, rider: null });
     expect(JSON.stringify(hidden)).not.toMatch(/Juan|0917/);
   });
   it("reports the storefront's refusal without auditing", async () => {

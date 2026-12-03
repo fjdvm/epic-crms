@@ -139,7 +139,7 @@ function MarkDelivered({ id, cod, total, triggerClassName, triggerLabel, trigger
 }
 
 /**
- * A Delivery Order needs the courier; the booking's https share link and rider details are optional and can be added later.
+ * A Delivery Order booked by hand needs the courier, the booking's https share link and the rider's name, contact and plate no.
  * Dispatching shows the move at once and rolls back with the reason if the server refuses.
  */
 type BookingMode = "lalamove" | "manual";
