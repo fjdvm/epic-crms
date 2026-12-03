@@ -1,6 +1,8 @@
 "use client";
 
-import { ChevronDown, Info, Sparkles } from "lucide-react";
+import { ChevronDown, Info } from "lucide-react";
+
+import { AiMark } from "@/components/ui/ai-mark";
 import { useState } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,7 +24,7 @@ export function Brief({ days, summary, confidence, enoughData, orders, stats, wa
   return (
     <section aria-label={title} className="flex flex-col gap-2 rounded-2xl border border-[#e6dcf2] bg-[#f8f5fc] px-5 py-4 leading-[normal]">
       <div className="flex items-center gap-2">
-        <Sparkles className="size-4 text-[#5b2a86]" aria-hidden />
+        <AiMark size="md" />
         <h2 className="min-w-0 flex-1 text-sm font-semibold text-[#5b2a86]">{title}</h2>
         {enoughData && summary && confidence ? <ConfidenceBadge confidence={confidence} />
           : <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-[#5b2a86]">{waiting ? "Not run yet" : enoughData ? "AI unavailable" : "Not enough data"}</span>}

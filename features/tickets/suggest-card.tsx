@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
@@ -15,6 +15,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useOptimisticAction } from "@/hooks/use-optimistic-action";
+import { AiMark } from "@/components/ui/ai-mark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { applySuggestedField, suggestCategoryAndPriority } from "./actions";
@@ -128,13 +129,14 @@ export function SuggestCard({
         </p>
         {suggested && !decision && (
           <p className="text-[13px] leading-[normal] text-[#1f1a2e]">
-            <Sparkles aria-hidden className="mr-1 inline size-3.5 text-[#5b2a86]" />
+            <AiMark className="mr-1" />
             Suggested: <span className="font-medium">{labelOf(field, suggested.value)}</span>
             {suggested.reason && <span className="block text-xs text-[#6e6680]">{suggested.reason}</span>}
           </p>
         )}
         {decision && (
           <p className="text-xs leading-[normal] text-[#6e6680]">
+            <AiMark size="xs" className="mr-1" />
             AI suggestion {decision.kind} by {decision.by === "you" ? "you" : decision.by}
             {decision.kind === "changed" ? `: set to ${labelOf(field, decision.applied)}` : ""}
           </p>
@@ -199,10 +201,10 @@ export function SuggestCard({
               <span className="inline-flex items-center gap-1.5">
                 <Loader2 aria-hidden className="size-3.5 animate-spin" /> Asking…
               </span>
-            ) : suggestion ? (
-              "Suggest again"
             ) : (
-              "Suggest with AI"
+              <span className="inline-flex items-center gap-1.5">
+                <AiMark /> {suggestion ? "Suggest again" : "Suggest with AI"}
+              </span>
             )}
           </button>
         )}
@@ -216,7 +218,7 @@ export function SuggestCard({
       )}
       {suggestion && (
         <div className="space-y-1 border-t border-[#e6e1ee] pt-3">
-          <p className="text-[13px] font-medium leading-[normal] text-[#1f1a2e]">What the AI saw</p>
+          <p className="flex items-center gap-1.5 text-[13px] font-medium leading-[normal] text-[#1f1a2e]"><AiMark />What the AI saw</p>
           <p className="text-xs leading-[normal] text-[#6e6680]">
             Only this Ticket&apos;s text (subject and Messages, no Internal notes), with emails and numbers hidden. Not sent: name, address, phone, email, Order.
           </p>

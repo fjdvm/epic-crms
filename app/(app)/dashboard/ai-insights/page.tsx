@@ -16,6 +16,7 @@ import { crmsDatabase } from "@/lib/crms-db";
 import { DASHBOARD_MODULE, FEEDBACK_MODULE, ORDERS_MODULE } from "@/lib/portal/config";
 import { canSeeAiInsights, getShell, heldModules, requireModule } from "@/lib/portal/staff";
 import { EmptyState } from "@/components/shared/empty-state";
+import { AiMark } from "@/components/ui/ai-mark";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 type Staff = Awaited<ReturnType<typeof requireModule>>;
@@ -103,7 +104,7 @@ function ComplaintThemesLink() {
   return (
     <p className="text-xs text-[#71717a]">
       Want the same problems grouped across Tickets, Returns and Feedback?{" "}
-      <Link href={`${AI_INSIGHTS_PATH}/complaint-themes`} prefetch className="font-medium text-[#5b2a86] hover:underline">Open Complaint themes</Link>
+      <Link href={`${AI_INSIGHTS_PATH}/complaint-themes`} prefetch className="inline-flex items-center gap-1 font-medium text-[#5b2a86] hover:underline"><AiMark size="xs" />Open Complaint themes</Link>
     </p>
   );
 }
@@ -128,8 +129,8 @@ export default async function AiInsightsPage({ searchParams }: { searchParams: S
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1 space-y-1 leading-[normal]">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold text-[#18181b]">AI insights</h1>
-              <span className="rounded-full bg-[#f5f0fa] px-2 py-0.5 text-xs font-medium text-[#5b2a86]">✦ Suggestions only</span>
+              <h1 className="flex items-center gap-2 text-2xl font-semibold text-[#18181b]"><AiMark size="lg" />AI insights</h1>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#f5f0fa] px-2 py-0.5 text-xs font-medium text-[#5b2a86]"><AiMark size="xs" />Suggestions only</span>
             </div>
             <p className="text-sm text-[#71717a]">
               What changed, where, and what to look at next. The AI only suggests. Nothing here changes an order, stock or a customer.

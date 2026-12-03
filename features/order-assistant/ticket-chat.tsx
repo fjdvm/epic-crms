@@ -4,6 +4,7 @@ import { chatForTicket, handoffs } from "./data";
 import { MarkWrong } from "./mark-wrong";
 import { handoffReason } from "./handoff-reasons";
 import { SourceTag } from "./source-tag";
+import { AiMark } from "@/components/ui/ai-mark";
 
 const time = (d: Date) =>
   new Date(d).toLocaleTimeString("en-PH", {
@@ -57,7 +58,8 @@ export async function AssistantChat({
         className="space-y-2.5 rounded-xl border border-[#e9ddf7] bg-[#f7f3fb] px-[18px] py-4"
       >
         <div className="flex items-center gap-2">
-          <h2 className="flex-1 text-sm font-semibold text-[#18181b]">
+          <h2 className="flex flex-1 items-center gap-1.5 text-sm font-semibold text-[#18181b]">
+            <AiMark />
             What the customer already told the assistant
           </h2>
           <span className="rounded-full bg-[#ede4f7] px-2.5 py-[3px] text-xs font-medium text-[#5b2a86]">
@@ -74,12 +76,14 @@ export async function AssistantChat({
           </span>
         </p>
         <p className={ROW}>
-          <span className="w-[110px] shrink-0 text-xs font-medium text-[#71717a]">
+          <span className="flex w-[110px] shrink-0 items-center gap-1 text-xs font-medium text-[#71717a]">
+            {handoff.sent_source === "assistant" && <AiMark size="xs" label />}
             Summary
           </span>
           <span className="whitespace-pre-wrap">{handoff.summary}</span>
         </p>
-        <p className="text-xs text-[#71717a]">
+        <p className="flex items-center gap-1 text-xs text-[#71717a]">
+          {handoff.sent_source === "assistant" && <AiMark size="xs" />}
           {handoff.sent_source === "assistant"
             ? "AI-written, approved by the Customer before it was sent."
             : "Written by the Customer."}
@@ -87,6 +91,7 @@ export async function AssistantChat({
         {handoff.sent_to_model && (
           <details className="text-xs">
             <summary className="cursor-pointer font-medium text-[#5b2a86]">
+              <AiMark size="xs" className="mr-1" />
               What the AI saw
             </summary>
             <pre className="mt-1 whitespace-pre-wrap break-words">
@@ -118,10 +123,11 @@ export async function AssistantChat({
                   <span
                     className={
                       ai
-                        ? "rounded-full bg-[#f3e8ff] px-2 py-0.5 text-[11px] font-medium text-[#7c3aed]"
+                        ? "inline-flex items-center gap-1 rounded-full bg-[#f3e8ff] px-2 py-0.5 text-[11px] font-medium text-[#7c3aed]"
                         : "rounded-full bg-[#f1f1f3] px-2 py-0.5 text-[11px] font-medium text-[#52525b]"
                     }
                   >
+                    {ai && <AiMark size="xs" className="text-current" />}
                     {ai ? "Assistant" : "Customer"}
                   </span>
                 </span>
@@ -130,6 +136,7 @@ export async function AssistantChat({
               {ai && m.sent_to_model && (
                 <details className="pl-[94px] text-xs">
                   <summary className="cursor-pointer text-[#5b2a86]">
+                    <AiMark size="xs" className="mr-1" />
                     What the AI saw
                   </summary>
                   <pre className="whitespace-pre-wrap break-words">

@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { AiMark, AiPill } from "@/components/ui/ai-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
@@ -98,7 +99,7 @@ export function DraftPanel({
   return (
     <section aria-label="Draft reply" className="space-y-2.5 rounded-xl border border-[#e9ddf7] bg-[#f7f3fb] p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="flex-1 text-sm font-semibold text-[#1f1a2e]">Draft reply</h2>
+        <h2 className="flex flex-1 items-center gap-1.5 text-sm font-semibold text-[#1f1a2e]"><AiMark size="md" />Draft reply</h2>
         <ToggleGroup type="single" variant="chip" size="sm" aria-label="Language" value={language} disabled={loading}
           onValueChange={(v) => v && setLanguage(v as typeof language)} className="gap-1">
           {LANGUAGES.map((l) => (
@@ -112,7 +113,10 @@ export function DraftPanel({
           <Skeleton className="h-4 w-2/3" />
         </div>
       ) : draft ? (
-        <p className="rounded-lg border border-[#e6e1ee] bg-white p-3 text-[13px] break-words whitespace-pre-wrap text-[#1f1a2e]">{draft.text}</p>
+        <div className="space-y-1.5 rounded-lg border border-[#e6e1ee] bg-white p-3">
+          <AiPill>AI-written draft</AiPill>
+          <p className="text-[13px] break-words whitespace-pre-wrap text-[#1f1a2e]">{draft.text}</p>
+        </div>
       ) : null}
       {problem && <p role="alert" className="text-[13px] text-[#b42318]">{problem}</p>}
       {disabledReason && <p className="text-xs text-muted-foreground">{disabledReason}</p>}
@@ -129,6 +133,7 @@ export function DraftPanel({
               Send
             </button>
             <button type="button" className={OUTLINE} disabled={loading || !!disabledReason} onClick={() => ask(true)}>
+              <AiMark size="xs" className="mr-1" />
               Make shorter
             </button>
             <button type="button" className={OUTLINE} disabled={loading} onClick={() => { setDraft(null); setProblem(null); }}>
@@ -137,7 +142,7 @@ export function DraftPanel({
           </>
         ) : (
           <button type="button" className={PRIMARY} disabled={loading || !!disabledReason} title={disabledReason ?? undefined} onClick={() => ask(false)}>
-            {loading && <Loader2 aria-hidden className="size-4 animate-spin" />}
+            {loading ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <AiMark className="text-white" />}
             Draft a reply
           </button>
         )}

@@ -1,3 +1,4 @@
+import { AiMark } from "@/components/ui/ai-mark";
 import { Badge } from "@/components/ui/badge";
 
 import type { Sentiment } from "./analysis";
@@ -12,7 +13,8 @@ const SENTIMENT_BADGES: Record<Sentiment, { label: string; variant: "success" | 
 export function SentimentBadge({ sentiment }: { sentiment: Sentiment | null }) {
   if (!sentiment) {
     return (
-      <Badge variant="info" className="shrink-0">
+      <Badge variant="info" className="shrink-0 gap-1">
+        <AiMark size="xs" className="text-current" />
         Analysing…
       </Badge>
     );
@@ -21,7 +23,8 @@ export function SentimentBadge({ sentiment }: { sentiment: Sentiment | null }) {
   const { label, variant } = SENTIMENT_BADGES[sentiment];
 
   return (
-    <Badge variant={variant} className="shrink-0">
+    <Badge variant={variant} className="shrink-0 gap-1" title="Labelled by AI">
+      <AiMark size="xs" label className="text-current" />
       {label}
     </Badge>
   );

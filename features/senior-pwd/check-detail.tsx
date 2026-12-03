@@ -2,10 +2,11 @@
 
 import { BackButton } from "@/components/shared/back-button";
 
-import { Check, IdCard, Lock, ScanSearch, Sparkles, TriangleAlert } from "lucide-react";
+import { Check, IdCard, Lock, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ImageViewer } from "@/components/image-viewer";
+import { AiMark } from "@/components/ui/ai-mark";
 import { LoadingImage } from "@/components/loading-image";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -118,7 +119,7 @@ function CheckFields({ v, photos, readOnly, canDecide }: { v: Verification; phot
     <div className="space-y-4">
       <div className="space-y-1 rounded-lg bg-[#f4effb] p-3">
         <div className="flex items-center justify-between">
-          <p className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#5b2a86]"><Sparkles aria-hidden className="size-3.5" /> Read from the photo</p>
+          <p className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#5b2a86]"><AiMark /> Read from the photo</p>
           <span className="rounded-full bg-[#e7dcf6] px-2 py-0.5 text-[11px] font-medium text-[#5b2a86]">Pre-filled</span>
         </div>
         <p className="text-xs text-[#6e6680]">We filled these in from the ID. Confirm each one against the photo before approving.</p>
@@ -199,7 +200,7 @@ export function IdReadFindings({ idRead, v }: { idRead: IdReadState; v: Verifica
   if (idRead === null || idRead.status === "reading") {
     return (
       <section aria-label="ID reader" className={`${box} border-[#e6e1ee] bg-white`}>
-        <p className="inline-flex items-center gap-1.5 font-semibold text-[#5b2a86]"><ScanSearch aria-hidden className="size-4" /> ID reader</p>
+        <p className="inline-flex items-center gap-1.5 font-semibold text-[#5b2a86]"><AiMark size="md" label /> ID reader</p>
         <p role="status" className="text-[#6e6680]">
           {idRead === null && v.status !== "pending"
             ? "This ID was not read before it was decided."
@@ -213,7 +214,7 @@ export function IdReadFindings({ idRead, v }: { idRead: IdReadState; v: Verifica
   return (
     <section aria-label="ID reader" className={`${box} ${flagged ? "border-[#f5d38b] bg-[#fef9e7]" : "border-[#bfe5ca] bg-[#f0fbf3]"}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="inline-flex items-center gap-1.5 font-semibold text-[#1f1a2e]"><ScanSearch aria-hidden className="size-4" /> ID reader</p>
+        <p className="inline-flex items-center gap-1.5 font-semibold text-[#1f1a2e]"><AiMark size="md" label /> ID reader</p>
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${flagged ? "bg-[#fde68a] text-[#92400e]" : "bg-[#dcfce7] text-[#166534]"}`}>
           {idRead.status === "needs-review" ? "Needs review" : flagged ? `${flags.length} to check` : "Nothing flagged"}
         </span>

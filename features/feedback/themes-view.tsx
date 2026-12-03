@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { AiMark } from "@/components/ui/ai-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/features/customer-profiles/format";
 import type { ComplaintTheme, ThemeItem, ThemesResult } from "./complaint-themes";
@@ -23,7 +24,7 @@ function ThemeCard({ theme }: { theme: ComplaintTheme }) {
   return (
     <li className="rounded-xl border border-[#e6e1ee] bg-white p-4">
       <div className="flex items-start gap-3">
-        <h3 className="min-w-0 flex-1 text-[15px] font-semibold text-[#1f1a2e]">{theme.label}</h3>
+        <h3 className="flex min-w-0 flex-1 items-center gap-1.5 text-[15px] font-semibold text-[#1f1a2e]"><AiMark label />{theme.label}</h3>
         <span className="shrink-0 rounded-full bg-[#fde8e8] px-2.5 py-0.5 text-xs font-medium text-[#b42318]">{plural(theme.count, "mention")}</span>
       </div>
       <p className="mt-1 text-xs text-[#6e6680]">{counts(theme.items)}</p>
@@ -99,7 +100,7 @@ export function ComplaintThemesView({ from, to, canRefresh }: { from?: string; t
           {themes && themes.themes.length > 0 && <ul className="space-y-3">{themes.themes.map((t) => <ThemeCard key={t.label} theme={t} />)}</ul>}
           {themes && (
             <details className="text-xs text-[#6e6680]">
-              <summary className="cursor-pointer">What the AI saw{themes.model ? ` (${themes.model})` : ""}</summary>
+              <summary className="cursor-pointer"><AiMark size="xs" className="mr-1" />What the AI saw{themes.model ? ` (${themes.model})` : ""}</summary>
               <p className="mt-2">Only masked text, cut short. No Internal notes, names or addresses. Made {formatDate(new Date(themes.createdAt))}.</p>
               <pre className="mt-2 whitespace-pre-wrap break-words">{themes.sentText || "Nothing was sent."}</pre>
             </details>
