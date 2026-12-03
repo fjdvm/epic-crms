@@ -184,9 +184,12 @@ const detail = (overrides: Partial<OrderDetail>): OrderDetail => ({
 });
 
 describe("an Order's detail", () => {
-  it("shows Senior/PWD status, and Verified once approved", () => {
-    const { unmount } = render(<OrderDetailView role="staff" order={detail({})} modules={["Orders"]} returns={[]} reservations={new Map()} />);
-    expect(screen.getByTestId("senior-pwd-status").textContent).toBe("Not verified");
+  it("shows a Customer with no Senior/PWD ID as Regular, and Verified once an ID is approved", () => {
+    const { unmount } = render(<OrderDetailView role="staff" order={detail({ seniorPwd: null })} modules={["Orders"]} returns={[]} reservations={new Map()} />);
+    const status = screen.getByTestId("senior-pwd-status");
+    expect(status.textContent).toBe("Regular");
+    expect(status.previousElementSibling?.textContent).toBe("Customer type");
+    expect(status.closest("section")?.textContent).not.toContain("Senior/PWD");
     unmount();
     render(<OrderDetailView role="staff" order={detail({ deliveryFee: 0, seniorPwd: { id: 1, idType: "pwd", status: "approved" } })} modules={["Orders"]} returns={[]} reservations={new Map()} />);
     expect(screen.getByTestId("senior-pwd-status").textContent).toBe("PWD · Verified");
