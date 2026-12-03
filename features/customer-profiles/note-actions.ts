@@ -1,5 +1,6 @@
 "use server";
 
+import { signalStaff } from "@/features/live/staff-signal";
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
 import { crmsDatabase } from "@/lib/crms-db";
@@ -53,6 +54,7 @@ export async function addCustomerNote(customerId: string, text: string, operatio
       operationId: JSON.stringify(["customer_note.created", staff.id, operationId]),
     });
     revalidatePath(`/customer-profiles/${customerId}`);
+    signalStaff("customers");
     return { ok: true, note: customerNote(saved) };
   } catch {
     await auditCustomerDenied(staff, customerId, "customer_note.created", "add a Customer note", "unavailable", operationId);

@@ -68,3 +68,23 @@ it("stops reconnecting and offers a Refresh when the tab is from before a deploy
   expect(vi.getTimerCount()).toBe(0);
   expect(toast).toHaveBeenCalledWith("A new version of CREOMS is available.", expect.objectContaining({ id: "stale-build" }));
 });
+it("refreshes the Tickets or Customers list only on its own signal", async () => {
+  render(<BackgroundRefresh topics={["tickets"]} />); await elapse();
+  act(() => Socket.all[0].onopen?.());
+  refresh.mockClear();
+  act(() => Socket.all[0].onmessage?.({ data: '{"type":"orders.changed"}' }));
+  act(() => Socket.all[0].onmessage?.({ data: '{"type":"customers.changed"}' }));
+  expect(refresh).not.toHaveBeenCalled();
+  act(() => Socket.all[0].onmessage?.({ data: '{"type":"tickets.changed"}' }));
+  expect(refresh).toHaveBeenCalledTimes(1);
+  cleanup();
+  render(<BackgroundRefresh topics={["customers"]} />); await elapse();
+  act(() => Socket.all[1].onopen?.());
+  refresh.mockClear();
+  act(() => Socket.all[1].onmessage?.({ data: '{"type":"tickets.changed"}' }));
+  expect(refresh).not.toHaveBeenCalled();
+  act(() => Socket.all[1].onmessage?.({ data: '{"type":"customers.changed"}' }));
+  expect(refresh).toHaveBeenCalledTimes(1);
+  await elapse(120_000);
+  expect(refresh).toHaveBeenCalledTimes(1);
+});

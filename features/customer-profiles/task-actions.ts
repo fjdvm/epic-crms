@@ -1,5 +1,6 @@
 "use server";
 
+import { signalStaff } from "@/features/live/staff-signal";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { crmsDatabase } from "@/lib/crms-db";
@@ -100,6 +101,7 @@ async function performTask(customerId: string, taskId: string | null, change: Ch
         }
       }).catch(error => console.error("Customer Task audit delivery failed", error));
       revalidatePath(`/customer-profiles/${customerId}`);
+      signalStaff("customers");
     }
     return result;
   } catch (error) {
