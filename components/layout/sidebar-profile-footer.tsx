@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Loader2, LogOut, X } from "lucide-react";
+import { Loader2, LogOut } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -60,7 +60,7 @@ export function SidebarProfileFooter() {
           onEscapeKeyDown={(event) => loggingOut && event.preventDefault()}
           className="flex w-[calc(100%-2rem)] max-w-110 sm:max-w-110 md:max-w-110 lg:max-w-110 flex-col gap-0 overflow-hidden rounded-2xl border-0 p-0! leading-[normal] shadow-[0_20px_48px_rgb(0_0_0/0.2)] sm:rounded-2xl"
         >
-          <AlertDialogHeader className="flex shrink-0 flex-row items-start gap-3 space-y-0 pt-5 pr-4.5 pb-4 pl-6 text-left">
+          <AlertDialogHeader className="flex shrink-0 flex-row items-start gap-3 space-y-0 pt-5 pr-6 pb-4 pl-6 text-left">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f3e8ff] text-primary [&_svg]:size-5">
               <LogOut aria-hidden />
             </span>
@@ -70,13 +70,6 @@ export function SidebarProfileFooter() {
                 You will be signed out of the portal and every system you opened.
               </AlertDialogDescription>
             </div>
-            <AlertDialogCancel
-              disabled={loggingOut}
-              aria-label="Close"
-              className="mt-0 size-auto rounded-md border-0 bg-transparent p-1 text-[#71717a] shadow-none outline-none hover:bg-transparent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:mt-0"
-            >
-              <X aria-hidden className="size-4.5" />
-            </AlertDialogCancel>
           </AlertDialogHeader>
           <AlertDialogFooter className="flex shrink-0 flex-row items-center justify-end gap-2 space-x-0 border-t border-[#f0f0f2] bg-[#fafafa] px-6 py-3.5 sm:space-x-0">
             <AlertDialogCancel
