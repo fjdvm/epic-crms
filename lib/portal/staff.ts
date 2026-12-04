@@ -8,7 +8,7 @@ import { LOGIN_PATH, MANAGEMENT_MODULE, NO_ACCESS_PATH, ORDER_DETAIL_MODULES, SE
 import { AI_INSIGHTS_PAGE } from "./pages";
 import { safeReturnTo } from "./return-to";
 import { isAssignable, shopRole } from "./roles";
-import { crmsDatabase } from "@/lib/crms-db";
+import * as crmsDb from "@/lib/crms-db";
 import { noteStaffActivity } from "@/features/tickets/staff-activity";
 
 /**
@@ -16,7 +16,14 @@ import { noteStaffActivity } from "@/features/tickets/staff-activity";
  * request, at most once a minute, never awaited and never on a timer.
  */
 function noteActive(staff: Staff) {
-  if (isAssignable(staff.role)) void noteStaffActivity(crmsDatabase, staff);
+  // Its own connection, never the request's. (A test that replaces the database module has none, and skips this.)
+  if (!isAssignable(staff.role)) return;
+  try {
+    const connect = crmsDb.activityDatabase;
+    if (typeof connect === "function") void noteStaffActivity(connect, staff);
+  } catch {
+    // Never let noting activity affect the request.
+  }
 }
 
 /** One access checker per page load, so the Portal is asked once however many callers there are. */

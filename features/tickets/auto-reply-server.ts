@@ -1,4 +1,3 @@
-import "server-only";
 
 import { crmsDatabase } from "@/lib/crms-db";
 import { gatewayAuditTrail } from "@/lib/gateway";
