@@ -97,9 +97,6 @@ function wireBody(update: object): object {
   return {
     ...rest,
     subtotalInCentavos: amounts.subtotalInCentavos,
-    // There is no online discount any more (#883). Storefront builds from before fjdvm/brenraphaels-ecommerce#436 still
-    // require the field, so it is sent as 0 until the Senior/PWD columns are dropped.
-    approvedDiscountInCentavos: 0,
     deliveryFeeInCentavos: amounts.deliveryFeeInCentavos,
     totalInCentavos: amounts.totalInCentavos,
     staffId: amounts.staffId,
