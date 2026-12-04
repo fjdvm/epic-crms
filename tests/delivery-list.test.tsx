@@ -41,9 +41,7 @@ describe("the Delivery list", () => {
     const ids = () => screen.getAllByRole("link", { name: /^Delivery of Order #/ }).map((l) => l.textContent);
     expect(dropdownButton("Sort", "Priority")).toBeTruthy();
     expect(ids()).toEqual(["#4", "#3", "#2", "#1"]);
-    chooseSort("Order no. (highest)");
-    expect(ids()).toEqual(["#4", "#3", "#2", "#1"]);
-    chooseSort("Placed (newest)");
+    chooseSort("Newest");
     expect(ids()).toEqual(["#4", "#2", "#3", "#1"]);
   });
 

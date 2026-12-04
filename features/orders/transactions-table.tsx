@@ -165,7 +165,7 @@ export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenRe
   aside: React.ReactNode;
 }) {
   const defs = columns(tab);
-  const table = useTableState(entries, defs, { sorts: TRANSACTION_SORTS, initialSort: PRIORITY_SORT });
+  const table = useTableState(entries, defs, { sorts: TRANSACTION_SORTS, initialSort: PRIORITY_SORT, dateKey: "created" });
   const shown = table.rows;
 
   const notices = (

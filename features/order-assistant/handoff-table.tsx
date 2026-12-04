@@ -41,6 +41,9 @@ const COLS: Record<string, string> = {
 const whyText = (r: HandoffRow) => handoffReason(r.reason).label;
 const assigneeText = (r: HandoffRow) => r.claimed_by_name ?? "Unassigned";
 
+/** Sort-only: when the handoff was sent, for the Sort dropdown's Newest and Oldest. */
+const HANDOFF_SORTS: ColumnDef<HandoffRow>[] = [{ key: "sent", label: "Sent", sortValue: (r) => new Date(r.sent_at) }];
+
 const COLUMNS: ColumnDef<HandoffRow>[] = [
   { key: "ticket", label: "Ticket", sortValue: (r) => r.ticket_id, searchText: (r) => `TKT-${r.ticket_id}` },
   { key: "customer", label: "Customer", sortValue: (r) => r.customer_name, searchText: (r) => r.customer_name },
@@ -54,7 +57,7 @@ const COLUMNS: ColumnDef<HandoffRow>[] = [
 
 /** The Tickets the order assistant handed to the team, sorted and filtered in the browser. */
 export function HandoffTable({ rows, now }: { rows: HandoffRow[]; now: Date }) {
-  const table = useTableState(rows, COLUMNS);
+  const table = useTableState(rows, COLUMNS, { sorts: HANDOFF_SORTS, dateKey: "sent" });
 
   return (
     <div className="flex min-h-0 flex-col gap-3">

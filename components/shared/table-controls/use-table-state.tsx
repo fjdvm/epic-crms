@@ -44,6 +44,8 @@ export interface TableState<Row> {
   clear: () => void;
   columns: readonly ColumnDef<Row>[];
   source: readonly Row[];
+  /** The sort the Sort dropdown's Newest and Oldest use. */
+  dateKey?: string;
 }
 
 /**
@@ -53,7 +55,13 @@ export interface TableState<Row> {
 export function useTableState<Row>(
   source: readonly Row[],
   columns: readonly ColumnDef<Row>[],
-  options: { initialSort?: SortState | null; initialQuery?: string; sorts?: readonly ColumnDef<Row>[] } = {},
+  options: {
+    initialSort?: SortState | null;
+    initialQuery?: string;
+    sorts?: readonly ColumnDef<Row>[];
+    /** The sort the Sort dropdown's Newest and Oldest use; the first date column when left out. */
+    dateKey?: string;
+  } = {},
 ): TableState<Row> {
   const sorts = options.sorts ?? NO_SORTS;
   const defaultSort = options.initialSort ?? null;
@@ -91,6 +99,7 @@ export function useTableState<Row>(
     },
     columns,
     source,
+    dateKey: options.dateKey,
   };
 }
 
@@ -116,13 +125,15 @@ export function TableFilterMenu<Row>({ state, clear = true }: { state: TableStat
   );
 }
 
-/** The Sort menu for a `useTableState` table: its sort-only definitions (Priority) and every sortable column. */
+/**
+ * The Sort menu for a `useTableState` table: Newest, Priority and Oldest, read off its sort-only definitions and
+ * sortable columns (which it also needs to name a column heading's sort on the button).
+ */
 export function TableSortMenu<Row>({ state }: { state: TableState<Row> }) {
   const options = [...state.sorts, ...state.columns]
     .filter((c) => c.sortValue)
     .map((c) => ({ key: c.key, label: c.label, kind: c.sortKind, sortValue: c.sortValue }));
-  if (options.length === 0) return null;
-  return <SortMenu options={options} rows={state.source} value={state.sort} defaultSort={state.defaultSort} onChange={state.setSort} />;
+  return <SortMenu options={options} rows={state.source} value={state.sort} defaultSort={state.defaultSort} onChange={state.setSort} dateKey={state.dateKey} />;
 }
 
 /**
