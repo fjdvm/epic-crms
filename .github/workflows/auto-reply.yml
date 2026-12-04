@@ -1,8 +1,9 @@
 name: AI auto-reply
 
-# Backstop only (#881): answers Customer Messages that waited 15 minutes with no Staff reply, and any the storefront's
-# signal missed; also fetches the year's holidays when they are missing. GitHub throttles this schedule.
-# The main trigger is CREOMS's /api/notifications/signal route, right after a Customer writes.
+# Backstop only (#881): answers any Customer Message the storefront's signal or CREOMS's one-shot wake-up missed (a
+# restart loses the wake-up); also fetches the year's holidays when they are missing. GitHub throttles this schedule.
+# The main trigger is CREOMS's /api/notifications/signal route, right after a Customer writes: outside working hours
+# and on holidays the AI answers then; during working hours a wake-up answers once the Message has waited 15 minutes.
 on:
   schedule:
     - cron: "*/5 * * * *"

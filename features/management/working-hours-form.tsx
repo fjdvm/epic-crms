@@ -26,7 +26,7 @@ export function WorkingHoursForm({ current }: { current: WeekHours | null }) {
   return (
     <SettingsCard
       title="Working hours"
-      description="When the team answers Conversations, in Philippine time. Outside these hours, on holidays, when nobody is online, or when a Customer waits 15 minutes, the AI assistant answers by itself: it only reads the Customer's own orders and passes refunds, damage and anything it can't answer to the team."
+      description="When the team answers Conversations, in Philippine time. Outside these hours and on holidays, the AI assistant answers at once; during these hours it answers when a Customer has waited 15 minutes with no reply. It only reads the Customer's own orders and passes refunds, damage and anything it can't answer to the team."
       footer={
         <>
           {current === null ? (

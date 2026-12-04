@@ -66,6 +66,13 @@ export function closedReason(week: WeekHours, holidays: ReadonlySet<string>, now
   return minutes >= minutesOf(day.from)! && minutes < minutesOf(day.to)! ? null : "off_hours";
 }
 
+/** When today's working hours end, while the team is working at `now`; null while the shop is closed. */
+export function closingTime(week: WeekHours, holidays: ReadonlySet<string>, now: Date): Date | null {
+  if (closedReason(week, holidays, now) !== null) return null;
+  const { date, weekday } = manilaParts(now);
+  return instantOf(date, minutesOf(week[weekday].to)!);
+}
+
 /** When the team is next working, within two weeks; null when no day is open. */
 export function nextOpening(week: WeekHours, holidays: ReadonlySet<string>, now: Date): Date | null {
   if (closedReason(week, holidays, now) === null) return now;

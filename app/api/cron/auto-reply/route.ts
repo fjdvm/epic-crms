@@ -10,9 +10,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /**
- * The AI auto-reply backstop (#881). The storefront's signal starts a sweep the moment a Customer writes; this scheduled
- * run catches "no Staff reply in 15 minutes" and any signal that was missed, and fetches the year's holidays when they
- * are missing. Called with `Authorization: Bearer $CRON_SECRET`.
+ * The AI auto-reply backstop (#881). The storefront's signal starts a sweep the moment a Customer writes, and a sweep
+ * that leaves a Message to Staff during working hours sets one wake-up for when it is due; this scheduled run catches
+ * any signal or wake-up that was lost (a restart), and fetches the year's holidays when they are missing. Called with `Authorization: Bearer $CRON_SECRET`.
  */
 export async function GET(request: NextRequest) {
   if (!cronAuthorised(request.headers.get("authorization"))) return new NextResponse(null, { status: 401 });

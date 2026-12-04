@@ -14,7 +14,6 @@ import { requiredMark } from "@/lib/required";
 import type { ShopRole } from "@/lib/portal/roles";
 import { approveReturn, declineReturn, decideReturn, markReturnGoodsReceived, markReturnReplaced, type ReturnOutcome } from "./actions";
 import { refundReturnThroughXendit } from "./xendit-refund-actions";
-import { declineAsCourierDamage } from "./courier-damage-actions";
 import type { ReplacementStock } from "./replacement-stock";
 import { RequestApproval, RequestDecision } from "./request-approval";
 import type { ReturnResolution, ReturnStatus } from "./returns";
@@ -341,21 +340,6 @@ export function ReturnActions({
     <div className="flex flex-wrap items-center justify-end gap-2">
       {decideRequest && <span className="rounded-full bg-[#fdf1d8] px-3 py-1 text-xs font-medium text-[#8a5a00]">{decideRequest.requesterName} asked you to decide</span>}
       {status === "requested" && <DecideReturn id={id} number={number} preferred={preferredResolution} paymentMethod={refund?.paymentMethod} stock={stock} request={decideRequest} />}
-      {status === "requested" && (
-        <OrderActionDialog
-          trigger="Courier damage…"
-          triggerVariant="outline"
-          title={`Decline ${number} as courier damage?`}
-          description="Use this when the damage happened in the courier's hands after a proper handover. The Customer is told it is not covered, with our policy, and a Support Ticket opens so the team helps them raise it with the courier."
-          confirm="Decline and open Ticket"
-          busy="Saving…"
-          run={async () => {
-            const result = await declineAsCourierDamage(id);
-            return result.ok && result.ticketError ? { ok: false as const, reason: result.ticketError } : result;
-          }}
-          successMessage={`${number} declined as courier damage. A Ticket is open to help the Customer.`}
-        />
-      )}
       {steps.includes("receive") && (
         <OrderActionDialog
           trigger="Mark goods received"
