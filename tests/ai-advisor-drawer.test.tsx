@@ -104,6 +104,8 @@ describe("Copilot", () => {
     expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Product", "Units sold", "Revenue"]);
     expect(screen.getAllByRole("cell").map((c) => c.textContent)).toEqual(["Ube Jam with Tidbits", "91", "₱29,589", "Ube Halaya Smooth", "66", "₱20,394"]);
     expect(table.textContent).not.toContain("|");
+    expect(screen.getByRole("cell", { name: "91" }).className).toContain("text-right");
+    expect(screen.getByRole("cell", { name: "Ube Halaya Smooth" }).className).not.toContain("text-right");
     expect(screen.queryByText(/\|---/)).toBeNull();
     expect(screen.getByRole("listitem").textContent).toBe("Restock Ube Jam with Tidbits");
     expect(document.querySelector("img")).toBeNull();

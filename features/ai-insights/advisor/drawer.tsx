@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Sparkles, RotateCcw, SendHorizontal, X } from "lucide-react";
 
 import { AiMark } from "@/components/ui/ai-mark";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +30,9 @@ function saveDraft(text: string) {
   try { if (text) sessionStorage.setItem(DRAFT_KEY, text); else sessionStorage.removeItem(DRAFT_KEY); } catch { /* the draft is a convenience */ }
 }
 
+/** A Markdown column marked `---:` lines up on the right, as money and counts do elsewhere. */
+const alignOf = (style: CSSProperties | undefined) => (style?.textAlign === "right" ? "right" : "left");
+
 /** Markdown pieces drawn in the drawer's style; links outside the person's pages show as plain text, and images never load. */
 function answerComponents(permittedPages: readonly string[]): Components {
   return {
@@ -46,15 +50,20 @@ function answerComponents(permittedPages: readonly string[]): Components {
     ul: ({ children }) => <ul className="ml-4 list-disc space-y-1">{children}</ul>,
     ol: ({ children }) => <ol className="ml-4 list-decimal space-y-1">{children}</ol>,
     strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+    // The shared Table, made compact for the drawer: no sticky header, smaller rows, long names wrap, numbers don't.
     table: ({ children }) => (
-      <div className="overflow-x-auto rounded-lg border border-[#ece8f1]">
-        <table className="w-full border-collapse text-xs">{children}</table>
+      <div className="overflow-x-auto rounded-lg border border-[#ece8f1] px-2">
+        <Table className="whitespace-normal">{children}</Table>
       </div>
     ),
-    thead: ({ children }) => <thead className="bg-[#faf8fc]">{children}</thead>,
-    tr: ({ children }) => <tr className="border-b border-[#ece8f1] last:border-b-0">{children}</tr>,
-    th: ({ children, style }) => <th style={style} className="whitespace-nowrap px-2 py-1.5 text-left font-semibold text-[#5b2a86]">{children}</th>,
-    td: ({ children, style }) => <td style={style} className="px-2 py-1.5 align-top">{children}</td>,
+    thead: ({ children }) => <TableHeader>{children}</TableHeader>,
+    tbody: ({ children }) => <TableBody>{children}</TableBody>,
+    tr: ({ children }) => <TableRow>{children}</TableRow>,
+    th: ({ children, style }) => <TableHead align={alignOf(style)} className="static whitespace-nowrap py-1.5 text-[11px]">{children}</TableHead>,
+    td: ({ children, style }) => {
+      const align = alignOf(style);
+      return <TableCell align={align} className={cn("py-1.5 text-xs align-top", align === "right" && "whitespace-nowrap")}>{children}</TableCell>;
+    },
   };
 }
 
