@@ -1,6 +1,9 @@
+import { escalationReasonLabel } from "@/features/tickets/escalate-reasons";
+
 import type { ApprovalAction } from "./workflow";
 
-export type ApprovalListAction = ApprovalAction;
+/** An escalated Ticket sits in the same list, but a Manager takes it or sends it back on the Ticket itself. */
+export type ApprovalListAction = ApprovalAction | "escalation";
 
 /** A request as the browser sees it: plain strings, no Dates. */
 export type ApprovalView = {
@@ -25,7 +28,7 @@ export type ApprovalView = {
 
 export type ApprovalTab = "waiting" | "approved" | "declined" | "all";
 
-export const WAITING = ["waiting-manager", "waiting-ceo"];
+export const WAITING = ["waiting-manager", "waiting-ceo", "waiting-escalation"];
 export const APPROVED = ["approved", "executing", "completed"];
 
 export function inTab(status: string, tab: ApprovalTab): boolean {
@@ -36,15 +39,16 @@ export function inTab(status: string, tab: ApprovalTab): boolean {
 }
 
 /** What kind of approval a request is, so the list can be grouped and filtered by it. */
-export type ApprovalKind = "refund" | "cancellation" | "write-off" | "return" | "price";
+export type ApprovalKind = "escalation" | "refund" | "cancellation" | "write-off" | "return" | "price";
 export type KindFilter = "all" | ApprovalKind;
 
 export const KIND_LABELS: Record<ApprovalKind, string> = {
-  refund: "Refunds", cancellation: "Cancellations", "write-off": "Write-offs", return: "Returns", price: "Shop prices",
+  escalation: "Escalations", refund: "Refunds", cancellation: "Cancellations", "write-off": "Write-offs", return: "Returns", price: "Shop prices",
 };
 export const KINDS = Object.keys(KIND_LABELS) as ApprovalKind[];
 
 export function kindOf(action: ApprovalListAction): ApprovalKind {
+  if (action === "escalation") return "escalation";
   if (action === "return.refund") return "refund";
   if (action === "order.cancel-paid" || action === "order.cancel-unpaid" || action === "order.reject" || action === "order.cancel-after-dispatch" || action === "order.cancel-settle") return "cancellation";
   if (action === "write-off") return "write-off";
@@ -56,8 +60,9 @@ export function isKindFilter(value: string | undefined): value is KindFilter {
   return value === "all" || KINDS.includes(value as ApprovalKind);
 }
 
-/** What the request is about and where to open it: a Return or an Order. */
+/** What the request is about and where to open it: a Return, an Order or a Ticket. */
 export function targetOf(r: Pick<ApprovalView, "action" | "targetId" | "module">): { label: string; href: string } {
+  if (r.action === "escalation") return { label: `TKT-${r.targetId}`, href: `/tickets/${r.targetId}` };
   if (r.action === "product.price") return { label: `Product ${r.targetId}`, href: "/orders/stock" };
   const aboutOrder = r.action.startsWith("order.") || r.action.startsWith("payment.") || (r.action === "write-off" && r.module === "Fulfilment");
   return aboutOrder
@@ -66,7 +71,7 @@ export function targetOf(r: Pick<ApprovalView, "action" | "targetId" | "module">
 }
 
 export function actionLabel(action: ApprovalListAction): string {
-  return ACTION_LABELS[action];
+  return action === "escalation" ? "Escalated ticket" : ACTION_LABELS[action];
 }
 
 export const ACTION_LABELS: Record<ApprovalAction, string> = {
@@ -95,6 +100,7 @@ export const pesos = (centavos: number) =>
   new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: centavos % 100 === 0 ? 0 : 2 }).format(centavos / 100);
 
 export function waitingLabel(status: string): string {
+  if (status === "waiting-escalation") return "Waiting for a Manager";
   return status === "waiting-ceo" ? "Waiting for final approval" : "Waiting for approval";
 }
 
@@ -169,4 +175,19 @@ export function sortApprovals(rows: readonly ApprovalView[], sort: { key: string
         : byPriority;
   const sign = sort.dir === "asc" ? 1 : -1;
   return [...rows].sort((a, b) => sign * compare(a, b));
+}
+
+/** An escalated Ticket as a row of the list: waiting until a Manager takes it (approved) or sends it back (declined). */
+export function escalationToView(e: {
+  id: number; ticketId: number; reason: string; note: string; escalatedByName: string; at: Date;
+  resolution: "taken" | "sent_back" | null; resolutionNote: string | null; resolvedByName: string | null;
+}): ApprovalView {
+  const status = e.resolution === "taken" ? "approved" : e.resolution === "sent_back" ? "declined" : "waiting-escalation";
+
+  return {
+    id: `esc-${e.id}`, action: "escalation", module: "Tickets", targetId: String(e.ticketId), amountInCentavos: 0, limitInCentavos: 0,
+    reason: `${escalationReasonLabel(e.reason)}: ${e.note}`, requesterId: "", requesterName: e.escalatedByName, status,
+    requestedAt: e.at.toISOString(), managerName: e.resolvedByName, ceoName: null,
+    declineReason: status === "declined" ? `Sent back${e.resolvedByName ? ` by ${e.resolvedByName}` : ""}${e.resolutionNote ? `: ${e.resolutionNote}` : ""}` : null,
+  };
 }

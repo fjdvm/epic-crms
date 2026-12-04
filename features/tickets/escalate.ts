@@ -80,6 +80,15 @@ export async function listEscalations(crms: postgres.Sql, ticketId: number): Pro
   return rows.map(toRecord);
 }
 
+/** Every escalation of every Ticket, newest first, for the Approvals page. */
+export async function listAllEscalations(crms: postgres.Sql): Promise<(EscalationRecord & { ticketId: number })[]> {
+  const rows = await crms<(Row & { ticket_id: number })[]>`
+    select id::text, ticket_id, reason, note, escalated_by_name, created_at, resolution, resolution_note, resolved_by_name, resolved_at
+    from crms.ticket_escalations order by created_at desc, id desc`;
+
+  return rows.map((r) => ({ ...toRecord(r), ticketId: Number(r.ticket_id) }));
+}
+
 /** The Tickets that are Escalated now, for the list's badge and filter. */
 export async function openEscalatedIds(crms: postgres.Sql): Promise<number[]> {
   const rows = await crms<{ ticket_id: number }[]>`select ticket_id from crms.ticket_escalations where resolved_at is null`;

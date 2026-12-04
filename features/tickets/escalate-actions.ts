@@ -20,7 +20,7 @@ import { auditTicketDenied } from "./tickets-audit";
 import { escalateTicket, sendBackEscalation, takeEscalation, type ManagerRecipient } from "./escalate";
 import type { EscalateFailure, EscalationReason } from "./escalate-reasons";
 
-export type EscalateOutcome = { ok: true } | { ok: false; reason: EscalateFailure | "read-only" };
+export type EscalateOutcome = { ok: true; /** How many Managers an escalation alerted. */ alerted?: number } | { ok: false; reason: EscalateFailure | "read-only" };
 
 /** Every Manager the Portal says holds the Tickets Module, by Ticket username. */
 async function managers(): Promise<ManagerRecipient[]> {
