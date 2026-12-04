@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Sparkles, RotateCcw, SendHorizontal } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { Sparkles, RotateCcw, SendHorizontal, X } from "lucide-react";
 
 import { AiMark } from "@/components/ui/ai-mark";
 import { Button } from "@/components/ui/button";
@@ -27,42 +29,47 @@ function saveDraft(text: string) {
   try { if (text) sessionStorage.setItem(DRAFT_KEY, text); else sessionStorage.removeItem(DRAFT_KEY); } catch { /* the draft is a convenience */ }
 }
 
-/** `[label](href)` and `**bold**` inside one line; links outside the person's pages show as plain text. */
-function Inline({ text, permittedPages }: { text: string; permittedPages: readonly string[] }) {
-  const parts: ReactNode[] = [];
-  const pattern = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*/g;
-  let last = 0;
-  for (const match of text.matchAll(pattern)) {
-    if (match.index > last) parts.push(text.slice(last, match.index));
-    if (match[1] !== undefined) {
-      const href = safeHref(match[2], permittedPages);
-      parts.push(href
-        ? <Link key={match.index} href={href} prefetch className="font-medium text-[#5b2a86] underline-offset-2 hover:underline">{match[1]}</Link>
-        : <span key={match.index}>{match[1]}</span>);
-    } else parts.push(<strong key={match.index} className="font-semibold">{match[3]}</strong>);
-    last = match.index + match[0].length;
-  }
-  if (last < text.length) parts.push(text.slice(last));
-  return <>{parts}</>;
+/** Markdown pieces drawn in the drawer's style; links outside the person's pages show as plain text, and images never load. */
+function answerComponents(permittedPages: readonly string[]): Components {
+  return {
+    a: ({ href, children }) => {
+      const safe = href ? safeHref(href, permittedPages) : null;
+      return safe
+        ? <Link href={safe} prefetch className="font-medium text-[#5b2a86] underline-offset-2 hover:underline">{children}</Link>
+        : <span>{children}</span>;
+    },
+    p: ({ children }) => <p>{children}</p>,
+    h1: ({ children }) => <p className="font-semibold">{children}</p>,
+    h2: ({ children }) => <p className="font-semibold">{children}</p>,
+    h3: ({ children }) => <p className="font-semibold">{children}</p>,
+    h4: ({ children }) => <p className="font-semibold">{children}</p>,
+    ul: ({ children }) => <ul className="ml-4 list-disc space-y-1">{children}</ul>,
+    ol: ({ children }) => <ol className="ml-4 list-decimal space-y-1">{children}</ol>,
+    strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+    table: ({ children }) => (
+      <div className="overflow-x-auto rounded-lg border border-[#ece8f1]">
+        <table className="w-full border-collapse text-xs">{children}</table>
+      </div>
+    ),
+    thead: ({ children }) => <thead className="bg-[#faf8fc]">{children}</thead>,
+    tr: ({ children }) => <tr className="border-b border-[#ece8f1] last:border-b-0">{children}</tr>,
+    th: ({ children, style }) => <th style={style} className="whitespace-nowrap px-2 py-1.5 text-left font-semibold text-[#5b2a86]">{children}</th>,
+    td: ({ children, style }) => <td style={style} className="px-2 py-1.5 align-top">{children}</td>,
+  };
 }
 
-/** The AI's answer: paragraphs and bullet lists, with safe links. */
+/** The AI's answer as Markdown (GitHub tables included), with safe links and no raw HTML or images. */
 function Answer({ text, permittedPages }: { text: string; permittedPages: readonly string[] }) {
-  const blocks: ReactNode[] = [];
-  let bullets: string[] = [];
-  const flush = (key: number) => {
-    if (!bullets.length) return;
-    blocks.push(<ul key={`ul${key}`} className="ml-4 list-disc space-y-1">{bullets.map((b, i) => <li key={i}><Inline text={b} permittedPages={permittedPages} /></li>)}</ul>);
-    bullets = [];
-  };
-  text.split("\n").forEach((line, i) => {
-    const bullet = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
-    if (bullet) { bullets.push(bullet[1]); return; }
-    flush(i);
-    if (line.trim()) blocks.push(<p key={i}><Inline text={line.replace(/^#+\s*/, "")} permittedPages={permittedPages} /></p>);
-  });
-  flush(-1);
-  return <div className="space-y-2">{blocks}</div>;
+  const components = useMemo(() => answerComponents(permittedPages), [permittedPages]);
+  // The model sometimes writes "•" bullets, which Markdown doesn't know.
+  const markdown = text.replace(/^(\s*)•\s+/gm, "$1- ");
+  return (
+    <div className="space-y-2">
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components} disallowedElements={["img"]} unwrapDisallowed>
+        {markdown}
+      </ReactMarkdown>
+    </div>
+  );
 }
 
 /**
@@ -165,6 +172,12 @@ export function CopilotDrawer({ permittedPages, initialLeft }: { permittedPages:
         <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-[28rem]">
           <div className="flex flex-col gap-1 border-b border-[#f0edf4] px-5 pb-4 pt-5">
             <div className="flex items-center gap-2">
+              <SheetClose asChild>
+                <button type="button" aria-label="Close copilot" title="Close"
+                  className="-ml-1 rounded-lg p-1 text-[#71717a] transition hover:bg-[#f5f0fa] hover:text-[#18181b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b794d6]">
+                  <X className="size-4" aria-hidden />
+                </button>
+              </SheetClose>
               <SheetTitle className="flex items-center gap-1.5 text-base font-semibold text-[#18181b]"><AiMark size="md" />Copilot</SheetTitle>
               <span className="inline-flex items-center gap-1 rounded-full bg-[#f5f0fa] px-2 py-0.5 text-[11px] font-medium text-[#5b2a86]"><AiMark size="xs" />Advice only</span>
             </div>
@@ -224,11 +237,6 @@ export function CopilotDrawer({ permittedPages, initialLeft }: { permittedPages:
             <div className="flex items-center justify-between text-[11px] text-[#a1a1aa]">
               <span>{left} {left === 1 ? "question" : "questions"} left today</span>
               <button type="button" onClick={newChat} disabled={turns.length === 0} className="font-medium text-[#5b2a86] hover:underline disabled:opacity-40">New chat</button>
-            </div>
-            <div className="flex justify-end">
-              <SheetClose asChild>
-                <Button type="button" variant="outline" className="h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">Close</Button>
-              </SheetClose>
             </div>
           </div>
         </SheetContent>
