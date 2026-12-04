@@ -144,7 +144,7 @@ export function Composer({
 }: {
   ticketId: number;
   /** Called once the reply is saved, so it can be relayed live. */
-  onSent?: (message: { id: number; body: string }) => void;
+  onSent?: (message: { id: number; body: string; hasAttachment: boolean }) => void;
   /** Optional controlled reply text, so a Drafted reply can be put in the box. */
   value?: string;
   onValueChange?: (text: string) => void;
@@ -216,11 +216,11 @@ export function Composer({
     if (sending.current || pending || (!text.trim() && !file)) return;
     sending.current = true;
 
-    // The box clears as soon as the reply is on its way; a refused reply puts it back.
+    // The text clears as soon as the reply is on its way; a refused reply puts it back. The picked file stays,
+    // with a spinner over it, until it is uploaded and the reply is saved.
     const sentText = text;
     const sentFile = file;
     setText("");
-    setFile(null);
 
     run(
       async () => {
@@ -253,15 +253,17 @@ export function Composer({
         sending.current = false;
         if (!r.ok) {
           setText((current) => current || sentText);
-          if (sentFile) setFile(sentFile);
           return;
         }
+
+        if (sentFile) setFile(null);
 
         if ("messageId" in r) {
           onDraftSent?.();
           onSent?.({
             id: r.messageId,
             body: sentText.trim() || "Sent a file",
+            hasAttachment: sentFile !== null,
           });
         }
       },
@@ -271,7 +273,7 @@ export function Composer({
   return (
     <div className="space-y-2">
       {file && (
-        <div className="relative">
+        <div className="relative w-fit" aria-busy={pending}>
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element -- local preview of the picked file
             <img
@@ -285,10 +287,20 @@ export function Composer({
               {file.name}
             </span>
           )}
+          {pending && (
+            <span
+              role="status"
+              className="absolute inset-0 flex items-center justify-center gap-1.5 rounded-lg bg-white/75 px-2 text-xs leading-[normal] font-medium text-[#5b2a86]"
+            >
+              <Loader2 aria-hidden className="size-4 shrink-0 animate-spin" />
+              Uploading…
+            </span>
+          )}
           <button
             type="button"
+            disabled={pending}
             aria-label={`Remove ${file.name}`}
-            className="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full border border-[#e6e1ee] bg-white text-[#1f1a2e] shadow"
+            className="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full border border-[#e6e1ee] bg-white text-[#1f1a2e] shadow disabled:hidden"
             onClick={() => setFile(null)}
           >
             <X aria-hidden className="size-4" />
@@ -325,7 +337,10 @@ export function Composer({
           readOnly={pending}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !pending && (text.trim() || file)) send();
+            // Enter sends; Shift+Enter starts a new line. A key that ends an IME composition is left alone.
+            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            if (!pending && (text.trim() || file)) send();
           }}
           className="my-1.5 max-h-40 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent text-sm leading-[1.6] text-[#1f1a2e] outline-none placeholder:text-[#9a93a8]"
         />
