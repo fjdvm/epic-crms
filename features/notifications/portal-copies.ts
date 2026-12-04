@@ -1,6 +1,5 @@
 import type postgres from "postgres";
-import { AREAS, FEEDBACK_MODULE, MANAGER_AREAS, SENIOR_PWD_MODULE } from "@/lib/portal/config";
-import { shopRole } from "@/lib/portal/roles";
+import { AREAS, FEEDBACK_MODULE } from "@/lib/portal/config";
 import { describeNotification } from "./describe";
 import { DEFAULT_SCHEMA, schemaIdent, visibleTo, type Notification, type Viewer } from "./notifications";
 
@@ -43,7 +42,7 @@ export async function syncPortalCopies(writer: postgres.Sql, portal: PortalCopie
 
   const copies = await writer<(Notification & { userId: string; remoteId: string | null })[]>`
     select n.id::text, n.kind, n.customer_id as "customerId", n.customer_name as "customerName",
-      n.ticket_id as "ticketId", n.order_id as "orderId", n.rating, n.return_id as "returnId", n.verification_id as "verificationId", n.detail,
+      n.ticket_id as "ticketId", n.order_id as "orderId", n.rating, n.return_id as "returnId", n.detail,
       n.created_at as "createdAt", n.read_at is not null as read, c.user_id as "userId", c.remote_id as "remoteId"
     from ${s}.portal_copies c join ${s}.notifications n on n.id = c.notification_id
     where not c.read_synced order by c.last_attempt_at nulls first, n.id, c.user_id limit 100`;
@@ -97,14 +96,12 @@ export async function syncPortalCopies(writer: postgres.Sql, portal: PortalCopie
   }
 }
 
-function staffViewer({ username, role, modules }: { id: string; username?: string; name?: string; role?: string; modules: string[] }): Viewer {
-  // Feedback (open to Staff too) and the Senior/PWD ID checks (Manager-only) are areas inside Overview and Management, not Modules.
-  const manager = shopRole(role ?? "") === "manager";
+function staffViewer({ username, modules }: { id: string; username?: string; name?: string; role?: string; modules: string[] }): Viewer {
+  // Feedback (open to Staff too) is an area inside Overview, not a Module.
   return { customerProfiles: modules.includes("Customer Profiles"),
     ticketsStaffId: modules.includes("Tickets") ? username ?? null : null,
     feedback: modules.includes(AREAS[FEEDBACK_MODULE]), returns: modules.includes("Returns"),
-    orders: modules.includes("Orders"), payments: modules.includes("Payments"),
-    seniorPwd: manager && modules.includes(MANAGER_AREAS[SENIOR_PWD_MODULE]) };
+    orders: modules.includes("Orders"), payments: modules.includes("Payments") };
 }
 
 /** Bound outage delays; unattempted work remains durable for the next poll or scheduler sync. */

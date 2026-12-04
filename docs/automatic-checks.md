@@ -13,7 +13,6 @@ Part of fjdvm/brenraphaels-authentication-microservice#290. Every flag-only rule
 - `features/settings/automatic-checks.ts` (safe for client bundles) holds the defaults, validation and `loadAutomaticChecks`; `automatic-checks-server.ts` holds `saveAutomaticChecks` and `currentAutomaticChecks`. The evaluators (`payment-proof-checks`, `cod-flags`, `return-flags`, `unusual-activity`) take the settings as an argument.
 - Reference reuse is still only a flag. Switched off, it reports no other Orders, so "Mark paid" is not held for a Manager either.
 - The Dashboard's failed-delivery count is unresolved Failed deliveries, not a window of days.
-- The Senior/PWD duplicate-ID check is not configurable.
 - A Manager reads and saves the whole set in Commerce Settings (Management); Staff and Admin are refused. Each save is audited as `automatic_checks.changed` under their name, with what changed.
 
 ## Orders not confirmed in time (#574)

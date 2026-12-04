@@ -164,7 +164,6 @@ const detail = (overrides: Partial<OrderDetail>): OrderDetail => ({
   paymentMethod: "gcash",
   lines: [{ product: "Halaya", size: "500g", quantity: 2, price: 50_000 }],
   subtotal: 100_000,
-  discount: 0,
   deliveryFee: 15_000,
   total: 115_000,
   address: {
@@ -184,50 +183,10 @@ const detail = (overrides: Partial<OrderDetail>): OrderDetail => ({
 });
 
 describe("an Order's detail", () => {
-  it("shows a Customer with no Senior/PWD ID as Regular, and Verified once an ID is approved", () => {
-    const { unmount } = render(<OrderDetailView role="staff" order={detail({ seniorPwd: null })} modules={["Orders"]} returns={[]} reservations={new Map()} />);
-    const status = screen.getByTestId("senior-pwd-status");
-    expect(status.textContent).toBe("Regular");
-    expect(status.previousElementSibling?.textContent).toBe("Customer type");
-    expect(status.closest("section")?.textContent).not.toContain("Senior/PWD");
-    unmount();
-    render(<OrderDetailView role="staff" order={detail({ deliveryFee: 0, seniorPwd: { id: 1, idType: "pwd", status: "approved" } })} modules={["Orders"]} returns={[]} reservations={new Map()} />);
-    expect(screen.getByTestId("senior-pwd-status").textContent).toBe("PWD · Verified");
-  });
-
-  it("shows no discount section on an Order without a discount", () => {
-    render(<OrderDetailView role="staff" order={detail({})} modules={["Orders"]} returns={[]} reservations={new Map()} />);
-    expect(screen.queryByTestId("senior-pwd-discount")).toBeNull();
-    expect(screen.queryByTestId("approved-discount")).toBeNull();
-  });
-
-  it("shows the approved discount and allowance used, with no reduction note when uncapped", () => {
-    render(<OrderDetailView role="staff" order={detail({ discount: 5_000, total: 110_000, seniorPwd: { id: 1, idType: "senior", status: "approved" }, discountDetail: { allowanceUsed: 5_000, reductionReason: null } })} modules={["Orders"]} returns={[]} reservations={new Map()} />);
-    expect(screen.getByTestId("approved-discount").textContent).toBe("₱50.00");
-    expect(screen.getByTestId("allowance-used").textContent).toBe("₱50.00 of ₱125.00");
-    expect(screen.queryByRole("note", { name: "Discount reduced" })).toBeNull();
-  });
-
-  it("shows the reduction reason when the weekly cap reduced the discount, and never an ID number", () => {
-    const { container } = render(<OrderDetailView role="staff" order={detail({ discount: 2_500, total: 112_500, seniorPwd: { id: 1, idType: "pwd", status: "approved" }, discountDetail: { allowanceUsed: 12_500, reductionReason: "Only ₱25.00 of this ID's ₱125.00 weekly allowance was left." } })} modules={["Orders"]} returns={[]} reservations={new Map()} />);
-    expect(screen.getByTestId("allowance-used").textContent).toBe("₱125.00 of ₱125.00");
-    expect(screen.getByRole("note", { name: "Discount reduced" }).textContent).toContain("weekly allowance was left");
-    expect(container.textContent).not.toMatch(/id[_ ]?(number|hash)/i);
-  });
-
-  it("links a Manager to the review screen while the ID waits, and explains why Confirm and Quote are blocked", () => {
-    render(<OrderDetailView role="manager" order={detail({ status: "placed", deliveryFee: null, seniorPwd: { id: 1, idType: "senior", status: "pending" } })} modules={["Orders"]} returns={[]} reservations={new Map()} />);
-    expect(screen.getByTestId("senior-pwd-status").textContent).toBe("Senior Citizen · Waiting for review");
-    expect(screen.getByRole("link", { name: "Review the ID" }).getAttribute("href")).toBe("/approvals?type=id-check");
-    expect(screen.getByRole("note", { name: "Senior/PWD review first" }).textContent).toContain("before confirming");
-    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
-  });
-
-  it("tells Staff a Manager reviews the waiting ID, with no link to Approvals", () => {
-    render(<OrderDetailView role="staff" order={detail({ status: "placed", deliveryFee: null, seniorPwd: { id: 1, idType: "senior", status: "pending" } })} modules={["Orders"]} returns={[]} reservations={new Map()} />);
-    expect(screen.queryByRole("link", { name: /Review (the|this) ID/ })).toBeNull();
-    expect(screen.getByRole("note", { name: "Senior/PWD review first" }).textContent).toContain("A Manager reviews");
-    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+  it("shows no Senior/PWD customer type, ID review or discount line", () => {
+    const { container } = render(<OrderDetailView role="manager" order={detail({ status: "placed", deliveryFee: null })} modules={["Orders"]} returns={[]} reservations={new Map()} />);
+    expect(container.textContent).not.toMatch(/Senior|PWD|discount/i);
+    expect(screen.queryByRole("note", { name: "Senior/PWD review first" })).toBeNull();
   });
 
   it("shows a ₱0 fee as free delivery on any subtotal, with no subtotal rule note", () => {
@@ -614,14 +573,14 @@ describe("the Orders Module's actions on an Order's detail", () => {
     expect(toast.success).toHaveBeenCalledWith("Order #1042 confirmed with a ₱150.50 Delivery fee.");
   });
 
-  it("sends the discounted total when quoting a Delivery fee", () => {
-    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, discount: 5_000, total: 95_000 })} modules={ORDERS} role="manager" />);
+  it("sends subtotal plus the Delivery fee as the total when quoting", () => {
+    render(<OrderDetailView order={detail({ status: "placed", deliveryFee: null, total: 100_000 })} modules={ORDERS} role="manager" />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     const dialog = screen.getByRole("alertdialog");
     fireEvent.change(within(dialog).getByLabelText(/Delivery fee/), { target: { value: "0" } });
-    expect(within(dialog).getByText("= Total").nextElementSibling?.textContent).toBe("₱950.00");
+    expect(within(dialog).getByText("= Total").nextElementSibling?.textContent).toBe("₱1,000.00");
     fireEvent.click(within(dialog).getByRole("button", { name: "Confirm order" }));
-    expect(quoteDeliveryFee).toHaveBeenCalledWith(1042, 0, 95_000, undefined, undefined);
+    expect(quoteDeliveryFee).toHaveBeenCalledWith(1042, 0, 100_000, undefined, undefined);
   });
 
   it("will not send a fee that is not an amount in pesos", () => {

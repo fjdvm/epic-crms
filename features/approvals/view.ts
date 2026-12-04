@@ -1,7 +1,6 @@
 import type { ApprovalAction } from "./workflow";
 
-/** Senior/PWD ID checks sit in the same list but are decided on their own review page, not by a Manager step. */
-export type ApprovalListAction = ApprovalAction | "id-check";
+export type ApprovalListAction = ApprovalAction;
 
 /** A request as the browser sees it: plain strings, no Dates. */
 export type ApprovalView = {
@@ -26,7 +25,7 @@ export type ApprovalView = {
 
 export type ApprovalTab = "waiting" | "approved" | "declined" | "all";
 
-export const WAITING = ["waiting-manager", "waiting-ceo", "waiting-id"];
+export const WAITING = ["waiting-manager", "waiting-ceo"];
 export const APPROVED = ["approved", "executing", "completed"];
 
 export function inTab(status: string, tab: ApprovalTab): boolean {
@@ -37,16 +36,15 @@ export function inTab(status: string, tab: ApprovalTab): boolean {
 }
 
 /** What kind of approval a request is, so the list can be grouped and filtered by it. */
-export type ApprovalKind = "id-check" | "refund" | "cancellation" | "write-off" | "return" | "price";
+export type ApprovalKind = "refund" | "cancellation" | "write-off" | "return" | "price";
 export type KindFilter = "all" | ApprovalKind;
 
 export const KIND_LABELS: Record<ApprovalKind, string> = {
-  "id-check": "ID checks", refund: "Refunds", cancellation: "Cancellations", "write-off": "Write-offs", return: "Returns", price: "Shop prices",
+  refund: "Refunds", cancellation: "Cancellations", "write-off": "Write-offs", return: "Returns", price: "Shop prices",
 };
 export const KINDS = Object.keys(KIND_LABELS) as ApprovalKind[];
 
 export function kindOf(action: ApprovalListAction): ApprovalKind {
-  if (action === "id-check") return "id-check";
   if (action === "return.refund") return "refund";
   if (action === "order.cancel-paid" || action === "order.cancel-unpaid" || action === "order.reject" || action === "order.cancel-after-dispatch" || action === "order.cancel-settle") return "cancellation";
   if (action === "write-off") return "write-off";
@@ -58,9 +56,8 @@ export function isKindFilter(value: string | undefined): value is KindFilter {
   return value === "all" || KINDS.includes(value as ApprovalKind);
 }
 
-/** What the request is about and where to open it: a Return, an Order, or an ID check's review page. */
+/** What the request is about and where to open it: a Return or an Order. */
 export function targetOf(r: Pick<ApprovalView, "action" | "targetId" | "module">): { label: string; href: string } {
-  if (r.action === "id-check") return { label: `ID check #${r.targetId}`, href: `/customer-profiles/senior-pwd/${r.targetId}` };
   if (r.action === "product.price") return { label: `Product ${r.targetId}`, href: "/orders/stock" };
   const aboutOrder = r.action.startsWith("order.") || r.action.startsWith("payment.") || (r.action === "write-off" && r.module === "Fulfilment");
   return aboutOrder
@@ -69,7 +66,7 @@ export function targetOf(r: Pick<ApprovalView, "action" | "targetId" | "module">
 }
 
 export function actionLabel(action: ApprovalListAction): string {
-  return action === "id-check" ? "Senior/PWD ID check" : ACTION_LABELS[action];
+  return ACTION_LABELS[action];
 }
 
 export const ACTION_LABELS: Record<ApprovalAction, string> = {
@@ -98,7 +95,6 @@ export const pesos = (centavos: number) =>
   new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: centavos % 100 === 0 ? 0 : 2 }).format(centavos / 100);
 
 export function waitingLabel(status: string): string {
-  if (status === "waiting-id") return "Waiting for review";
   return status === "waiting-ceo" ? "Waiting for final approval" : "Waiting for approval";
 }
 
@@ -150,27 +146,6 @@ function checkOf(payload: unknown): ApprovalView["check"] {
     ...(typeof p.batchCodeMatches === "boolean" ? { batchCodeMatches: p.batchCodeMatches } : {}),
     ...(typeof p.expiryMatches === "boolean" ? { expiryMatches: p.expiryMatches } : {}),
     ...(p.cause === "product-fault" || p.cause === "courier-damage" ? { cause: p.cause } : {}),
-  };
-}
-
-/** An ID check as a row of the list: waiting until reviewed, then approved or declined (revoked and expired count as declined). */
-export function idCheckToView(v: {
-  id: number; customerName: string; idType: "senior" | "pwd"; status: string; submittedAt: Date;
-  decidedByName: string | null; declineReason: string | null; sameIdAs?: { customerName: string } | null;
-}, readerFlags?: number): ApprovalView {
-  const kind = v.idType === "senior" ? "Senior citizen" : "PWD";
-  // The ID reader's count, on waiting checks only: a hint of what to look at, never a decision.
-  const flagged = v.status === "pending" && readerFlags
-    ? ` · ID reader flagged ${readerFlags} thing${readerFlags === 1 ? "" : "s"} to check` : "";
-  // One ID, one account: a waiting check whose number another account also used says so on the row.
-  const sameId = v.status === "pending" && v.sameIdAs ? ` · Same ID as ${v.sameIdAs.customerName}'s account` : "";
-  const status = v.status === "pending" ? "waiting-id" : v.status === "approved" ? "approved" : "declined";
-
-  return {
-    id: `id-${v.id}`, action: "id-check", module: "Senior/PWD", targetId: String(v.id), amountInCentavos: 0, limitInCentavos: 0,
-    reason: `${kind} ID uploaded for review${sameId}${flagged}`, requesterId: "", requesterName: v.customerName, status,
-    requestedAt: v.submittedAt.toISOString(), managerName: v.decidedByName, ceoName: null,
-    declineReason: status === "declined" ? v.declineReason ?? `${v.status[0].toUpperCase()}${v.status.slice(1)}` : null,
   };
 }
 

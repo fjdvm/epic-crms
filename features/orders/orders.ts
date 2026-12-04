@@ -3,7 +3,6 @@ import type postgres from "postgres";
 
 import { getOrderById, type CustomerOrder } from "@/features/customer-profiles/orders";
 import { paymentStatusOf } from "@/features/customer-profiles/rules";
-import { currentStatus, type IdType, type VerificationStatus } from "@/features/senior-pwd/verifications";
 import { safeReason } from "./placement-audit";
 import { isOccurrence, isStatusEmailKind, type FailedEmail, type StatusEmailKind } from "./status-emails";
 import { freeDeliveryRule, type FreeDeliveryRule } from "./free-delivery";
@@ -60,7 +59,7 @@ export interface OrderRow {
   cancelRequested?: boolean;
   /** How the Customer pays; the status button needs it to know a Cash on Delivery Order is ready to pack. */
   paymentMethod?: string;
-  /** Centavos the Customer owes after any discount: the cash a Cash on Delivery delivery must collect. */
+  /** Centavos the Customer owes: the cash a Cash on Delivery delivery must collect. */
   amountDue?: number;
 }
 
@@ -108,7 +107,7 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
     select o.id, o.created_at, o.status, o.customer_id, ${sql.unsafe(customerNameSql('c'))} as full_name,
       o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0) as total,
       o.payment_method,
-      o.subtotal_in_centavos - coalesce((to_jsonb(o)->>'discount_in_centavos')::int, 0) + coalesce(o.delivery_fee_in_centavos, 0) as amount_due
+      coalesce(o.total_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0)) as amount_due
     from public.orders o
     join public.customers c on c.id = o.customer_id
     ${
@@ -185,12 +184,8 @@ export interface OrderDetail extends CustomerOrder {
   deliveryPhotoFileId: string | null;
   /** When the retention job removed the photo; null if it never did, so No photo means it never had one. */
   deliveryPhotoRemovedAt: Date | null;
-  /** The Senior/PWD verification attached to this Order, as of now; null when the Order has none. */
-  seniorPwd?: { id: number; idType: IdType; status: VerificationStatus } | null;
   /** Set only while the confirmation email has failed after retries; the reason never holds an email address. */
   emailFailures?: FailedEmail[];
-  /** The storefront's weekly-cap facts for the approved discount; absent until the storefront saves them. Never holds an ID number. */
-  discountDetail?: { allowanceUsed: number | null; reductionReason: string | null };
   /** Whether this Order qualifies for free delivery under the rule saved when it was placed (#579); absent when not loaded. */
   freeDelivery?: FreeDeliveryRule;
   /** The live Lalamove fee the Customer saw at checkout, before free delivery; Staff confirm with it. Null when none was quoted. */
@@ -256,9 +251,6 @@ async function lalamoveBookingOf(sql: postgres.Sql, orderId: number): Promise<La
 }
 
 
-/** One ID's Senior/PWD discount allowance per week (Monday to Sunday, Philippine Time), in centavos. */
-export const SENIOR_PWD_WEEKLY_CAP = 12_500;
-
 export type OrderResult = { ok: true; order: OrderDetail | null } | { ok: false };
 
 /** Status emails that failed after retries, oldest first. A sent, retrying or unknown email is not listed. */
@@ -275,22 +267,6 @@ export async function failedEmails(sql: postgres.Sql, orderId: number): Promise<
   }
 }
 
-/** The Order's Senior/PWD verification, or null. Never selects the ID number or its hash. */
-async function orderVerification(sql: postgres.Sql, orderId: number): Promise<OrderDetail["seniorPwd"]> {
-  try {
-    const [row] = await sql<{ id: number; id_type: IdType; status: VerificationStatus; submitted_at: Date; expires_on: string | null }[]>`
-      select v.id, v.id_type, v.status, v.submitted_at, to_char(v.expires_on, 'YYYY-MM-DD') as expires_on
-      from public.orders o join public.senior_pwd_verifications v on v.id = o.senior_pwd_verification_id
-      where o.id = ${orderId}`;
-    if (!row) return null;
-    const photoExpiresAt = new Date(row.submitted_at.getTime() + 7 * 24 * 60 * 60 * 1000);
-    return { id: row.id, idType: row.id_type, status: currentStatus({ status: row.status, expiresOn: row.expires_on, photoExpiresAt }, new Date()) };
-  } catch {
-    // Before the storefront ships the table, the Order simply has no verification.
-    return null;
-  }
-}
-
 /** One Order with its Customer, or `order: null` if there is no such Order. */
 export async function loadOrder(connect: () => postgres.Sql, orderId: number): Promise<OrderResult> {
   try {
@@ -299,15 +275,13 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
 
     if (!order) return { ok: true, order: null };
 
-    const [customer] = await sql<{ id: string; full_name: string; deleted: boolean; paid_by_id: string | null; paid_by_name: string | null; paid_at: Date | null; packed_by_id: string | null; packed_by_name: string | null; packed_at: string | null; delivery_photo_file_id: string | null; delivery_photo_removed_at: string | null; cod_amount: string | null; cod_at: string | null; cod_by_name: string | null; allowance_used: string | null; reduction_reason: string | null; free_delivery: boolean; free_delivery_threshold: number | null; lalamove_quote: number | null }[]>`
+    const [customer] = await sql<{ id: string; full_name: string; deleted: boolean; paid_by_id: string | null; paid_by_name: string | null; paid_at: Date | null; packed_by_id: string | null; packed_by_name: string | null; packed_at: string | null; delivery_photo_file_id: string | null; delivery_photo_removed_at: string | null; cod_amount: string | null; cod_at: string | null; cod_by_name: string | null; free_delivery: boolean; free_delivery_threshold: number | null; lalamove_quote: number | null }[]>`
       select c.id, ${sql.unsafe(customerNameSql('c'))} as full_name, (to_jsonb(c)->>'deleted_at' is not null) as deleted, o.paid_by_id, o.paid_by_name, o.paid_at,
         to_jsonb(o)->>'packed_by_id' as packed_by_id, to_jsonb(o)->>'packed_by_name' as packed_by_name,
         to_jsonb(o)->>'packed_at' as packed_at,
         to_jsonb(o)->>'cod_collected_amount_in_centavos' as cod_amount, to_jsonb(o)->>'cod_collected_at' as cod_at, to_jsonb(o)->>'cod_collected_by_name' as cod_by_name,
         to_jsonb(o)->>'delivery_photo_file_id' as delivery_photo_file_id,
         to_jsonb(o)->>'delivery_photo_removed_at' as delivery_photo_removed_at,
-        to_jsonb(o)->>'senior_pwd_allowance_used_in_centavos' as allowance_used,
-        to_jsonb(o)->>'discount_reduction_reason' as reduction_reason,
         coalesce((to_jsonb(o)->>'free_delivery')::boolean, false) as free_delivery,
         (to_jsonb(o)->>'free_delivery_threshold_in_centavos')::bigint::float8 as free_delivery_threshold,
         (to_jsonb(o)->>'lalamove_quote_in_centavos')::int as lalamove_quote from public.orders o
@@ -324,17 +298,12 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
           : null,
         deliveryPhotoFileId: customer.delivery_photo_file_id,
         deliveryPhotoRemovedAt: customer.delivery_photo_removed_at ? new Date(customer.delivery_photo_removed_at) : null,
-        freeDelivery: await freeDeliveryRule(sql, { freeDelivery: customer.free_delivery, thresholdInCentavos: customer.free_delivery_threshold }, order.subtotal - order.discount),
-        seniorPwd: await orderVerification(sql, orderId),
+        freeDelivery: await freeDeliveryRule(sql, { freeDelivery: customer.free_delivery, thresholdInCentavos: customer.free_delivery_threshold }, order.subtotal),
         emailFailures: await failedEmails(sql, orderId),
         lalamoveQuote: customer.lalamove_quote,
         onlinePayment: await onlinePaymentOf(sql, orderId),
         cancellationRefund: order.status === "cancelled" && customer.paid_at ? await cancellationRefundOf(sql, orderId) : null,
         lalamoveBooking: await lalamoveBookingOf(sql, orderId),
-        discountDetail: {
-          allowanceUsed: customer.allowance_used === null || !Number.isSafeInteger(Number(customer.allowance_used)) ? null : Number(customer.allowance_used),
-          reductionReason: customer.reduction_reason?.trim() || null,
-        },
         customer: { id: customer.id, name: customer.full_name, deleted: customer.deleted },
         codCollection: customer.cod_amount !== null && customer.cod_at && customer.cod_by_name && Number.isSafeInteger(Number(customer.cod_amount))
           ? { amountInCentavos: Number(customer.cod_amount), at: new Date(customer.cod_at), byName: customer.cod_by_name }

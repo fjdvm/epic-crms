@@ -35,13 +35,12 @@ function useCodChoice(order: OrderDetail, flags: readonly CodFlagLine[], confirm
   };
 }
 
-/** Subtotal − Approved Discount + Delivery Fee = Total, shown before Confirm Order; the Delivery fee is "—" until Staff enter it. */
+/** Subtotal + Delivery Fee = Total, shown before Confirm Order; the Delivery fee is "—" until Staff enter it. */
 function TotalFormula({ order, fee }: { order: OrderDetail; fee: number | null }) {
-  const total = fee === null ? null : order.subtotal - order.discount + fee;
+  const total = fee === null ? null : order.subtotal + fee;
   return (
-    <dl role="group" aria-label="Order total" className="grid grid-cols-[repeat(4,auto)] items-end gap-x-3 text-sm text-[#1f1a2e]">
+    <dl role="group" aria-label="Order total" className="grid grid-cols-[repeat(3,auto)] items-end gap-x-3 text-sm text-[#1f1a2e]">
       <div><dt className="text-xs text-[#6e6680]">Subtotal</dt><dd>{formatPesos(order.subtotal)}</dd></div>
-      <div><dt className="text-xs text-[#6e6680]">− Approved discount</dt><dd>{formatPesos(order.discount)}</dd></div>
       <div><dt className="text-xs text-[#6e6680]">+ Delivery fee{order.freeDelivery?.qualifies ? " (Free delivery)" : ""}</dt><dd>{fee === null ? "—" : formatPesos(fee)}</dd></div>
       <div className="font-medium"><dt className="text-xs font-normal text-[#6e6680]">= Total</dt><dd>{total === null ? "—" : formatPesos(total)}</dd></div>
     </dl>
@@ -122,7 +121,7 @@ function QuoteFee({ order, flags }: { order: OrderDetail; flags: readonly CodFla
   const accountId = picked || (accounts.length === 1 ? accounts[0].id : "");
   const free = order.freeDelivery?.qualifies === true;
   const fee = free ? 0 : parsePesos(text);
-  const cod = useCodChoice(order, flags, (choice) => quoteDeliveryFee(order.id, fee as number, order.subtotal - order.discount + (fee as number), choice, accountId || undefined), `Order #${order.id} confirmed with a ${formatPesos(fee ?? 0)} Delivery fee.`);
+  const cod = useCodChoice(order, flags, (choice) => quoteDeliveryFee(order.id, fee as number, order.subtotal + (fee as number), choice, accountId || undefined), `Order #${order.id} confirmed with a ${formatPesos(fee ?? 0)} Delivery fee.`);
 
   return (
     <OrderActionDialog
@@ -222,7 +221,7 @@ function CancelUnpaidOrder({ order, role }: { order: OrderDetail; role?: ShopRol
  */
 function CancelPaidOrder({ order, role }: { order: OrderDetail; role?: ShopRole | null }) {
   const { reason, setReason, filled } = useCancelReason();
-  const amount = formatPesos(order.subtotal - order.discount + (order.deliveryFee ?? 0));
+  const amount = formatPesos(order.total);
   if (role === "manager") {
     return (
       <OrderActionDialog
@@ -308,7 +307,6 @@ export function OrdersActions({ order, codFlags = [], role, cancelOffered = fals
   }
 
   const placed = order.status === "placed";
-  const waitingForId = order.seniorPwd?.status === "pending";
 
   // Pay first (online through Xendit): the Customer fixed the amounts at checkout, so there is nothing to confirm or quote.
   const waitingForXendit = order.status === "confirmed" && order.onlinePayment != null && order.paidBy === null && !order.onlinePayment.needsManagerReview;
@@ -321,21 +319,11 @@ export function OrdersActions({ order, codFlags = [], role, cancelOffered = fals
         </p>
       )}
       {CANCELLABLE_STATUSES.includes(order.status) && order.paidAt && <CancelPaidOrder order={order} role={role} />}
-      {CANCELLABLE_STATUSES.includes(order.status) && !order.paidAt && !(placed && !waitingForId && order.deliveryFee === null) && (
+      {CANCELLABLE_STATUSES.includes(order.status) && !order.paidAt && !(placed && order.deliveryFee === null) && (
         <CancelUnpaidOrder order={order} role={role} />
       )}
-      {waitingForId && (placed || order.deliveryFee === null) && (
-        <p role="note" aria-label="Senior/PWD review first" className="text-sm text-[#8a5a00]">
-          {role === "manager" ? (
-            <>
-              Review the Customer&apos;s Senior/PWD ID before confirming or quoting this Order.{" "}
-              <Link href="/approvals?type=id-check" className="font-medium text-[#5b2a86]">Review the ID</Link>
-            </>
-          ) : "A Manager reviews the Customer's Senior/PWD ID before this Order can be confirmed or quoted."}
-        </p>
-      )}
-      {!waitingForId && order.deliveryFee === null && CANCELLABLE_STATUSES.includes(order.status) && <QuoteFee order={order} flags={codFlags} />}
-      {placed && !waitingForId && order.deliveryFee === null && <RejectOrder order={order} role={role} />}
+      {order.deliveryFee === null && CANCELLABLE_STATUSES.includes(order.status) && <QuoteFee order={order} flags={codFlags} />}
+      {placed && order.deliveryFee === null && <RejectOrder order={order} role={role} />}
     </>
   );
 }

@@ -20,7 +20,7 @@ export function ManagementLoading() {
     >
       <div className="shrink-0 space-y-1">
         <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Settings</h1>
-        <p className="text-sm leading-[normal] text-[#6e6680]">Shop rules for delivery, payment, the Senior/PWD discount, service levels and automatic checks.</p>
+        <p className="text-sm leading-[normal] text-[#6e6680]">Shop rules for delivery, payment, service levels, working hours and holidays, and automatic checks.</p>
       </div>
       <div className="min-h-0 flex-1 space-y-8 overflow-hidden">
         <div className="space-y-3">
@@ -32,6 +32,12 @@ export function ManagementLoading() {
         </div>
         <div className="space-y-3">
           <Skeleton className="h-3 w-32" />
+          <div className="grid grid-cols-2 gap-5">
+            <CardSkeleton />
+          </div>
+        </div>
+        <div className="space-y-3">
+          <Skeleton className="h-3 w-40" />
           <div className="grid grid-cols-2 gap-5">
             <CardSkeleton />
             <CardSkeleton />

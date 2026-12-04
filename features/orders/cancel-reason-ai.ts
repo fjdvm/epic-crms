@@ -21,13 +21,12 @@ export async function draftCancelReason(id: number, kind: CancelReasonKind, hint
   if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "Invalid Order number." };
   let facts: CancelReasonFacts | undefined;
   try {
-    const [row] = await database()<{ status: string; payment_method: string; paid: boolean; fulfillment_method: string; senior_pwd_pending: boolean; fee_quoted: boolean }[]>`
-      select status, payment_method, paid_at is not null as paid, fulfillment_method, delivery_fee_in_centavos is not null as fee_quoted,
-        exists (select 1 from public.senior_pwd_verifications v where v.id = o.senior_pwd_verification_id and v.status = 'pending') as senior_pwd_pending
+    const [row] = await database()<{ status: string; payment_method: string; paid: boolean; fulfillment_method: string; fee_quoted: boolean }[]>`
+      select status, payment_method, paid_at is not null as paid, fulfillment_method, delivery_fee_in_centavos is not null as fee_quoted
       from public.orders o where o.id = ${id}`;
     if (row) facts = {
       status: row.status, paymentMethod: row.payment_method, paid: row.paid, fulfilment: row.fulfillment_method,
-      seniorPwdPending: row.senior_pwd_pending, deliveryFeeQuoted: row.fee_quoted,
+      deliveryFeeQuoted: row.fee_quoted,
     };
   } catch {
     return { ok: false, reason: DRAFT_UNAVAILABLE };

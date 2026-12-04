@@ -4,8 +4,7 @@ import type postgres from "postgres";
 /**
  * Portal Settings, Automatic checks (#528). Every flag-only rule has an on/off switch and, where it
  * has one, editable numbers. The defaults are today's behaviour, so nothing changes until an Admin
- * changes it. These rules only ever flag; none of them blocks. The Senior/PWD duplicate-ID check is
- * deliberately absent: it is not configurable.
+ * changes it. These rules only ever flag; none of them blocks.
  */
 interface Field { min: number; max: number; default: number; label: string }
 interface Rule { label: string; fields: Record<string, Field> }

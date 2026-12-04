@@ -90,8 +90,6 @@ export default function Loading() {
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Customer</h2>
             <Skeleton className="h-4 w-32" />
-            <p className="mt-2 text-xs text-[#6e6680]">Senior/PWD</p>
-            <Skeleton className="h-4 w-24" />
           </section>
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Delivery address</h2>

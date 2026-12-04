@@ -9,7 +9,7 @@ import { OrderListView, type OrderListParams } from "@/features/orders/order-lis
 import { OrdersSkeleton } from "@/features/orders/orders-skeleton";
 import { loadOrders, ORDER_TABS } from "@/features/orders/orders";
 import { ticketsDatabase } from "@/lib/tickets-db";
-import { FULFILMENT_MODULE, MANAGEMENT_MODULE, ORDERS_MODULE, PRODUCTS_STOCKS_MODULE } from "@/lib/portal/config";
+import { FULFILMENT_MODULE, ORDERS_MODULE, PRODUCTS_STOCKS_MODULE } from "@/lib/portal/config";
 import { loadCodFlagsForOrders } from "@/features/orders/cod-actions";
 import { shopRole } from "@/lib/portal/roles";
 import { heldModules, requireModule } from "@/lib/portal/staff";
@@ -59,10 +59,10 @@ async function OrdersData({ params }: { params: OrderListParams }) {
   if (params.view === "cards") return <OrdersBoard params={params} />;
 
   const [held, result] = await Promise.all([
-    heldModules([MANAGEMENT_MODULE, PRODUCTS_STOCKS_MODULE, FULFILMENT_MODULE]),
+    heldModules([PRODUCTS_STOCKS_MODULE, FULFILMENT_MODULE]),
     loadOrders(ticketsDatabase, params),
   ]);
-  const links = { idChecks: held.includes(MANAGEMENT_MODULE), stock: held.includes(PRODUCTS_STOCKS_MODULE) };
+  const links = { stock: held.includes(PRODUCTS_STOCKS_MODULE) };
 
   if (!result.ok) return <Unavailable links={links} />;
 
@@ -90,10 +90,10 @@ async function OrdersData({ params }: { params: OrderListParams }) {
  */
 async function OrdersBoard({ params }: { params: OrderListParams }) {
   const [held, result] = await Promise.all([
-    heldModules([MANAGEMENT_MODULE, PRODUCTS_STOCKS_MODULE, FULFILMENT_MODULE]),
+    heldModules([PRODUCTS_STOCKS_MODULE, FULFILMENT_MODULE]),
     loadFulfilmentBoard(ticketsDatabase),
   ]);
-  const links = { idChecks: held.includes(MANAGEMENT_MODULE), stock: held.includes(PRODUCTS_STOCKS_MODULE) };
+  const links = { stock: held.includes(PRODUCTS_STOCKS_MODULE) };
 
   if (!result.ok) return <Unavailable links={links} />;
 
@@ -105,7 +105,7 @@ async function OrdersBoard({ params }: { params: OrderListParams }) {
   );
 }
 
-function Unavailable({ links }: { links: { idChecks: boolean; stock: boolean } }) {
+function Unavailable({ links }: { links: { stock: boolean } }) {
   return (
     <>
       <PageHeader links={links} />

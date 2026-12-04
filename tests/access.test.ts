@@ -171,12 +171,11 @@ describe("Feedback, inside Overview: open to every Role holding Overview (owner'
   });
 });
 
-describe("the Manager-only areas: Senior/PWD ID checks and Ticket reports", () => {
+describe("the Manager-only areas: Ticket reports", () => {
   const MANAGER = "CREOMS Manager";
   const MANAGEMENT = "Management";
 
   it("open for a Manager-level Role holding the Module each lives in", async () => {
-    expect((await accessFor(await signInAda([MANAGEMENT], MANAGER)).check("Senior/PWD")).decision).toBe("allowed");
     expect((await accessFor(await signInAda([TICKETS], MANAGER)).check("Reports")).decision).toBe("allowed");
   });
 
@@ -187,7 +186,7 @@ describe("the Manager-only areas: Senior/PWD ID checks and Ticket reports", () =
 
   it("list Approvals and Commerce Settings only for a Manager-level Role with Management", async () => {
     expect(await accessFor(await signInAda([MANAGEMENT], MANAGER)).overview()).toMatchObject({
-      pages: ["/customer-profiles/senior-pwd", "/approvals", "/management/commerce-settings"],
+      pages: ["/approvals", "/management/commerce-settings"],
     });
     expect((await accessFor(await signInAda([MANAGEMENT], "Staff/Employee")).overview()).decision).toBe("denied");
   });

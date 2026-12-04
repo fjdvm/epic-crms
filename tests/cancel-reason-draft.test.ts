@@ -12,7 +12,7 @@ function model(text: string) {
     }),
   });
 }
-const facts: CancelReasonFacts = { status: "placed", paymentMethod: "cash-on-delivery", paid: false, fulfilment: "delivery", seniorPwdPending: false, deliveryFeeQuoted: false };
+const facts: CancelReasonFacts = { status: "placed", paymentMethod: "cash-on-delivery", paid: false, fulfilment: "delivery", deliveryFeeQuoted: false };
 const reply = (reason: string) => [{ name: "groq", model: model(JSON.stringify({ reason })) }];
 
 describe("the ✨ cancel reason", () => {
@@ -33,7 +33,7 @@ describe("the ✨ cancel reason", () => {
 
   it("sends the model only the Order facts and a cleaned, bounded Staff note", async () => {
     const prompt = JSON.parse(cancelReasonPrompt("dispatched", facts, `<script>x</script> rider ${"a".repeat(400)}`));
-    expect(Object.keys(prompt.order).sort()).toEqual(["deliveryFeeQuoted", "fulfilment", "paid", "paymentMethod", "seniorPwdIdWaitingForReview", "status"]);
+    expect(Object.keys(prompt.order).sort()).toEqual(["deliveryFeeQuoted", "fulfilment", "paid", "paymentMethod", "status"]);
     expect(prompt.staffNote).not.toMatch(/[<>]/);
     expect(prompt.staffNote.length).toBeLessThanOrEqual(300);
     expect(prompt.situation).toMatch(/courier/);

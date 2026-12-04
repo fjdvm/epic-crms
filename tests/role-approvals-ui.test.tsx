@@ -14,7 +14,7 @@ vi.mock("@/features/returns/xendit-refund-actions", () => ({ refundReturnThrough
 
 import { ApprovalsList } from "@/features/approvals/approvals-list";
 import { decideApproval } from "@/features/approvals/actions";
-import { idCheckToView, kindOf, type ApprovalView } from "@/features/approvals/view";
+import { kindOf, type ApprovalView } from "@/features/approvals/view";
 import { ReturnActions } from "@/features/returns/return-actions";
 import { RoleStrip } from "@/features/dashboard/role-strip";
 import { shopRole } from "@/lib/portal/roles";
@@ -169,31 +169,22 @@ describe("Role strips on the Dashboard", () => {
 });
 
 describe("Approvals by type", () => {
-  const list = (requests: ApprovalView[], role: "staff" | "manager" | null = "manager", initialKind?: "id-check") =>
+  const list = (requests: ApprovalView[], role: "staff" | "manager" | null = "manager", initialKind?: "refund") =>
     render(<ApprovalsList requests={requests} role={role} now={NOW} initialKind={initialKind} />);
-  const idCheck = idCheckToView({ id: 7, customerName: "Maria Santos", idType: "senior", status: "pending", submittedAt: new Date(NOW - 3_600_000), decidedByName: null, declineReason: null });
   // Manual payment proofs are retired (#826): a cancellation stands in for an Order-targeted request under another Module.
   const payment = request({ id: "p1", action: "order.cancel-after-dispatch", module: "Fulfilment", targetId: "1046", amountInCentavos: 0 });
 
   it("sorts each action into its type", () => {
-    expect(["return.refund", "order.cancel-after-dispatch", "order.cancel-settle", "write-off", "return.replace", "id-check", "product.price"].map(a => kindOf(a as never)))
-      .toEqual(["refund", "cancellation", "cancellation", "write-off", "return", "id-check", "price"]);
-  });
-
-  it("says on a waiting ID check that another account used the same ID", () => {
-    const base = { id: 8, customerName: "Jose Cruz", idType: "pwd" as const, submittedAt: new Date(NOW), decidedByName: null, declineReason: null };
-    expect(idCheckToView({ ...base, status: "pending", sameIdAs: { customerName: "Lito Ramos" } }, 2).reason)
-      .toBe("PWD ID uploaded for review · Same ID as Lito Ramos's account · ID reader flagged 2 things to check");
-    expect(idCheckToView({ ...base, status: "declined", sameIdAs: { customerName: "Lito Ramos" } }).reason).toBe("PWD ID uploaded for review");
+    expect(["return.refund", "order.cancel-after-dispatch", "order.cancel-settle", "write-off", "return.replace", "product.price"].map(a => kindOf(a as never)))
+      .toEqual(["refund", "cancellation", "cancellation", "write-off", "return", "price"]);
   });
 
   it("groups rows under a heading per type, with counts on the type filter", () => {
-    list([request(), payment, idCheck]);
+    list([request(), payment]);
     expect(screen.getByRole("region", { name: "Refunds" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Cancellations" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "ID checks" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "ID checks" })).toBeNull();
     openDropdown("Type");
-    expect(dropdownChoice("ID checks (1)")).toBeTruthy();
     expect(dropdownChoice("Refunds (1)")).toBeTruthy();
   });
 
@@ -210,30 +201,19 @@ describe("Approvals by type", () => {
   });
 
   it("narrows to one type", () => {
-    list([request(), payment, idCheck]);
+    list([request(), payment]);
     chooseFilter("Type", /^Cancellations/);
     expect(screen.getByRole("region", { name: "Cancellations" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Refunds" })).toBeNull();
     chooseFilter("Type", /^Refunds/);
     expect(screen.getByRole("region", { name: "Refunds" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Cancellations" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "ID checks" })).toBeNull();
   });
 
-  it("opens on the ID checks from the address", () => {
-    list([request(), idCheck], "staff", "id-check");
-    expect(screen.getByRole("region", { name: "ID checks" })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Refunds" })).toBeNull();
-  });
-
-  it("links an Order request to its Order and an ID check to its review page, and Staff get Review", () => {
-    list([payment, idCheck], "staff");
+  it("links an Order request to its Order, and the whole card opens it", () => {
+    list([payment], "staff");
     expect(screen.getByRole("link", { name: "BR-1046" }).getAttribute("href")).toBe("/orders/1046");
-    expect(screen.getByRole("link", { name: "ID check #7" }).getAttribute("href")).toBe("/customer-profiles/senior-pwd/7");
-    expect(screen.getByRole("link", { name: "Review" }).getAttribute("href")).toBe("/customer-profiles/senior-pwd/7");
-    // The whole card opens its target; its own buttons and links sit above that.
-    expect(screen.getByRole("link", { name: "ID check #7" }).className).toContain("after:inset-0");
-    expect(screen.getByRole("link", { name: "Review" }).className).toContain("z-10");
+    expect(screen.getByRole("link", { name: "BR-1046" }).className).toContain("after:inset-0");
   });
 
   it("decides an Order request under its own Module, not Returns", async () => {
@@ -242,12 +222,6 @@ describe("Approvals by type", () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Approve request" }));
     await waitFor(() => expect(decideApproval).toHaveBeenCalledWith("Fulfilment", "p1", "approve"));
-  });
-
-  it("gives an unknown Role View, not Review, on an ID check", () => {
-    list([idCheck], null);
-    expect(screen.getByRole("link", { name: "View" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Review" })).toBeNull();
   });
 });
 

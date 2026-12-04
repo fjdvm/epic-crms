@@ -7,16 +7,15 @@ export interface RefundOrder {
   paymentMethod: string;
   fulfillmentMethod: string;
   subtotalInCentavos: number;
-  approvedDiscountInCentavos: number | null;
   deliveryFeeInCentavos: number | null;
   totalInCentavos: number | null;
   codCollectedAmountInCentavos: number | null;
   codCollectedAt: Date | null;
 }
 
-/** What the Customer actually paid: the collected cash for a COD Order, otherwise the Order total after discounts. */
+/** What the Customer actually paid: the collected cash for a COD Order, otherwise the Order total. */
 export function amountPaid(order: RefundOrder): number {
-  const total = order.totalInCentavos ?? order.subtotalInCentavos - (order.approvedDiscountInCentavos ?? 0) + (order.deliveryFeeInCentavos ?? 0);
+  const total = order.totalInCentavos ?? order.subtotalInCentavos + (order.deliveryFeeInCentavos ?? 0);
   return order.paymentMethod === "cash-on-delivery" && order.codCollectedAmountInCentavos !== null ? order.codCollectedAmountInCentavos : total;
 }
 
@@ -24,7 +23,7 @@ export interface PriorRefund { itemsInCentavos: number; deliveryFeeInCentavos: n
 
 /**
  * The rules for money going back (#611). Returns the Delivery fee to refund with it (0 when none) or the reason it is refused.
- * Items first: the amount is what was paid for the approved whole line items after discounts, with no channel fee deducted.
+ * Items first: the amount is what was paid for the approved whole line items, with no channel fee deducted.
  * The Delivery fee comes back only when a Manager asked for it with a reason, for a wrong or defective item, once per Order,
  * and never more than was charged.
  */

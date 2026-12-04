@@ -20,7 +20,7 @@ const transaction: XenditTransactionDetail = {
 };
 const order: TransactionOrder = {
   id: 5074, customerName: "Ana Santos", status: "dispatched", paymentMethod: "gcash", createdAt: new Date("2026-11-30T08:16:00Z"),
-  subtotal: 30000, discount: 0, deliveryFee: 5500, total: 35500, cod: null,
+  subtotal: 30000, deliveryFee: 5500, total: 35500, cod: null,
 };
 const field = (label: string) => document.querySelector(`[data-field="${label}"] dd`)?.textContent;
 

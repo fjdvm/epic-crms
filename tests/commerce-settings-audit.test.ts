@@ -4,7 +4,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { changeFreeDeliveryThreshold } from "@/features/management/free-delivery-threshold";
 import { addPaymentAccount, deletePaymentAccount, editPaymentAccount, setPaymentAccountActive, setPaymentAccountQr, setPaymentMethodEnabled } from "@/features/management/payment-accounts";
 import { changePaymentWindow } from "@/features/management/payment-window";
-import { changeSeniorPwdDiscount } from "@/features/management/senior-pwd-discount";
 import { DEFAULT_AUTOMATIC_CHECKS } from "@/features/settings/automatic-checks";
 import { saveAutomaticChecks } from "@/features/settings/automatic-checks-server";
 import { setServiceTargets } from "@/features/tickets/service-level-store";
@@ -21,7 +20,6 @@ const throwingSql = (() => { throw new Error("db down"); }) as never;
 const attempts: [string, string, (who: typeof staff, sql?: never) => Promise<unknown>][] = [
   ["free_delivery_threshold.changed", "free-delivery-threshold", (w, s) => changeFreeDeliveryThreshold(s as never, audit, w, "3000")],
   ["payment_window.changed", "payment-window", (w, s) => changePaymentWindow(s as never, audit, w, "48")],
-  ["senior_pwd_discount.changed", "senior-pwd-discount", (w, s) => changeSeniorPwdDiscount(s as never, audit, w, { kind: "percent", amount: "5", limit: "500", per: "day" })],
   ["automatic_checks.changed", "automatic-checks", (w, s) => saveAutomaticChecks(s as never, audit, w, DEFAULT_AUTOMATIC_CHECKS)],
   ["service_levels.changed", "service-levels", (w, s) => setServiceTargets(s as never, audit, w, { firstReplyHours: 2, resolveHours: 6 })],
   ["payment_account.added", "new", (w, s) => addPaymentAccount(s as never, audit, w, { method: "gcash", label: "Main", accountName: "Bren", accountNumber: "09171234567" })],

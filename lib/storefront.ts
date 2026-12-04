@@ -11,7 +11,7 @@ export interface CourierBooking {
 }
 
 /** The final amounts Staff saw when confirming, in centavos; the storefront checks them against its own figures. */
-export interface ConfirmedAmounts { subtotalInCentavos: number; discountInCentavos: number; deliveryFeeInCentavos: number; totalInCentavos: number; staffId: string; staffName: string }
+export interface ConfirmedAmounts { subtotalInCentavos: number; deliveryFeeInCentavos: number; totalInCentavos: number; staffId: string; staffName: string }
 
 /** Cash a Cash on Delivery Order's courier or the shop collected; the storefront saves it with the status in one transaction. */
 export interface CodCollection { amountInCentavos: number; staffId: string; staffName: string }
@@ -46,7 +46,7 @@ export type OrderChangeResult =
 /** Mint the storefront's scoped, five-minute HS256 credential for this request. Never sent to a browser. */
 const READ_SCOPES: Partial<Record<string, string>> = { stock: "stock:read", xendit: "xendit:read", refunds: "refunds:write", "ticket-replies": "tickets:auto-reply" };
 
-function credential(secret: string, resource: "orders" | "returns" | "stock" | "senior-pwd" | "xendit" | "refunds" | "ticket-replies" = "orders"): string {
+function credential(secret: string, resource: "orders" | "returns" | "stock" | "xendit" | "refunds" | "ticket-replies" = "orders"): string {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const iat = Math.floor(Date.now() / 1000);
   const input = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
@@ -90,14 +90,16 @@ export async function resendOrderEmail(id: number, email: { kind: string; occurr
   }
 }
 
-/** The storefront reads a confirmation's amounts as flat fields (and its own name for the discount), not as a nested `amounts` object. */
+/** The storefront reads a confirmation's amounts as flat fields, not as a nested `amounts` object. */
 function wireBody(update: object): object {
   if (!("status" in update) || update.status !== "confirmed" || !("amounts" in update) || !update.amounts) return update;
   const { amounts, ...rest } = update as { amounts: ConfirmedAmounts };
   return {
     ...rest,
     subtotalInCentavos: amounts.subtotalInCentavos,
-    approvedDiscountInCentavos: amounts.discountInCentavos,
+    // There is no online discount any more (#883). Storefront builds from before fjdvm/brenraphaels-ecommerce#436 still
+    // require the field, so it is sent as 0 until the Senior/PWD columns are dropped.
+    approvedDiscountInCentavos: 0,
     deliveryFeeInCentavos: amounts.deliveryFeeInCentavos,
     totalInCentavos: amounts.totalInCentavos,
     staffId: amounts.staffId,
@@ -599,40 +601,6 @@ export async function readXenditTransaction(id: string): Promise<XenditTransacti
   } catch (error) {
     console.error("The storefront Xendit transaction failed", error);
     return { ok: false, reason: "unreachable" };
-  }
-}
-
-export type VerificationChange =
-  | { action: "approve"; expiresOn: string; override?: boolean }
-  | { action: "decline"; reason: string }
-  | { action: "revoke"; reason: string };
-export type VerificationResult =
-  | { ok: true; verification: { id: number; status: string; expiresOn: string | null } }
-  | { ok: false; reason: string };
-
-/**
- * The storefront owns the verification: the keyed hash, the one-ID-one-account rule, the decision email
- * (sent once, never with the ID number) and the Order hold. CREOMS only sends who decided and why.
- */
-export async function changeVerification(id: number, change: VerificationChange & { staffId: string; staffName: string }): Promise<VerificationResult> {
-  const origin = process.env.CREOMS_STOREFRONT_URL;
-  const secret = process.env.CREOMS_SERVICE_SECRET;
-  if (!origin || !secret || secret.length < 32) return { ok: false, reason: "Storefront is not configured." };
-  const uncertain = "Storefront could not confirm the change. Refresh the verification before trying again.";
-  try {
-    const response = await fetch(new URL(`/api/internal/senior-pwd/${id}/${change.action}`, origin), {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${credential(secret, "senior-pwd")}` },
-      body: JSON.stringify(change), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
-    });
-    const body = await response.json();
-    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : "Storefront refused the change." };
-    const status = { approve: "approved", decline: "declined", revoke: "revoked" }[change.action];
-    if (body?.id !== id || body.status !== status ||
-      (change.action === "approve" && body.expiresOn !== change.expiresOn)) return { ok: false, reason: uncertain };
-    return { ok: true, verification: { id, status, expiresOn: body.expiresOn ?? null } };
-  } catch {
-    return { ok: false, reason: uncertain };
   }
 }
 

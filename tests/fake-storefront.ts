@@ -29,9 +29,7 @@ export class FakeStorefront {
 
   /** Senior/PWD decision emails, one per decision. They never carry the ID number. */
   interruptCancellation = false;
-  verificationEmails: { verificationId: number; status: string; text: string }[] = [];
   /** Server secret that keys the ID-number hash. */
-  private static HASH_KEY = "fake-id-hash-key";
 
   constructor(private sql: postgres.Sql, private now: () => Date = () => new Date(), private files?: FakeFileStorage) {}
 
@@ -303,60 +301,6 @@ export class FakeStorefront {
     });
   }
 
-  /** The Customer uploads the ID photo and types the number. The number is hashed at once and never stored. */
-  async submitVerification(
-    customerId: string, idType: "senior" | "pwd", idNumber: string, photoFileId: string,
-    idNumberRead: "matched" | "differs" | "unread" = "unread", expiryDeclared: string | null = null,
-  ): Promise<number | { error: string }> {
-    const idHash = createHmac("sha256", FakeStorefront.HASH_KEY).update(idNumber.replace(/\s+/g, "").toUpperCase()).digest("hex");
-    return this.sql.begin(async tx => {
-      const [taken] = await tx`select 1 from senior_pwd_verifications where id_hash = ${idHash} and customer_id <> ${customerId}
-        and status in ('pending', 'approved') limit 1`;
-      if (taken) return { error: "This ID is already used by another account." };
-      // Like the storefront: an ID that was used on another account before (declined, revoked) is accepted but flagged.
-      const [before] = await tx`select id from senior_pwd_verifications where id_hash = ${idHash} and customer_id <> ${customerId} order by id desc limit 1`;
-      const [row] = await tx`insert into senior_pwd_verifications (customer_id, id_type, id_hash, photo_file_id, submitted_at, same_id_as_verification_id, id_number_read, expiry_declared)
-        values (${customerId}, ${idType}, ${idHash}, ${photoFileId}, ${this.now()}, ${before?.id ?? null}, ${idNumberRead}, ${expiryDeclared}) returning id`;
-      return Number(row.id);
-    });
-  }
-
-  /** File-storage removes a Temporary photo after seven days; the storefront then asks the Customer to upload again. */
-  async removeStalePhotos(): Promise<void> {
-    await this.sql`update senior_pwd_verifications set status = 'expired', photo_file_id = null
-      where status = 'pending' and submitted_at <= ${new Date(this.now().getTime() - 7 * 24 * 60 * 60 * 1000)}`;
-  }
-
-  private async decideVerification(request: Request, id: number, action: string): Promise<Response> {
-    if (this.refusal) return Response.json({ error: this.refusal }, { status: 409 });
-    const body = await request.json();
-    if (!body.staffId || !body.staffName) return Response.json({ error: "Staff attribution is required." }, { status: 400 });
-    return this.sql.begin(async tx => {
-      const [v] = await tx`select *, to_char(expires_on, 'YYYY-MM-DD') as expires from senior_pwd_verifications where id = ${id} for update`;
-      if (!v) return Response.json({ error: "Verification was not found." }, { status: 404 });
-      const ok = action === "approve" ? v.status === "pending" || body.override && ["declined", "revoked"].includes(v.status)
-        : action === "decline" ? v.status === "pending" : v.status === "approved";
-      if (!ok) return Response.json({ error: "Verification already changed." }, { status: 409 });
-      if (action === "approve") {
-        const [other] = await tx`select 1 from senior_pwd_verifications where id_hash = ${v.id_hash} and id <> ${id} and status = 'approved'
-          and expires_on > ${this.now()} limit 1`;
-        if (other) return Response.json({ error: "This ID is already verified on another account." }, { status: 409 });
-      }
-      if (action !== "approve" && !String(body.reason ?? "").trim()) return Response.json({ error: "A reason is required." }, { status: 400 });
-      const status = { approve: "approved", decline: "declined", revoke: "revoked" }[action]!;
-      // The photo is deleted right after review.
-      await tx`update senior_pwd_verifications set status = ${status}, photo_file_id = null, decided_at = ${this.now()},
-        decided_by_id = ${body.staffId}, decided_by_name = ${body.staffName},
-        decline_reason = ${action === "approve" ? null : body.reason.trim()},
-        expires_on = ${action === "approve" ? body.expiresOn : v.expires},
-        verified_name = ${action === "approve" ? (await tx`select full_name from customers where id = ${v.customer_id}`)[0]?.full_name ?? null : v.verified_name}
-        where id = ${id}`;
-      this.verificationEmails.push({ verificationId: id, status,
-        text: action === "decline" ? `Your Senior/PWD ID was declined: ${body.reason.trim()}` : `Your Senior/PWD verification is ${status}.` });
-      return Response.json({ id, status, expiresOn: action === "approve" ? body.expiresOn : v.expires });
-    });
-  }
-
   handle = async (request: Request): Promise<Response> => {
     this.requests++;
     if (this.unavailable) throw new Error("Storefront unavailable");
@@ -378,8 +322,7 @@ export class FakeStorefront {
     const returnRequest = new URL(request.url).pathname.match(/^\/api\/orders\/(\d+)\/returns$/);
     if (returnRequest && request.method === "POST") return this.requestReturn(request, Number(returnRequest[1]));
     const returnDecision = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/status$/);
-    const verificationDecision = new URL(request.url).pathname.match(/^\/api\/internal\/senior-pwd\/(\d+)\/(approve|decline|revoke)$/);
-    const resource = returnDecision || /^\/api\/internal\/returns\/\d+\/(inspection|replacement-order)$/.test(new URL(request.url).pathname) || /^\/api\/internal\/orders\/\d+\/refund-window\/extend$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund-destination$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund$/.test(new URL(request.url).pathname) ? "returns" : verificationDecision ? "senior-pwd" : "orders";
+    const resource = returnDecision || /^\/api\/internal\/returns\/\d+\/(inspection|replacement-order)$/.test(new URL(request.url).pathname) || /^\/api\/internal\/orders\/\d+\/refund-window\/extend$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund-destination$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund$/.test(new URL(request.url).pathname) ? "returns" : "orders";
     const parts = request.headers.get("authorization")?.replace(/^Bearer /, "").split(".");
     if (!parts || parts.length !== 3) return Response.json({ error: "Unauthorized" }, { status: 401 });
     const [header, payload, signature] = parts;
@@ -393,7 +336,6 @@ export class FakeStorefront {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
     if (returnDecision && request.method === "POST") return this.decideReturn(request, Number(returnDecision[1]));
-    if (verificationDecision && request.method === "POST") return this.decideVerification(request, Number(verificationDecision[1]), verificationDecision[2]);
     const replacement = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/replacement-order$/);
     if (replacement && request.method === "POST") return this.createReplacementOrder(request, Number(replacement[1]));
     const returnRefund = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/refund$/);
@@ -576,7 +518,7 @@ export class FakeStorefront {
     // COD completion saves the collection with the status; any other amount is refused and nothing is kept.
     const cod = order.payment_method === "cash-on-delivery" && mayDeliver;
     if (cod) {
-      const total = order.subtotal_in_centavos - (order.discount_in_centavos ?? 0) + (order.delivery_fee_in_centavos ?? 0);
+      const total = order.total_in_centavos ?? order.subtotal_in_centavos + (order.delivery_fee_in_centavos ?? 0);
       if (!update.codCollection || update.codCollection.amountInCentavos !== total || !update.codCollection.staffId || !update.codCollection.staffName) {
         return Response.json({ error: "The collected amount must equal the saved total." }, { status: 400 });
       }
@@ -593,8 +535,8 @@ export class FakeStorefront {
       // The real storefront takes these as flat fields; `amounts` is not accepted.
       const fee = update.deliveryFeeInCentavos ?? 0;
       if (update.amounts !== undefined || update.subtotalInCentavos !== order.subtotal_in_centavos ||
-        !Number.isSafeInteger(update.approvedDiscountInCentavos) || !Number.isSafeInteger(update.totalInCentavos) ||
-        update.totalInCentavos !== update.subtotalInCentavos - update.approvedDiscountInCentavos + fee || !update.staffId || !update.staffName) {
+        !Number.isSafeInteger(update.totalInCentavos) ||
+        update.totalInCentavos !== update.subtotalInCentavos + fee || !update.staffId || !update.staffName) {
         return Response.json({ error: "The amounts do not match the Order. Refresh it before confirming." }, { status: 409 });
       }
     }
@@ -621,7 +563,7 @@ export class FakeStorefront {
     if (mayCancel) {
       this.cancellations.push({ id, staffId: update.staffId, staffName: update.staffName, ...(update.reason ? { reason: update.reason } : {}) });
       if (order.paid_at) {
-        refund = { id: `ref_${id}`, orderId: id, source: "cancellation", sourceId: `order-${id}`, amountInCentavos: order.subtotal_in_centavos - (order.discount_in_centavos ?? 0) + (order.delivery_fee_in_centavos ?? 0),
+        refund = { id: `ref_${id}`, orderId: id, source: "cancellation", sourceId: `order-${id}`, amountInCentavos: order.total_in_centavos ?? order.subtotal_in_centavos + (order.delivery_fee_in_centavos ?? 0),
           rail: "xendit-refund", status: "pending", xenditId: "rfd_fake", destinationMethod: order.payment_method === "maya" ? "maya" : "gcash", destinationMasked: null, failureReason: null,
           approvedByName: update.staffName ?? "CREOMS", createdAt: new Date().toISOString(), settledAt: null };
       }
