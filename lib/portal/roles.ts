@@ -27,5 +27,12 @@ export function canManage(staff: Pick<Staff, "role">): boolean {
 export function isAssignable(role: string): boolean {
   return !OWNER_ROLES.includes(role) && ["staff", "manager"].includes(shopRole(role) ?? "");
 }
+/**
+ * A Role as a person reads it: the product is CREOMS on screen. The Portal still stores "CRMS Manager",
+ * and `shopRole` matches that stored value, so only the displayed text changes.
+ */
+export function roleLabel(role: string): string {
+  return role.replace(/\bCRMS\b/g, "CREOMS");
+}
 export const READ_ONLY_REASON = "Your Role can only view shop work.";
 export const READ_ONLY_REFUSAL = { ok: false, reason: "read-only" } as const;
