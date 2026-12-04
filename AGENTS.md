@@ -76,6 +76,23 @@ AI never acts on its own. Anything sent to a customer, or that changes an order,
 
 **Third exception, the ID reader.** On 2026-11-23 the owner authorized OCR and a vision model to read an uploaded Senior/PWD ID photo by itself, so a Manager has the anomalies ready when they open the check. Its limits: it runs in the background after the storefront signals the upload, and the Customer never waits for it; it only reads the photo and writes findings and flags (photo unreadable, not an ID, possibly edited, name not matching the account, expired, a different ID type, the typed number differing from the one read off the photo, a photo like one sent from another account); it never approves or declines a verification, changes anything, or sends anything to a Customer; the model gets only the photo, never the account name or ID number, and is told not to read the number; the ID number is never stored or logged (the storefront compares the number read off the photo itself and passes only "matched", "differs" or "unread"); if it fails or the photo is gone the check shows Needs Review; findings are visible only to Staff and Managers (Admin included); one result is stored per verification, so retries never run it twice. Owner's decision, 2026-12-04: the reader also writes a short note for the Manager (shown as the "AI check" with the sparkle icon on the Review ID page, with any ID number masked), reads a waiting check once when someone opens it before the background run reached it, and the Review ID page and the Approvals row say when another account used the same ID. On the storefront the Customer's chosen photo goes to Gemini to fill the form (ID type, number, expiry) before Send; nothing from that read is stored or logged, and the number is still kept only as a hash after Send. One ID, one account: the storefront refuses a number while another account's check is pending or approved and still valid, and accepts but flags a lapsed or declined one. ID checks live in Approvals under Management (owner's decision, 2026-11-29): only Manager-level Roles open, check, approve or decline them; Staff see on the Order that a Manager reviews the ID.
 
+**Fourth exception, Auto-reply in Conversations (owner's decision, 2026-12-04, #881).** The AI assistant answers a Customer's latest Ticket Message by itself in these cases:
+- outside the Working hours, or on a Holiday (both set by a Manager in Commerce Settings, Philippine time; the Philippines' holidays are fetched from Nager.Date, and a Manager adds proclaimed special days or turns a day off);
+- when no Staff member who can take Tickets has used CREOMS for 15 minutes;
+- when a Customer Message has waited 15 minutes with no Staff reply;
+- when Staff or a Manager switch the Ticket's **Auto** on (the sparkle button in the Conversation header and on the Ticket page, optimistic, logged under their name).
+
+Its limits are the Order assistant's, enforced by the storefront, which writes the reply:
+- read-only: only the Ticket's own Customer's Orders and the shop facts;
+- our code decides every handoff, and the fact check runs before anything is sent;
+- no promises about refunds, discounts, replacements or delivery times. A handoff topic, a failed check or a capped day gets a fixed "passed to our team" reply, and the AI then stays quiet on that Ticket until Staff reply;
+- it never claims, holds, resolves or changes a Ticket, Order or payment;
+- every AI Message is signed "AI assistant", and its first reply on a Ticket says so;
+- AI replies never count as a Staff reply for the Service levels;
+- each answered Message is recorded once (`ticket_auto_replies` on the storefront, `crms.auto_reply_requests` here), and an audit event `ticket.ai_auto_replied` names the reason.
+
+The 15-minute and 72-hour numbers are fixed in code; it never answers a Message older than 72 hours, or one on a Completed or On hold Ticket. A sweep runs on the storefront's signal when a Customer writes, when Auto is switched on, and from the `auto-reply` schedule as a backstop. Staff activity is written from Staff's own requests, never on a timer.
+
 **AI features have fixed defaults.** Their numbers, caps and lists are fixed in code. There are no Admin AI settings and no kill switch. Admin uses AI features as a Manager does.
 
 ## Checks and PR completion

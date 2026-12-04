@@ -4,6 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { allowedScope, inboxChats, loadChats, loadOpenChat, openChatId, scopesFor } from "@/features/tickets/conversations";
 import { ChatPane, ConversationsNavigation } from "@/features/tickets/conversations-navigation";
 import { ConversationChat, ConversationInbox } from "@/features/tickets/conversations-view";
+import { AUTO_OFF, loadAutoReply } from "@/features/tickets/auto-reply-store";
 import { ChatSearchInput } from "@/features/tickets/ticket-toolbar";
 import { ticketFileStorage } from "@/features/files/server";
 import { TICKETS_MODULE } from "@/lib/portal/config";
@@ -91,9 +92,10 @@ async function ChatData({ raw }: { raw: Awaited<SearchParams> }) {
   // The inbox says the read failed, across both columns.
   if (!result.ok) return null;
 
-  const [chat, escalatedIds] = await Promise.all([
+  const [chat, escalatedIds, autoReply] = await Promise.all([
     loadOpenChat(ticketsDatabase, openId, ticketFileStorage),
     openEscalatedIds(crmsDatabase()).catch(() => [] as number[]),
+    openId === undefined ? AUTO_OFF : loadAutoReply(crmsDatabase(), openId).catch(() => AUTO_OFF),
   ]);
 
   if (!chat.ok) return <Unavailable chatOnly />;
@@ -107,6 +109,7 @@ async function ChatData({ raw }: { raw: Awaited<SearchParams> }) {
       canDraft={canWork(staff)}
       readOnly={!canWork(staff)}
       escalatedIds={escalatedIds}
+      autoReply={autoReply}
     />
   );
 }

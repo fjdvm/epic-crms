@@ -8,6 +8,7 @@ import { TicketDetailView } from "@/features/tickets/ticket-detail";
 import { loadTicket, type TicketResult } from "@/features/tickets/ticket";
 import { readServiceLevels } from "@/features/tickets/service-level-store";
 import { crmsDatabase } from "@/lib/crms-db";
+import { AUTO_OFF, loadAutoReply } from "@/features/tickets/auto-reply-store";
 import { ticketFileStorage } from "@/features/files/server";
 import { listEscalations } from "@/features/tickets/escalate";
 import { latestSuggestion } from "@/features/tickets/suggest";
@@ -68,8 +69,11 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
     return null;
   });
 
+  const autoReply = canWork(staff) ? await loadAutoReply(crmsDatabase(), result.ticket.id).catch(() => AUTO_OFF) : undefined;
+
   return (
     <TicketDetailView
+      autoReply={autoReply}
       assistantChat={<Suspense fallback={<Skeleton className="h-40" />}><AssistantChat ticketId={Number(id)} canFlag={canWork(staff)} /></Suspense>}
       ticket={result.ticket}
       viewerId={staff.username}

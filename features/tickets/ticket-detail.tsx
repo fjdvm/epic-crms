@@ -17,6 +17,8 @@ import { escalationReasonLabel } from "./escalate-reasons";
 import type { EscalationRecord } from "./escalate";
 import { HoldProvider, HoldSummary, StatusPill } from "./hold";
 import { TicketActions } from "./ticket-controls";
+import { AutoReplyToggle } from "./auto-reply-toggle";
+import type { AutoReplyState } from "./auto-reply-store";
 import { SummaryCard } from "./summary-card";
 import { SuggestCard } from "./suggest-card";
 import type { SerializedSuggestion } from "./suggest-view";
@@ -64,9 +66,12 @@ export function TicketDetailView({
   escalations = [],
   suggestion = null,
   assistantChat,
+  autoReply,
 }: {
   ticket: TicketDetail;
   assistantChat?: ReactNode;
+  /** The Ticket's Auto switch (#881); absent for a Role that can only view. */
+  autoReply?: AutoReplyState;
   viewerId: string;
   viewerName?: string;
   /** Staff who hold the Orders, Payments or Fulfilment Module open the Order detail page from the Linked order. */
@@ -126,12 +131,15 @@ export function TicketDetailView({
             {PRIORITY_LABELS[ticket.priority]} priority
           </p>
         </div>
-        <TicketActions
-          ticketId={ticket.id}
-          withReply={false}
-          canReassign={canReassign}
-          canEscalate
-        />
+        <div className="flex shrink-0 items-center gap-2">
+          <TicketActions
+            ticketId={ticket.id}
+            withReply={false}
+            canReassign={canReassign}
+            canEscalate
+          />
+          {autoReply && ticket.status !== "completed" && <AutoReplyToggle ticketId={ticket.id} initial={autoReply} />}
+        </div>
       </div>
 
       <ServiceLevelPanel level={ticket.serviceLevel} />

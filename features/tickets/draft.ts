@@ -108,7 +108,7 @@ export async function draftReply(deps: DraftDeps, actor: DraftActor, ticketId: n
       .filter((v): v is string => typeof v === "string");
     const privateValues = [...names, ...names.flatMap(n => n.split(/\s+/)), ticket.email,
       ...addresses.flatMap(a => Object.values(a))].filter((v): v is string => typeof v === "string");
-    const publicText = ticketText("", messages.reverse().map(m => ({ sender: m.sender as "customer" | "staff", body: withoutAddress(String(m.body ?? "")) })), privateValues);
+    const publicText = ticketText("", messages.reverse().map(m => ({ sender: m.sender as "customer" | "staff" | "assistant", body: withoutAddress(String(m.body ?? "")) })), privateValues);
     const orderId = ticket.order_id === null ? null : Number(ticket.order_id);
     const facts = await orderFacts(deps.tickets, orderId);
     const sentFacts = Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, k === "tracking_link" ? "available (inserted by server)" : v]));

@@ -12,6 +12,9 @@ import { SettingsGroup } from "@/features/management/settings-card";
 import { loadAutomaticChecks } from "@/features/settings/automatic-checks";
 import { currentTargets } from "@/features/tickets/service-level-store";
 import { requireManagement } from "@/lib/portal/staff";
+import { HolidaysCard } from "@/features/management/holidays-card";
+import { WorkingHoursForm } from "@/features/management/working-hours-form";
+import { ensureHolidays, loadHolidays, loadWorkingHours } from "@/features/management/working-hours";
 
 // Payment accounts and the method switches are hidden (owner's decision, 2026-12-01): GCash, Maya and bank Orders are paid on
 // Xendit's page from checkout, so nothing a Customer sees reads them. Their code and saved rows are kept.
@@ -19,12 +22,16 @@ import { requireManagement } from "@/lib/portal/staff";
 export default async function CommerceSettingsPage() {
   await requireManagement();
   const db = crmsDatabase();
-  const [threshold, discount, targets, checks, paymentWindow] = await Promise.all([
+  // The year's holidays are fetched the first time they are missing; a failure leaves the saved list.
+  await ensureHolidays(db).catch((error) => console.error("Holidays could not be fetched", error));
+  const [threshold, discount, targets, checks, paymentWindow, week, holidays] = await Promise.all([
     loadFreeDeliveryThreshold(db).catch(() => null),
     loadSeniorPwdDiscount(db).catch(() => null),
     currentTargets(db).catch(() => null),
     loadAutomaticChecks(db).catch(() => null),
     loadPaymentWindow(db).catch(() => null),
+    loadWorkingHours(db).catch(() => null),
+    loadHolidays(db).catch(() => null),
   ]);
 
   return (
@@ -40,6 +47,12 @@ export default async function CommerceSettingsPage() {
         <div className="grid grid-cols-2 gap-5">
           <SeniorPwdDiscountForm current={discount} />
           <ServiceLevelsForm current={targets} />
+        </div>
+      </SettingsGroup>
+      <SettingsGroup title="Working hours and AI replies">
+        <div className="grid grid-cols-2 gap-5">
+          <WorkingHoursForm current={week} />
+          <HolidaysCard holidays={holidays} />
         </div>
       </SettingsGroup>
       <SettingsGroup title="Checks and alerts">

@@ -13,12 +13,12 @@ export function maskText(privateValues: string[] = []): (text: string) => string
 }
 
 /** Only subject and public Message bodies. Callers may supply private values for local redaction, never transmission. */
-export function ticketText(subject: string, messages: { sender: "customer" | "staff"; body: string }[], privateValues: string[] = []): string {
+export function ticketText(subject: string, messages: { sender: "customer" | "staff" | "assistant"; body: string }[], privateValues: string[] = []): string {
   const scrub = maskText(privateValues);
   // Mask before truncating so a cut email or phone number cannot slip through.
   const head = `Subject: ${scrub(subject.trim())}`.slice(0, 1000);
   const body = messages.filter((m) => m.body.trim()).map((m) =>
-    `${m.sender === "customer" ? "Customer" : "Staff"}: ${scrub(m.body.trim().replace(/\s+/g, " "))}`,
+    `${m.sender === "customer" ? "Customer" : m.sender === "assistant" ? "AI assistant" : "Staff"}: ${scrub(m.body.trim().replace(/\s+/g, " "))}`,
   ).join("\n");
   return `${head}\n${body.slice(-(SENT_TEXT_MAX - head.length - 1))}`;
 }

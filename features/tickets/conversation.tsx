@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock } from "lucide-react";
+import { Lock, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState } from "react";
 
@@ -12,6 +12,7 @@ import { connectLive } from "./live-socket";
 import { ImageViewer, type ViewerImage } from "./image-viewer";
 import { MessageAttachment } from "./message-attachment";
 import type { TicketMessage } from "./ticket";
+import { AI_ASSISTANT_NAME } from "./assistant-name";
 import { NoteBox, Sending, useMessagesWithNotes } from "./notes";
 import { Composer } from "./ticket-controls";
 import { reply as replyAction } from "./actions";
@@ -66,9 +67,12 @@ export function Bubbles({ messages: saved, chat = false }: { messages: TicketMes
   return (
     <>
       {messages.map((message, i) => {
-        const fromStaff = message.sender === "staff";
+        const fromAi = message.sender === "assistant";
+        // Our side of the chat: Staff replies, and the AI's, which stay pale and signed so nobody takes them for a person's.
+        const fromStaff = message.sender === "staff" || fromAi;
         // The bubble and its tail share one fill, so the tail reads as part of the bubble.
-        const fill = chat && fromStaff ? "bg-[#5b2a86]" : fromStaff ? "bg-[#efe6f8]" : "bg-[#f3f1f6]";
+        const fill = fromAi ? "border border-dashed border-[#b99be0] bg-[#f7f2fc]" : chat && fromStaff ? "bg-[#5b2a86]" : fromStaff ? "bg-[#efe6f8]" : "bg-[#f3f1f6]";
+        const light = chat && fromStaff && !fromAi;
 
         if (message.internal)
           return (
@@ -97,20 +101,20 @@ export function Bubbles({ messages: saved, chat = false }: { messages: TicketMes
         return (
           <div key={message.id} className={cn("flex", fromStaff && "justify-end")}>
             <div
-              data-bubble={fromStaff ? "staff" : "customer"}
+              data-bubble={fromAi ? "assistant" : fromStaff ? "staff" : "customer"}
               className={cn(
                 "relative flex w-fit max-w-[75%] flex-col gap-1 rounded-lg px-[14px] py-[10px]",
-                chat && fromStaff && "text-white",
+                light && "text-white",
                 fill,
               )}
             >
               <span
                 aria-hidden
                 data-bubble-tail
-                className={cn("absolute bottom-3 size-2.5 rotate-45", fromStaff ? "-right-1" : "-left-1", fill)}
+                className={cn("absolute bottom-3 size-2.5 rotate-45", fromStaff ? "-right-1" : "-left-1", fromAi ? "hidden" : fill)}
               />
               {message.body && (
-                <p className={cn("text-base leading-[normal] break-words whitespace-pre-wrap", chat && fromStaff ? "text-white" : "text-[#1f1a2e]")}>
+                <p className={cn("text-base leading-[normal] break-words whitespace-pre-wrap", light ? "text-white" : "text-[#1f1a2e]")}>
                   {message.body}
                 </p>
               )}
@@ -126,7 +130,8 @@ export function Bubbles({ messages: saved, chat = false }: { messages: TicketMes
                     : undefined
                 }
               />
-              <p className={cn("text-[13px] leading-[normal]", chat && fromStaff ? "text-white/80" : "text-[#6e6680]")}>
+              <p className={cn("flex items-center gap-1 text-[13px] leading-[normal]", light ? "text-white/80" : fromAi ? "text-[#5b2a86]" : "text-[#6e6680]")}>
+                {fromAi && <Sparkles aria-hidden className="size-3" />}
                 {byline(message, messages[i - 1])}
               </p>
             </div>
@@ -212,8 +217,8 @@ export function Conversation({
 
           add({
             id,
-            sender: event.from.role === "Customer" ? "customer" : "staff",
-            senderName: event.from.role === "Customer" ? customerName : viewerName,
+            sender: event.from.role === "Customer" ? "customer" : event.from.role === "Assistant" ? "assistant" : "staff",
+            senderName: event.from.role === "Customer" ? customerName : event.from.role === "Assistant" ? AI_ASSISTANT_NAME : viewerName,
             body: event.text,
             hasAttachment: false,
             createdAt: new Date(event.sentAt),

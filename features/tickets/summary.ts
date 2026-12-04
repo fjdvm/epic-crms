@@ -44,7 +44,7 @@ export async function openTicketSummary(
     const privateValues = [...names, ...names.flatMap((name) => name.split(/\s+/)),
       ...addresses.flatMap((a) => Object.values(a))].filter((v): v is string => typeof v === "string");
     const sentText = ticketText(String(ticket.subject), messages.map((m) => ({
-      sender: m.sender as "customer" | "staff", body: String(m.body ?? ""),
+      sender: m.sender as "customer" | "staff" | "assistant", body: String(m.body ?? ""),
     })), privateValues);
     // Hold the per-Ticket lock through generation and persistence, across app replicas too.
     return await deps.crms.begin(async (tx) => {

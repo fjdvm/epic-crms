@@ -28,6 +28,8 @@ import { ticketsDatabase, ticketsWriterDatabase } from "@/lib/tickets-db";
 
 import { HOLD_MESSAGE_MAX } from "./tickets";
 import { auditTicketDenied, auditTicketSuccess } from "./tickets-audit";
+import { saveAutoReply } from "./auto-reply-store";
+import { sweepAutoReplies } from "./auto-reply-server";
 import { customerOrders, openTicket, searchCustomers, type CustomerChoice, type OpenTicketResult, type OrderChoice } from "./new-ticket";
 import {
   addInternalNote,
@@ -409,5 +411,41 @@ export async function requestDraftedReply(id: number, request: DraftRequest): Pr
   } catch {
     await denied("unavailable");
     return { ok: false, reason: "Draft unavailable. You can still write your reply by hand." };
+  }
+}
+
+export type AutoReplyOutcome = { ok: true } | { ok: false; reason: "read-only" | "not-found" | "unavailable" };
+
+/**
+ * Staff and Managers switch the AI's Auto reply on or off for one Ticket (#881). Easy to undo, so the button flips at
+ * once and rolls back if this refuses. Switching it on answers a Customer Message already waiting, right after.
+ */
+export async function switchAutoReply(id: number, enabled: boolean): Promise<AutoReplyOutcome> {
+  const staff = await requireModule(TICKETS_MODULE);
+  const action = enabled ? "ticket.auto_reply_on" : "ticket.auto_reply_off";
+  const what = enabled ? "switch Auto reply on for" : "switch Auto reply off for";
+  if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "not-found" };
+  if (!canWork(staff)) {
+    await auditTicketDenied(staff, { type: "ticket", id }, action, what, READ_ONLY_REFUSAL.reason);
+    return READ_ONLY_REFUSAL;
+  }
+  try {
+    const [ticket] = await ticketsDatabase()<{ id: number }[]>`select id from tickets where id = ${id}`;
+    if (!ticket) {
+      await auditTicketDenied(staff, { type: "ticket", id }, action, what, "not-found");
+      return { ok: false, reason: "not-found" };
+    }
+    const who = { id: staff.username, name: staff.name };
+    const changed = await saveAutoReply(crmsDatabase(), id, enabled, who);
+    if (changed) {
+      await auditTicketSuccess(staff, { type: "ticket", id }, action, enabled ? "switched Auto reply on for" : "switched Auto reply off for",
+        { enabled }, `${action}:${id}:${randomUUID()}`);
+    }
+    if (enabled) after(() => sweepAutoReplies());
+    return { ok: true };
+  } catch (error) {
+    console.error("Auto reply could not be switched", error);
+    await auditTicketDenied(staff, { type: "ticket", id }, action, what, "unavailable");
+    return { ok: false, reason: "unavailable" };
   }
 }

@@ -12,6 +12,8 @@ import type { ChatScope, Conversations } from "./conversations";
 import { ClaimedBy, ClaimProvider } from "./claim";
 import { HoldProvider, HoldSummary } from "./hold";
 import { TicketActions } from "./ticket-controls";
+import { AutoReplyToggle } from "./auto-reply-toggle";
+import { AUTO_OFF, type AutoReplyState } from "./auto-reply-store";
 import { TicketMoreMenu } from "./ticket-more-menu";
 
 export { ConversationInbox };
@@ -26,6 +28,8 @@ interface ChatProps {
   readOnly?: boolean;
   /** Tickets a Manager has already been asked about, so the menu does not offer Escalate again. */
   escalatedIds?: number[];
+  /** The open chat's Auto switch (#881). */
+  autoReply?: AutoReplyState;
 }
 
 /** The chat column: the open chat, or why there is none. */
@@ -37,9 +41,10 @@ export function ConversationChat({
   canDraft = false,
   readOnly = false,
   escalatedIds = [],
+  autoReply = AUTO_OFF,
 }: ChatProps & { selected: Conversations["selected"] }) {
   return selected ? (
-    <SelectedChat ticket={selected} viewerId={viewerId} viewerName={viewerName} canDraft={canDraft} readOnly={readOnly} escalated={escalatedIds.includes(selected.id)} />
+    <SelectedChat ticket={selected} viewerId={viewerId} viewerName={viewerName} canDraft={canDraft} readOnly={readOnly} escalated={escalatedIds.includes(selected.id)} autoReply={autoReply} />
   ) : (
     <section className="flex h-[30vh] w-full min-w-0 items-center justify-center p-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-auto">
       {query !== ""
@@ -71,6 +76,7 @@ function SelectedChat({
   canDraft,
   readOnly,
   escalated,
+  autoReply,
 }: {
   ticket: NonNullable<Conversations["selected"]>;
   viewerId: string;
@@ -78,6 +84,7 @@ function SelectedChat({
   canDraft: boolean;
   readOnly: boolean;
   escalated: boolean;
+  autoReply: AutoReplyState;
 }) {
   const { order, customer } = ticket;
   const isClaimer = ticket.claimerId !== null && ticket.claimerId === viewerId;
@@ -102,6 +109,7 @@ function SelectedChat({
                 </p>
               </div>
               {!readOnly && <TicketActions ticketId={ticket.id} withReply={false} withRelease={false} />}
+              {!readOnly && ticket.status !== "completed" && <AutoReplyToggle key={ticket.id} ticketId={ticket.id} initial={autoReply} />}
               <Link
                 href={`/tickets/${ticket.id}`}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e1ee] bg-white px-[14px] py-[9px] text-sm font-medium whitespace-nowrap leading-[normal] text-[#1f1a2e]"

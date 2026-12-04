@@ -89,7 +89,7 @@ export async function suggestForTicket(
     select sender, body from ticket_messages where ticket_id = ${ticketId} and internal is not true order by created_at, id`;
   const sent = ticketText(
     ticket.subject as string,
-    messages.map((m) => ({ sender: m.sender as "customer" | "staff", body: (m.body as string) ?? "" })),
+    messages.map((m) => ({ sender: m.sender as "customer" | "staff" | "assistant", body: (m.body as string) ?? "" })),
   );
 
   for (const { model, complete } of models) {
