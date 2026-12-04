@@ -74,7 +74,7 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-7 sm:px-8">
       <div className="space-y-1 leading-[normal]">
         <h1 className="text-2xl font-semibold text-[#18181b]">Approvals</h1>
-        <p className="text-sm text-[#71717a]">Everything waiting for a person: ID checks, refunds, payments, cancellations, write-offs and returns.</p>
+        <p className="text-sm text-[#71717a]">Everything waiting for a person: refunds, payments, cancellations, write-offs and returns.</p>
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[["Waiting", String(stats.waiting), stats.oldest ? `Oldest ${stats.oldest.replace(" ago", "")}` : "Nothing waiting"],
@@ -109,25 +109,22 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
             {rows.map(request => {
               const step = stepFor(role, request.status);
               const target = targetOf(request);
-              const idCheck = request.action === "id-check";
-              const mayReview = role === "staff" || role === "manager";
 
               return (
                 <li key={request.id} className={`${CLICKABLE_ROW} space-y-2.5 rounded-xl border border-[#e6e1ee] bg-white px-4 py-3.5`}>
                   <div className="flex items-center gap-2.5">
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-[#18181b]">{actionLabel(request.action)} · <RowLink className="text-[#5b2a86]" href={target.href}>{target.label}</RowLink></p>
-                      <p className="text-xs text-[#71717a]">{idCheck ? "Customer" : "From"} {request.requesterName} · {ago(request.requestedAt, now)} · {KIND_LABELS[kindOf(request.action)].replace(/s$/, "")}</p>
+                      <p className="text-xs text-[#71717a]">From {request.requesterName} · {ago(request.requestedAt, now)} · {KIND_LABELS[kindOf(request.action)].replace(/s$/, "")}</p>
                     </div>
-                    {!idCheck && <p className="text-base font-semibold text-[#18181b]">{pesos(request.amountInCentavos)}</p>}
+                    <p className="text-base font-semibold text-[#18181b]">{pesos(request.amountInCentavos)}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <p className="min-w-0 flex-1 text-xs text-[#71717a]">{idCheck ? request.reason : `“${request.reason}”`}</p>
+                    <p className="min-w-0 flex-1 text-xs text-[#71717a]">{`“${request.reason}”`}</p>
                     {step && request.requesterId && request.action !== "return.decide" && <span className={ABOVE_ROW_LINK}><Decide request={request} onOptimistic={status => setStatus({ id: request.id, status })} /></span>}
                     {/* The Manager picks a Return's outcome on the Return itself, where the evidence is. */}
                     {step && request.action === "return.decide" && <Link href={target.href} prefetch className="relative z-10 shrink-0 rounded-lg bg-[#5b2a86] px-3.5 py-[7px] text-sm font-medium text-white">Open Return to decide</Link>}
-                    {idCheck && <Link href={target.href} prefetch className="relative z-10 shrink-0 rounded-lg border border-[#e4e4e7] bg-white px-3.5 py-[7px] text-sm font-medium text-[#18181b]">{request.status === "waiting-id" && mayReview ? "Review" : "View"}</Link>}
-                    {!step && !idCheck && WAITING.includes(request.status) && <span className="text-xs font-medium text-[#b45309]">{waitingLabel(request.status)}</span>}
+                    {!step && WAITING.includes(request.status) && <span className="text-xs font-medium text-[#b45309]">{waitingLabel(request.status)}</span>}
                     {request.status === "declined" && <span className="text-xs text-[#9a3412]">Declined{request.declineReason ? `: ${request.declineReason}` : ""}</span>}
                     {!WAITING.includes(request.status) && request.status !== "declined" && <span className="text-xs text-[#1e6b3a]">{request.action === "return.decide" ? "Decided" : "Approved"}{request.ceoName ? ` by ${request.ceoName}` : request.managerName ? ` by ${request.managerName}` : ""}</span>}
                   </div>

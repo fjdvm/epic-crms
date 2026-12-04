@@ -12,7 +12,6 @@ export interface CancelReasonFacts {
   paymentMethod: string;
   paid: boolean;
   fulfilment: string;
-  seniorPwdPending: boolean;
   deliveryFeeQuoted: boolean;
 }
 
@@ -56,7 +55,6 @@ export function cancelReasonPrompt(kind: CancelReasonKind, facts: CancelReasonFa
       paymentMethod: facts.paymentMethod,
       paid: facts.paid,
       fulfilment: facts.fulfilment,
-      seniorPwdIdWaitingForReview: facts.seniorPwdPending,
       deliveryFeeQuoted: facts.deliveryFeeQuoted,
     },
     staffNote: note || null,

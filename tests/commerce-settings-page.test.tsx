@@ -38,15 +38,15 @@ describe("the Settings page", () => {
     expect(listPaymentAccounts).not.toHaveBeenCalled();
   });
 
-  it("groups the cards as Orders, Discounts and tickets, then Checks and alerts", async () => {
+  it("groups the cards as Orders, Tickets, Working hours, then Checks and alerts, with no Senior/PWD discount", async () => {
     render(await CommerceSettingsPage());
 
     const groups = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(groups).toEqual(["Orders", "Discounts and tickets", "Working hours and AI replies", "Checks and alerts"]);
+    expect(groups).toEqual(["Orders", "Tickets", "Working hours and AI replies", "Checks and alerts"]);
     const cardsIn = (name: string) =>
       within(screen.getByRole("group", { name })).getAllByRole("region").map((r) => r.getAttribute("aria-label"));
     expect(cardsIn("Orders")).toEqual(["Free delivery threshold", "Payment window"]);
-    expect(cardsIn("Discounts and tickets")).toEqual(["Senior/PWD discount", "Service levels"]);
+    expect(cardsIn("Tickets")).toEqual(["Service levels"]);
     expect(cardsIn("Working hours and AI replies")).toEqual(["Working hours", "Holidays"]);
     expect(cardsIn("Checks and alerts")).toEqual(["Automatic checks"]);
   });

@@ -26,8 +26,6 @@ const exempt: Record<string, string> = {
   "features/returns/actions.ts#getReturns": "read-only",
   "features/returns/actions.ts#getReturnStats": "read-only",
   "features/returns/actions.ts#getReturnDetail": "read-only",
-  "features/senior-pwd/actions.ts#loadVerifications": "read-only",
-  "features/senior-pwd/actions.ts#loadVerificationDetail": "read-only (the ID photo read is audited separately)",
   "features/tickets/actions.ts#liveUrl": "read-only: returns a socket URL",
   "features/tickets/actions.ts#findCustomers": "read-only: search",
   "features/tickets/actions.ts#findCustomerOrders": "read-only: search",

@@ -42,8 +42,8 @@ const events = (outcome: "success" | "failure") => audit.mock.calls.map(([event]
 
 /** The total Staff would have seen on screen: what the database holds for the Order. */
 async function shownTotal(id: number, fee: number) {
-  const [row] = Number.isSafeInteger(id) ? await db.sql`select subtotal_in_centavos as s, coalesce((to_jsonb(o) ->> 'discount_in_centavos')::int, 0) as d from orders o where id = ${id}` : [];
-  return row ? row.s - row.d + fee : 0;
+  const [row] = Number.isSafeInteger(id) ? await db.sql`select subtotal_in_centavos as s from orders o where id = ${id}` : [];
+  return row ? row.s + fee : 0;
 }
 const quoteDeliveryFee = async (id: number, fee: number, choice?: Parameters<typeof realQuote>[3]) => realQuote(id, fee, await shownTotal(id, fee), choice);
 let storefront: FakeStorefront;
@@ -157,13 +157,13 @@ describe("Order actions", () => {
     expect(await db.sql`select status from orders where id in ${db.sql([delivery])}`).toEqual([{ status: "placed" }]);
   });
 
-  it("confirms with subtotal, discount, fee and total, and audits order.confirmed with the amounts and Staff", async () => {
+  it("confirms with subtotal, fee and total, and audits order.confirmed with the amounts and Staff", async () => {
     const id = await order();
     await db.sql`update orders set subtotal_in_centavos = 100000 where id = ${id}`;
     expect(await realQuote(id, 15_000, 115_000)).toMatchObject({ ok: true, order: { status: "confirmed", deliveryFeeInCentavos: 15_000 } });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({
       action: "order.confirmed", actor: { type: "user", id: "ana", display_name: "Ana" },
-      metadata: { subtotal_in_centavos: 100000, discount_in_centavos: 0, delivery_fee_in_centavos: 15_000, total_in_centavos: 115_000 },
+      metadata: { subtotal_in_centavos: 100000, delivery_fee_in_centavos: 15_000, total_in_centavos: 115_000 },
     }));
     expect(await realQuote(id, 15_000, 115_000)).toMatchObject({ ok: false, reason: expect.stringMatching(/already changed/) });
   });
@@ -189,7 +189,7 @@ describe("Order actions", () => {
       expect(await quoteDeliveryFee(id, 0)).toMatchObject({ ok: true, order: { status: "confirmed", deliveryFeeInCentavos: 0 } });
       expect(audit).toHaveBeenCalledWith(expect.objectContaining({
         action: "order.confirmed",
-        metadata: { subtotal_in_centavos: 300000, discount_in_centavos: 0, delivery_fee_in_centavos: 0, total_in_centavos: 300000, free_delivery_applied: true, free_delivery_threshold_in_centavos: 250_000 },
+        metadata: { subtotal_in_centavos: 300000, delivery_fee_in_centavos: 0, total_in_centavos: 300000, free_delivery_applied: true, free_delivery_threshold_in_centavos: 250_000 },
       }));
     });
 

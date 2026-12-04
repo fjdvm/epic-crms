@@ -10,7 +10,7 @@ export interface DeliveryDetail {
   status: string;
   fulfillmentMethod: string;
   paymentMethod: string;
-  /** What the Customer owes in all: subtotal less the approved discount plus the Delivery fee. */
+  /** What the Customer owes in all: the saved total, otherwise subtotal plus the Delivery fee. */
   total: number;
   customerName: string;
   address: string | null;
@@ -59,7 +59,7 @@ const coordinate = (value: string | null, limit: number) => {
 export async function loadDelivery(sql: postgres.Sql, orderId: number, withRider: boolean): Promise<DeliveryDetail | null> {
   const [row] = await sql<Row[]>`
     select o.id, o.status, o.fulfillment_method, o.payment_method,
-      o.subtotal_in_centavos - coalesce((to_jsonb(o)->>'approved_discount_in_centavos')::int, 0) + coalesce(o.delivery_fee_in_centavos, 0) as total,
+      coalesce(o.total_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0)) as total,
       ${sql.unsafe(customerNameSql("c"))} as full_name,
       a.street, a.barangay, a.city, a.province,
       to_jsonb(a)->>'latitude' as latitude, to_jsonb(a)->>'longitude' as longitude,

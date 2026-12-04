@@ -57,8 +57,8 @@ const panelTitle = "pb-1 text-sm font-semibold text-[#1f1a2e]";
 const inline = "flex flex-wrap items-center gap-1.5";
 
 /**
- * Plain rules that only ever flag, never block. A Manager switches each rule and edits its numbers. The
- * Senior/PWD duplicate-ID check is always on and locked. Never optimistic: the new values show only once CREOMS accepts them.
+ * Plain rules that only ever flag, never block. A Manager switches each rule and edits its numbers.
+ * Never optimistic: the new values show only once CREOMS accepts them.
  */
 export function AutomaticChecksForm({ initial, overdueUrl = null }: { initial: AutomaticChecks | null; overdueUrl?: string | null }) {
   const [draft, setDraft] = useState<Draft | null>(initial ? draftOf(initial) : null);
@@ -138,14 +138,6 @@ export function AutomaticChecksForm({ initial, overdueUrl = null }: { initial: A
             (on) => edit((c) => ({ ...c, returns: { ...c.returns, frequentReturns: { ...c.returns.frequentReturns, enabled: on } } })),
             <span className={inline}>Flag a customer with {number("returns.count", "Returns to flag", "+")} returns in {number("returns.days", "Days for returns", "days")}</span>)}
           {rule("Photo already used", returns.reusedPhoto.enabled, (on) => edit((c) => ({ ...c, returns: { ...c.returns, reusedPhoto: { enabled: on } } })), "Flag a photo already used on another return (photo hash)")}
-        </div>
-        <div className={panel}>
-          <h4 className={panelTitle}>Senior/PWD IDs</h4>
-          <div className="flex min-h-9 items-center gap-2.5 text-sm text-[#6e6680]">
-            <Checkbox aria-label="Duplicate Senior/PWD ID" checked disabled />
-            <span className="min-w-0 flex-1">Block the same ID number on a second account (hash)</span>
-            <span className="shrink-0 rounded-full bg-[#f0f0f2] px-2 py-0.5 text-xs font-medium">Always on</span>
-          </div>
         </div>
         <div className={panel}>
           <h4 className={panelTitle}>Dashboard alerts</h4>

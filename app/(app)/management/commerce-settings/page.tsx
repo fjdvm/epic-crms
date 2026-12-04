@@ -1,8 +1,6 @@
 import { crmsDatabase } from "@/lib/crms-db";
 import { FreeDeliveryForm } from "@/features/management/free-delivery-form";
 import { loadFreeDeliveryThreshold } from "@/features/management/free-delivery-threshold";
-import { SeniorPwdDiscountForm } from "@/features/management/senior-pwd-discount-form";
-import { loadSeniorPwdDiscount } from "@/features/management/senior-pwd-discount";
 import { CommerceSettingsFrame } from "@/features/management/commerce-settings-frame";
 import { PaymentWindowForm } from "@/features/management/payment-window-form";
 import { loadPaymentWindow } from "@/features/management/payment-window";
@@ -24,9 +22,8 @@ export default async function CommerceSettingsPage() {
   const db = crmsDatabase();
   // The year's holidays are fetched the first time they are missing; a failure leaves the saved list.
   await ensureHolidays(db).catch((error) => console.error("Holidays could not be fetched", error));
-  const [threshold, discount, targets, checks, paymentWindow, week, holidays] = await Promise.all([
+  const [threshold, targets, checks, paymentWindow, week, holidays] = await Promise.all([
     loadFreeDeliveryThreshold(db).catch(() => null),
-    loadSeniorPwdDiscount(db).catch(() => null),
     currentTargets(db).catch(() => null),
     loadAutomaticChecks(db).catch(() => null),
     loadPaymentWindow(db).catch(() => null),
@@ -43,9 +40,8 @@ export default async function CommerceSettingsPage() {
           <PaymentWindowForm currentHours={paymentWindow} />
         </div>
       </SettingsGroup>
-      <SettingsGroup title="Discounts and tickets">
+      <SettingsGroup title="Tickets">
         <div className="grid grid-cols-2 gap-5">
-          <SeniorPwdDiscountForm current={discount} />
           <ServiceLevelsForm current={targets} />
         </div>
       </SettingsGroup>

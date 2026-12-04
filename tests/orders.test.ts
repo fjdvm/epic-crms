@@ -203,28 +203,14 @@ describe("the Orders list", () => {
 });
 
 describe("an Order's detail", () => {
-  it("carries the Senior/PWD verification status, and none when the Order has no ID", async () => {
-    const plain = await order();
-    const withId = await order();
-    await db.sql`insert into senior_pwd_verifications (customer_id, id_type, id_hash, status, expires_on)
-      values ('c1', 'senior', 'h', 'approved', '2099-01-01')`;
-    await db.sql`update orders set senior_pwd_verification_id = (select max(id) from senior_pwd_verifications) where id = ${withId}`;
-    const a = await loadOrder(() => db.sql, plain);
-    const b = await loadOrder(() => db.sql, withId);
-    expect(a.ok && a.order?.seniorPwd).toBeNull();
-    expect(b.ok && b.order?.seniorPwd).toMatchObject({ idType: "senior", status: "approved" });
-    expect(JSON.stringify(b)).not.toContain('"h"');
-  });
-
-  it("reads the weekly allowance used and the reduction reason when the storefront saved them, and tolerates their absence", async () => {
-    const before = await order();
-    const none = await loadOrder(() => db.sql, before);
-    expect(none.ok && none.order?.discountDetail).toEqual({ allowanceUsed: null, reductionReason: null });
-    await db.sql`alter table orders add column if not exists senior_pwd_allowance_used_in_centavos integer, add column if not exists discount_reduction_reason text`;
+  it("uses the saved total for an older Order that got the online Senior/PWD discount, and never exposes Senior/PWD fields", async () => {
     const id = await order();
-    await db.sql`update orders set senior_pwd_allowance_used_in_centavos = 12500, discount_reduction_reason = 'Only ₱25.00 was left this week.' where id = ${id}`;
+    await db.sql`update orders set total_in_centavos = subtotal_in_centavos - 500 where id = ${id}`;
     const result = await loadOrder(() => db.sql, id);
-    expect(result.ok && result.order?.discountDetail).toEqual({ allowanceUsed: 12_500, reductionReason: "Only ₱25.00 was left this week." });
+    expect(result.ok && result.order).toBeTruthy();
+    if (!result.ok || !result.order) return;
+    expect(result.order.total).toBe(result.order.subtotal - 500);
+    expect(JSON.stringify(result.order)).not.toMatch(/seniorPwd|discount/i);
   });
 
   it("keeps legacy paid Orders readable without Staff attribution", async () => {

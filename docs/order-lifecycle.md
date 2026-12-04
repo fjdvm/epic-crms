@@ -22,7 +22,7 @@ Returns, refunds and Tickets start after delivery and are not covered here.
 
 ```mermaid
 flowchart TD
-  A([Customer checks out<br/>items, address and map pin, GCash / Maya / Bank or COD<br/>live Lalamove fee · Senior/PWD discount · free delivery if over threshold]) -->|"COD: Place order"| P[Placed<br/>stock reserved]
+  A([Customer checks out<br/>items, address and map pin, GCash / Maya / Bank or COD<br/>live Lalamove fee · free delivery if over threshold]) -->|"COD: Place order"| P[Placed<br/>stock reserved]
   A -->|"GCash / Maya / Bank: Pay<br/>amounts fixed, no Staff step"| OP[Confirmed · waiting for payment<br/>stock reserved]
   OP -. "✉ Complete your payment" .-> C1
   OP -->|"straight to Xendit, or Pay now later"| XP
@@ -82,7 +82,7 @@ flowchart TD
 
 ## Money
 
-- Total = subtotal − Senior/PWD discount + Delivery fee.
+- Total = subtotal + Delivery fee. There is no online discount: the shop gives the Senior/PWD discount only to walk-in customers in the store.
 - Free delivery is judged on the subtotal after discounts, saved on the Order at placement, and never changed by a
   later threshold change. Below the threshold Staff quote the fee by hand (₱0 is allowed).
 - Money and Manager decisions are never optimistic: confirming with a fee, Mark paid, approve anyway and a

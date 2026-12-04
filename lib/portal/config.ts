@@ -31,13 +31,10 @@ export const MANAGEMENT_MODULE = "Management";
  */
 /** Feedback, inside AI insights (Overview). Open to Staff too (owner's decision, 2026-11-30). */
 export const FEEDBACK_MODULE = "Feedback";
-/** The Senior/PWD ID checks, inside Approvals (Management). */
-export const SENIOR_PWD_MODULE = "Senior/PWD";
 /** The Ticket reports, inside Customer Support. */
 export const REPORTS_MODULE = "Reports";
 /** Each Manager-only area and the Module it lives in. */
 export const MANAGER_AREAS: Readonly<Record<string, string>> = {
-  [SENIOR_PWD_MODULE]: MANAGEMENT_MODULE,
   [REPORTS_MODULE]: TICKETS_MODULE,
 };
 /** Every area and the Module it lives in. */

@@ -9,12 +9,12 @@ export type FreeDeliveryRule = { qualifies: boolean; thresholdInCentavos: number
 
 /**
  * The saved Order rule decides, never the current threshold. Only an Order placed before the rule was saved is
- * judged now, once, against the current threshold, with the subtotal after discounts strictly over it.
+ * judged now, once, against the current threshold, with the subtotal strictly over it.
  */
-export async function freeDeliveryRule(sql: postgres.Sql, saved: SavedFreeDelivery, subtotalAfterDiscountsInCentavos: number): Promise<FreeDeliveryRule> {
+export async function freeDeliveryRule(sql: postgres.Sql, saved: SavedFreeDelivery, subtotalInCentavos: number): Promise<FreeDeliveryRule> {
   if (saved.thresholdInCentavos !== null) return { qualifies: saved.freeDelivery, thresholdInCentavos: saved.thresholdInCentavos };
   const threshold = await loadFreeDeliveryThreshold(sql).catch(() => null);
-  return { qualifies: threshold !== null && subtotalAfterDiscountsInCentavos > threshold, thresholdInCentavos: threshold };
+  return { qualifies: threshold !== null && subtotalInCentavos > threshold, thresholdInCentavos: threshold };
 }
 
 /** A plain reason when the fee Staff entered breaks the rule, otherwise null. ₱0 by hand is always allowed. */

@@ -20,7 +20,7 @@ export function FreeDeliveryForm({ currentInCentavos }: { currentInCentavos: num
   return (
     <SettingsCard
       title="Free delivery threshold"
-      description="A Delivery Order whose subtotal after discounts is over this amount ships free. Orders already placed keep the rule they were placed under."
+      description="A Delivery Order whose subtotal is over this amount ships free. Orders already placed keep the rule they were placed under."
       footer={
         <>
           {currentInCentavos !== null ? (

@@ -37,16 +37,13 @@ interface CurrentOrder {
   /** The free-delivery rule saved on the Order when it was placed; a null threshold means it was not judged yet. */
   free_delivery: boolean;
   free_delivery_threshold_in_centavos: number | null;
-  /** The approved Senior/PWD discount saved on the Order; absent or 0 when it has none. */
-  discount_in_centavos?: number | null;
+  /** The total saved at confirmation; null before then. */
+  total_in_centavos: number | null;
   payment_proof_submitted_at: Date | null;
   payment_proof_rejected_at: Date | null;
   payment_proof_rejections: number;
-  /** A Senior/PWD ID is still waiting for Staff; the Order is not confirmed until it is reviewed. */
-  senior_pwd_pending: boolean;
 }
 
-const SENIOR_PWD_FIRST = "Review the Customer's Senior/PWD ID before confirming this Order.";
 const ALREADY_CHANGED = "Order already changed; refresh it before trying again.";
 
 /** Authorize every direct call before reading Orders or using the service credential. */
@@ -70,11 +67,10 @@ async function act<R extends OrderChangeResult | ApprovalResult = OrderChangeRes
   try {
     const [order] = await database()<CurrentOrder[]>`
       select status, paid_at, fulfillment_method, payment_method, subtotal_in_centavos, delivery_fee_in_centavos, payment_proof_submitted_at,
-        coalesce((to_jsonb(o) ->> 'discount_in_centavos')::int, 0) as discount_in_centavos,
+        o.total_in_centavos,
         coalesce((to_jsonb(o) ->> 'free_delivery')::boolean, false) as free_delivery,
         (to_jsonb(o) ->> 'free_delivery_threshold_in_centavos')::bigint::float8 as free_delivery_threshold_in_centavos,
-        payment_proof_rejected_at, payment_proof_rejections,
-        exists (select 1 from public.senior_pwd_verifications v where v.id = o.senior_pwd_verification_id and v.status = 'pending') as senior_pwd_pending
+        payment_proof_rejected_at, payment_proof_rejections
       from public.orders o where o.id = ${id}`;
     if (!order) return { ok: false, reason: "Order was not found." };
     result = await run(order, staff);
@@ -157,16 +153,15 @@ const pesos = (centavos: number) => `₱${(centavos / 100).toFixed(2)}`;
  */
 function finalAmounts(order: CurrentOrder, staff: Staff, deliveryFeeInCentavos: number, expectedTotalInCentavos: number):
   { ok: true; amounts: ConfirmedAmounts } | { ok: false; reason: string } {
-  const discountInCentavos = order.discount_in_centavos ?? 0;
-  const totalInCentavos = order.subtotal_in_centavos - discountInCentavos + deliveryFeeInCentavos;
+  const totalInCentavos = order.subtotal_in_centavos + deliveryFeeInCentavos;
   if (expectedTotalInCentavos !== totalInCentavos) {
     return { ok: false, reason: `The total is now ${pesos(totalInCentavos)}, not ${pesos(Number.isFinite(expectedTotalInCentavos) ? expectedTotalInCentavos : 0)}. Refresh the Order before confirming.` };
   }
-  return { ok: true, amounts: { subtotalInCentavos: order.subtotal_in_centavos, discountInCentavos, deliveryFeeInCentavos, totalInCentavos, staffId: staff.id, staffName: staff.name } };
+  return { ok: true, amounts: { subtotalInCentavos: order.subtotal_in_centavos, deliveryFeeInCentavos, totalInCentavos, staffId: staff.id, staffName: staff.name } };
 }
 
-const amountsMetadata = (a: { subtotalInCentavos: number; discountInCentavos: number; deliveryFeeInCentavos: number; totalInCentavos: number }) => ({
-  subtotal_in_centavos: a.subtotalInCentavos, discount_in_centavos: a.discountInCentavos,
+const amountsMetadata = (a: { subtotalInCentavos: number; deliveryFeeInCentavos: number; totalInCentavos: number }) => ({
+  subtotal_in_centavos: a.subtotalInCentavos,
   delivery_fee_in_centavos: a.deliveryFeeInCentavos, total_in_centavos: a.totalInCentavos,
 });
 
@@ -181,13 +176,12 @@ export async function quoteDeliveryFee(id: number, deliveryFeeInCentavos: number
     if (order.fulfillment_method !== "delivery") {
       return { ok: false, reason: "Only a placed Delivery Order can be quoted." };
     }
-    if (order.senior_pwd_pending) return { ok: false, reason: SENIOR_PWD_FIRST };
     if (!CANCELLABLE_STATUSES.includes(order.status) || order.delivery_fee_in_centavos !== null) return { ok: false, reason: ALREADY_CHANGED };
     if (paymentAccountId !== undefined && !(await accountFitsMethod(paymentAccountId, order.payment_method))) {
       return { ok: false, reason: "That Payment account does not match how the Customer chose to pay. Pick another." };
     }
     const rule = await freeDeliveryRule(database(), { freeDelivery: order.free_delivery, thresholdInCentavos: order.free_delivery_threshold_in_centavos },
-      order.subtotal_in_centavos - (order.discount_in_centavos ?? 0));
+      order.subtotal_in_centavos);
     const refusal = feeRefusal(rule, deliveryFeeInCentavos);
     if (refusal) return { ok: false, reason: refusal };
     freeDelivery = rule.qualifies ? rule : undefined;
@@ -210,7 +204,7 @@ export async function quoteDeliveryFee(id: number, deliveryFeeInCentavos: number
 
 /** The same cancel limit applies in Orders and Payments. */
 /** What the Customer paid for an Order, in centavos: the amount a cancellation refunds. */
-const paidTotal = (order: CurrentOrder) => order.subtotal_in_centavos - (order.discount_in_centavos ?? 0) + (order.delivery_fee_in_centavos ?? 0);
+const paidTotal = (order: CurrentOrder) => order.total_in_centavos ?? order.subtotal_in_centavos + (order.delivery_fee_in_centavos ?? 0);
 
 const CANCEL_PAID_NEEDS_MANAGER = "Cancelling a paid Order refunds the Customer, so a Manager decides. Request approval with a reason.";
 const CANCEL_NEEDS_REASON = "Say why you are cancelling this Order.";
@@ -484,7 +478,7 @@ const COD_AMOUNT_REASON = (total: number) => `The collected amount must equal th
 /** A COD Order's completion carries the cash collected, and only the saved total is accepted; any other kind of Order records none. */
 function codCollection(order: CurrentOrder, staff: Staff, collectedInCentavos: number | undefined): { ok: true; collection?: CodCollection } | { ok: false; reason: string } {
   if (order.payment_method !== "cash-on-delivery") return { ok: true };
-  const total = order.subtotal_in_centavos - (order.discount_in_centavos ?? 0) + (order.delivery_fee_in_centavos ?? 0);
+  const total = order.total_in_centavos ?? order.subtotal_in_centavos + (order.delivery_fee_in_centavos ?? 0);
   if (collectedInCentavos !== total) return { ok: false, reason: COD_AMOUNT_REASON(total) };
   return { ok: true, collection: { amountInCentavos: total, staffId: staff.username, staffName: staff.name } };
 }

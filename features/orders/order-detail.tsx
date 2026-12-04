@@ -13,7 +13,7 @@ import { ReturnsTable } from "@/features/returns/returns-table";
 import type { OrderReturnSummary } from "@/features/returns/outcome";
 import { CARD, CARD_TITLE } from "@/features/tickets/ticket-detail";
 
-import { SENIOR_PWD_WEEKLY_CAP, type OrderDetail } from "./orders";
+import type { OrderDetail } from "./orders";
 import type { LineReservation } from "./stock";
 import { LiveActions, LiveProgress, LiveStatus, LiveWhen, OrderLiveProvider } from "./order-live";
 import { PaymentPill } from "./status-pill";
@@ -29,36 +29,6 @@ import { ZoomableImage } from "@/components/zoomable-image";
 /** A Delivery Order whose entered Delivery fee is ₱0 ships free, whatever the subtotal. */
 export function hasFreeDelivery(order: OrderDetail): boolean {
   return order.fulfillmentMethod === "delivery" && order.deliveryFee === 0;
-}
-
-const SENIOR_PWD_STATUS: Record<string, string> = {
-  pending: "Waiting for review", approved: "Verified", declined: "Declined", revoked: "Revoked", expired: "Expired",
-};
-
-/** "Senior Citizen · Verified", or "Regular" when the Customer sent no Senior/PWD ID for this Order. */
-export function seniorPwdLabel(order: OrderDetail): string {
-  if (!order.seniorPwd) return "Regular";
-  const kind = order.seniorPwd.idType === "senior" ? "Senior Citizen" : "PWD";
-  return `${kind} · ${SENIOR_PWD_STATUS[order.seniorPwd.status]}`;
-}
-
-/** The approved Senior/PWD discount, how much of the ID's weekly allowance is used and why it was reduced. Never shows an ID number. */
-function SeniorPwdDiscount({ order }: { order: OrderDetail }) {
-  const used = order.discountDetail?.allowanceUsed ?? null;
-  const reason = order.discountDetail?.reductionReason ?? null;
-  return (
-    <section data-testid="senior-pwd-discount" className={CARD}>
-      <h2 className={CARD_TITLE}>Senior/PWD discount</h2>
-      <dl className="space-y-1 text-sm text-[#1f1a2e]">
-        <div className="flex justify-between"><dt className="text-[#6e6680]">Approved discount</dt><dd>{formatPesos(order.discount)}</dd></div>
-        <div className="flex justify-between">
-          <dt className="text-[#6e6680]">Weekly allowance used</dt>
-          <dd data-testid="allowance-used">{used === null ? "Not reported yet" : `${formatPesos(used)} of ${formatPesos(SENIOR_PWD_WEEKLY_CAP)}`}</dd>
-        </div>
-      </dl>
-      {reason && <p role="note" aria-label="Discount reduced" className="mt-2 text-xs text-[#6e6680]">Discount reduced: {reason}</p>}
-    </section>
-  );
 }
 
 /** "Reserved 4 · 18 left": what this line set aside, and what is still available online. */
@@ -254,12 +224,6 @@ export function OrderDetailView({
                 <dt className="text-[#6e6680]">Subtotal</dt>
                 <dd>{formatPesos(order.subtotal)}</dd>
               </div>
-              {order.discount > 0 && (
-                <div className="flex justify-between">
-                  <dt className="text-[#6e6680]">− Approved discount</dt>
-                  <dd data-testid="approved-discount">{formatPesos(order.discount)}</dd>
-                </div>
-              )}
               <DeliveryFee order={order} />
               <div className="flex justify-between font-medium">
                 <dt>Total</dt>
@@ -320,8 +284,6 @@ export function OrderDetailView({
             )}
           </section>
 
-          {order.discount > 0 && <SeniorPwdDiscount order={order} />}
-
           {/* Staff without the Returns Module still see how this Order's Returns ended, but not the Returns themselves. */}
           {!modules.includes(RETURNS_MODULE) && returnSummary && returnSummary.returns.length > 0 && (
             <section className={CARD} aria-label="Return outcome">
@@ -356,11 +318,6 @@ export function OrderDetailView({
                 {order.customer.name}
               </Link>
             )}
-            <p className="mt-2 text-xs text-[#6e6680]">Customer type</p>
-            <p data-testid="senior-pwd-status" className="text-sm text-[#1f1a2e]">{seniorPwdLabel(order)}</p>
-            {order.seniorPwd?.status === "pending" && (role === "manager"
-              ? <Link href="/approvals?type=id-check" className="text-xs font-medium text-[#5b2a86]">Review this ID</Link>
-              : <p className="text-xs text-[#6e6680]">Waiting for a Manager to review the ID.</p>)}
           </section>
 
           <section className={CARD}>

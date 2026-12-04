@@ -74,7 +74,6 @@ function OrderBreakdown({ order }: { order: TransactionOrder }) {
   return (
     <>
       <Field label="Order subtotal">{formatPesos(order.subtotal)}</Field>
-      {order.discount > 0 && <Field label="Discount">−{formatPesos(order.discount)}</Field>}
       <Field label="Delivery fee">{formatPesos(order.deliveryFee)}</Field>
     </>
   );
