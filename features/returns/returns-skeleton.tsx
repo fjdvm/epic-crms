@@ -12,6 +12,7 @@ import {
   TabNav,
   type ReturnListParams,
 } from "./return-list";
+import { ReturnFlagLegend } from "./return-flag-notes";
 
 /** Static chrome renders as-is; only the data (stats, counts and rows) is skeleton. */
 export function ReturnsSkeleton({ params }: { params: ReturnListParams }) {
@@ -48,6 +49,7 @@ export function ReturnsSkeleton({ params }: { params: ReturnListParams }) {
             ))}
           </div>
         </div>
+        <ReturnFlagLegend />
       </div>
     </div>
   );
