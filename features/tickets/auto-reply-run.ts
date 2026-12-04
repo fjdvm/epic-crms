@@ -1,11 +1,11 @@
 import type postgres from "postgres";
 
 import { recordAudit, type AuditTrail } from "@/lib/audit-trail";
-import { closedReason, describeOpening, nextOpening, type WeekHours } from "@/lib/manila-time";
+import { closedReason, closingTime, describeOpening, nextOpening, type WeekHours } from "@/lib/manila-time";
 import { TICKETS_MODULE } from "@/lib/portal/config";
 import type { AutoReplyResult } from "@/lib/storefront";
 
-import { autoReplyTrigger, MAX_WAIT_HOURS, type AutoReplyTrigger, type WaitingMessage } from "./auto-reply";
+import { autoReplyTrigger, MAX_WAIT_HOURS, noReplyDueAt, type AutoReplyTrigger, type WaitingMessage } from "./auto-reply";
 
 export interface AutoReplyDeps {
   crms: postgres.Sql;
@@ -44,29 +44,41 @@ export async function waitingMessages(storefront: postgres.Sql, crms: postgres.S
     .map((r) => ({ ticketId: r.ticket_id, customerMessageId: r.message_id, sentAt: new Date(r.created_at), autoOn: on.has(r.ticket_id) }));
 }
 
-export async function lastStaffSeen(crms: postgres.Sql): Promise<Date | null> {
-  const [row] = await crms<{ seen: Date | null }[]>`select max(last_seen) as seen from crms.staff_activity`;
-  return row?.seen ? new Date(row.seen) : null;
+export interface SweepResult {
+  asked: number;
+  replied: number;
+  /**
+   * When a Message left to Staff during working hours is next due: 15 minutes after it was sent, or when the working
+   * hours end if that comes first. Absent when nothing is waiting.
+   */
+  nextDueAt?: Date;
 }
 
 /**
  * One sweep: every waiting Customer Message the AI should answer now is asked of the storefront once. Run after a
- * Customer Message arrives (the storefront's signal), when Staff switch Auto on, and by the backstop schedule. It
- * never repeats on a timer of its own.
+ * Customer Message arrives (the storefront's signal), when Staff switch Auto on, by the backstop schedule, and once
+ * when the earliest waiting Message is due (`nextDueAt`).
  */
-export async function runAutoReplies(deps: AutoReplyDeps): Promise<{ asked: number; replied: number }> {
+export async function runAutoReplies(deps: AutoReplyDeps): Promise<SweepResult> {
   const now = deps.now ?? new Date();
   const waiting = await waitingMessages(deps.storefront, deps.crms, now);
   if (waiting.length === 0) return { asked: 0, replied: 0 };
-  const [week, holidays, seen] = await Promise.all([deps.week(), deps.holidays(), lastStaffSeen(deps.crms)]);
+  const [week, holidays] = await Promise.all([deps.week(), deps.holidays()]);
   const closed = closedReason(week, holidays, now);
+  const closes = closingTime(week, holidays, now);
   const opens = nextOpening(week, holidays, now);
   const teamBackAt = closed && opens ? describeOpening(opens, now) : undefined;
 
   let asked = 0, replied = 0;
+  let nextDueAt: Date | undefined;
   for (const message of waiting) {
-    const trigger = autoReplyTrigger(message, { closed, lastStaffSeen: seen, now });
-    if (!trigger) continue;
+    const trigger = autoReplyTrigger(message, { closed, now });
+    if (!trigger) {
+      // Left to Staff while they work: due after 15 minutes, or at closing if that is sooner.
+      const due = closes && closes < noReplyDueAt(message) ? closes : noReplyDueAt(message);
+      if (!nextDueAt || due < nextDueAt) nextDueAt = due;
+      continue;
+    }
     // Claim the Message first, so concurrent sweeps ask once.
     const claimed = await deps.crms`insert into crms.auto_reply_requests (customer_message_id, ticket_id, trigger)
       values (${message.customerMessageId}, ${message.ticketId}, ${trigger}) on conflict do nothing returning customer_message_id`;
@@ -96,5 +108,5 @@ export async function runAutoReplies(deps: AutoReplyDeps): Promise<{ asked: numb
       operationId: `ticket-auto-reply:${message.customerMessageId}`,
     });
   }
-  return { asked, replied };
+  return nextDueAt ? { asked, replied, nextDueAt } : { asked, replied };
 }

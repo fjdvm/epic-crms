@@ -249,7 +249,7 @@ A chat on the storefront's Support page and My orders where a signed-in Customer
 _Avoid_: Chatbot, bot
 
 **Auto-reply**:
-The Order assistant answering a Customer's Ticket Message in Conversations by itself, with the same limits. It answers outside the Working hours, on a Holiday, when no Staff have used CREOMS for 15 minutes, or when a Message has waited 15 minutes with no Staff reply. It also answers whenever Staff switch the Ticket's **Auto** on. Its Messages are signed "AI assistant", never count as a Staff reply, and after a handoff it stays quiet until Staff reply.
+The Order assistant answering a Customer's Ticket Message in Conversations by itself, with the same limits. It answers at once outside the Working hours and on a Holiday; during the Working hours it answers only when a Message has waited 15 minutes with no Staff reply (or at closing time, if that comes first). It also answers whenever Staff switch the Ticket's **Auto** on. Its Messages are signed "AI assistant", never count as a Staff reply, and after a handoff it stays quiet until Staff reply.
 _Avoid_: Bot reply, autoresponder
 
 **Working hours**:
@@ -278,7 +278,7 @@ Money going back to a Customer, recorded once by the storefront (`order_refunds`
 _Avoid_: Reimbursement, store credit
 
 **Courier damage**:
-Damage a courier (Lalamove, Grab or J&T Express) caused after a proper handover. Not covered by the return policy: a Manager declines the Return as courier damage, and a Support Ticket opens so the team helps the Customer raise it with the courier.
+Damage a courier (Lalamove, Grab or J&T Express) caused after a proper handover. Not covered by the return policy: a Manager declines the Return through Decide return, giving courier damage as the reason.
 
 **Return**:
 A Customer's request to have one or more whole Order line items refunded or replaced. The storefront owns it; CREOMS reads it and asks the storefront to make Staff decisions. It has a Return number (`RMA-` followed by its number) and is Requested, Approved, Goods received, Refunded, Replaced, Declined or cancelled by the Customer while Requested. Refunded, Replaced and Declined are final. A Return never changes its Order's status. On screen, **Pending Review** is `Requested`, **Rejected** is `Declined` (the Customer sees the reason), **Awaiting Return** is `Approved` once every required approval is in, **Returned** is `Goods received`, **Completed · Refunded** is `Refunded`, and a `Replaced` Return shows **Replacement in progress** until its Replacement Order is delivered, then **Completed · Replaced** (**Replacement cancelled** if that Order was cancelled); these are labels only, and APIs and stored records keep the existing status names. Return instructions and the final approval email go out only after the Manager and, over the Approval limit, the CEO have signed off. Only whole line items are requested; the quantities recorded when goods arrive document what came back and do not make a part-quantity request. Unsellable goods go through the existing write-off process and its approvals.

@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { closedReason, DEFAULT_WEEK, describeOpening, isWeekHours, manilaParts, nextOpening } from "@/lib/manila-time";
-import { autoReplyTrigger, NO_REPLY_MINUTES, NOBODY_ONLINE_MINUTES } from "@/features/tickets/auto-reply";
+import { closedReason, closingTime, DEFAULT_WEEK, describeOpening, isWeekHours, manilaParts, nextOpening } from "@/lib/manila-time";
+import { autoReplyTrigger, NO_REPLY_MINUTES } from "@/features/tickets/auto-reply";
+import { clearWake, wakeAt } from "@/features/tickets/auto-reply-wake";
 import { runAutoReplies, type AutoReplyDeps } from "@/features/tickets/auto-reply-run";
 import { changeHoliday, ensureHolidays, loadHolidays, loadWorkingHours, refreshHolidays, setWorkingHours } from "@/features/management/working-hours";
 import { saveAutoReply, loadAutoReply } from "@/features/tickets/auto-reply-store";
@@ -35,6 +36,14 @@ describe("Philippine working hours", () => {
     expect(describeOpening(at("2026-12-08T09:00:00"), at("2026-12-07T20:00:00"))).toBe("tomorrow at 9:00 AM");
   });
 
+  it("knows when today's working hours end, and has none while closed", () => {
+    const none = new Set<string>();
+    expect(closingTime(DEFAULT_WEEK, none, at("2026-12-07T10:00:00"))?.toISOString()).toBe(at("2026-12-07T18:00:00").toISOString());
+    expect(closingTime(DEFAULT_WEEK, none, at("2026-12-12T10:00:00"))?.toISOString()).toBe(at("2026-12-12T20:00:00").toISOString());
+    expect(closingTime(DEFAULT_WEEK, none, at("2026-12-07T19:00:00"))).toBeNull();
+    expect(closingTime(DEFAULT_WEEK, new Set(["2026-12-08"]), at("2026-12-08T10:00:00"))).toBeNull();
+  });
+
   it("refuses a week with a day that ends before it starts", () => {
     const bad = DEFAULT_WEEK.map((d, i) => (i === 1 ? { ...d, from: "18:00", to: "09:00" } : d));
     expect(isWeekHours(DEFAULT_WEEK)).toBe(true);
@@ -46,7 +55,7 @@ describe("Philippine working hours", () => {
 describe("when the AI answers", () => {
   const now = at("2026-12-07T10:00:00");
   const message = (over = {}) => ({ ticketId: 1, customerMessageId: 2, sentAt: new Date(now.getTime() - minutes(1)), autoOn: false, ...over });
-  const team = (over = {}) => ({ closed: null, lastStaffSeen: new Date(now.getTime() - minutes(1)), now, ...over });
+  const team = (over = {}) => ({ closed: null, now, ...over });
 
   it("leaves a fresh Message to Staff who are working", () => {
     expect(autoReplyTrigger(message(), team())).toBeNull();
@@ -54,15 +63,12 @@ describe("when the AI answers", () => {
   it("answers when Auto is on, even during working hours", () => {
     expect(autoReplyTrigger(message({ autoOn: true }), team())).toBe("manual");
   });
-  it("answers outside working hours and on holidays", () => {
-    expect(autoReplyTrigger(message(), team({ closed: "off_hours" }))).toBe("off_hours");
-    expect(autoReplyTrigger(message(), team({ closed: "holiday" }))).toBe("holiday");
+  it("answers at once outside working hours and on holidays", () => {
+    expect(autoReplyTrigger(message({ sentAt: now }), team({ closed: "off_hours" }))).toBe("off_hours");
+    expect(autoReplyTrigger(message({ sentAt: now }), team({ closed: "holiday" }))).toBe("holiday");
   });
-  it("answers when nobody has used CREOMS for 15 minutes", () => {
-    expect(autoReplyTrigger(message(), team({ lastStaffSeen: new Date(now.getTime() - minutes(NOBODY_ONLINE_MINUTES)) }))).toBe("nobody_online");
-    expect(autoReplyTrigger(message(), team({ lastStaffSeen: null }))).toBe("nobody_online");
-  });
-  it("answers a Message that waited 15 minutes with no Staff reply", () => {
+  it("waits 15 minutes for Staff during working hours, whether or not anyone is online", () => {
+    expect(autoReplyTrigger(message({ sentAt: new Date(now.getTime() - minutes(NO_REPLY_MINUTES - 1)) }), team())).toBeNull();
     expect(autoReplyTrigger(message({ sentAt: new Date(now.getTime() - minutes(NO_REPLY_MINUTES)) }), team())).toBe("no_reply");
   });
   it("never answers a stale conversation", () => {
@@ -127,24 +133,30 @@ describe("the sweep, the Auto switch and the settings", () => {
     expect((await runAutoReplies(deps(ask))).asked).toBe(1);
   });
 
-  it("leaves a fresh Message to the team while someone is working, and asks again after a failure", async () => {
+  it("leaves a fresh Message to the team during working hours, says when it is due, and asks again after a failure", async () => {
     const working = at("2026-12-07T10:00:00");
-    await db.sql`insert into crms.staff_activity values ('s1', 'Sam', ${new Date(working.getTime() - minutes(2))})`;
     await ticketWith([{ sender: "customer", minutesAgo: 600 + 2 }]); // sent 9:58 AM, relative to the 8 PM `now`
     const ask = vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValue({ replied: true, messageId: 5, outcome: "answered" });
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await runAutoReplies(deps(ask, working))).toEqual({ asked: 0, replied: 0 });
+    // Nobody is online, but it is working hours: the Message waits 15 minutes.
+    expect(await runAutoReplies(deps(ask, working))).toEqual({ asked: 0, replied: 0, nextDueAt: at("2026-12-07T10:13:00") });
     // 20 minutes later: no Staff reply yet.
     const later = new Date(working.getTime() + minutes(20));
-    await db.sql`update crms.staff_activity set last_seen = ${new Date(later.getTime() - minutes(1))}`;
     expect(await runAutoReplies(deps(ask, later))).toEqual({ asked: 1, replied: 0 }); // the storefront was down
     expect(await runAutoReplies(deps(ask, later))).toEqual({ asked: 1, replied: 1 });
     expect(ask.mock.calls.at(-1)?.[0]).toMatchObject({ trigger: "no_reply", teamBackAt: undefined });
   });
 
+  it("is due at closing time when the working hours end before the 15 minutes", async () => {
+    await ticketWith([{ sender: "customer", minutesAgo: 5 + 120 }]); // sent 5:55 PM, relative to the 8 PM `now`
+    const ask = vi.fn(async () => ({ replied: true as const, messageId: 5, outcome: "answered" }));
+    expect(await runAutoReplies(deps(ask, at("2026-12-07T17:58:00")))).toEqual({ asked: 0, replied: 0, nextDueAt: at("2026-12-07T18:00:00") });
+    expect(await runAutoReplies(deps(ask, at("2026-12-07T18:00:05")))).toEqual({ asked: 1, replied: 1 });
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ trigger: "off_hours", teamBackAt: "tomorrow at 9:00 AM" }));
+  });
+
   it("answers during working hours once Staff switch Auto on", async () => {
     const working = at("2026-12-07T10:00:00");
-    await db.sql`insert into crms.staff_activity values ('s1', 'Sam', ${working})`;
     const { ticketId } = await ticketWith([{ sender: "customer", minutesAgo: 600 }]);
     const ask = vi.fn(async () => ({ replied: true as const, messageId: 5, outcome: "answered" }));
     expect((await runAutoReplies(deps(ask, working))).asked).toBe(0);
@@ -195,5 +207,33 @@ describe("the sweep, the Auto switch and the settings", () => {
     expect(vi.mocked(fetcher).mock.calls.map((c) => c[0])).toEqual([
       "https://date.nager.at/api/v3/PublicHolidays/2026/PH", "https://date.nager.at/api/v3/PublicHolidays/2027/PH",
     ]);
+  });
+});
+
+describe("the one-shot wake-up", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { clearWake(); vi.useRealTimers(); });
+
+  it("sweeps once, a little after the earliest due time", () => {
+    const sweep = vi.fn();
+    const now = Date.now();
+    wakeAt(new Date(now + minutes(10)), sweep, now);
+    wakeAt(new Date(now + minutes(12)), sweep, now); // later: the earlier wake-up covers it
+    wakeAt(undefined, sweep, now);
+    vi.advanceTimersByTime(minutes(10));
+    expect(sweep).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(5_000);
+    expect(sweep).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(minutes(30));
+    expect(sweep).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves to an earlier due time", () => {
+    const sweep = vi.fn();
+    const now = Date.now();
+    wakeAt(new Date(now + minutes(10)), sweep, now);
+    wakeAt(new Date(now + minutes(2)), sweep, now);
+    vi.advanceTimersByTime(minutes(2) + 5_000);
+    expect(sweep).toHaveBeenCalledTimes(1);
   });
 });
