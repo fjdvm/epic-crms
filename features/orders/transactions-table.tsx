@@ -8,7 +8,7 @@ import { SortableHead } from "@/components/shared/table-controls/sortable-head";
 import { NoMatches, TableToolbar, useTableState } from "@/components/shared/table-controls/use-table-state";
 import { Table, TableBody, TableCard, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { formatPesos } from "@/features/customer-profiles/format";
-import { PRIORITY, PRIORITY_SORT } from "@/components/shared/table-controls/sort-menu";
+import { PRIORITY } from "@/components/shared/table-controls/sort-menu";
 import { rankThenOldest, type ColumnDef } from "@/lib/table/sort-filter";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +43,9 @@ const TRANSACTION_SORTS: ColumnDef<LedgerEntry>[] = [{
     ? rankThenOldest(LEDGER_RANK.successful, 1e13 - 1 - e.createdAt.getTime())
     : rankThenOldest(LEDGER_RANK[e.status] ?? 1, e.createdAt),
 }];
+
+/** Transactions open newest first; Priority stays in the Sort dropdown. Sorted in the browser. */
+const NEWEST_FIRST = { key: "created", dir: "desc" } as const;
 
 /** Which columns each tab shows; every column sorts, and the status and method ones filter. */
 function columns(tab: TransactionsTab): Column[] {
@@ -165,7 +168,7 @@ export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenRe
   aside: React.ReactNode;
 }) {
   const defs = columns(tab);
-  const table = useTableState(entries, defs, { sorts: TRANSACTION_SORTS, initialSort: PRIORITY_SORT, dateKey: "created" });
+  const table = useTableState(entries, defs, { sorts: TRANSACTION_SORTS, initialSort: NEWEST_FIRST, dateKey: "created" });
   const shown = table.rows;
 
   const notices = (
