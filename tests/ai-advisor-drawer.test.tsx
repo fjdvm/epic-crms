@@ -78,6 +78,39 @@ describe("Copilot", () => {
     expect(screen.getByText("39 questions left today")).toBeTruthy();
   });
 
+  it("closes from an X in the drawer's top-left corner, with no Close button below", async () => {
+    open();
+    const dialog = screen.getByRole("dialog", { name: "Copilot" });
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    const x = screen.getByRole("button", { name: "Close copilot" });
+    const title = screen.getByRole("heading", { name: "Copilot" });
+    expect(x.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(dialog.contains(x)).toBe(true);
+    fireEvent.click(x);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Copilot" })).toBeNull());
+    expect(screen.getByRole("button", { name: "Copilot" })).toBeTruthy();
+  });
+
+  it("draws a Markdown table as a real table, and never loads images", async () => {
+    fetchMock.mockReturnValue(streamed(
+      "**Top products (last 30 days)**\n\n",
+      "| Product | Units sold | Revenue |\n|---|---:|---:|\n",
+      "| **Ube Jam with Tidbits** | 91 | ₱29,589 |\n| Ube Halaya Smooth | 66 | ₱20,394 |\n\n",
+      "• Restock Ube Jam with Tidbits\n\n![x](https://evil.example/img.png)",
+    ));
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Best product right now" }));
+    const table = await screen.findByRole("table");
+    expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Product", "Units sold", "Revenue"]);
+    expect(screen.getAllByRole("cell").map((c) => c.textContent)).toEqual(["Ube Jam with Tidbits", "91", "₱29,589", "Ube Halaya Smooth", "66", "₱20,394"]);
+    expect(table.textContent).not.toContain("|");
+    expect(screen.getByRole("cell", { name: "91" }).className).toContain("text-right");
+    expect(screen.getByRole("cell", { name: "Ube Halaya Smooth" }).className).not.toContain("text-right");
+    expect(screen.queryByText(/\|---/)).toBeNull();
+    expect(screen.getByRole("listitem").textContent).toBe("Restock Ube Jam with Tidbits");
+    expect(document.querySelector("img")).toBeNull();
+  });
+
   it("keeps the question and offers Retry when the AI is unavailable", async () => {
     fetchMock.mockReturnValueOnce(json(503, { ok: false, reason: "The AI couldn't answer just now. Try again." }));
     open();
