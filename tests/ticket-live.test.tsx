@@ -21,7 +21,8 @@ vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn() }));
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 afterEach(cleanup);
 beforeEach(() => vi.mocked(toast.error).mockClear());
@@ -236,7 +237,7 @@ describe("live Conversation", () => {
     );
   });
 
-  it("clears the box once the reply is sending, and puts it back when the reply is refused", async () => {
+  it("clears the text once the reply is sending, keeps the file with an upload spinner, and puts the text back when refused", async () => {
     vi.mocked(reply).mockClear();
     let finish!: (outcome: { ok: false; reason: "unavailable" }) => void;
     vi.mocked(reply).mockReturnValue(
@@ -258,7 +259,9 @@ describe("live Conversation", () => {
     expect(
       (screen.getByLabelText("Write a reply") as HTMLTextAreaElement).value,
     ).toBe("");
-    expect(screen.queryByAltText("Selected image: box.jpg")).toBeNull();
+    expect(screen.getByAltText("Selected image: box.jpg")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("Uploading…");
+    expect((screen.getByRole("button", { name: "Remove box.jpg" }) as HTMLButtonElement).disabled).toBe(true);
 
     await act(async () => finish({ ok: false, reason: "unavailable" }));
     await waitFor(() =>
@@ -267,6 +270,59 @@ describe("live Conversation", () => {
       ).toBe("Try me"),
     );
     expect(screen.getByAltText("Selected image: box.jpg")).toBeTruthy();
+    expect(screen.queryByText("Uploading…")).toBeNull();
+  });
+
+  it("sends on Enter and starts a new line on Shift+Enter", async () => {
+    vi.mocked(reply).mockReset();
+    vi.mocked(reply).mockResolvedValue({ ok: true, messageId: 31 });
+    renderConversation(fakeRelay().connect);
+    const box = screen.getByLabelText("Write a reply") as HTMLTextAreaElement;
+
+    await userEvent.type(box, "Line one{Shift>}{Enter}{/Shift}Line two");
+    expect(reply).not.toHaveBeenCalled();
+    expect(box.value).toBe("Line one\nLine two");
+
+    await userEvent.type(box, "{Enter}");
+    await waitFor(() => expect(reply).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(reply).mock.calls[0][1].get("body")).toBe("Line one\nLine two");
+    await waitFor(() => expect(box.value).toBe(""));
+  });
+
+  it("does not send an empty box on Enter", async () => {
+    vi.mocked(reply).mockReset();
+    renderConversation(fakeRelay().connect);
+
+    await userEvent.type(screen.getByLabelText("Write a reply"), "{Enter}");
+
+    expect(reply).not.toHaveBeenCalled();
+    expect((screen.getByLabelText("Write a reply") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("reloads the thread after a reply with a file, so the file shows", async () => {
+    vi.mocked(uploadFile).mockReset();
+    vi.mocked(uploadFile).mockResolvedValue({ ok: true, reference: "ref", filename: "box.jpg", contentType: "image/jpeg", size: 3 });
+    vi.mocked(reply).mockReset();
+    vi.mocked(reply).mockResolvedValue({ ok: true, messageId: 32 });
+    renderConversation(fakeRelay().connect);
+
+    await userEvent.upload(screen.getByLabelText("Attach a file"), new File([new Uint8Array([0xff, 0xd8, 0xff])], "box.jpg", { type: "image/jpeg" }));
+    await send();
+
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(screen.queryByAltText("Selected image: box.jpg")).toBeNull();
+  });
+
+  it("turns a link in a Message into one that opens in a new tab", async () => {
+    const relay = fakeRelay();
+    renderConversation(relay.connect);
+
+    await relay.receive(fromCustomer(40, "Sundan: https://share.sandbox.lalamove.com?PH1&lang=en_PH."));
+
+    const link = screen.getByRole("link", { name: "https://share.sandbox.lalamove.com?PH1&lang=en_PH" });
+    expect(link.getAttribute("href")).toBe("https://share.sandbox.lalamove.com?PH1&lang=en_PH");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
   });
 
   it("puts the reply back and allows another try when sending throws", async () => {

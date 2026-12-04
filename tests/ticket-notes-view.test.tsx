@@ -77,6 +77,23 @@ describe("Internal notes on the Ticket page", () => {
     expect(screen.getByText(/sending…/)).toBeTruthy();
   });
 
+  it("asks to confirm on Enter and starts a new line on Shift+Enter", async () => {
+    vi.mocked(addNote).mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    render(<TicketDetailView ticket={ticket} viewerId="bernice" viewerName="Bernice" canNote />);
+
+    await user.click(screen.getByRole("button", { name: "Add internal note" }));
+    const box = screen.getByLabelText(/Internal note/) as HTMLTextAreaElement;
+    await user.type(box, "Called{Shift>}{Enter}{/Shift}the courier");
+    expect(box.value).toBe("Called\nthe courier");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    await user.type(box, "{Enter}");
+    expect(addNote).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Add note" }));
+    expect(addNote).toHaveBeenCalledWith(208, "Called\nthe courier");
+  });
+
   it("rolls the note back with the reason when the server refuses, and gives the words back", async () => {
     vi.mocked(addNote).mockResolvedValue({ ok: false, reason: "read-only" });
     const user = userEvent.setup();

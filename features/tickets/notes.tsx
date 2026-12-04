@@ -171,6 +171,12 @@ export function NoteBox({ inline = false, onSaved }: { /** Already chosen (its o
         placeholder="Write a note for your teammates…"
         value={text}
         onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          // Enter asks to add the note (the confirm dialog still comes first); Shift+Enter starts a new line.
+          if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          if (body) setConfirming(true);
+        }}
         className="block w-full resize-none rounded-lg border border-[#e6e1ee] bg-white px-3 py-2 text-sm leading-[normal] text-[#1f1a2e] outline-none placeholder:text-[#9a93a8]"
       />
       <div className="flex justify-end gap-2">

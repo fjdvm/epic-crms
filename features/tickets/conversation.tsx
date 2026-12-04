@@ -20,6 +20,7 @@ import { refusalMessage } from "./refusals";
 import { toast } from "sonner";
 import { DraftPanel } from "./draft-panel";
 import { StatusTabs } from "@/components/shared/status-tabs";
+import { LinkedText } from "@/components/shared/linked-text";
 
 const TIME = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
@@ -84,7 +85,9 @@ export function Bubbles({ messages: saved, chat = false }: { messages: TicketMes
                 <p className="text-[13px] leading-[normal] font-semibold tracking-wide text-[#7a5b00] uppercase">
                   Internal note · only Staff see this
                 </p>
-                <p className="text-base leading-[normal] break-words whitespace-pre-wrap text-[#1f1a2e]">{message.body}</p>
+                <p className="text-base leading-[normal] break-words whitespace-pre-wrap text-[#1f1a2e]">
+                  <LinkedText text={message.body} />
+                </p>
                 <p className="text-[13px] leading-[normal] text-[#7a5b00]">
                   {message.sending ? (
                     <>
@@ -115,7 +118,7 @@ export function Bubbles({ messages: saved, chat = false }: { messages: TicketMes
               />
               {message.body && (
                 <p className={cn("text-base leading-[normal] break-words whitespace-pre-wrap", light ? "text-white" : "text-[#1f1a2e]")}>
-                  {message.body}
+                  <LinkedText text={message.body} />
                 </p>
               )}
               <MessageAttachment
@@ -244,16 +247,17 @@ export function Conversation({
     };
   }, [ticketId, connect, add, customerName, viewerName]);
 
-  /** After a reply is saved: show it and relay it. */
-  const sent = (message: { id: number; body: string }) => {
+  /** After a reply is saved: show it and relay it. A reply with a file reloads the thread so the file shows. */
+  const sent = (message: { id: number; body: string; hasAttachment?: boolean }) => {
     add({
       id: message.id,
       sender: "staff",
       senderName: viewerName,
       body: message.body,
-      hasAttachment: false,
+      hasAttachment: message.hasAttachment ?? false,
       createdAt: new Date(),
     });
+    if (message.hasAttachment) refresh.current();
 
     // Saved first; a line that is down or refuses the frame loses nothing, the Customer sees it on reload.
     try {
