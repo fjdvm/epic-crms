@@ -123,7 +123,7 @@ describe("the Fulfilment board", () => {
     expect(within(c).getByRole("link", { name: /Failed delivery/ }).className).toContain("z-10");
   });
 
-  it("filters the same Orders by tab: Failed also on Out for delivery, Completed apart from the rest", () => {
+  it("filters the same Orders by tab: Failed only on Failed, Completed apart from the rest", () => {
     board({
       ready: [card({ id: 1 })],
       dispatched: [card({ id: 3, status: "dispatched" }), card({ id: 5, status: "dispatched", failedOpen: true })],
@@ -135,11 +135,13 @@ describe("the Fulfilment board", () => {
     expect(screen.queryByRole("link", { name: "#3" })).toBeNull();
     tab("Out for delivery");
     expect(screen.getByRole("link", { name: "#3" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "#5" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "#5" })).toBeNull();
     tab("Failed");
     expect(screen.queryByRole("link", { name: "#3" })).toBeNull();
     expect(screen.getByRole("link", { name: "#5" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Failed delivery/ }).getAttribute("href")).toBe("/orders/5/failed-delivery");
+    // An open failed delivery is rebooked on the Order, never marked delivered from its card.
+    expect(within(cardFor(5)).queryByRole("button", { name: /Mark as delivered/ })).toBeNull();
     tab("Completed");
     expect(screen.getByRole("link", { name: "#4" })).toBeTruthy();
     tab("All active");
@@ -441,7 +443,8 @@ describe("the All active board", () => {
     everyPhase();
     expect(links(column("To pack"))).toEqual(["#1"]);
     expect(links(column("Preparing"))).toEqual(["#2"]);
-    expect(links(column("Out for delivery"))).toEqual(expect.arrayContaining(["#3", "#5"]));
+    expect(links(column("Out for delivery"))).toEqual(["#3"]);
+    expect(screen.queryByRole("link", { name: "#5" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Failed" })).toBeNull();
     expect(links(column("Completed"))).toEqual(["#4"]);
   });

@@ -10,10 +10,11 @@ import { FulfilmentMove, type MoveStatus } from "./fulfilment-moves";
 import { STATUS_PILLS, StatusPill } from "./status-pill";
 
 /** The phase an Order moves to from where it is now, or null when nothing on the Orders page moves it on. */
-export function nextMove(order: { status: string; paymentMethod?: string }): MoveStatus | null {
+export function nextMove(order: { status: string; paymentMethod?: string; failedOpen?: boolean }): MoveStatus | null {
   if (order.paymentMethod !== undefined && readyToPrepare({ status: order.status, paymentMethod: order.paymentMethod })) return "preparing";
   if (order.status === "preparing") return "dispatched";
-  if (order.status === "dispatched") return "delivered";
+  // An open failed delivery is resolved on the Order (rebook it), never marked delivered from here.
+  if (order.status === "dispatched") return order.failedOpen ? null : "delivered";
   return null;
 }
 
@@ -45,7 +46,7 @@ export function StatusMoveButton({
   size,
   onMove,
 }: {
-  order: { id: number; status: string; paymentMethod?: string; total: number };
+  order: { id: number; status: string; paymentMethod?: string; total: number; failedOpen?: boolean };
   canMove: boolean;
   size: "pill" | "card";
   onMove?: (status: MoveStatus) => void;

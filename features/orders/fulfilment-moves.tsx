@@ -192,7 +192,8 @@ export function FulfilmentMove({
   onMove,
   ...control
 }: DialogControl & Trigger & {
-  order: { id: number; status: string; paymentMethod: string; total: number };
+  /** `failedOpen`: an open failed delivery, which is resolved on the Order first, so it cannot be marked delivered. */
+  order: { id: number; status: string; paymentMethod: string; total: number; failedOpen?: boolean };
   /** Shows the Order in its next status at once; every move calls it, and a refusal rolls it back. */
   onMove?: (status: MoveStatus) => void;
 }) {
@@ -218,7 +219,7 @@ export function FulfilmentMove({
   if (order.status === "preparing") {
     return <DispatchDelivery {...control} id={id} triggerClassName={triggerClassName} triggerLabel={triggerLabel} triggerVariant={triggerVariant} onMove={onMove} />;
   }
-  if (order.status === "dispatched") {
+  if (order.status === "dispatched" && !order.failedOpen) {
     return <MarkDelivered {...control} id={id} cod={order.paymentMethod === "cash-on-delivery"} total={order.total} triggerClassName={triggerClassName} triggerLabel={triggerLabel} triggerVariant={triggerVariant} onMove={onMove} />;
   }
   return null;

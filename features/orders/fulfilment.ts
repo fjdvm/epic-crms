@@ -66,11 +66,10 @@ export function ordersOnTab(board: FulfilmentBoard, tab: FulfilmentTab): Fulfilm
   const completedFirst = (a: FulfilmentOrder, b: FulfilmentOrder) => (b.deliveredAt?.getTime() ?? 0) - (a.deliveredAt?.getTime() ?? 0);
   const openOrders = board.orders.filter(o => { const t = tabOf(o); return t !== null && t !== "completed"; });
   const done = board.orders.filter(o => tabOf(o) === "completed").sort(completedFirst);
-  if (tab === "all-active") return openOrders;
+  // An open failed delivery leaves All active and Out for delivery; it is listed on Failed until it is rebooked.
+  if (tab === "all-active") return openOrders.filter(o => tabOf(o) !== "failed");
   if (tab === "all") return [...openOrders, ...done];
   if (tab === "completed") return done;
-  // Out for delivery holds every dispatched Order; Failed lists the ones with an open failed delivery on their own.
-  if (tab === "out-for-delivery") return openOrders.filter(o => o.status === "dispatched");
   return openOrders.filter(o => tabOf(o) === tab);
 }
 
