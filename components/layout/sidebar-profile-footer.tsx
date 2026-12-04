@@ -16,6 +16,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { LOGOUT_PATH } from "@/lib/portal/config";
+import { roleLabel } from "@/lib/portal/roles";
 import { useStaff } from "./staff-context";
 
 export function SidebarProfileFooter() {
@@ -41,7 +42,7 @@ export function SidebarProfileFooter() {
           <p className="truncate text-xs leading-tight text-zinc-500">{username}</p>
           <p className="truncate text-xs leading-tight text-zinc-500">{email || "No email"}</p>
           <Badge variant="secondary" className="mt-1 w-fit px-2 py-0 text-[11px] font-semibold">
-            {role}
+            {roleLabel(role)}
           </Badge>
         </div>
       </div>
