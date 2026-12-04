@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 
 import { returnAnchor } from "./anchor";
 import { returnDisplayLabel } from "./outcome";
-import { ReturnFlagNotes } from "./return-flag-notes";
+import { ReturnFlagLegend, ReturnFlagNotes } from "./return-flag-notes";
 import type { ReturnFlag } from "./return-flags";
 import { CELL, COLUMNS, HEAD, ROW } from "./return-layout";
 import type { ReturnRow } from "./returns";
@@ -93,13 +93,13 @@ export function ReturnTable({ rows, flags }: { rows: ReturnRow[]; flags?: Map<nu
                 key={row.id}
                 id={returnAnchor(row.id)}
                 data-return-row
-                className={cn(CLICKABLE_ROW, ROW, TABLE_ROW, "scroll-mt-10 items-start")}
+                className={cn(CLICKABLE_ROW, ROW, TABLE_ROW, "scroll-mt-10")}
               >
-                <div className={cn(CELL, COLUMNS[0].className, "flex-col font-medium text-[#5b2a86]")}>
+                <div className={cn(CELL, COLUMNS[0].className, "items-center gap-2 font-medium text-[#5b2a86]")}>
                   <RowLink href={`/returns/${row.id}`} className="hover:underline">
                     {row.number}
                   </RowLink>
-                  <div className={ABOVE_ROW_LINK}>
+                  <div className={cn(ABOVE_ROW_LINK, "inline-flex")}>
                     <ReturnFlagNotes flags={flags?.get(row.id)} compact />
                   </div>
                 </div>
@@ -124,6 +124,7 @@ export function ReturnTable({ rows, flags }: { rows: ReturnRow[]; flags?: Map<nu
           </div>
         </div>
       )}
+      <ReturnFlagLegend />
     </>
   );
 }
