@@ -30,13 +30,14 @@ const order = (overrides: Partial<FulfilmentOrder>): FulfilmentOrder => ({
 const row = (id: number) => screen.getByRole("link", { name: `Delivery of Order #${id}` }).closest("li") as HTMLElement;
 
 describe("the Delivery list", () => {
-  it("opens by Priority: an open failed delivery, then To pack oldest first, then out for delivery", () => {
+  it("sorts by Priority on All: an open failed delivery, then To pack oldest first, then out for delivery", () => {
     render(<DeliveryListView board={{ orders: [
       order({ id: 1, status: "dispatched", createdAt: new Date("2026-11-01T00:00:00Z") }),
       order({ id: 2, status: "paid", createdAt: new Date("2026-11-29T00:00:00Z") }),
       order({ id: 3, status: "paid", createdAt: new Date("2026-11-20T00:00:00Z") }),
       order({ id: 4, status: "dispatched", failedOpen: true, createdAt: new Date("2026-11-30T00:00:00Z") }),
     ] }} />);
+    fireEvent.click(screen.getByRole("tab", { name: /^All \d/ }));
     const ids = () => screen.getAllByRole("link", { name: /^Delivery of Order #/ }).map((l) => l.textContent);
     expect(dropdownButton("Sort", "Priority")).toBeTruthy();
     expect(ids()).toEqual(["#4", "#3", "#2", "#1"]);
@@ -44,6 +45,26 @@ describe("the Delivery list", () => {
     expect(ids()).toEqual(["#4", "#3", "#2", "#1"]);
     chooseSort("Placed (newest)");
     expect(ids()).toEqual(["#4", "#2", "#3", "#1"]);
+  });
+
+  it("moves an open failed delivery off All active and Out for delivery, onto Failed", () => {
+    render(<DeliveryListView board={{ orders: [
+      order({ id: 1, status: "dispatched" }),
+      order({ id: 2, status: "dispatched", failedOpen: true }),
+    ] }} />);
+    const tabNamed = (name: RegExp) => screen.getByRole("tab", { name });
+    expect(tabNamed(/^All active/).textContent).toBe("All active 1");
+    expect(tabNamed(/^Out for delivery/).textContent).toBe("Out for delivery 1");
+    expect(tabNamed(/^Failed/).textContent).toBe("Failed 1");
+    expect(screen.getByRole("link", { name: "Delivery of Order #1" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Delivery of Order #2" })).toBeNull();
+    fireEvent.click(tabNamed(/^Out for delivery/));
+    expect(screen.queryByRole("link", { name: "Delivery of Order #2" })).toBeNull();
+    fireEvent.click(tabNamed(/^Failed/));
+    expect(screen.getByRole("link", { name: "Delivery of Order #2" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Delivery of Order #1" })).toBeNull();
+    // Its Status is a plain pill: no Mark as delivered while the failed delivery is open.
+    expect(within(row(2)).queryByRole("button")).toBeNull();
   });
 
   it("narrows the rows and the tab counts with the filter dropdowns", () => {
