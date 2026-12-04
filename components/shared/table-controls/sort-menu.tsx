@@ -27,9 +27,6 @@ const HINTS: Record<Exclude<SortKind, "priority">, Record<SortDirection, string>
   number: { asc: "lowest", desc: "highest" },
 };
 
-/** The way a sort first runs: Priority and names from the top, dates and amounts from the largest. */
-export const firstDirection = (kind: SortKind): SortDirection => (kind === "priority" || kind === "text" ? "asc" : "desc");
-
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
 
 /** The kind of a sort option: given, Priority by its key, or read off the first row that has a value. */
@@ -47,7 +44,7 @@ export function sortKind(option: SortOption, rows: readonly unknown[] = []): Sor
   return "text";
 }
 
-/** How a sort reads in the list and on the button: "Priority", "Customer (A–Z)", "Date (newest)". */
+/** How a column heading's sort reads on the Sort button: "Priority", "Customer (A–Z)", "Date (newest)". */
 export function sortLabel(label: string, kind: SortKind, dir: SortDirection): string {
   if (kind === "priority") return dir === "asc" ? label : `${label} (least urgent)`;
   return `${label} (${HINTS[kind][dir]})`;
@@ -55,10 +52,30 @@ export function sortLabel(label: string, kind: SortKind, dir: SortDirection): st
 
 const encode = (sort: SortState) => `${sort.key}:${sort.dir}`;
 
+interface Choice extends SortState {
+  label: string;
+}
+
 /**
- * The one Sort dropdown, beside the filters: "Sort: Priority ⌄", opening one flat list where each row names its
- * direction. A table's column headings change the same sort; a heading's reversed sort shows on the button
- * ("Sort: Date (oldest)") with no row ticked. Highlighted while the sort is not the list's default.
+ * The Sort dropdown's rows, always in this order: Newest, Priority, Oldest (owner's decision, 2026-12-04). Newest
+ * and Oldest sort by the list's main date (`dateKey`, else its first date option); Priority by the `priority`
+ * option. A row the list has no option for is left out.
+ */
+export function sortChoices(options: readonly SortOption[], rows: readonly unknown[] = [], dateKey?: string): Choice[] {
+  const date = dateKey ? options.find((o) => o.key === dateKey) : options.find((o) => sortKind(o, rows) === "date");
+  const priority = options.find((o) => o.key === PRIORITY);
+  return [
+    ...(date ? [{ key: date.key, dir: "desc" as const, label: "Newest" }] : []),
+    ...(priority ? [{ key: priority.key, dir: "asc" as const, label: priority.label }] : []),
+    ...(date ? [{ key: date.key, dir: "asc" as const, label: "Oldest" }] : []),
+  ];
+}
+
+/**
+ * The one Sort dropdown, beside the filters: "Sort: Priority ⌄", offering only Newest, Priority and Oldest. A
+ * table's column headings still sort any column; such a sort shows on the button ("Sort: Total (highest)") with
+ * no row ticked. Highlighted while the sort is not the list's default. A list with fewer than two of the three
+ * rows has no dropdown.
  */
 export function SortMenu({
   options,
@@ -66,6 +83,7 @@ export function SortMenu({
   defaultSort,
   onChange,
   rows,
+  dateKey,
 }: {
   options: readonly SortOption[];
   value: SortState | null;
@@ -73,24 +91,26 @@ export function SortMenu({
   onChange: (sort: SortState) => void;
   /** The rows being sorted, so each option's kind can be read off its values. */
   rows?: readonly unknown[];
+  /** The option Newest and Oldest sort by; the first date option when left out. */
+  dateKey?: string;
 }) {
-  const choices = options.map((o) => {
-    const kind = sortKind(o, rows);
-    return { key: o.key, label: o.label, kind, dir: firstDirection(kind) };
-  });
-  const current = choices.find((c) => c.key === value?.key);
+  const choices = sortChoices(options, rows, dateKey);
+  if (choices.length < 2) return null;
+  const chosen = value ? choices.find((c) => c.key === value.key && c.dir === value.dir) : undefined;
+  const heading = value && !chosen ? options.find((o) => o.key === value.key) : undefined;
+  const display = chosen ? chosen.label : heading && value ? sortLabel(heading.label, sortKind(heading, rows), value.dir) : "None";
   const changed = Boolean(value) && (value?.key !== defaultSort?.key || value?.dir !== defaultSort?.dir);
 
   return (
     <ViewDropdown
       label="Sort"
       align="end"
-      value={value ? encode(value) : ""}
-      display={current && value ? sortLabel(current.label, current.kind, value.dir) : "None"}
+      value={chosen ? encode(chosen) : ""}
+      display={display}
       changed={changed}
-      options={choices.map((c) => ({ value: encode(c), label: sortLabel(c.label, c.kind, c.dir) }))}
-      onChoose={(chosen) => {
-        const choice = choices.find((c) => encode(c) === chosen);
+      options={choices.map((c) => ({ value: encode(c), label: c.label }))}
+      onChoose={(picked) => {
+        const choice = choices.find((c) => encode(c) === picked);
         if (choice) onChange({ key: choice.key, dir: choice.dir });
       }}
     />

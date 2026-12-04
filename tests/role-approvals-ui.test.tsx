@@ -196,7 +196,7 @@ describe("Approvals by type", () => {
     ]);
     const targets = () => within(screen.getByRole("region", { name: "Refunds" })).getAllByRole("link").map((l) => l.textContent).filter((t) => /^RMA-1[123]$/.test(t ?? ""));
     expect(targets()).toEqual(["RMA-12", "RMA-13", "RMA-11"]);
-    chooseSort("Requested (newest)");
+    chooseSort("Newest");
     expect(targets()).toEqual(["RMA-12", "RMA-11", "RMA-13"]);
   });
 

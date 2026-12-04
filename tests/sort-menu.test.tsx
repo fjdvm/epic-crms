@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { PRIORITY_SORT, sortKind, sortLabel } from "@/components/shared/table-controls/sort-menu";
+import { PRIORITY_SORT, SortMenu, sortChoices, sortKind, sortLabel } from "@/components/shared/table-controls/sort-menu";
 import { StateSortHeader, TableSortMenu, useTableState } from "@/components/shared/table-controls/use-table-state";
 import { rankThenOldest, type ColumnDef } from "@/lib/table/sort-filter";
 
@@ -69,35 +69,54 @@ describe("the Sort dropdown", () => {
     expect(order()).toEqual([3, 2, 1]);
   });
 
-  it("is one flat list, each row naming its direction, with a check on the chosen one", () => {
+  it("offers only Newest, Priority and Oldest, with a check on the chosen one", () => {
     render(<Table />);
     openDropdown("Sort");
-    expect(screen.getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual(
-      ["Priority", "Customer (A–Z)", "Date (newest)", "Total (highest)"],
-    );
+    expect(screen.getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual(["Newest", "Priority", "Oldest"]);
     expect(dropdownChoice("Priority").getAttribute("aria-checked")).toBe("true");
   });
 
-  it("sorts by the chosen row, and highlights while it is not the default", () => {
+  it("sorts by the list's date, and highlights while it is not the default", () => {
     render(<Table />);
-    chooseSort("Customer (A–Z)");
-    expect(order()).toEqual([2, 1, 3]);
-    expect(dropdownButton("Sort", "Customer (A–Z)").className).toContain("border-[#5b2a86]");
-    chooseSort("Total (highest)");
-    expect(order()).toEqual([1, 3, 2]);
-    chooseSort("Date (newest)");
+    chooseSort("Newest");
     expect(order()).toEqual([2, 3, 1]);
+    expect(dropdownButton("Sort", "Newest").className).toContain("border-[#5b2a86]");
+    chooseSort("Oldest");
+    expect(order()).toEqual([1, 3, 2]);
     chooseSort("Priority");
     expect(order()).toEqual([3, 2, 1]);
   });
 
-  it("follows a column heading: a reversed sort shows on the button with no row ticked", () => {
+  it("follows a column heading: its sort shows on the button with no row ticked", () => {
     render(<Table />);
-    chooseSort("Customer (A–Z)");
-    fireEvent.click(screen.getByRole("button", { name: "Customer, sorted ascending" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sort by Customer" }));
     expect(order()).toEqual([3, 1, 2]);
     expect(dropdownButton("Sort", "Customer (Z–A)")).toBeTruthy();
     openDropdown("Sort");
     expect(screen.getAllByRole("menuitemradio").every((i) => i.getAttribute("aria-checked") === "false")).toBe(true);
+  });
+});
+
+describe("sortChoices", () => {
+  const priority = { key: "priority", label: "Priority" };
+  const placed = { key: "placed", label: "Placed", kind: "date" as const };
+  const updated = { key: "updated", label: "Updated", kind: "date" as const };
+  const total = { key: "total", label: "Total", kind: "number" as const };
+
+  it("uses the named date, else the first date option", () => {
+    expect(sortChoices([priority, placed, updated], [], "updated").map((c) => `${c.label}:${c.key}:${c.dir}`))
+      .toEqual(["Newest:updated:desc", "Priority:priority:asc", "Oldest:updated:asc"]);
+    expect(sortChoices([total, placed, updated])[0]).toEqual({ key: "placed", dir: "desc", label: "Newest" });
+  });
+
+  it("leaves out Priority when the list has none, and every row when it has nothing to offer", () => {
+    expect(sortChoices([placed, total]).map((c) => c.label)).toEqual(["Newest", "Oldest"]);
+    expect(sortChoices([priority, total]).map((c) => c.label)).toEqual(["Priority"]);
+    expect(sortChoices([total])).toEqual([]);
+  });
+
+  it("is not shown with fewer than two rows", () => {
+    const { container } = render(<SortMenu options={[priority, total]} value={PRIORITY_SORT} onChange={() => undefined} />);
+    expect(container.innerHTML).toBe("");
   });
 });

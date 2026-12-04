@@ -313,6 +313,9 @@ function ticketPriority(row: TicketRow): number {
   return rank * 1e13 + (serviceSortValue(row) ?? 1e12);
 }
 
+/** Sort-only: when the Ticket was opened, for the Sort dropdown's Newest and Oldest. */
+const TICKET_SORTS: ColumnDef<TicketRow>[] = [{ key: "created", label: "Created", sortValue: (r) => new Date(r.createdAt) }];
+
 const TICKET_COLUMNS: ColumnDef<TicketRow>[] = [
   { key: "details", label: "Details", sortValue: (r) => new Date(r.lastActivity) },
   { key: "service", label: "Service level", sortValue: serviceSortValue },
@@ -327,7 +330,7 @@ const TICKET_COLUMNS: ColumnDef<TicketRow>[] = [
  * list (TicketToolbar) still ask the server, since they reach every page. Opens by Priority, with a Sort menu above.
  */
 export function TicketTable(props: { rows: TicketRow[]; viewer: RowsViewer; staffs: AssignableStaff[]; now: number; openId?: number | null }) {
-  const table = useTableState(props.rows, TICKET_COLUMNS, { initialSort: PRIORITY_SORT });
+  const table = useTableState(props.rows, TICKET_COLUMNS, { sorts: TICKET_SORTS, initialSort: PRIORITY_SORT, dateKey: "created" });
 
   return (
     <>
