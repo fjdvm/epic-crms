@@ -81,6 +81,28 @@ describe("Escalate on the Ticket page", () => {
     expect(buttons()).not.toContain("Release");
   });
 
+  it("toasts how many Managers were alerted once the escalation is saved", async () => {
+    vi.mocked(escalate).mockResolvedValue({ ok: true, alerted: 3 });
+    const user = userEvent.setup();
+    render(<TicketDetailView ticket={ticket} viewerId="liza" />);
+
+    await fillAndSubmit(user);
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("TKT-208 escalated. 3 Managers were alerted."));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("warns when no Manager could be alerted", async () => {
+    vi.mocked(escalate).mockResolvedValue({ ok: true, alerted: 0 });
+    const user = userEvent.setup();
+    render(<TicketDetailView ticket={ticket} viewerId="liza" />);
+
+    await fillAndSubmit(user);
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("TKT-208 is escalated, but no Manager holds Tickets to alert."));
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it("rolls back and says why when the server refuses", async () => {
     vi.mocked(escalate).mockResolvedValue({ ok: false, reason: "not-claimer" });
     const user = userEvent.setup();
@@ -91,6 +113,7 @@ describe("Escalate on the Ticket page", () => {
     await waitFor(() => expect(buttons()).toContain("Escalate"));
     expect(screen.queryByRole("region", { name: "Escalated" })).toBeNull();
     expect(toast.error).toHaveBeenCalledWith("Only the Staff member who claimed this Ticket can escalate it.");
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("rolls back with a plain message when the server never answers", async () => {

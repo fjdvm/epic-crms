@@ -2,6 +2,8 @@
 
 import { createContext, useContext } from "react";
 
+import { toast } from "sonner";
+
 import { useOptimisticAction } from "@/hooks/use-optimistic-action";
 
 import { claim as claimAction, release as releaseAction } from "./actions";
@@ -51,6 +53,16 @@ const ClaimContext = createContext<ClaimState | null>(null);
 
 const escalateRefusal = (o: Exclude<EscalateOutcome, { ok: true }>) => ESCALATE_REFUSALS[o.reason];
 
+/** Tells the Claimer the escalation went out and how many Managers were alerted. */
+export function escalatedToast(ticketId: number, alerted: number | undefined) {
+  if (alerted === 0) {
+    toast.warning(`TKT-${ticketId} is escalated, but no Manager holds Tickets to alert.`);
+    return;
+  }
+  const who = alerted === undefined ? "The Managers were" : `${alerted} Manager${alerted === 1 ? " was" : "s were"}`;
+  toast.success(`TKT-${ticketId} escalated. ${who} alerted.`);
+}
+
 /** Claim, Release, Reassign and Escalate, shown at once and rolled back, with the reason, if the server refuses. */
 export function useClaimer(
   ticketId: number,
@@ -77,7 +89,13 @@ export function useClaimer(
       run(
         { ...state, escalation: { reason, note: note.trim(), byName: viewer.name, at: new Date().toISOString() } },
         () => escalateAction(ticketId, reason, note, crypto.randomUUID()),
-        { refusal: escalateRefusal, onDone: () => onDone?.() },
+        {
+          refusal: escalateRefusal,
+          onDone: (outcome) => {
+            if (outcome.ok) escalatedToast(ticketId, outcome.alerted);
+            onDone?.();
+          },
+        },
       ),
     take: () =>
       run({ claimer: viewer, escalation: null }, () => takeEscalated(ticketId, crypto.randomUUID()), { refusal: escalateRefusal }),

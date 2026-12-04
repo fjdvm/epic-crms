@@ -14,7 +14,7 @@ vi.mock("@/features/returns/xendit-refund-actions", () => ({ refundReturnThrough
 
 import { ApprovalsList } from "@/features/approvals/approvals-list";
 import { decideApproval } from "@/features/approvals/actions";
-import { kindOf, type ApprovalView } from "@/features/approvals/view";
+import { escalationToView, kindOf, type ApprovalView } from "@/features/approvals/view";
 import { ReturnActions } from "@/features/returns/return-actions";
 import { RoleStrip } from "@/features/dashboard/role-strip";
 import { shopRole } from "@/lib/portal/roles";
@@ -231,5 +231,38 @@ describe("a decide-return request on the Approvals list", () => {
     expect(screen.getByText(/Decide return/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open Return to decide" }).getAttribute("href")).toBe("/returns/15");
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+});
+
+describe("Escalated Tickets on the Approvals list", () => {
+  const escalation = (o: Partial<Parameters<typeof escalationToView>[0]> = {}) => escalationToView({
+    id: 107, ticketId: 259, reason: "food_safety", note: "Mould on the halaya", escalatedByName: "Fitz Martin",
+    at: new Date("2026-11-15T09:00:00Z"), resolution: null, resolutionNote: null, resolvedByName: null, ...o,
+  });
+  const list = (requests: ApprovalView[]) => render(<ApprovalsList requests={requests} role="manager" now={NOW} />);
+
+  it("maps open, taken and sent-back escalations to waiting, approved and declined", () => {
+    expect(escalation()).toMatchObject({ id: "esc-107", action: "escalation", status: "waiting-escalation", targetId: "259", requesterName: "Fitz Martin", reason: "Food safety or possible illness: Mould on the halaya" });
+    expect(escalation({ resolution: "taken", resolvedByName: "Gina" })).toMatchObject({ status: "approved", managerName: "Gina" });
+    expect(escalation({ resolution: "sent_back", resolvedByName: "Gina", resolutionNote: "Replace it" })).toMatchObject({ status: "declined", declineReason: "Sent back by Gina: Replace it" });
+    expect(kindOf("escalation")).toBe("escalation");
+  });
+
+  it("waits under Escalations with an Open Ticket link, no amount and no Approve or Decline", () => {
+    list([escalation(), request()]);
+    const section = screen.getByRole("region", { name: "Escalations" });
+    expect(within(section).getByText("Escalated ticket ·", { exact: false })).toBeTruthy();
+    expect(within(section).getByRole("link", { name: "Open Ticket" }).getAttribute("href")).toBe("/tickets/259");
+    expect(within(section).queryByText("₱0")).toBeNull();
+    expect(within(section).queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(within(section).queryByRole("button", { name: "Decline" })).toBeNull();
+    expect(screen.getByText("2", { selector: "p" })).toBeTruthy();
+  });
+
+  it("shows who took it, or who sent it back and why", () => {
+    list([escalation({ resolution: "taken", resolvedByName: "Gina" })]);
+    fireEvent.click(screen.getByRole("tab", { name: /Approved/ }));
+    expect(screen.getByText("Taken by Gina")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "View" }).getAttribute("href")).toBe("/tickets/259");
   });
 });
