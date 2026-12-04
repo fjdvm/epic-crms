@@ -81,6 +81,22 @@ describe("one delivery's details", () => {
     expect(screen.getByText("Asking Lalamove for the latest…")).toBeTruthy();
   });
 
+  it("draws the shop-to-pin road route for a manual booking, which Lalamove gives none for (#842)", () => {
+    const route = { line: [[14.56, 121.16], [14.565, 121.12], [14.57, 121.08]] as [number, number][], distanceMeters: 9000, durationSeconds: 900, approximate: false };
+    render(<DeliveryDetailView delivery={delivery({ booking: null, courier: "Grab", trackingUrl: null })} live={null} route={route} photoUrl={undefined} now={now} />);
+    expect(map.pins).toMatchObject({ route, rider: null });
+    cleanup();
+    render(<DeliveryDetailView delivery={delivery({ booking: null, courier: "Grab", trackingUrl: null })} live={null} photoUrl={undefined} now={now} />);
+    expect(map.pins).toMatchObject({ route: null });
+  });
+
+  it("prefers Lalamove's own route to the shop-to-pin one", () => {
+    const lalamove = { line: [[14.58, 121.09], [14.57, 121.08]] as [number, number][], distanceMeters: 1200, durationSeconds: 300, approximate: false };
+    const shop = { line: [[1, 1], [2, 2]] as [number, number][], distanceMeters: 1, durationSeconds: 1, approximate: false };
+    render(<DeliveryDetailView delivery={delivery({ booking: { ...delivery().booking!, shareLink: null } })} live={live({ route: lalamove, shareLink: null })} route={shop} photoUrl={undefined} now={now} />);
+    expect(map.pins).toMatchObject({ route: lalamove });
+  });
+
   it("shows a manual booking in full, without a live rider", () => {
     render(<DeliveryDetailView delivery={delivery({ booking: null, courier: "Grab", trackingUrl: "https://grab.com/t/1" })} live={null} photoUrl={undefined} now={now} />);
     expect(map.pins).toMatchObject({ rider: null, dropOff: { lat: 14.57, lng: 121.08 } });

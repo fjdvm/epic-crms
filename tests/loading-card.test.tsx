@@ -77,6 +77,15 @@ describe("the detail page navigation skeleton", () => {
   });
 });
 
+describe("the Customers skeleton", () => {
+  it("matches the page's toolbar: no Add customer button, which the page does not have", () => {
+    render(<CustomerProfilesLoading />);
+
+    expect(screen.queryByRole("button", { name: /add customer/i })).toBeNull();
+    expect(screen.queryByText(/add customer/i)).toBeNull();
+  });
+});
+
 describe("the page navigation skeleton that keeps the page's static chrome", () => {
   it.each(chromeLoadings)("shows the heading and a skeleton for the data on %s", (_page, Loading, heading) => {
     render(<Loading />);

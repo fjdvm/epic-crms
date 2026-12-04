@@ -221,7 +221,7 @@ export type LalamoveLive = {
 /** [lat, lng] pairs, ready for Leaflet. */
 export type DeliveryRoute = { line: [number, number][]; distanceMeters: number | null; durationSeconds: number | null; approximate: boolean };
 
-/** Only a well-formed route is drawn; anything else is treated as none, so the map falls back to a straight dashed line. */
+/** Only a well-formed route is drawn; anything else is treated as none (the map then draws a straight dashed line between the pins). */
 export function parseRoute(value: unknown): DeliveryRoute | null {
   if (!value || typeof value !== "object") return null;
   const route = value as { line?: unknown; distanceMeters?: unknown; durationSeconds?: unknown; approximate?: unknown };
@@ -282,6 +282,27 @@ export async function readLalamoveDetails(id: number): Promise<LalamoveLiveRead>
     } };
   } catch {
     return { ok: false, reason: "Lalamove details could not be read. Try Refresh." };
+  }
+}
+
+/**
+ * Read-only: the road route from the shop to the Order's checkout pin, through the storefront (which holds the routing key),
+ * for when Lalamove gives no live route: a manual booking, or Lalamove not answering (#842). Asked when someone opens or
+ * refreshes the Delivery page, never on a timer. Null on any failure, so the map falls back to a straight dashed line.
+ */
+export async function readDeliveryRoute(id: number): Promise<DeliveryRoute | null> {
+  const origin = process.env.CREOMS_STOREFRONT_URL;
+  const secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return null;
+  try {
+    const response = await fetch(new URL(`/api/internal/orders/${id}/route`, origin), {
+      headers: { Authorization: `Bearer ${credential(secret)}` }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) return null;
+    const body = await response.json();
+    return parseRoute(body?.route);
+  } catch {
+    return null;
   }
 }
 

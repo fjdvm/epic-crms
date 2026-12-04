@@ -4,7 +4,7 @@ import { CheckCircle2, Circle, ExternalLink } from "lucide-react";
 import { ZoomableImage } from "@/components/zoomable-image";
 import { formatPesos } from "@/features/customer-profiles/format";
 import { CARD, CARD_TITLE } from "@/features/tickets/ticket-detail";
-import type { LalamoveLive } from "@/lib/storefront";
+import type { DeliveryRoute, LalamoveLive } from "@/lib/storefront";
 import { cn } from "@/lib/utils";
 
 import { PIN_COLORS } from "@/components/map/pin-colors";
@@ -167,10 +167,12 @@ const ENDED = new Set(["COMPLETED", "CANCELED", "CANCELLED", "REJECTED", "EXPIRE
  * storefront signals a change (BackgroundRefresh), so it switches by itself when the booking ends.
  * `live` is undefined while Lalamove is still being asked (the page shell shows at once), null when there is nothing live.
  */
-export function DeliveryDetailView({ delivery, live, liveProblem, photoUrl }: {
+export function DeliveryDetailView({ delivery, live, liveProblem, photoUrl, route }: {
   delivery: DeliveryDetail;
   live: LalamoveLive | null | undefined;
   liveProblem?: string | null;
+  /** The shop-to-pin road route, read when Lalamove gives none (a manual booking, or Lalamove not answering; #842). */
+  route?: DeliveryRoute | null;
   photoUrl: string | null | undefined;
   now: Date;
 }) {
@@ -217,7 +219,7 @@ export function DeliveryDetailView({ delivery, live, liveProblem, photoUrl }: {
           ) : (
             <DeliveryMapPanel
               label={`Map of the delivery of Order #${delivery.id}`}
-              pins={{ pickup: STORE_PICKUP, dropOff, rider: done ? null : riderAt ? { lat: riderAt.lat, lng: riderAt.lng } : null, route: done ? null : details?.route ?? null }}
+              pins={{ pickup: STORE_PICKUP, dropOff, rider: done ? null : riderAt ? { lat: riderAt.lat, lng: riderAt.lng } : null, route: done ? null : details?.route ?? route ?? null }}
             />
           )}
         </div>

@@ -1,8 +1,7 @@
 import { TABLE_HEAD_ROW, TABLE_ROW } from "@/components/ui/table";
 import { StatusTabs } from "@/components/shared/status-tabs";
-import { Plus, Search } from "lucide-react";
+import { Search } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -30,9 +29,8 @@ export default function Loading() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input disabled placeholder="Search name, email or contact number" className="pl-9" />
           </div>
-          <Button disabled>
-            <Plus className="size-4" /> Add customer
-          </Button>
+          {/* The Sort dropdown; the page has no Add customer button (Customers sign up on the storefront). */}
+          <Skeleton className="h-9 w-56 shrink-0 rounded-lg" />
         </div>
 
         <StatusTabs

@@ -12,7 +12,7 @@ import { gatewayFileStorage } from "@/lib/gateway";
 import { FULFILMENT_MODULE } from "@/lib/portal/config";
 import { shopRole } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
-import { readLalamoveDetails } from "@/lib/storefront";
+import { readDeliveryRoute, readLalamoveDetails } from "@/lib/storefront";
 import { ticketsDatabase } from "@/lib/tickets-db";
 
 const FRAME = "flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7";
@@ -27,12 +27,20 @@ async function photoUrlOf(delivery: DeliveryDetail): Promise<string | null | und
   }
 }
 
-/** Asks Lalamove (through the storefront) while the rest of the page is already on screen. */
+const isDone = (delivery: DeliveryDetail) => ["delivered", "received"].includes(delivery.status);
+
+/**
+ * Asks Lalamove (through the storefront) while the rest of the page is already on screen. When Lalamove gives no road route
+ * (a manual booking, or Lalamove not answering) and the Order is still on its way, asks the storefront for the shop-to-pin
+ * road route instead, so the map follows the roads (#842).
+ */
 async function LiveDelivery({ delivery, photoUrl }: { delivery: DeliveryDetail; photoUrl: string | null | undefined }) {
-  const read = await readLalamoveDetails(delivery.id);
+  const read = delivery.booking ? await readLalamoveDetails(delivery.id) : null;
+  const details = read?.ok ? read.details : null;
+  const route = !isDone(delivery) && delivery.dropOff && !details?.route ? await readDeliveryRoute(delivery.id) : null;
   return (
-    <DeliveryDetailView delivery={delivery} photoUrl={photoUrl} now={new Date()}
-      live={read.ok ? read.details : null} liveProblem={read.ok ? null : read.reason} />
+    <DeliveryDetailView delivery={delivery} photoUrl={photoUrl} now={new Date()} route={route}
+      live={read ? details : null} liveProblem={read && !read.ok ? read.reason : null} />
   );
 }
 
@@ -79,7 +87,8 @@ export default async function DeliveryPage({ params }: PageProps<"/delivery/[id]
         </div>
         <p className="text-sm text-[#6e6680]">{delivery.customerName}</p>
       </div>
-      {delivery.booking ? <Suspense fallback={shell}><LiveDelivery delivery={delivery} photoUrl={photoUrl} /></Suspense> : shell}
+      {delivery.booking || (!isDone(delivery) && delivery.dropOff)
+        ? <Suspense fallback={shell}><LiveDelivery delivery={delivery} photoUrl={photoUrl} /></Suspense> : shell}
     </div>
   );
 }
