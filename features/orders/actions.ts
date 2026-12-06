@@ -8,7 +8,6 @@ import { crmsDatabase } from "@/lib/crms-db";
 import { recordAudit, staffAuditActor } from "@/lib/audit-trail";
 import { deliverGatewayAuditEvent, gatewayAuditTrail, gatewayFileStorage } from "@/lib/gateway";
 import { deliverPendingAudits, savePendingAudit } from "@/lib/pending-audit";
-import { recordUpload } from "@/features/files/server";
 import { FULFILMENT_MODULE, ORDERS_MODULE, PAYMENTS_MODULE } from "@/lib/portal/config";
 import type { Staff } from "@/lib/portal/client";
 import { canWork, shopRole, READ_ONLY_REASON } from "@/lib/portal/roles";
@@ -499,47 +498,30 @@ function codCollection(order: CurrentOrder, staff: Staff, collectedInCentavos: n
 const collectionAudit = (collection: CodCollection | undefined, from: string, to: string) =>
   collection ? { cod_collected_in_centavos: collection.amountInCentavos, cod_collected_by: collection.staffName, cod_collected_at: new Date().toISOString(), from_status: from, to_status: to } : undefined;
 
-/** The courier image link the Delivery photo was downloaded from, for the audit only; anything else is ignored. */
-function photoLinkOf(form: FormData): string | null {
-  const value = form.get("photoLink");
-  return typeof value === "string" && value.trim() && !linkProblem(value) ? value.trim() : null;
-}
+const DELIVERY_LINK_REASON = "Paste the courier's delivery page as a web address starting with https://.";
 
-/** The storefront records delivered_at, emails the Customer and starts its Feedback request timer. */
-export async function deliverOrder(id: number, form?: FormData, collectedInCentavos?: number): Promise<OrderChangeResult> {
+/**
+ * Marks a manually booked Order delivered with the courier's delivery page as its proof (owner's decision, 2026-12-06):
+ * no photo upload. A Lalamove booking made in the app is marked delivered by Lalamove, and the storefront refuses it here.
+ * The storefront records delivered_at, emails the Customer and starts its Feedback request timer.
+ */
+export async function deliverOrder(id: number, proofUrl: string, collectedInCentavos?: number): Promise<OrderChangeResult> {
   let saved = false;
   return act(id, async (order, staff) => {
     if (order.status !== "dispatched") {
       return { ok: false, reason: "Only a dispatched Order can be delivered; it may have already changed. Refresh it before trying again." };
     }
-    if (!(form instanceof FormData) || form.getAll("photo").length !== 1) {
-      return { ok: false, reason: "Choose exactly one Delivery photo." };
-    }
+    const link = typeof proofUrl === "string" ? proofUrl.trim() : "";
+    if (!link || linkProblem(link)) return { ok: false, reason: DELIVERY_LINK_REASON };
     const checked = codCollection(order, staff, collectedInCentavos);
     if (!checked.ok) return checked;
     const collection = checked.collection;
-    let deliveryPhotoFileId: string;
-    try {
-      const upload = await recordUpload(FULFILMENT_MODULE, form.get("photo"), staff.username);
-      if (!upload) return { ok: false, reason: "Choose exactly one Delivery photo." };
-      deliveryPhotoFileId = upload.fileId;
-    } catch {
-      return { ok: false, reason: "Delivery photo could not be stored. The Order was not marked delivered." };
-    }
-    // Refused or uncertain writes leave Temporary evidence for file-storage's seven-day cleanup.
-    const result = await changeOrderStatus(id, { status: "delivered", deliveryPhotoFileId, ...(collection && { codCollection: collection }) });
+    const result = await changeOrderStatus(id, { status: "delivered", deliveryProofUrl: link, ...(collection && { codCollection: collection }) });
     if (result.ok) {
       saved = true;
       await auditOrder(id, staff, FULFILMENT_MODULE, "order.delivered",
-        `${staff.name} marked Order #${id} delivered${collection ? ` and recorded ${pesos(collection.amountInCentavos)} collected` : ""}.`, collectionAudit(collection, "dispatched", "delivered"));
-      const link = photoLinkOf(form);
-      await auditOrder(id, staff, FULFILMENT_MODULE, "order.delivery_photo_attached",
-        `${staff.name} attached a Delivery photo to Order #${id}${link ? " from a courier image link" : ""}.`, link ? { source: "courier link", photo_link: link } : undefined);
-      try {
-        await gatewayFileStorage.promote(deliveryPhotoFileId);
-      } catch {
-        return { ok: false, reason: "The Order was marked delivered, but its Delivery photo could not be made Permanent. Refresh the Order; do not repeat delivery." };
-      }
+        `${staff.name} marked Order #${id} delivered with the courier's delivery link${collection ? ` and recorded ${pesos(collection.amountInCentavos)} collected` : ""}.`,
+        { ...collectionAudit(collection, "dispatched", "delivered"), proof_link: link });
     }
     return result;
   }, FULFILMENT_MODULE, { action: "order.delivered", attempt: "mark delivered", saved: () => saved });

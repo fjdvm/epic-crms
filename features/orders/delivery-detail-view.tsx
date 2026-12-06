@@ -120,16 +120,27 @@ function Courier({ delivery, live, lalamoveNote }: { delivery: DeliveryDetail; l
 
 function Proof({ delivery, live, photoUrl }: { delivery: DeliveryDetail; live: LalamoveLive | null; photoUrl: string | null | undefined }) {
   const lalamovePhoto = live?.podImageUrl ?? delivery.booking?.podImageUrl ?? null;
+  // Lalamove's own record of the completed delivery, or the courier page Staff gave for a manual booking (owner's decision, 2026-12-06).
+  const completed = delivery.booking?.completedAt ?? null;
+  const page = delivery.deliveryProofUrl ?? (completed ? delivery.booking?.shareLink ?? null : null);
   return (
     <section className={CARD} aria-label="Proof of delivery">
       <h2 className={CARD_TITLE}>Proof of delivery</h2>
+      {(completed || delivery.deliveryProofUrl) && delivery.deliveredAt && (
+        <p className="text-sm text-[#1f1a2e]">Delivered {at(delivery.deliveredAt)}{completed && !delivery.deliveryProofUrl ? " · marked by Lalamove" : ""}</p>
+      )}
+      {page && (
+        <a href={page} target="_blank" rel="noreferrer" className="text-sm font-medium text-[#5b2a86] underline-offset-2 hover:underline">
+          {delivery.deliveryProofUrl ? "Courier's delivery page" : "Lalamove's delivery record"}
+        </a>
+      )}
       {photoUrl ? (
         <ZoomableImage src={photoUrl} alt={`Delivery photo for Order #${delivery.id}`} className="max-h-56 rounded-md border border-[#e6e1ee]" caption="Photo added by Staff" />
       ) : lalamovePhoto ? (
         <ZoomableImage src={lalamovePhoto} alt={`Lalamove proof of delivery for Order #${delivery.id}`} className="max-h-56 rounded-md border border-[#e6e1ee]" caption="Lalamove's proof of delivery" />
       ) : delivery.deliveryPhotoFileId ? (
         <p className="text-sm text-[#6e6680]">The Delivery photo could not be loaded. Reload to try again.</p>
-      ) : (
+      ) : page ? null : (
         <p className="text-sm text-[#6e6680]">{["delivered", "received"].includes(delivery.status) ? "No photo." : "Added when the Order is delivered."}</p>
       )}
     </section>

@@ -61,6 +61,10 @@ function DeliveryFee({ order }: { order: OrderDetail }) {
 
 /** Delivered Orders show the photo; legacy ones never had one. */
 function DeliveryPhoto({ order, url }: { order: OrderDetail; url: string | null | undefined }) {
+  // Since 2026-12-06 a manual booking is proven by the courier's page, and Lalamove's own booking by its delivery record.
+  const lalamove = order.lalamoveBooking?.status === "COMPLETED" ? order.lalamoveBooking.shareLink : null;
+  const proof = order.deliveryProofUrl ? { href: order.deliveryProofUrl, label: "Courier's delivery page" }
+    : lalamove ? { href: lalamove, label: "Lalamove's delivery record" } : null;
   return (
     <section className={CARD}>
       <h2 className={CARD_TITLE}>Delivery photo</h2>
@@ -70,8 +74,11 @@ function DeliveryPhoto({ order, url }: { order: OrderDetail; url: string | null 
         <p className="text-sm text-[#6e6680]">The Delivery photo could not be loaded. Reload to try again.</p>
       ) : order.deliveryPhotoRemovedAt ? (
         <p className="text-sm text-[#6e6680]">The Delivery photo was removed.</p>
-      ) : (
+      ) : proof ? null : (
         <p className="text-sm text-[#6e6680]">No photo</p>
+      )}
+      {proof && (
+        <a href={proof.href} target="_blank" rel="noreferrer" className="text-sm font-medium text-[#5b2a86] underline-offset-2 hover:underline">{proof.label}</a>
       )}
     </section>
   );

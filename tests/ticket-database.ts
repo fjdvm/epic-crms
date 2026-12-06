@@ -54,6 +54,7 @@ const SCHEMA = `
     cod_collected_by_id text,
     cod_collected_by_name text,
     delivery_photo_file_id text,
+    delivery_proof_url text,
     delivery_photo_removed_at timestamptz,
     packed_by_id text,
     packed_by_name text,

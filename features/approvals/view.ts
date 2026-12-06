@@ -39,11 +39,11 @@ export function inTab(status: string, tab: ApprovalTab): boolean {
 }
 
 /** What kind of approval a request is, so the list can be grouped and filtered by it. */
-export type ApprovalKind = "escalation" | "refund" | "cancellation" | "write-off" | "return" | "price";
+export type ApprovalKind = "escalation" | "refund" | "cancellation" | "write-off" | "return" | "price" | "redelivery";
 export type KindFilter = "all" | ApprovalKind;
 
 export const KIND_LABELS: Record<ApprovalKind, string> = {
-  escalation: "Escalations", refund: "Refunds", cancellation: "Cancellations", "write-off": "Write-offs", return: "Returns", price: "Shop prices",
+  escalation: "Escalations", refund: "Refunds", cancellation: "Cancellations", "write-off": "Write-offs", return: "Returns", price: "Shop prices", redelivery: "Redeliveries",
 };
 export const KINDS = Object.keys(KIND_LABELS) as ApprovalKind[];
 
@@ -53,6 +53,7 @@ export function kindOf(action: ApprovalListAction): ApprovalKind {
   if (action === "order.cancel-paid" || action === "order.cancel-unpaid" || action === "order.reject" || action === "order.cancel-request" || action === "order.cancel-after-dispatch" || action === "order.cancel-settle") return "cancellation";
   if (action === "write-off") return "write-off";
   if (action === "product.price") return "price";
+  if (action === "order.redelivery-fee") return "redelivery";
   return "return";
 }
 
@@ -90,11 +91,12 @@ export const ACTION_LABELS: Record<ApprovalAction, string> = {
   "return.decide": "Decide return",
   "write-off": "Write-off",
   "product.price": "Shop price",
+  "order.redelivery-fee": "Send redelivery fee",
 };
 
 /** Refunds and write-offs move money or stock, so their approval waits for the server. */
 export function isMoneyDecision(action: ApprovalListAction): boolean {
-  return action === "order.cancel-paid" || action === "order.cancel-unpaid" || action === "order.reject" || action === "order.cancel-request" || action === "return.refund" || action === "write-off" || action === "product.price" || action === "order.cancel-after-dispatch" || action === "order.cancel-settle";
+  return action === "order.cancel-paid" || action === "order.cancel-unpaid" || action === "order.reject" || action === "order.cancel-request" || action === "return.refund" || action === "write-off" || action === "product.price" || action === "order.cancel-after-dispatch" || action === "order.cancel-settle" || action === "order.redelivery-fee";
 }
 
 export const pesos = (centavos: number) =>

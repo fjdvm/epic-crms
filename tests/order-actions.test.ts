@@ -29,11 +29,8 @@ vi.mock("@/features/files/storage", () => ({
   directFileStorage: { view: vi.fn((id: string) => storage.view(id)) },
 }));
 
-function deliveryPhoto(bytes: Uint8Array = PNG, staffId = "ana") {
-  const form = new FormData();
-  form.set("photo", storage.readyEvidence("Fulfilment", bytes, staffId));
-  return form;
-}
+/** A manual booking is marked delivered with the courier's delivery page (owner's decision, 2026-12-06). */
+const PROOF_LINK = "https://share.lalamove.com/delivered";
 
 const session = vi.hoisted(() => ({ handle: "" }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: session.handle }) }) }));
@@ -496,146 +493,66 @@ describe("Changing the dispatch record later", () => {
 });
 
 describe("Fulfilment Order actions", () => {
-  it("reconciles only the photo recorded on a delivered or received Order", async () => {
+  it("reconciles only the photo recorded on a delivered or received Order (photos from before 2026-12-06)", async () => {
     const id = await order("delivery", "dispatched", "gcash");
-    storefront.refusal = "Delivery refused.";
-    await deliverOrder(id, deliveryPhoto());
+    storage.readyEvidence("Fulfilment", PNG, "ana");
     expect((await reconcileDeliveryPhoto(id)).ok).toBe(false);
     expect((await reconcileDeliveryPhoto(999)).ok).toBe(false);
     expect(await reconcileDeliveryPhoto(0)).toEqual({ ok: false, reason: "Invalid Order number." });
-    storefront.refusal = null;
-    await deliverOrder(id, deliveryPhoto());
-    // Simulate a failed promotion of the committed File; refused file-1 is still unrelated.
-    storage.files.get("file-2")!.retentionType = "temporary";
+    await db.sql`update orders set status = 'delivered', delivery_photo_file_id = 'file-1' where id = ${id}`;
     storage.failPromote = true;
     expect((await reconcileDeliveryPhoto(id)).ok).toBe(false);
-    expect(storage.files.get("file-2")?.retentionType).toBe("temporary");
     storage.failPromote = false;
     await db.sql`update orders set status = 'received' where id = ${id}`;
     expect(await reconcileDeliveryPhoto(id)).toEqual({ ok: true });
     expect(await reconcileDeliveryPhoto(id)).toEqual({ ok: true });
-    expect(storage.files.get("file-1")?.retentionType).toBe("temporary");
-    expect(storage.files.get("file-2")?.retentionType).toBe("permanent");
-    expect(storefront.requests).toBe(2);
+    expect(storage.files.get("file-1")?.retentionType).toBe("permanent");
   });
 
-  it("leaves Temporary evidence after malformed responses and transport failures without retrying", async () => {
+  it("marks a manual booking delivered with the courier's link, which the storefront keeps", async () => {
+    const id = await order("delivery", "dispatched", "gcash");
+    expect(await deliverOrder(id, ` ${PROOF_LINK} `)).toEqual({ ok: true, order: { id, status: "delivered", deliveryFeeInCentavos: null } });
+    expect(await db.sql`select status, delivery_proof_url from orders where id = ${id}`).toEqual([{ status: "delivered", delivery_proof_url: PROOF_LINK }]);
+    expect(await loadOrder(() => db.sql, id)).toMatchObject({ ok: true, order: { deliveryProofUrl: PROOF_LINK } });
+    expect(storage.files.size).toBe(0);
+  });
+
+  it("requires an https link to the courier's page before contacting the storefront", async () => {
+    const id = await order("delivery", "dispatched", "gcash");
+    for (const link of ["", "   ", "http://share.lalamove.com/x", "not a link", "https://user:pw@share.lalamove.com/x"]) {
+      expect(await deliverOrder(id, link)).toEqual({ ok: false, reason: "Paste the courier's delivery page as a web address starting with https://." });
+    }
+    expect(storefront.requests).toBe(0);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("says refresh after malformed responses and transport failures, without retrying", async () => {
     const id = await order("delivery", "dispatched", "gcash");
     vi.mocked(revalidatePath).mockClear();
     const replies = [() => new Response("invalid JSON"), () => new Response(null, { status: 204 }),
-      () => new Response(null, { status: 503 }), () => { throw new Error("Connection lost"); }];
+      () => new Response(null, { status: 503 }), () => { throw new Error("Connection lost"); },
+      () => Response.json({ id, status: "delivered", deliveryFeeInCentavos: null, deliveryProofUrl: "https://elsewhere.test/x" })];
     for (const reply of replies) {
       const send = vi.fn(async () => reply());
       vi.stubGlobal("fetch", send);
-      expect(await deliverOrder(id, deliveryPhoto())).toMatchObject({ ok: false, reason: expect.stringContaining("Refresh the Order") });
+      expect(await deliverOrder(id, PROOF_LINK)).toMatchObject({ ok: false, reason: expect.stringContaining("Refresh the Order") });
       expect(send).toHaveBeenCalledTimes(1);
     }
-    expect([...storage.files.values()].map(file => file.retentionType)).toEqual(["temporary", "temporary", "temporary", "temporary"]);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("does not repeat a confirmed delivery when making its photo Permanent fails", async () => {
+  it("says the Order was not changed when the storefront refuses", async () => {
     const id = await order("delivery", "dispatched", "gcash");
-    storage.failPromote = true;
-    expect(await deliverOrder(id, deliveryPhoto())).toMatchObject({ ok: false, reason: expect.stringContaining("The Order was marked delivered") });
-    expect(storefront.requests).toBe(1);
-    expect(storage.files.get("file-1")).toMatchObject({ retentionType: "temporary" });
-    expect(await loadOrder(() => db.sql, id)).toMatchObject({ ok: true, order: { status: "delivered", deliveryPhotoFileId: "file-1" } });
-  });
-
-  it("does not claim the photo is Permanent when the gateway fails to confirm promotion", async () => {
-    const { gatewayFileStorage } = await vi.importActual<typeof import("@/lib/gateway")>("@/lib/gateway");
-    vi.spyOn(storage, "promote").mockImplementation(gatewayFileStorage.promote);
-    vi.stubEnv("CREOMS_GATEWAY_URL", "https://gateway.test");
-    vi.stubEnv("CREOMS_GATEWAY_CALLER_KEY", "fake-gateway-key");
-    const send = storefrontFetch(storefront);
-    for (const reply of [{}, { id: "another-file", retentionType: "permanent", expiresAt: null },
-      { id: "file-1", retentionType: "temporary", expiresAt: "2026-11-02T00:00:00Z" }]) {
-      storage.reset();
-      const id = await order("delivery", "dispatched", "gcash");
-      vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
-        const request = new Request(input, init);
-        return request.url.startsWith(FAKE_STOREFRONT_URL) ? send(request) : Promise.resolve(Response.json(reply));
-      });
-      expect(await deliverOrder(id, deliveryPhoto())).toMatchObject({ ok: false, reason: expect.stringContaining("The Order was marked delivered") });
-    }
-    expect(storefront.requests).toBe(3);
-  });
-
-  it("keeps a refused Delivery photo Temporary and says the Order was not changed", async () => {
-    const id = await order("delivery", "dispatched", "gcash");
-    storefront.refusal = "The Order is no longer dispatched.";
-    expect(await deliverOrder(id, deliveryPhoto())).toEqual({ ok: false, reason: storefront.refusal });
-    expect(storage.files.get("file-1")).toMatchObject({ retentionType: "temporary" });
-    expect(await loadOrder(() => db.sql, id)).toMatchObject({ ok: true, order: { status: "dispatched", deliveryPhotoFileId: null } });
-    expect(storefront.requests).toBe(1);
+    storefront.refusal = "Lalamove marks this Order delivered itself when the rider completes it.";
+    expect(await deliverOrder(id, PROOF_LINK)).toEqual({ ok: false, reason: storefront.refusal });
+    expect(await loadOrder(() => db.sql, id)).toMatchObject({ ok: true, order: { status: "dispatched" } });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("requires a Delivery photo before contacting the storefront", async () => {
-    expect(await deliverOrder(await order("delivery", "dispatched", "gcash"))).toEqual({
-      ok: false, reason: "Choose exactly one Delivery photo.",
-    });
-    expect(storefront.requests).toBe(0);
-    expect(storage.files.size).toBe(0);
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("refuses raw bytes, bare File ids and multiple references before contacting the storefront", async () => {
+  it("does not deliver twice", async () => {
     const id = await order("delivery", "dispatched", "gcash");
-    const bytes = new FormData(); bytes.set("photo", new File([PNG], "delivery.png"));
-    const bare = new FormData(); bare.set("photo", "file-from-browser");
-    const duplicate = deliveryPhoto(); duplicate.append("photo", "second-reference");
-    for (const form of [bytes, bare, duplicate]) {
-      expect(await deliverOrder(id, form)).toEqual({ ok: false, reason: "Choose exactly one Delivery photo." });
-    }
-    expect(storefront.requests).toBe(0);
-  });
-
-  it("does not contact the storefront if the photo cannot be stored", async () => {
-    storage.failUpload = true;
-    expect(await deliverOrder(await order("delivery", "dispatched", "gcash"), deliveryPhoto())).toEqual({
-      ok: false, reason: "Delivery photo could not be stored. The Order was not marked delivered.",
-    });
-    expect(storefront.requests).toBe(0);
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("keeps delivery evidence after an accepted write whose response was lost, without retrying", async () => {
-    const id = await order("delivery", "dispatched", "gcash");
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-      await storefront.handle(new Request(input, init));
-      throw new Error("Response lost after commit");
-    });
-    expect(await deliverOrder(id, deliveryPhoto())).toMatchObject({ ok: false, reason: expect.stringContaining("Refresh the Order") });
-    expect(storefront.requests).toBe(1);
-    expect(storage.files.get("file-1")).toMatchObject({ retentionType: "temporary" });
-    expect(await loadOrder(() => db.sql, id)).toMatchObject({ ok: true, order: { status: "delivered", deliveryPhotoFileId: "file-1" } });
-    expect(revalidatePath).not.toHaveBeenCalled();
-    expect(await reconcileDeliveryPhoto(id)).toEqual({ ok: true });
-    expect(storage.files.get("file-1")).toMatchObject({ retentionType: "permanent" });
-    expect(storefront.requests).toBe(1);
-  });
-
-  it("requires the storefront to confirm the photo id as well as the status", async () => {
-    const id = await order("delivery", "dispatched", "gcash");
-    for (const deliveryPhotoFileId of [undefined, "another-photo"]) {
-      const send = vi.fn(async () => Response.json({ id, status: "delivered", deliveryFeeInCentavos: null, deliveryPhotoFileId }));
-      vi.stubGlobal("fetch", send);
-      expect(await deliverOrder(id, deliveryPhoto())).toMatchObject({ ok: false, reason: expect.stringContaining("Refresh the Order") });
-      expect(send).toHaveBeenCalledTimes(1);
-    }
-    expect([...storage.files.values()].map(file => file.retentionType)).toEqual(["temporary", "temporary"]);
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("does not replace or remove an attached Delivery photo", async () => {
-    const id = await order("delivery", "dispatched", "gcash");
-    expect((await deliverOrder(id, deliveryPhoto())).ok).toBe(true);
-    expect(await deliverOrder(id, deliveryPhoto())).toMatchObject({ ok: false, reason: expect.stringContaining("already changed") });
-    expect(storage.files.get("file-1")?.retentionType).toBe("permanent");
-    expect(storage.files.get("file-2")?.retentionType).toBe("temporary");
-    expect(await loadOrder(() => db.sql, id)).toMatchObject({ ok: true, order: { deliveryPhotoFileId: "file-1" } });
+    expect((await deliverOrder(id, PROOF_LINK)).ok).toBe(true);
+    expect(await deliverOrder(id, PROOF_LINK)).toMatchObject({ ok: false, reason: expect.stringContaining("already changed") });
     expect(storefront.requests).toBe(1);
   });
 
@@ -666,7 +583,7 @@ describe("Fulfilment Order actions", () => {
   it("denies Orders and Payments Staff, and rechecks a revoked Fulfilment grant", async () => {
     const id = await order("delivery", "confirmed");
     const portal = await signInWithModules(["Orders", "Payments"]);
-    for (const action of [() => startPreparing(id), () => dispatchOrder(id), () => deliverOrder(id), () => reconcileDeliveryPhoto(id), getFulfilmentBoard]) {
+    for (const action of [() => startPreparing(id), () => dispatchOrder(id), () => deliverOrder(id, PROOF_LINK), () => reconcileDeliveryPhoto(id), getFulfilmentBoard]) {
       await expect(action()).rejects.toMatchObject({ digest: expect.stringContaining("/no-access") });
     }
     expect(storefront.requests).toBe(0);
@@ -674,7 +591,7 @@ describe("Fulfilment Order actions", () => {
     expect((await startPreparing(id)).ok).toBe(true);
     portal.revoke("ben", "Fulfilment");
     await expect(dispatchOrder(id)).rejects.toMatchObject({ digest: expect.stringContaining("/no-access") });
-    await expect(deliverOrder(id)).rejects.toMatchObject({ digest: expect.stringContaining("/no-access") });
+    await expect(deliverOrder(id, PROOF_LINK)).rejects.toMatchObject({ digest: expect.stringContaining("/no-access") });
     await expect(reconcileDeliveryPhoto(id)).rejects.toMatchObject({ digest: expect.stringContaining("/no-access") });
     expect(storage.files.size).toBe(0);
     expect(storefront.requests).toBe(1);
@@ -689,7 +606,7 @@ describe("Fulfilment Order actions", () => {
       expect(await dispatchOrder(await order("delivery", status, status === "dispatched" ? "gcash" : "cash-on-delivery"))).toMatchObject({ ok: false, reason: expect.stringContaining("Only a preparing Order") });
     }
     for (const status of ["placed", "confirmed", "awaiting payment", "paid", "preparing", "delivered", "cancelled"]) {
-      expect(await deliverOrder(await order("delivery", status, status === "dispatched" ? "gcash" : "cash-on-delivery"))).toMatchObject({ ok: false, reason: expect.stringContaining("Only a dispatched Order") });
+      expect(await deliverOrder(await order("delivery", status, status === "dispatched" ? "gcash" : "cash-on-delivery"), PROOF_LINK)).toMatchObject({ ok: false, reason: expect.stringContaining("Only a dispatched Order") });
     }
     expect(storefront.requests).toBe(0);
   });
@@ -699,14 +616,14 @@ describe("Fulfilment Order actions", () => {
     expect((await startPreparing(id)).ok).toBe(true);
     expect((await dispatchOrder(id, COURIER)).ok).toBe(true);
     expect((await updateDispatchRecord(id, { ...COURIER, trackingUrl: "https://grab.test/changed" })).ok).toBe(true);
-    expect((await deliverOrder(id, deliveryPhoto(), 0)).ok).toBe(true);
+    expect((await deliverOrder(id, PROOF_LINK, 0)).ok).toBe(true);
     const done = events("success").filter(event => event.module === "Fulfilment").map(event => event.action);
-    expect(done).toEqual(["order.preparing", "order.dispatched", "order.dispatch_updated", "order.delivered", "order.delivery_photo_attached"]);
+    expect(done).toEqual(["order.preparing", "order.dispatched", "order.dispatch_updated", "order.delivered"]);
     expect(events("failure")).toEqual([]);
 
     // Each refusal names the person, Order and reason, with ids only; a replay of the same refusal keeps one operation identity.
     const stale = await order("delivery", "delivered");
-    for (const move of [() => startPreparing(stale), () => dispatchOrder(stale, COURIER), () => updateDispatchRecord(stale, COURIER), () => deliverOrder(stale, deliveryPhoto())]) {
+    for (const move of [() => startPreparing(stale), () => dispatchOrder(stale, COURIER), () => updateDispatchRecord(stale, COURIER), () => deliverOrder(stale, PROOF_LINK)]) {
       expect((await move()).ok).toBe(false);
     }
     expect((await dispatchOrder(stale, COURIER)).ok).toBe(false);
@@ -730,15 +647,6 @@ describe("Fulfilment Order actions", () => {
     expect(events("failure")[1]).toMatchObject({ action: "order.dispatched", actor: expect.objectContaining({ id: "ada" }), metadata: { reason: "Your Role can only view shop work." } });
   });
 
-  it("records no denied attempt when delivery saved but its photo could not be made Permanent (#746)", async () => {
-    const id = await order("delivery", "dispatched", "gcash");
-    storage.failPromote = true;
-    expect(await deliverOrder(id, deliveryPhoto())).toMatchObject({ ok: false, reason: expect.stringContaining("marked delivered") });
-    storage.failPromote = false;
-    expect(events("failure")).toEqual([]);
-    expect(events("success").map(event => event.action)).toEqual(["order.delivered", "order.delivery_photo_attached"]);
-  });
-
   it("allows preparation of paid GCash and confirmed Cash on Delivery Orders", async () => {
     expect((await startPreparing(await order("delivery", "paid", "gcash"))).ok).toBe(true);
     expect((await startPreparing(await order("delivery", "confirmed"))).ok).toBe(true);
@@ -747,7 +655,7 @@ describe("Fulfilment Order actions", () => {
   it("preserves the storefront refusal for each move without reporting success", async () => {
     storefront.refusal = "Another Staff member has already moved this Order.";
     for (const [status, move] of [["confirmed", startPreparing], ["preparing", (id: number) => dispatch(id)], ["dispatched", deliverOrder]] as const) {
-      expect(await move(await order("delivery", status, status === "dispatched" ? "gcash" : "cash-on-delivery"), deliveryPhoto())).toEqual({ ok: false, reason: storefront.refusal });
+      expect(await move(await order("delivery", status, status === "dispatched" ? "gcash" : "cash-on-delivery"), PROOF_LINK)).toEqual({ ok: false, reason: storefront.refusal });
     }
     expect(revalidatePath).not.toHaveBeenCalled();
   });
@@ -755,7 +663,7 @@ describe("Fulfilment Order actions", () => {
   it("only confirms one of two Staff making the same move", async () => {
     for (const [status, move] of [["confirmed", startPreparing], ["preparing", (id: number) => dispatch(id)], ["dispatched", deliverOrder]] as const) {
       const id = await order("delivery", status, status === "dispatched" ? "gcash" : "cash-on-delivery");
-      const results = await Promise.all([move(id, deliveryPhoto()), move(id, deliveryPhoto())]);
+      const results = await Promise.all([move(id, PROOF_LINK), move(id, PROOF_LINK)]);
       expect(results.filter(result => result.ok)).toHaveLength(1);
       expect(results.find(result => !result.ok)).toMatchObject({ reason: expect.stringMatching(/already changed/) });
     }
@@ -768,12 +676,11 @@ describe("Fulfilment Order actions", () => {
   });
   it("marks a dispatched Order delivered through the storefront and records its Delivery time", async () => {
     const id = await order("delivery", "dispatched", "gcash");
-    expect(await deliverOrder(id, deliveryPhoto())).toEqual({ ok: true, order: { id, status: "delivered", deliveryFeeInCentavos: null } });
+    expect(await deliverOrder(id, PROOF_LINK)).toEqual({ ok: true, order: { id, status: "delivered", deliveryFeeInCentavos: null } });
     const { loadFulfilmentBoard } = await import("@/features/orders/fulfilment");
     const result = await loadFulfilmentBoard(() => db.sql);
     expect(result.ok && result.board.orders).toEqual([expect.objectContaining({ id, deliveredAt: expect.any(Date) })]);
     expect(requireModule).toHaveBeenCalledWith("Fulfilment");
-    expect(storage.files.get("file-1")).toMatchObject({ retentionType: "permanent" });
   });
   it("dispatches an Order being prepared through the storefront", async () => {
     const id = await order("delivery", "preparing");
@@ -852,7 +759,7 @@ describe("Order and Payment Audit Events", () => {
 describe("Fulfilment Audit Events", () => {
   const cases = [
     { status: "preparing", next: "dispatched", run: dispatch, actions: ["order.dispatched"] },
-    { status: "dispatched", next: "delivered", run: (id: number) => deliverOrder(id, deliveryPhoto()), actions: ["order.delivered", "order.delivery_photo_attached"] },
+    { status: "dispatched", next: "delivered", run: (id: number) => deliverOrder(id, PROOF_LINK), actions: ["order.delivered"] },
   ];
   it.each(cases)("audits $next exactly once across retries", async test => {
     const id = await order("delivery", test.status, test.status === "dispatched" ? "gcash" : "cash-on-delivery");
@@ -866,6 +773,7 @@ describe("Fulfilment Audit Events", () => {
         target: { type: "order", id: String(id), display_name: `Order #${id}` },
         description: expect.stringMatching(new RegExp(`Ana.*Order #${id}`)),
         ...(action === "order.dispatched" ? { metadata: { old: { courier: null, tracking_url: null }, new: { courier: "Lalamove", tracking_url: COURIER.trackingUrl } } } : {}),
+        ...(action === "order.delivered" ? { metadata: { proof_link: PROOF_LINK } } : {}),
         occurred_at: expect.any(String), operationId: `order:${id}:${action}`,
       });
     }
@@ -887,18 +795,6 @@ describe("Fulfilment Audit Events", () => {
     storefront.refusal = "Already changed";
     expect((await test.run(id)).ok).toBe(false);
     expect(events("success")).toEqual([]);
-  });
-  it("audits delivery and attachment even when photo promotion fails, without duplicating on reconciliation", async () => {
-    const id = await order("delivery", "dispatched", "gcash");
-    storage.failPromote = true;
-    expect((await deliverOrder(id, deliveryPhoto())).ok).toBe(false);
-    expect(events("success")).toHaveLength(2);
-    storage.failPromote = false;
-    expect(await reconcileDeliveryPhoto(id)).toEqual({ ok: true });
-    expect((await deliverOrder(id, deliveryPhoto())).ok).toBe(false);
-    // Keeping the photo is its own event (#841); delivery and the attachment are still recorded once.
-    expect(events("success")).toHaveLength(3);
-    expect(events("success").at(-1)).toMatchObject({ action: "order.delivery_photo_reconciled", outcome: "success" });
   });
 });
 
@@ -1026,7 +922,7 @@ describe("COD collection", () => {
 
   it("saves the amount, time and Staff member with the delivery", async () => {
     const id = await codOrder("dispatched");
-    expect(await deliverOrder(id, deliveryPhoto(), 155000)).toMatchObject({ ok: true, order: { status: "delivered" } });
+    expect(await deliverOrder(id, PROOF_LINK, 155000)).toMatchObject({ ok: true, order: { status: "delivered" } });
     expect(await collection(id)).toMatchObject({ status: "delivered", amount: 155000, by: "Ana" });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "order.delivered", metadata: expect.objectContaining({ cod_collected_in_centavos: 155000, cod_collected_by: "Ana", cod_collected_at: expect.any(String), from_status: expect.any(String), to_status: expect.any(String) }) }));
   });
@@ -1034,7 +930,7 @@ describe("COD collection", () => {
     const id = await codOrder("dispatched");
     const before = storefront.requests;
     for (const amount of [154999, 155001, 0, Number.NaN, undefined]) {
-      const result = await deliverOrder(id, deliveryPhoto(), amount);
+      const result = await deliverOrder(id, PROOF_LINK, amount);
       expect(result).toEqual({ ok: false, reason: expect.stringContaining("must equal the Order total of ₱1550.00") });
     }
     expect(storefront.requests).toBe(before);
@@ -1044,22 +940,22 @@ describe("COD collection", () => {
   it("keeps neither the status nor the collection when the storefront save fails", async () => {
     const id = await codOrder("dispatched");
     storefront.refusal = "The save failed.";
-    const result = await deliverOrder(id, deliveryPhoto(), 155000);
+    const result = await deliverOrder(id, PROOF_LINK, 155000);
     expect(result).toEqual({ ok: false, reason: "The save failed." });
     expect(await collection(id)).toMatchObject({ status: "dispatched", amount: null, at: null, by: null });
     storefront.refusal = null;
   });
   it("makes no second record on a retry", async () => {
     const id = await codOrder("dispatched");
-    expect((await deliverOrder(id, deliveryPhoto(), 155000)).ok).toBe(true);
+    expect((await deliverOrder(id, PROOF_LINK, 155000)).ok).toBe(true);
     const first = await collection(id);
-    expect((await deliverOrder(id, deliveryPhoto(), 155000)).ok).toBe(false);
+    expect((await deliverOrder(id, PROOF_LINK, 155000)).ok).toBe(false);
     expect(await collection(id)).toEqual(first);
   });
   it("loads the collection for the Order page, and null before it", async () => {
     const id = await codOrder("dispatched");
     expect(await loadOrder(() => db.sql, id)).toMatchObject({ ok: true, order: { codCollection: null } });
-    await deliverOrder(id, deliveryPhoto(), 155000);
+    await deliverOrder(id, PROOF_LINK, 155000);
     expect(await loadOrder(() => db.sql, id)).toMatchObject({ ok: true, order: { codCollection: { amountInCentavos: 155000, byName: "Ana", at: expect.any(Date) } } });
   });
 });

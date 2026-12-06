@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deliverOrder, dispatchOrder, startPreparing } from "@/features/orders/actions";
-import { importDeliveryPhotoLink } from "@/features/files/actions";
 import Loading from "@/app/(app)/delivery/loading";
 import { allowsDrop, FulfilmentBoardView } from "@/features/orders/fulfilment-board";
 import type { FulfilmentBoard, FulfilmentOrder } from "@/features/orders/fulfilment";
@@ -12,8 +11,6 @@ import type { OrderDetail } from "@/features/orders/orders";
 import { chooseFilter } from "./filter-menu-helper";
 
 const refresh = vi.fn();
-vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn(async () => ({ ok: true, reference: "confirmed-image" })) }));
-vi.mock("@/features/files/actions", () => ({ importDeliveryPhotoLink: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/features/orders/actions", () => ({
   quoteDeliveryFee: vi.fn(),
@@ -76,9 +73,10 @@ function board(columns: Columns) {
   return render(<FulfilmentBoardView board={value} />);
 }
 
-const png = (name = "delivered.png") => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], name, { type: "image/png" });
-const choosePhoto = (dialog: HTMLElement, file: File) =>
-  fireEvent.change(within(dialog).getByLabelText("Delivery photo"), { target: { files: [file] } });
+const PROOF = "https://share.lalamove.com/delivered";
+/** A manual booking is marked delivered with the courier's delivery page (owner's decision, 2026-12-06). */
+const giveLink = (dialog: HTMLElement, link = PROOF) =>
+  fireEvent.change(within(dialog).getByLabelText("Courier's delivery link"), { target: { value: link } });
 
 const tab = (name: string) => fireEvent.click(screen.getByRole("tab", { name: new RegExp(`^${name} \\d`) }));
 const cardFor = (id: number) => screen.getByRole("link", { name: `#${id}` }).closest("[data-fulfilment-card]") as HTMLElement;
@@ -209,8 +207,9 @@ describe("the Fulfilment board", () => {
     for (const id of [2]) {
       fireEvent.click(within(cardFor(id)).getByRole("button", { name: "Mark as delivered" }));
       const dialog = screen.getByRole("alertdialog");
-      expect(within(dialog).queryAllByRole("textbox")).toHaveLength(0);
-      expect(within(dialog).queryAllByLabelText(/courier|link/i)).toHaveLength(0);
+      // Only the courier's delivery page is asked for: no courier or rider fields.
+      expect(within(dialog).queryAllByRole("textbox")).toHaveLength(1);
+      expect(within(dialog).getByLabelText("Courier's delivery link")).toBeTruthy();
       fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     }
     fireEvent.click(within(cardFor(3)).getByRole("button", { name: "Mark as dispatched" }));
@@ -265,74 +264,34 @@ describe("moving an Order on the board", () => {
 
     const dialog = screen.getByRole("alertdialog", { name: "Mark Order #1042 as delivered?" });
     expect(within(dialog).getByText(/Feedback request/)).toBeTruthy();
-    const photo = png();
-    choosePhoto(dialog, photo);
+    giveLink(dialog, ` ${PROOF} `);
     fireEvent.click(within(dialog).getByRole("button", { name: "Mark as delivered" }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Order #1042 delivered."));
     expect(deliverOrder).toHaveBeenCalledTimes(1);
-    const [id, form] = vi.mocked(deliverOrder).mock.calls[0];
-    expect(id).toBe(1042);
-    expect(form?.getAll("photo")).toEqual(["confirmed-image"]);
+    expect(vi.mocked(deliverOrder).mock.calls[0]).toEqual([1042, PROOF, undefined]);
   });
 
-  it("cannot confirm delivery until a Delivery photo is chosen, and says so", () => {
+  it("is not offered while Lalamove's own booking is out: Lalamove marks it delivered", () => {
+    board({ dispatched: [card({ status: "dispatched", lalamoveLive: true })] });
+    expect(within(cardFor(1042)).queryByRole("button", { name: "Mark as delivered" })).toBeNull();
+    expect(within(cardFor(1042)).getByText("Lalamove marks it delivered")).toBeTruthy();
+  });
+
+  it("cannot confirm delivery until an https link to the courier's page is given, and says so", () => {
     board({ dispatched: [card({ status: "dispatched" })] });
     fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "Mark as delivered" }));
     const dialog = screen.getByRole("alertdialog");
-
-    expect(within(dialog).getByText(/Delivery photo/)).toBeTruthy();
-    expect(within(dialog).getByText("JPG or PNG, up to 5 MB")).toBeTruthy();
     const confirm = within(dialog).getByRole("button", { name: "Mark as delivered" }) as HTMLButtonElement;
+    expect(within(dialog).queryByLabelText("Delivery photo")).toBeNull();
     expect(confirm.disabled).toBe(true);
-    fireEvent.click(confirm);
-    expect(deliverOrder).not.toHaveBeenCalled();
-  });
 
-  it("previews the chosen photo before confirming, and lets Staff remove it", () => {
-    board({ dispatched: [card({ status: "dispatched" })] });
-    fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "Mark as delivered" }));
-    const dialog = screen.getByRole("alertdialog");
-
-    choosePhoto(dialog, png("door.png"));
-
-    expect((within(dialog).getByAltText("Preview of door.png") as HTMLImageElement).src).toBe("blob:preview");
-    expect((within(dialog).getByRole("button", { name: "Mark as delivered" }) as HTMLButtonElement).disabled).toBe(false);
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Remove door.png" }));
-    expect(within(dialog).queryByAltText("Preview of door.png")).toBeNull();
-    expect((within(dialog).getByRole("button", { name: "Mark as delivered" }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it.each([
-    ["a file that is not a JPG or PNG", new File(["%PDF"], "slip.pdf", { type: "application/pdf" }), "Only JPG or PNG images can be attached."],
-    ["an empty file", new File([], "empty.png", { type: "image/png" }), "That image is empty. Choose a JPG or PNG with something in it."],
-    [
-      "a file over 5 MB",
-      new File([new Uint8Array(5 * 1024 * 1024 + 1)], "huge.png", { type: "image/png" }),
-      "That image is over 5 MB. Choose a smaller JPG or PNG.",
-    ],
-  ])("refuses %s clearly inside the dialog and keeps confirm disabled", (_name, file, message) => {
-    board({ dispatched: [card({ status: "dispatched" })] });
-    fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "Mark as delivered" }));
-    const dialog = screen.getByRole("alertdialog");
-
-    choosePhoto(dialog, file);
-
-    expect(within(dialog).getByRole("alert").textContent).toBe(message);
-    expect(within(dialog).queryByRole("img")).toBeNull();
-    expect((within(dialog).getByRole("button", { name: "Mark as delivered" }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it("clears a refusal once a good photo is chosen", () => {
-    board({ dispatched: [card({ status: "dispatched" })] });
-    fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "Mark as delivered" }));
-    const dialog = screen.getByRole("alertdialog");
-
-    choosePhoto(dialog, new File([], "empty.png", { type: "image/png" }));
-    choosePhoto(dialog, png());
-
+    giveLink(dialog, "http://share.lalamove.com/delivered");
+    expect(within(dialog).getByRole("alert").textContent).toBe("Paste the courier's delivery page as a web address starting with https://.");
+    expect(confirm.disabled).toBe(true);
+    giveLink(dialog);
     expect(within(dialog).queryByRole("alert")).toBeNull();
+    expect(confirm.disabled).toBe(false);
   });
 
   it("shows the Order packed at once, and rolls it back with the reason on refusal", async () => {
@@ -369,7 +328,7 @@ describe("moving an Order on the board", () => {
     vi.mocked(deliverOrder).mockResolvedValue({ ok: false, reason });
     board({ dispatched: [card({ status: "dispatched" })] });
     fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "Mark as delivered" }));
-    choosePhoto(screen.getByRole("alertdialog"), png());
+    giveLink(screen.getByRole("alertdialog"));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Mark as delivered" }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(reason));
@@ -377,57 +336,6 @@ describe("moving an Order on the board", () => {
     tab("To receive");
     await waitFor(() => expect(screen.getByRole("link", { name: "#1042" })).toBeTruthy());
     expect(refresh).toHaveBeenCalled();
-  });
-
-  const openDelivery = () => {
-    board({ dispatched: [card({ status: "dispatched" })] });
-    fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "Mark as delivered" }));
-    const dialog = screen.getByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("radio", { name: "Paste image link" }));
-    return dialog;
-  };
-  const confirmButton = (dialog: HTMLElement) => within(dialog).getByRole("button", { name: "Mark as delivered" }) as HTMLButtonElement;
-
-  it("accepts the Lalamove or Grab image link as the proof instead of an upload, and enables confirm only for an https link", () => {
-    const dialog = openDelivery();
-    expect(within(dialog).getByText("Proof of delivery")).toBeTruthy();
-    expect(within(dialog).queryByLabelText("Delivery photo")).toBeNull();
-    expect(confirmButton(dialog).disabled).toBe(true);
-
-    fireEvent.change(within(dialog).getByLabelText("Delivery photo link"), { target: { value: "http://share.lalamove.com/pod.jpg" } });
-    expect(within(dialog).getByRole("alert").textContent).toBe("Paste the image link as a web address starting with https://.");
-    expect(confirmButton(dialog).disabled).toBe(true);
-
-    fireEvent.change(within(dialog).getByLabelText("Delivery photo link"), { target: { value: "https://share.lalamove.com/pod.jpg" } });
-    expect(within(dialog).queryByRole("alert")).toBeNull();
-    expect(confirmButton(dialog).disabled).toBe(false);
-  });
-
-  it("downloads the linked image, then delivers with it and records the link", async () => {
-    vi.mocked(importDeliveryPhotoLink).mockResolvedValue({ ok: true, reference: "linked-image", filename: "delivery-proof.jpg", contentType: "image/jpeg", size: 10 });
-    vi.mocked(deliverOrder).mockResolvedValue(moved(1042, "delivered"));
-    const dialog = openDelivery();
-    fireEvent.change(within(dialog).getByLabelText("Delivery photo link"), { target: { value: " https://share.lalamove.com/pod.jpg " } });
-    fireEvent.click(confirmButton(dialog));
-
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Order #1042 delivered."));
-    expect(importDeliveryPhotoLink).toHaveBeenCalledWith("https://share.lalamove.com/pod.jpg");
-    const [, form] = vi.mocked(deliverOrder).mock.calls[0];
-    expect(form?.getAll("photo")).toEqual(["linked-image"]);
-    expect(form?.get("photoLink")).toBe("https://share.lalamove.com/pod.jpg");
-  });
-
-  it("rolls the card back with the reason when the link gives no image, without delivering", async () => {
-    const reason = "That link didn't give us a JPG or PNG image. Save the image and upload it instead.";
-    vi.mocked(importDeliveryPhotoLink).mockResolvedValue({ ok: false, reason });
-    const dialog = openDelivery();
-    fireEvent.change(within(dialog).getByLabelText("Delivery photo link"), { target: { value: "https://share.lalamove.com/page" } });
-    fireEvent.click(confirmButton(dialog));
-
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(reason));
-    expect(deliverOrder).not.toHaveBeenCalled();
-    tab("To receive");
-    await waitFor(() => expect(screen.getByRole("link", { name: "#1042" })).toBeTruthy());
   });
 });
 
@@ -640,7 +548,7 @@ describe("the Fulfilment Module's moves on an Order's detail", () => {
     expect(screen.getByRole("button", { name: "Cancel order…" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Mark as delivered" }));
-    choosePhoto(screen.getByRole("alertdialog"), png());
+    giveLink(screen.getByRole("alertdialog"));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Mark as delivered" }));
 
     await waitFor(() => expect(screen.queryByRole("link", { name: "Failed delivery" })).toBeNull());
@@ -743,7 +651,7 @@ describe("the Delivery photo on an Order's detail", () => {
     const dialog = screen.getByRole("alertdialog");
 
     expect((within(dialog).getByRole("button", { name: "Mark as delivered" }) as HTMLButtonElement).disabled).toBe(true);
-    choosePhoto(dialog, png());
+    giveLink(dialog);
     fireEvent.click(within(dialog).getByRole("button", { name: "Mark as delivered" }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Order #1042 delivered."));

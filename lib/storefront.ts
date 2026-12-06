@@ -21,7 +21,8 @@ export type OrderStatusUpdate =
   | { status: "confirmed"; amounts: ConfirmedAmounts; deliveryFeeInCentavos?: number; /** The Payment account Staff chose; the Pay your Order email shows only it. */ paymentAccountId?: string; courier?: never }
   | { status: "cancelled"; /** Why Staff rejected or cancelled the Order; the Customer is shown it. */ reason?: string; /** Who cancelled (or approved cancelling) it; a paid Order's refund is named after them. */ staffId?: string; staffName?: string; deliveryFeeInCentavos?: never; courier?: never; amounts?: never }
   | { status: "dispatched"; courier?: CourierBooking; deliveryFeeInCentavos?: never }
-  | { status: "delivered"; deliveryPhotoFileId: string; codCollection?: CodCollection; deliveryFeeInCentavos?: never; courier?: never }
+  /** A manual booking is proven by the courier's own delivery page (owner's decision, 2026-12-06); Lalamove's are marked delivered by Lalamove. */
+  | { status: "delivered"; deliveryProofUrl: string; codCollection?: CodCollection; deliveryFeeInCentavos?: never; courier?: never }
   | { status: "paid"; staffId: string; staffName: string; approvedAnyway?: { reason: string }; deliveryFeeInCentavos?: never; courier?: never };
 /** One refund as the storefront keeps it (`order_refunds`). Xendit sends the money; its webhook settles it. */
 export interface StorefrontRefund {
@@ -119,7 +120,7 @@ async function orderRequest(id: number, update: OrderStatusUpdate | { lineIds: n
     if (("status" in update && update.status === "preparing" && (
       body.packedBy?.id !== update.staffId || body.packedBy?.name !== update.staffName ||
       typeof body.packedBy?.at !== "string" || !Number.isFinite(Date.parse(body.packedBy.at)))) ||
-      ("status" in update && update.status === "delivered" && body.deliveryPhotoFileId !== update.deliveryPhotoFileId) ||
+      ("status" in update && update.status === "delivered" && body.deliveryProofUrl !== update.deliveryProofUrl) ||
       body.id !== id || ("status" in update ? body.status !== (responseStatus ?? update.status) : !["placed", "confirmed", "awaiting payment", "paid", "preparing"].includes(body.status)) ||
       ("courier" in update && update.courier !== undefined && (body.courier?.name !== update.courier.name || (body.courier?.trackingUrl ?? undefined) !== update.courier.trackingUrl)) ||
       ("deliveryFeeInCentavos" in update && update.deliveryFeeInCentavos !== undefined && body.deliveryFeeInCentavos !== update.deliveryFeeInCentavos) ||
@@ -858,4 +859,63 @@ export async function requestAutoReply(input: { ticketId: number; customerMessag
   const body = (await response.json()) as AutoReplyResult;
   if (typeof body?.replied !== "boolean") throw new Error("The storefront sent an unexpected auto-reply answer.");
   return body;
+}
+
+/** The redelivery fee a Manager sent for a failed delivery (owner's decision, 2026-12-06): a Xendit pay link for a fresh Lalamove quote. */
+export interface RedeliveryFee {
+  id: string; orderId: number; amountInCentavos: number; invoiceUrl: string; status: "waiting" | "paid" | "expired";
+  expiresAt: string; paidAt: string | null; requestedByName: string; createdAt: string;
+}
+
+function parseRedeliveryFee(value: unknown, orderId: number): RedeliveryFee | null {
+  const r = value as Record<string, unknown> | null;
+  if (!r || typeof r !== "object" || typeof r.id !== "string" || r.orderId !== orderId || !Number.isSafeInteger(r.amountInCentavos) ||
+    typeof r.invoiceUrl !== "string" || !r.invoiceUrl.startsWith("https://") || !["waiting", "paid", "expired"].includes(r.status as string) ||
+    typeof r.expiresAt !== "string" || typeof r.requestedByName !== "string") return null;
+  return {
+    id: r.id, orderId, amountInCentavos: r.amountInCentavos as number, invoiceUrl: r.invoiceUrl, status: r.status as RedeliveryFee["status"],
+    expiresAt: r.expiresAt, paidAt: typeof r.paidAt === "string" ? r.paidAt : null, requestedByName: r.requestedByName, createdAt: String(r.createdAt ?? ""),
+  };
+}
+
+export type RedeliveryFeeResult = { ok: true; fee: RedeliveryFee; replayed: boolean } | { ok: false; reason: string };
+
+/** Asks the storefront to quote Lalamove again and send the Customer a Xendit pay link. Moves money: never retried automatically. */
+export async function sendStorefrontRedeliveryFee(id: number, staff: { staffId: string; staffName: string }): Promise<RedeliveryFeeResult> {
+  const origin = process.env.CREOMS_STOREFRONT_URL;
+  const secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return { ok: false, reason: "Storefront is not configured." };
+  try {
+    const response = await fetch(new URL(`/api/internal/orders/${id}/redelivery-fee`, origin), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${credential(secret)}` },
+      body: JSON.stringify(staff), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000),
+    });
+    const body = await response.json();
+    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : "The redelivery fee was refused." };
+    const fee = parseRedeliveryFee(body, id);
+    if (!fee) return { ok: false, reason: "Storefront could not confirm the pay link. Refresh the Order before trying again." };
+    return { ok: true, fee, replayed: body.replayed === true };
+  } catch {
+    return { ok: false, reason: "The storefront could not be reached. Refresh the Order to see whether the pay link was sent before trying again." };
+  }
+}
+
+/** The failed delivery's latest redelivery fee; the storefront reads a waiting one back from Xendit first. Read on open, never on a timer. */
+export async function readRedeliveryFee(id: number): Promise<{ ok: true; fee: RedeliveryFee | null } | { ok: false; reason: string }> {
+  const origin = process.env.CREOMS_STOREFRONT_URL;
+  const secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return { ok: false, reason: "Storefront is not configured." };
+  try {
+    const response = await fetch(new URL(`/api/internal/orders/${id}/redelivery-fee`, origin), {
+      headers: { Authorization: `Bearer ${credential(secret)}` }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+    });
+    const body = await response.json();
+    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : "The redelivery fee could not be read." };
+    if (body?.fee === null) return { ok: true, fee: null };
+    const fee = parseRedeliveryFee(body?.fee, id);
+    return fee ? { ok: true, fee } : { ok: false, reason: "The redelivery fee could not be read." };
+  } catch {
+    return { ok: false, reason: "The redelivery fee could not be read." };
+  }
 }

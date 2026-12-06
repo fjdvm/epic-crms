@@ -5,8 +5,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { approvals } from "@/features/approvals/server";
 import { toView, WAITING } from "@/features/approvals/view";
 import { BackgroundRefresh } from "@/features/orders/background-refresh";
-import { toAttempts } from "@/features/orders/failed-delivery";
-import { loadFailedDeliveryHistory } from "@/features/orders/failed-delivery-actions";
+import { openAttempt, toAttempts } from "@/features/orders/failed-delivery";
+import { loadFailedDeliveryHistory, loadRedelivery } from "@/features/orders/failed-delivery-actions";
 import { FailedDeliveryView } from "@/features/orders/failed-delivery-view";
 import { loadOrder } from "@/features/orders/orders";
 import { FULFILMENT_MODULE } from "@/lib/portal/config";
@@ -34,9 +34,15 @@ export default async function FailedDeliveryPage({ params }: { params: Promise<{
     );
   }
 
-  const requests = (await approvals().list(staff, FULFILMENT_MODULE).catch(() => []))
-    .map((row) => toView(row as unknown as Record<string, unknown>))
-    .filter((r) => r.action === "write-off" && r.targetId === id);
+  const attempts = toAttempts(history.history as unknown as Record<string, unknown>[]);
+  const reported = openAttempt(attempts, Number(id))?.source === "lalamove";
+  const [all, redelivery] = await Promise.all([
+    approvals().list(staff, FULFILMENT_MODULE).catch(() => []),
+    reported ? loadRedelivery(Number(id)) : undefined,
+  ]);
+  const views = all.map((row) => toView(row as unknown as Record<string, unknown>)).filter((r) => r.targetId === id);
+  const requests = views.filter((r) => r.action === "write-off");
+  const feeRequests = views.filter((r) => r.action === "order.redelivery-fee");
 
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
@@ -47,9 +53,11 @@ export default async function FailedDeliveryPage({ params }: { params: Promise<{
       <FailedDeliveryView
         order={{ id: result.order.id, status: result.order.status, customerName: result.order.customer.name, paymentMethod: result.order.paymentMethod, total: result.order.total,
           lines: result.order.lines.map((l) => ({ product: l.product, quantity: l.quantity })) }}
-        attempts={toAttempts(history.history as unknown as Record<string, unknown>[])}
+        attempts={attempts}
         role={shopRole(staff.role)}
         writeOff={{ approvalId: requests.find((r) => r.status === "approved")?.id, waiting: requests.some((r) => WAITING.includes(r.status)) }}
+        redelivery={redelivery}
+        feeApproval={{ approvalId: feeRequests.find((r) => r.status === "approved")?.id, waiting: feeRequests.some((r) => WAITING.includes(r.status)) }}
       />
     </div>
   );

@@ -466,8 +466,8 @@ export class FakeStorefront {
     const mayDispatch = update.status === "dispatched" && order.status === "preparing" && order.fulfillment_method === "delivery";
     const mayDeliver = update.status === "delivered" && order.status === "dispatched" && order.fulfillment_method === "delivery";
     const mayMarkPaid = update.status === "paid" && order.status === "awaiting payment";
-    if (mayDeliver && (!update.deliveryPhotoFileId || order.delivery_photo_file_id)) {
-      return Response.json({ error: "Exactly one permanent Delivery photo is required." }, { status: 400 });
+    if (mayDeliver && !/^https:\/\/\S+$/.test(update.deliveryProofUrl ?? "")) {
+      return Response.json({ error: "Marking a manual booking delivered needs the courier's delivery link." }, { status: 400 });
     }
     if (mayDispatch && (!["Lalamove", "Grab", "J&T Express"].includes(update.courier?.name) ||
       (update.courier?.trackingUrl !== undefined && !/^https:\/\/\S{1,2040}$/.test(update.courier.trackingUrl)))) {
@@ -506,7 +506,7 @@ export class FakeStorefront {
     }
     const [changed] = await this.sql`
       update orders set status = ${mayConfirm && order.status !== "placed" ? order.status : update.status},
-        delivery_photo_file_id = ${mayDeliver ? update.deliveryPhotoFileId : order.delivery_photo_file_id},
+        delivery_proof_url = ${mayDeliver ? update.deliveryProofUrl : order.delivery_proof_url ?? null},
         dispatched_at = ${mayDispatch ? new Date() : order.dispatched_at},
         delivered_at = ${mayDeliver ? new Date() : order.delivered_at},
         cod_collected_amount_in_centavos = ${cod ? update.codCollection.amountInCentavos : order.cod_collected_amount_in_centavos},
@@ -520,7 +520,7 @@ export class FakeStorefront {
         packed_by_name = ${mayPrepare ? update.staffName : order.packed_by_name},
         packed_at = ${mayPrepare ? new Date() : order.packed_at},
         paid_at = ${mayMarkPaid ? new Date() : order.paid_at}
-      where id = ${id} and status = ${order.status} returning id, status, delivery_fee_in_centavos, delivery_photo_file_id, packed_by_id, packed_by_name, packed_at`;
+      where id = ${id} and status = ${order.status} returning id, status, delivery_fee_in_centavos, delivery_photo_file_id, delivery_proof_url, packed_by_id, packed_by_name, packed_at`;
     if (!changed) return Response.json({ error: "Order already changed." }, { status: 409 });
     // Like the storefront: a paid Order that is cancelled is refunded at once, named after whoever cancelled it.
     let refund: Record<string, unknown> | undefined;
@@ -537,7 +537,7 @@ export class FakeStorefront {
       this.couriers.set(id, update.courier);
       await this.saveCourier(id, update.courier);
     }
-    return Response.json({ id: changed.id, status: changed.status, ...(changed.packed_at ? { packedBy: { id: changed.packed_by_id, name: changed.packed_by_name, at: changed.packed_at.toISOString() } } : {}), ...(this.couriers.has(id) ? { courier: this.couriers.get(id) } : {}), deliveryFeeInCentavos: changed.delivery_fee_in_centavos, deliveryPhotoFileId: changed.delivery_photo_file_id, ...(refund ? { refund } : {}) });
+    return Response.json({ id: changed.id, status: changed.status, ...(changed.packed_at ? { packedBy: { id: changed.packed_by_id, name: changed.packed_by_name, at: changed.packed_at.toISOString() } } : {}), ...(this.couriers.has(id) ? { courier: this.couriers.get(id) } : {}), deliveryFeeInCentavos: changed.delivery_fee_in_centavos, deliveryPhotoFileId: changed.delivery_photo_file_id, deliveryProofUrl: changed.delivery_proof_url, ...(refund ? { refund } : {}) });
   };
 }
 
