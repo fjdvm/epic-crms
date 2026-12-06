@@ -14,8 +14,8 @@ describe("ReturnFlagNotes", () => {
     ]} />);
     expect(screen.getByText("Similar photo")).toBeTruthy();
     expect(screen.getByText("3+ Returns in 90 days")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "RMA-4" }).getAttribute("href")).toBe("/returns/4");
-    expect(screen.getByRole("link", { name: "RMA-3" }).getAttribute("href")).toBe("/returns/3");
+    expect(screen.getByRole("link", { name: "RMA-4" }).getAttribute("href")).toBe("/refund-requests/4");
+    expect(screen.getByRole("link", { name: "RMA-3" }).getAttribute("href")).toBe("/refund-requests/3");
   });
 
   it("in a list row shows one coloured dot per flag, named for screen readers, with the earlier Returns on hover only", () => {

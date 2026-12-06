@@ -10,7 +10,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 const made = (themes: unknown[], extra = {}) => ({ unavailable: false, themes: { period: { from: null, to: null }, themes, ticketsRead: 38, returnsRead: 6,
   feedbackRead: 51, itemsAvailable: 95, truncated: false, model: "m", sentText: "T1: leaks", systemPrompt: "", createdAt: "2026-11-14T02:42:00Z", ...extra } });
 const theme = { label: "Leaking lid", count: 3, items: [
-  { id: "T1", source: "ticket", recordId: 1, href: "/tickets/1" }, { id: "R2", source: "return", recordId: 2, href: "/returns/2" }, { id: "F3", source: "feedback", recordId: 3, href: "/orders/3" }] };
+  { id: "T1", source: "ticket", recordId: 1, href: "/tickets/1" }, { id: "R2", source: "return", recordId: 2, href: "/refund-requests/2" }, { id: "F3", source: "feedback", recordId: 3, href: "/orders/3" }] };
 
 describe("ComplaintThemesView", () => {
   it("shows the loading state at once, then counts and working links", async () => {
@@ -20,7 +20,7 @@ describe("ComplaintThemesView", () => {
     expect(await screen.findByText("Leaking lid")).toBeTruthy();
     expect(screen.getByText("3 mentions")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Ticket #1" }).getAttribute("href")).toBe("/tickets/1");
-    expect(screen.getByRole("link", { name: "Return #2" }).getAttribute("href")).toBe("/returns/2");
+    expect(screen.getByRole("link", { name: "Return #2" }).getAttribute("href")).toBe("/refund-requests/2");
     expect(screen.getByRole("link", { name: "Feedback · Order #3" }).getAttribute("href")).toBe("/orders/3");
     expect(screen.getByText(/from 38 tickets, 6 returns and 51 feedback/)).toBeTruthy();
     expect(load).toHaveBeenCalledTimes(1);

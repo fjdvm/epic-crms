@@ -22,13 +22,11 @@ const LABELS: Record<Step, [string, string]> = {
 /** Figma "Dialog · Request manager approval": what Staff suggest and why. Never optimistic: a Manager decides. */
 export function RequestApproval({ id, number, steps }: { id: number; number: string; steps: Step[] }) {
   const [step, setStep] = useState<Step>(steps[0]);
-  const [goodsRequired, setGoodsRequired] = useState<boolean | null>(null);
   const [note, setNote] = useState("");
-  const needsGoods = step === "approve";
 
   function run() {
     const options = { reason: note };
-    if (step === "approve") return approveReturn(id, goodsRequired as boolean, "refund", options);
+    if (step === "approve") return approveReturn(id, false, "refund", options);
     if (step === "decline") return declineReturn(id, note, options);
     return refundReturnThroughXendit(id, undefined, options);
   }
@@ -39,7 +37,7 @@ export function RequestApproval({ id, number, steps }: { id: number; number: str
       title="Ask a Manager to approve"
       description={`${number}. Refunds and rejections need a Manager. You can suggest one.`}
       confirm="Send request" busy="Sending…"
-      disabled={!note.trim() || (needsGoods && goodsRequired === null)}
+      disabled={!note.trim()}
       run={async () => {
         const result = await run();
         // A waiting request is the expected answer here, not a refusal.
@@ -56,14 +54,6 @@ export function RequestApproval({ id, number, steps }: { id: number; number: str
           </label>
         ))}
       </fieldset>
-      {needsGoods && (
-        <fieldset className="space-y-2">
-          <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Must the goods come back?</legend>
-          {([[true, "Yes"], [false, "No"]] as const).map(([value, label]) => (
-            <label key={label} className="flex items-center gap-2"><input type="radio" name={`req-goods-${id}`} checked={goodsRequired === value} onChange={() => setGoodsRequired(value)} />{label}</label>
-          ))}
-        </fieldset>
-      )}
       <div className="space-y-1.5">
         <Label required htmlFor={`request-note-${id}`} className="text-[13px] font-medium text-foreground">Note for the Manager</Label>
         <Textarea id={`request-note-${id}`} aria-required value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why you suggest this" />

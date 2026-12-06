@@ -38,7 +38,7 @@ export function describeNotification(n: Notification): { text: string; href: str
     case "delivery-no-rider":
       return { text: `No rider took Order #${n.orderId}. It is back in To ship: book Lalamove again or use a manual courier.`, href: `/delivery/${n.orderId}` };
     case "return-requested":
-      return { text: `${n.customerName} requested Return RMA-${n.returnId}`, href: `/returns#${returnAnchor(n.returnId!)}` };
+      return { text: `${n.customerName} requested Return RMA-${n.returnId}`, href: `/refund-requests#${returnAnchor(n.returnId!)}` };
     case "ticket-reassigned": {
       const d = n.detail as ReassignDetail | null | undefined;
       if (!d) return { text: `${ticket} was reassigned`, href };

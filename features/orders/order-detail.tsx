@@ -121,7 +121,7 @@ export function OrderDetailView({
     <OrderLiveProvider status={order.status}>
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
       <div className="shrink-0 space-y-2">
-        <BackButton href={backToReturns ? "/returns" : "/orders"} label={backToReturns ? "Returns" : "Orders"} />
+        <BackButton href={backToReturns ? "/refund-requests" : "/orders"} label={backToReturns ? "Refund requests" : "Orders"} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-3">
@@ -139,7 +139,7 @@ export function OrderDetailView({
                 <Link href={`/orders/${returnSummary.replacementFor.orderId}`} className="underline">Order #{returnSummary.replacementFor.orderId}</Link>
                 {" "}·{" "}
                 {modules.includes(RETURNS_MODULE)
-                  ? <Link href={`/returns/${returnSummary.replacementFor.returnId}`} className="underline">RMA-{returnSummary.replacementFor.returnId}</Link>
+                  ? <Link href={`/refund-requests/${returnSummary.replacementFor.returnId}`} className="underline">RMA-{returnSummary.replacementFor.returnId}</Link>
                   : `RMA-${returnSummary.replacementFor.returnId}`}
                 {" "}· ₱0
               </p>

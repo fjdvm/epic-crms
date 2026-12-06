@@ -59,7 +59,7 @@ export async function declineAsCourierDamage(id: number): Promise<(ReturnChangeR
     if (!ticket.ok) return { ...declined, ticketError: `The Return was declined, but the Ticket could not be opened (${ticket.reason}). Open one from Support.` };
     await auditTicketSuccess(staff, { type: "ticket", id: ticket.id }, "ticket.opened", "opened", { orderId: current.order_id, returnId: id, cause: "courier-damage" }, JSON.stringify(["courier-damage", id]));
     revalidatePath("/tickets");
-    revalidatePath(`/returns/${id}`);
+    revalidatePath(`/refund-requests/${id}`);
     return { ...declined, ticketId: ticket.id };
   } catch (error) {
     console.error("The courier-damage Ticket could not be opened", error);

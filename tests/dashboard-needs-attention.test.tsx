@@ -42,7 +42,7 @@ describe("the Needs attention card", () => {
       "/delivery",
       "/delivery",
       "/tickets?tab=open",
-      "/returns?tab=requested",
+      "/refund-requests?tab=pending",
       "/feedback",
     ]);
   });

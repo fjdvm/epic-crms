@@ -229,7 +229,7 @@ describe("a decide-return request on the Approvals list", () => {
   it("sends the Manager to the Return to pick the outcome, with no Approve button", () => {
     render(<ApprovalsList requests={[request({ action: "return.decide", reason: "Photos match" })]} role="manager" now={NOW} />);
     expect(screen.getByText(/Decide return/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open Return to decide" }).getAttribute("href")).toBe("/returns/15");
+    expect(screen.getByRole("link", { name: "Open Return to decide" }).getAttribute("href")).toBe("/refund-requests/15");
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 });

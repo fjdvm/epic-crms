@@ -382,7 +382,7 @@ describe("Staff Return decisions", () => {
         status: "approved", goodsRequired,
         history: [{ status: "approved", actor: { type: "staff", id: "ana", name: "Ana Reyes" }, at: now }],
       } });
-      expect(revalidatePath).toHaveBeenCalledWith("/(app)/returns", "layout");
+      expect(revalidatePath).toHaveBeenCalledWith("/(app)/refund-requests", "layout");
     }
     expect(vi.mocked(requireModule).mock.calls.every(([module]) => module === "Returns")).toBe(true);
   });
@@ -444,7 +444,7 @@ describe("Return Audit Events", () => {
       expect(await db.sql`select state from crms.pending_audit_records where state = 'pending'`).not.toHaveLength(0);
     } else expect(logged).toHaveBeenCalledWith("CREOMS Audit Event could not be recorded", error);
     expect(await getReturnDetail(id)).toMatchObject({ ok: true, detail: { status: test.next } });
-    expect(revalidatePath).toHaveBeenCalledWith("/(app)/returns", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/(app)/refund-requests", "layout");
   });
   it.each(cases)("records a denied attempt, not a success, for refused $next", async test => {
     const id = await ready(test);

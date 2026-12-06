@@ -144,7 +144,7 @@ const alertCases = [
   ["ticket-not-fixed", "Tickets", "ada.staff", "Jane Doe says TKT-7 is not fixed", "/tickets/7"],
   // Feedback is an area of Overview: everyone holding Overview (stored as Dashboard) gets it, Staff included.
   ["feedback-low", "Dashboard", null, "Jane Doe rated Order #1 2 stars", "/customer-profiles/c1#order-1"],
-  ["return-requested", "Returns", null, "Jane Doe requested Return RMA-8", "/returns#return-8"],
+  ["return-requested", "Returns", null, "Jane Doe requested Return RMA-8", "/refund-requests#return-8"],
   ["order-placed", "Orders", null, "Jane Doe placed Order #1", "/orders/1"],
   ["order-delivery-fee", "Orders", null, "Jane Doe placed Order #1, which needs a Delivery fee", "/orders/1"],
   ["order-payment-proof", "Payments", null, "Jane Doe submitted Payment proof for Order #1", "/orders/1"],

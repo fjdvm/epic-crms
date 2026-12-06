@@ -31,7 +31,7 @@ it("lists every refund on the Refund tab, opening at once from what the page alr
   expect(tab.getAttribute("aria-selected")).toBe("true");
   const [row] = refundRows();
   for (const text of ["Maria Santos", "₱1,200.00", "GCash", "GC-9981", "Mario Cruz", "Sent by hand"]) expect(within(row).getByText(text)).toBeTruthy();
-  expect(within(row).getByRole("link", { name: "RMA-15" }).getAttribute("href")).toBe("/returns/15");
+  expect(within(row).getByRole("link", { name: "RMA-15" }).getAttribute("href")).toBe("/refund-requests/15");
   // Read-only for Staff: the only buttons naming a refund are the column sort headings.
   expect(
     screen.queryAllByRole("button", { name: /refund/i }).filter((b) => !/^Sort by |, sorted /.test(b.getAttribute("aria-label") ?? "")),
@@ -69,7 +69,7 @@ it("joins Xendit's refund and payout lines to their refund, so a bank refund pai
   expect(row.querySelector("img")?.getAttribute("src")).toBe("/assets/payment-methods/bpi.png");
   // The Xendit line opens its transaction page; the Return is one click away.
   expect(within(row).getByRole("link", { name: "ref_bank" }).getAttribute("href")).toBe("/transactions/txn_p");
-  expect(within(row).getByRole("link", { name: "RMA-16" }).getAttribute("href")).toBe("/returns/16");
+  expect(within(row).getByRole("link", { name: "RMA-16" }).getAttribute("href")).toBe("/refund-requests/16");
 });
 
 it("lists a cancelled Order's refund with its status, and gives a Manager Check, Retry and Record sent by hand", () => {

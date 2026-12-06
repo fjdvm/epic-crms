@@ -45,7 +45,7 @@ const ROWS: Row[] = [
   { key: "ordersToPack", icon: Package, tone: "text-[#5b2a86]", title: "Orders to pack", href: "/delivery" },
   { key: "codToCollect", icon: Banknote, tone: "text-[#1d4ed8]", title: "COD to collect", href: "/delivery", extra: (q) => pesos.format(q.centavos / 100) },
   { key: "openTickets", icon: Ticket, tone: "text-[#b91c1c]", title: "Open Tickets", href: "/tickets?tab=open", extra: (q) => `${q.overdue} Overdue` },
-  { key: "returns", icon: RotateCcw, tone: "text-[#b45309]", title: "Returns to decide", href: "/returns?tab=requested" },
+  { key: "returns", icon: RotateCcw, tone: "text-[#b45309]", title: "Returns to decide", href: "/refund-requests?tab=pending" },
   { key: "lowFeedback", icon: Star, tone: "text-[#b91c1c]", title: "Low Feedback to review", href: "/feedback" },
 ];
 

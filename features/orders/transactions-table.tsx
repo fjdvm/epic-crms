@@ -87,7 +87,7 @@ function columns(tab: TransactionsTab): Column[] {
 function lineHref(e: LedgerEntry, canOpenReturns: boolean): string {
   if (e.source === "cod-to-collect") return `/orders/${e.orderId}`;
   if (e.source === "refund" && e.refund) {
-    return canOpenReturns && e.refund.returnId !== null ? `/returns/${e.refund.returnId}` : `/orders/${e.refund.orderId}`;
+    return canOpenReturns && e.refund.returnId !== null ? `/refund-requests/${e.refund.returnId}` : `/orders/${e.refund.orderId}`;
   }
   return transactionHref(e.id);
 }
@@ -95,7 +95,7 @@ function lineHref(e: LedgerEntry, canOpenReturns: boolean): string {
 function RefundFor({ entry, canOpenReturns }: { entry: LedgerEntry; canOpenReturns: boolean }) {
   const r = entry.refund;
   if (!r) return <>–</>;
-  const target = canOpenReturns && r.returnId !== null ? `/returns/${r.returnId}` : `/orders/${r.orderId}`;
+  const target = canOpenReturns && r.returnId !== null ? `/refund-requests/${r.returnId}` : `/orders/${r.orderId}`;
   return (
     <Link href={target} prefetch className={cn(ABOVE_ROW_LINK, "font-medium text-[#5b2a86]")}>{r.number}</Link>
   );

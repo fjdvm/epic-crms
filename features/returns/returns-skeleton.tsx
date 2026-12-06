@@ -17,10 +17,10 @@ import { ReturnFlagLegend } from "./return-flag-notes";
 /** Static chrome renders as-is; only the data (stats, counts and rows) is skeleton. */
 export function ReturnsSkeleton({ params }: { params: ReturnListParams }) {
   return (
-    <div role="status" aria-label="Loading Returns" className="flex min-h-0 flex-1 flex-col gap-5">
-      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-4">
+    <div role="status" aria-label="Loading Refund requests" className="flex min-h-0 flex-1 flex-col gap-5">
+      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-3">
         {STAT_LABELS.map((label) => (
-          <StatCard key={label} label={label} caption={label === "Return rate" ? RATE_CAPTION : undefined}>
+          <StatCard key={label} label={label} caption={label === "Request rate" ? RATE_CAPTION : undefined}>
             <Skeleton className="h-8 w-16" />
           </StatCard>
         ))}

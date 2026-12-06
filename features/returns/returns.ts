@@ -10,9 +10,20 @@ export const RETURN_STATUSES = ["requested", "approved", "goods received", "refu
 export type ReturnResolution = "refund" | "replacement";
 export type ReturnStatus = (typeof RETURN_STATUSES)[number];
 /** The Returns page's tabs: a Return the Customer cancelled while Requested has none. */
-export const RETURN_TABS = ["requested", "approved", "goods received", "refunded", "replaced", "declined"] as const;
+/**
+ * The Refund requests tabs (owner's decision, 2026-12-06): Pending (waiting for a decision or for the refund), Refunded,
+ * Rejected and All. Nothing comes back and nothing is replaced, so there are no Awaiting Return, Returned or Replaced tabs;
+ * older Returns in those states sit under Pending (still open) or All (finished).
+ */
+export const RETURN_TABS = ["pending", "refunded", "declined", "all"] as const;
 export type ReturnTab = (typeof RETURN_TABS)[number];
-export interface ReturnQuery { status?: ReturnStatus | "all"; orderId?: number; customerId?: string; page?: number; pageSize?: number }
+/** The stored statuses each tab lists; All lists every Return. */
+export const TAB_STATUSES: Record<ReturnTab, readonly ReturnStatus[]> = {
+  pending: ["requested", "approved", "goods received"], refunded: ["refunded"], declined: ["declined"], all: RETURN_STATUSES,
+};
+/** How many Returns a tab lists, from the per-status counts. */
+export const tabCount = (counts: Record<ReturnStatus, number>, tab: ReturnTab) => TAB_STATUSES[tab].reduce((sum, status) => sum + (counts[status] ?? 0), 0);
+export interface ReturnQuery { status?: ReturnStatus | "all"; tab?: ReturnTab; orderId?: number; customerId?: string; page?: number; pageSize?: number }
 export interface ReturnItem {
   orderLineId: number; product: string; size: string; quantity: number; price: number;
   /** Set by Staff at inspection; null until the Return is inspected. */
@@ -94,6 +105,7 @@ export async function loadReturns(connect: () => postgres.Sql, query: ReturnQuer
     const orderId = query.orderId;
     if (orderId !== undefined && (!Number.isSafeInteger(orderId) || orderId < 1)) return { ok: false };
     const status = RETURN_STATUSES.includes(query.status as ReturnStatus) ? query.status as ReturnStatus : "all";
+    const listed: readonly ReturnStatus[] = query.tab ? TAB_STATUSES[query.tab] : status === "all" ? RETURN_STATUSES : [status];
     const customerId = query.customerId;
     const scope = sql`${orderId === undefined ? sql`` : sql`and r.order_id = ${orderId}`}
       ${customerId === undefined ? sql`` : sql`and o.customer_id = ${customerId}`}`;
@@ -102,7 +114,7 @@ export async function loadReturns(connect: () => postgres.Sql, query: ReturnQuer
       where true ${scope} group by r.status`;
     const counts = Object.fromEntries(RETURN_STATUSES.map(status => [status, 0])) as Record<ReturnStatus, number>;
     for (const row of grouped) counts[row.status] = row.count;
-    const total = status === "all" ? Object.values(counts).reduce((sum, count) => sum + count, 0) : counts[status];
+    const total = listed.reduce((sum, listedStatus) => sum + counts[listedStatus], 0);
     const pageSize = Math.min(100, positiveInteger(query.pageSize, 25));
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
     const page = Math.min(totalPages, positiveInteger(query.page, 1));
@@ -112,7 +124,7 @@ export async function loadReturns(connect: () => postgres.Sql, query: ReturnQuer
       from public.order_returns r join public.orders o on o.id = r.order_id
       join public.customers c on c.id = o.customer_id
       where true ${scope}
-        ${status === "all" ? sql`` : sql`and r.status = ${status}`}
+        ${listed.length === RETURN_STATUSES.length ? sql`` : sql`and r.status = any(${listed as string[]})`}
       order by (r.status = 'requested') desc, r.requested_at, r.id
       limit ${pageSize} offset ${(page - 1) * pageSize}`;
     const items = await itemsFor(sql, rows.map(row => row.id));

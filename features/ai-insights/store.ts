@@ -137,7 +137,7 @@ export async function loadEvidence(
       type: "ticket", id: t.id, label: `Ticket #${t.id}`, detail: join(t.name, t.city ? cityLabel(t.city) : null, t.subject), status: status(t.status), href: `/tickets/${t.id}`,
     }]),
     ...returns.map((r): [string, EvidenceRecord] => [`return:${r.id}`, {
-      type: "return", id: r.id, label: `Return #${r.id}`, detail: join(r.name, `Order #${r.order_id}`, (r.products ?? []).join(", ")), status: status(r.status), href: `/returns/${r.id}`,
+      type: "return", id: r.id, label: `Return #${r.id}`, detail: join(r.name, `Order #${r.order_id}`, (r.products ?? []).join(", ")), status: status(r.status), href: `/refund-requests/${r.id}`,
     }]),
     // The customer's profile opens on the Order; a deleted customer has no profile, so their Order opens instead.
     ...feedback.map((f): [string, EvidenceRecord] => [`feedback:${f.order_id}`, {

@@ -27,7 +27,8 @@ import type { ReturnRow } from "./returns";
 import { RETURN_SORTS, STATUS_PILLS } from "./returns-table";
 
 const itemsText = (r: ReturnRow) => r.items.map((i) => `${i.product} ×${i.quantity}`).join(", ");
-const resolutionText = (r: ReturnRow) => orderLabel(r.finalResolution ?? r.preferredResolution);
+/** Refund-only since 2026-12-06: an undecided Return reads Refund whatever an older request preferred. */
+const resolutionText = (r: ReturnRow) => orderLabel(r.finalResolution ?? "refund");
 const statusText = (r: ReturnRow) => returnDisplayLabel(r.status, r.goodsRequired, r.replacement);
 
 const COLUMN_DEFS: ColumnDef<ReturnRow>[] = [
@@ -96,7 +97,7 @@ export function ReturnTable({ rows, flags }: { rows: ReturnRow[]; flags?: Map<nu
                 className={cn(CLICKABLE_ROW, ROW, TABLE_ROW, "scroll-mt-10")}
               >
                 <div className={cn(CELL, COLUMNS[0].className, "items-center gap-2 font-medium text-[#5b2a86]")}>
-                  <RowLink href={`/returns/${row.id}`} className="hover:underline">
+                  <RowLink href={`/refund-requests/${row.id}`} className="hover:underline">
                     {row.number}
                   </RowLink>
                   <div className={cn(ABOVE_ROW_LINK, "inline-flex")}>

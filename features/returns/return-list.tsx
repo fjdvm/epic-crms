@@ -7,9 +7,8 @@ import { Button } from "@/components/ui/button";
 import { formatPesos } from "@/features/customer-profiles/format";
 import { cn } from "@/lib/utils";
 
-import { returnLabel } from "./refund-record";
 import type { ReturnFlag } from "./return-flags";
-import { RETURN_TABS, type ReturnList, type ReturnStats, type ReturnTab } from "./returns";
+import { RETURN_TABS, tabCount, type ReturnList, type ReturnStats, type ReturnTab } from "./returns";
 import { ReturnTable } from "./return-table";
 
 export { CELL, COLUMNS, HEAD, ROW } from "./return-layout";
@@ -19,12 +18,10 @@ export interface ReturnListParams {
   page: number;
 }
 
-export const TAB_LABELS: Record<ReturnTab, string> = Object.fromEntries(
-  RETURN_TABS.map((t) => [t, returnLabel(t)]),
-) as Record<ReturnTab, string>;
+export const TAB_LABELS: Record<ReturnTab, string> = { pending: "Pending", refunded: "Refunded", declined: "Rejected", all: "All" };
 
 export const RATE_CAPTION = "Of Orders delivered this month";
-export const STAT_LABELS = ["Open returns", "Return rate", "Refunded this month"] as const;
+export const STAT_LABELS = ["Open requests", "Request rate", "Refunded this month"] as const;
 
 export function StatCard({ label, caption, children }: { label: string; caption?: string; children: React.ReactNode }) {
   return (
@@ -43,8 +40,8 @@ function Stats({ stats }: { stats: ReturnStats | null }) {
 
   return (
     <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-3">
-      <StatCard label="Open returns">{value(stats && String(stats.openReturns))}</StatCard>
-      <StatCard label="Return rate" caption={RATE_CAPTION}>
+      <StatCard label="Open requests">{value(stats && String(stats.openReturns))}</StatCard>
+      <StatCard label="Request rate" caption={RATE_CAPTION}>
         {value(rate)}
       </StatCard>
       <StatCard label="Refunded this month">{value(stats && formatPesos(stats.refundedThisMonth))}</StatCard>
@@ -56,12 +53,12 @@ function href(params: ReturnListParams, change: Partial<ReturnListParams>): stri
   const next = { ...params, ...change };
   const query = new URLSearchParams();
 
-  if (next.tab !== "requested") query.set("tab", next.tab);
+  if (next.tab !== "pending") query.set("tab", next.tab);
   if (next.page > 1) query.set("page", String(next.page));
 
   const text = query.toString();
 
-  return text ? `/returns?${text}` : "/returns";
+  return text ? `/refund-requests?${text}` : "/refund-requests";
 }
 
 /**
@@ -94,7 +91,7 @@ export function ReturnListView({
     <div className="flex min-h-0 flex-1 flex-col gap-5">
       <Stats stats={stats} />
 
-      <TabNav params={params} count={(tab) => list.counts[tab]} />
+      <TabNav params={params} count={(tab) => tabCount(list.counts, tab)} />
 
       <div className="flex min-h-0 flex-1 flex-col gap-[14px] rounded-xl border border-[#e6e1ee] bg-white p-5">
         {list.rows.length === 0 ? (

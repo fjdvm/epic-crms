@@ -58,13 +58,12 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** One line for the outcome: the decision, with the Customer's preference only when it differs. */
+/**
+ * One line for the outcome. Returns are refund-only since 2026-12-06, so an undecided Return reads Refund whatever an
+ * older request preferred; a decided one shows its decision (an old Replaced Return keeps Replacement as history).
+ */
 function resolutionLine(detail: ReturnDetail): string {
-  const preferred = orderLabel(detail.preferredResolution);
-  if (!detail.finalResolution) return `${preferred} (Customer's preference)`;
-  const decided = orderLabel(detail.finalResolution);
-
-  return detail.finalResolution === detail.preferredResolution ? decided : `${decided} · Customer preferred ${preferred}`;
+  return detail.finalResolution ? orderLabel(detail.finalResolution) : orderLabel("refund");
 }
 
 function goodsLine(detail: ReturnDetail): string | null {
@@ -113,7 +112,7 @@ export function ReturnDetailView({
     <OptimisticReturn status={detail.status}>
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
       <div className="shrink-0 space-y-2">
-        <BackButton href="/returns" label="Returns" />
+        <BackButton href="/refund-requests" label="Refund requests" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-3">

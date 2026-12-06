@@ -63,7 +63,8 @@ export function returnLabel(status: ReturnStatus, goodsRequired?: boolean | null
   switch (status) {
     case "requested": return "Pending Review";
     case "declined": return "Rejected";
-    case "approved": return goodsRequired === false ? "Returned" : "Awaiting Return";
+    // Nothing comes back since 2026-12-06: an approved Return waits for its refund. "Awaiting Return" is only an older one.
+    case "approved": return goodsRequired === true ? "Awaiting Return" : "Approved · refund pending";
     case "goods received": return "Returned";
     case "refunded": return "Refunded";
     case "replaced": return "Replaced";
