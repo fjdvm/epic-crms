@@ -7,7 +7,7 @@ import { loadFulfilmentBoard } from "@/features/orders/fulfilment";
 import { OrderBoardView } from "@/features/orders/order-board";
 import { OrderListView, type OrderListParams } from "@/features/orders/order-list";
 import { OrdersSkeleton } from "@/features/orders/orders-skeleton";
-import { loadOrders, ORDER_TABS } from "@/features/orders/orders";
+import { LIST_FILTERS, loadOrders } from "@/features/orders/orders";
 import { ticketsDatabase } from "@/lib/tickets-db";
 import { FULFILMENT_MODULE, ORDERS_MODULE, PRODUCTS_STOCKS_MODULE } from "@/lib/portal/config";
 import { loadCodFlagsForOrders } from "@/features/orders/cod-actions";
@@ -25,7 +25,7 @@ function first(value: string | string[] | undefined): string {
 // Nothing here waits on the Portal or the database, so the header and skeleton reach the browser at once.
 export default async function OrdersPage({ searchParams }: { searchParams: SearchParams }) {
   const raw = await searchParams;
-  const tab = ORDER_TABS.find((t) => t === first(raw.tab)) ?? "all";
+  const tab = LIST_FILTERS.find((t) => t === first(raw.tab)) ?? "all";
   const page = Math.max(1, Number.parseInt(first(raw.page), 10) || 1);
 
   // Bare `/orders` (the sidebar, a back link, a reload) opens the view the user last chose. A link to a tab or page

@@ -39,9 +39,9 @@ interface Row {
 }
 
 const ROWS: Row[] = [
-  { key: "deliveryFees", icon: Tag, tone: "text-[#5b2a86]", title: "Delivery fees to quote", href: "/orders?tab=placed" },
+  { key: "deliveryFees", icon: Tag, tone: "text-[#5b2a86]", title: "Delivery fees to quote", href: "/orders?tab=to-pay" },
   { key: "cancelRequests", icon: Ban, tone: "text-[#b45309]", title: "Cancel requests to decide", href: "/orders?tab=cancel-requests" },
-  { key: "overdueOrders", icon: AlarmClock, tone: "text-[#b91c1c]", title: "Orders Overdue to confirm", href: "/orders?tab=placed" },
+  { key: "overdueOrders", icon: AlarmClock, tone: "text-[#b91c1c]", title: "Orders Overdue to confirm", href: "/orders?tab=to-pay" },
   { key: "ordersToPack", icon: Package, tone: "text-[#5b2a86]", title: "Orders to pack", href: "/delivery" },
   { key: "codToCollect", icon: Banknote, tone: "text-[#1d4ed8]", title: "COD to collect", href: "/delivery", extra: (q) => pesos.format(q.centavos / 100) },
   { key: "openTickets", icon: Ticket, tone: "text-[#b91c1c]", title: "Open Tickets", href: "/tickets?tab=open", extra: (q) => `${q.overdue} Overdue` },

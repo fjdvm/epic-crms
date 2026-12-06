@@ -13,7 +13,7 @@ import { TablePagination, useClientPagination } from "@/components/shared/table-
 import { formatAgo } from "@/features/customer-profiles/format";
 import { cn } from "@/lib/utils";
 
-import { lalamoveStatusLabel, ordersOnTab, TABS, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
+import { DELIVERY_TABS, lalamoveStatusLabel, ordersOnTab, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
 import { updatedAt, useDeliveryFilter } from "./delivery-filters";
 import { bookingLabel, DELIVERY_COLUMNS, deliveryHref } from "./delivery-layout";
 import type { MoveStatus } from "./fulfilment-moves";
@@ -89,10 +89,10 @@ export function DeliveryListView({ board: served }: { board: FulfilmentBoard }) 
         label="Delivery"
         active={tab}
         onSelect={setTab}
-        tabs={TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
+        tabs={DELIVERY_TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
         children={menus}
       />
-      <div role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label}
+      <div role="tabpanel" aria-label={DELIVERY_TABS.find((t) => t.key === tab)?.label}
         className="flex min-h-0 flex-1 flex-col rounded-xl border border-[#e6e1ee] bg-white px-4 py-2">
         {orders.length === 0 && filter.count > 0 ? (
           <NoMatches noun="deliveries" onClear={filter.clear} />

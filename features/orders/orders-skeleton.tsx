@@ -3,8 +3,8 @@ import { StatusTabs } from "@/components/shared/status-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-import { TABS } from "./fulfilment";
-import { BOARD_COLUMNS, COLUMN_FRAME, COLUMNS_FRAME } from "./fulfilment-layout";
+import { ORDER_BOARD_TABS } from "./fulfilment";
+import { COLUMN_FRAME, COLUMNS_FRAME, ORDER_BOARD_COLUMNS } from "./fulfilment-layout";
 import { MoveRules } from "./move-rules";
 import { CELL, COLUMNS, HEAD, ROW } from "./order-layout";
 import { TabNav, type OrderListParams } from "./order-list";
@@ -52,13 +52,13 @@ function BoardSkeleton({ params }: { params: OrderListParams }) {
         <StatusTabs
           label="Order board tabs"
           className="min-w-0 flex-1"
-          active={TABS[0].key as string}
-          tabs={TABS.map(({ key, label }) => ({ key: key as string, label, count: <Skeleton className="inline-block h-3 w-3" /> }))}
+          active={"all" as string}
+          tabs={ORDER_BOARD_TABS.map(({ key, label }) => ({ key: key as string, label, count: <Skeleton className="inline-block h-3 w-3" /> }))}
         />
         <ViewToggle params={params} />
       </div>
       <div className={COLUMNS_FRAME}>
-        {BOARD_COLUMNS.map(({ key, label }) => (
+        {ORDER_BOARD_COLUMNS.map(({ key, label }) => (
           <section key={key} aria-label={label} className={COLUMN_FRAME}>
             <h2 className="px-1 pb-2 text-[13px] font-semibold text-[#1f1a2e]">{label}</h2>
             <ul className="space-y-2.5">

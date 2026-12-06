@@ -17,6 +17,9 @@ Returns, refunds and Tickets start after delivery and are not covered here.
 - The Free delivery threshold, the payment window and the Approval limit are Commerce Settings under Management
   (Manager-level Roles, CEO and VP included), never values in code. Payment accounts are hidden from Commerce
   Settings since 2026-12-01: online Orders pay on Xendit's page from checkout.
+- Screens name the Order phase, not the status (owner's decision, 2026-12-06; see Order phase in `CONTEXT.md`):
+  **To pay** (unpaid online, or Cash on Delivery waiting for Staff to confirm) → **To ship** (To pack, then Packed) →
+  **To receive** → **Completed**, with **Failed** and **Cancelled** beside them. The flow below keeps the stored statuses.
 
 ## Flow
 

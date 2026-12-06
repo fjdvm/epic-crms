@@ -82,7 +82,7 @@ export default async function DeliveryPage({ params }: PageProps<"/delivery/[id]
         <BackButton href="/delivery" label="Delivery" />
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Delivery of Order #{delivery.id}</h1>
-          <StatusPill status={delivery.status} />
+          <StatusPill order={delivery} />
           <Link href={`/orders/${delivery.id}`} prefetch className="text-sm font-medium text-[#5b2a86] underline">Open Order</Link>
         </div>
         <p className="text-sm text-[#6e6680]">{delivery.customerName}</p>

@@ -38,7 +38,7 @@ describe("the Needs attention card", () => {
     const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
 
     expect(hrefs).toEqual([
-      "/orders?tab=placed",
+      "/orders?tab=to-pay",
       "/delivery",
       "/delivery",
       "/tickets?tab=open",

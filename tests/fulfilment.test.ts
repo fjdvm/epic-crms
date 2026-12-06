@@ -47,8 +47,8 @@ describe("Fulfilment board data", () => {
     await db.sql`update orders set subtotal_in_centavos = 100000, delivery_fee_in_centavos = 15000,
       created_at = ${createdAt} where id = ${id}`;
     await db.sql`insert into order_lines (order_id, product_name, quantity) values (${id}, 'Halaya', 2)`;
-    expect((await board()).tab("to-pack")).toEqual([{
-      id, customerId: "c1", customerName: "Maria Santos", createdAt, deliveredAt: null, failedOpen: false, packedBy: null, courier: null, lalamove: null, cashToRecord: false,
+    expect((await board()).tab("to-ship")).toEqual([{
+      id, customerId: "c1", customerName: "Maria Santos", createdAt, deliveredAt: null, failedOpen: false, packedBy: null, courier: null, lalamove: null, cashToRecord: false, returnOpen: false,
       status: "confirmed", fulfillmentMethod: "delivery", paymentMethod: "cash-on-delivery",
       paymentLabel: "Unpaid", total: 115000, lines: [{ product: "Halaya", quantity: 2 }],
     }]);
@@ -56,9 +56,9 @@ describe("Fulfilment board data", () => {
   it("returns who packed a Preparing Order", async () => {
     const id = await order("preparing");
     await db.sql`update orders set packed_by_id = 'u1', packed_by_name = 'Liza B.', packed_at = now() where id = ${id}`;
-    expect((await board()).tab("preparing")[0].packedBy).toEqual({ name: "Liza B." });
+    expect((await board()).tab("to-ship")[0].packedBy).toEqual({ name: "Liza B." });
   });
-  it("groups preparing, dispatched and recently delivered Orders by their actual stage", async () => {
+  it("groups preparing, dispatched and recently delivered Orders by their phase", async () => {
     const preparing = await order("preparing");
     const dispatched = await order("dispatched");
     const delivered = await order("delivered");
@@ -73,9 +73,9 @@ describe("Fulfilment board data", () => {
       created_at = ${new Date("2026-01-01T00:00:00Z")} where id = ${boundary}`;
 
     const result = await board();
-    expect(result.tab("to-pack")).toEqual([]);
-    expect(result.tab("preparing").map(row => row.id)).toEqual([preparing]);
-    expect(result.tab("out-for-delivery").map(row => row.id)).toEqual([dispatched]);
+    expect(result.tab("to-pay")).toEqual([]);
+    expect(result.tab("to-ship").map(row => row.id)).toEqual([preparing]);
+    expect(result.tab("to-receive").map(row => row.id)).toEqual([dispatched]);
     expect(result.tab("completed").map(row => row.id)).toEqual([delivered, boundary]);
   });
   it("lists a dispatched Order with an open failed delivery only on Failed (and All) until it is rebooked", async () => {
@@ -86,9 +86,9 @@ describe("Fulfilment board data", () => {
     await failedAttempt(rebooked, true);
     const result = await board();
     expect(result.tab("failed").map(row => row.id)).toEqual([failed]);
-    expect(result.tab("out-for-delivery").map(row => row.id)).toEqual([rebooked, clean]);
+    expect(result.tab("to-receive").map(row => row.id)).toEqual([rebooked, clean]);
     expect(result.tab("all-active").map(row => row.id)).toEqual([rebooked, clean]);
-    expect(result.tab("all").map(row => row.id)).toEqual([failed, rebooked, clean]);
+    expect(result.tab("all").map(row => row.id)).toEqual([rebooked, clean, failed]);
   });
   it("lists Completed by the original completion time, including received Orders", async () => {
     const received = await order("received");
@@ -100,26 +100,43 @@ describe("Fulfilment board data", () => {
     await db.sql`update orders set delivered_at = ${new Date("2026-10-01T04:00:00Z")} where id = ${stale}`;
     const result = await board();
     expect(result.tab("completed").map(row => row.id)).toEqual([delivered, received]);
-    expect(result.tab("out-for-delivery").map(row => row.id)).toEqual([out]);
+    expect(result.tab("to-receive").map(row => row.id)).toEqual([out]);
     expect(result.tab("all").map(row => row.id).sort()).toEqual([received, delivered, out].sort());
     expect(result.tab("all-active").map(row => row.id)).toEqual([out]);
   });
-  it("shows To pack oldest first and never an unpaid Online Order", async () => {
+  it("shows To ship oldest first and never an unpaid Online Order", async () => {
     const newer = await order("paid", "gcash");
     const older = await order("confirmed");
     await order("confirmed", "gcash");
     await order("awaiting payment", "maya");
     await db.sql`update orders set created_at = '2026-01-01T00:00:00Z' where id = ${older}`;
-    expect((await board()).tab("to-pack").map(row => row.id)).toEqual([older, newer]);
+    expect((await board()).tab("to-ship").map(row => row.id)).toEqual([older, newer]);
   });
-  it("only includes confirmed Cash on Delivery or paid Orders in ready to prepare", async () => {
+  it("puts a placed Cash on Delivery Order and unpaid Online Orders in To pay, and confirmed Cash on Delivery or paid in To ship", async () => {
     const cod = await order("confirmed");
     const paid = await order("paid", "gcash");
-    await order("placed");
-    await order("confirmed", "gcash");
-    await order("awaiting payment", "gcash");
-    await order("cancelled");
+    const placed = await order("placed");
+    const confirmedOnline = await order("confirmed", "gcash");
+    const awaiting = await order("awaiting payment", "gcash");
+    const cancelled = await order("cancelled");
 
-    expect((await board()).tab("to-pack").map(row => row.id).sort()).toEqual([cod, paid].sort());
+    const result = await board();
+    expect(result.tab("to-ship").map(row => row.id).sort()).toEqual([cod, paid].sort());
+    expect(result.tab("to-pay").map(row => row.id).sort()).toEqual([placed, confirmedOnline, awaiting].sort());
+    expect(result.tab("cancelled").map(row => row.id)).toEqual([cancelled]);
+  });
+  it("leaves out Orders cancelled long ago, and lists Orders with a Return not cancelled under Returns", async () => {
+    const recent = await order("cancelled");
+    const old = await order("cancelled");
+    await db.sql`update orders set created_at = '2026-08-01T00:00:00Z' where id = ${old}`;
+    const returned = await order("received");
+    await db.sql`update orders set delivered_at = '2026-08-01T00:00:00Z' where id = ${returned}`;
+    const withdrawn = await order("received");
+    await db.sql`insert into order_returns (order_id, reason, amount_in_centavos, requested_at) values (${returned}, 'damaged', 1000, ${new Date("2026-10-20T00:00:00Z")})`;
+    await db.sql`insert into order_returns (order_id, reason, amount_in_centavos, status) values (${withdrawn}, 'damaged', 1000, 'cancelled')`;
+
+    const result = await board();
+    expect(result.tab("cancelled").map(row => row.id)).toEqual([recent]);
+    expect(result.tab("returns").map(row => row.id)).toEqual([returned]);
   });
 });

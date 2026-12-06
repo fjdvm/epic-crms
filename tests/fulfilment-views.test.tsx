@@ -97,19 +97,19 @@ describe("the Fulfilment board", () => {
     chooseFilter("Courier", "Grab");
     expect(screen.queryByRole("link", { name: "#1" })).toBeNull();
     expect(screen.queryByRole("link", { name: "#2" })).toBeNull();
-    expect(within(column("Out for delivery")).getByRole("link", { name: "#3" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: /^To pack/ }).textContent).toBe("To pack 0");
+    expect(within(column("To receive")).getByRole("link", { name: "#3" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /^To ship/ }).textContent).toBe("To ship 0");
   });
 
-  it("has the seven tabs with their counts, named in screen wording", () => {
+  it("has the Delivery tabs with their counts, named in the phases' wording, and no To pay", () => {
     board({
       ready: [card({ id: 1 }), card({ id: 2, status: "confirmed", paymentMethod: "cash-on-delivery", paymentLabel: "Unpaid" })],
       preparing: [card({ id: 3, status: "preparing" })],
     });
 
     const names = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(names).toEqual(["All active 3", "To pack 2", "Preparing 1", "Out for delivery 0", "Failed 0", "Completed 0", "All 3"]);
-    for (const old of ["Waiting for rider", "Packed", "Shipped"]) {
+    expect(names).toEqual(["All active 3", "To ship 3", "To receive 0", "Failed 0", "Completed 0", "Cancelled 0", "Returns 0", "All 3"]);
+    for (const old of ["To pay", "To pack", "Preparing", "Out for delivery"]) {
       expect(screen.queryByRole("tab", { name: new RegExp(`^${old}`) })).toBeNull();
     }
   });
@@ -130,10 +130,10 @@ describe("the Fulfilment board", () => {
       delivered: [card({ id: 4, status: "delivered", deliveredAt: new Date("2026-10-21T00:00:00Z") })],
     });
 
-    tab("To pack");
+    tab("To ship");
     expect(screen.getByRole("link", { name: "#1" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "#3" })).toBeNull();
-    tab("Out for delivery");
+    tab("To receive");
     expect(screen.getByRole("link", { name: "#3" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "#5" })).toBeNull();
     tab("Failed");
@@ -150,12 +150,12 @@ describe("the Fulfilment board", () => {
     expect(screen.getByRole("link", { name: "#4" })).toBeTruthy();
   });
 
-  it("uses the screen wording Out for delivery", () => {
+  it("names a dispatched Order To receive, never by its stored status", () => {
     board({
       dispatched: [card({ id: 3, status: "dispatched" })],
     });
-    expect(within(cardFor(3)).getByText("Out for delivery")).toBeTruthy();
-    expect(column("Out for delivery")).toBeTruthy();
+    expect(within(cardFor(3)).getByText("To receive")).toBeTruthy();
+    expect(column("To receive")).toBeTruthy();
     expect(screen.queryByText("Dispatched")).toBeNull();
   });
 
@@ -164,7 +164,8 @@ describe("the Fulfilment board", () => {
 
     expect(screen.getByRole("link", { name: "#1042" }).getAttribute("href")).toBe("/delivery/1042");
     const el = cardFor(1042);
-    expect(within(el).getByText("Paid")).toBeTruthy();
+    expect(within(el).getByText("To ship")).toBeTruthy();
+    expect(within(el).getByText("To pack")).toBeTruthy();
     expect(within(el).getByText("Maria Santos")).toBeTruthy();
     expect(within(el).getByText("Smooth tub ×2, Powder ×1")).toBeTruthy();
     expect(within(el).getByText("Delivery · GCash")).toBeTruthy();
@@ -195,7 +196,7 @@ describe("the Fulfilment board", () => {
 
   it("says so when a column is empty", () => {
     board({});
-    tab("Preparing");
+    tab("To ship");
 
     expect(screen.getByText("No Orders here.")).toBeTruthy();
   });
@@ -373,7 +374,7 @@ describe("moving an Order on the board", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(reason));
     expect(toast.success).not.toHaveBeenCalled();
-    tab("Out for delivery");
+    tab("To receive");
     await waitFor(() => expect(screen.getByRole("link", { name: "#1042" })).toBeTruthy());
     expect(refresh).toHaveBeenCalled();
   });
@@ -425,7 +426,7 @@ describe("moving an Order on the board", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(reason));
     expect(deliverOrder).not.toHaveBeenCalled();
-    tab("Out for delivery");
+    tab("To receive");
     await waitFor(() => expect(screen.getByRole("link", { name: "#1042" })).toBeTruthy());
   });
 });
@@ -439,20 +440,24 @@ describe("the All active board", () => {
       delivered: [card({ id: 4, status: "delivered", deliveredAt: new Date("2026-10-21T00:00:00Z") })],
     });
 
-  it("has a column for each phase, each holding its own Orders", () => {
+  // Card links: the number, then a Failed Order's own link.
+  const numbers = (el: HTMLElement) => links(el).filter((l) => l?.startsWith("#"));
+
+  it("has a column for To ship, To receive and Completed, each holding its own Orders", () => {
     everyPhase();
-    expect(links(column("To pack"))).toEqual(["#1"]);
-    expect(links(column("Preparing"))).toEqual(["#2"]);
-    expect(links(column("Out for delivery"))).toEqual(["#3"]);
+    expect(screen.queryByRole("region", { name: "To pay" })).toBeNull();
+    expect(numbers(column("To ship"))).toEqual(["#1", "#2"]);
+    // A Failed Order is only on Failed until it is rebooked.
+    expect(numbers(column("To receive"))).toEqual(["#3"]);
     expect(screen.queryByRole("link", { name: "#5" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Failed" })).toBeNull();
-    expect(links(column("Completed"))).toEqual(["#4"]);
+    expect(numbers(column("Completed"))).toEqual(["#4"]);
   });
 
   it("keeps the other tabs as one grid", () => {
     everyPhase();
-    tab("Preparing");
-    expect(screen.queryByRole("region", { name: "To pack" })).toBeNull();
+    tab("To ship");
+    expect(screen.queryByRole("region", { name: "To receive" })).toBeNull();
     expect(screen.getByRole("link", { name: "#2" })).toBeTruthy();
   });
 
@@ -467,29 +472,26 @@ describe("the All active board", () => {
   });
 
   it.each([
-    ["to-pack", "preparing", true],
-    ["preparing", "out-for-delivery", true],
-    ["out-for-delivery", "completed", true],
-    ["failed", "completed", false],
-    ["to-pack", "out-for-delivery", false],
-    ["preparing", "to-pack", false],
-    ["out-for-delivery", "failed", false],
-    ["preparing", "preparing", false],
-    ["completed", "out-for-delivery", false],
+    ["to-ship", "to-receive", true],
+    ["to-receive", "completed", true],
+    ["to-ship", "completed", false],
+    ["to-receive", "to-ship", false],
+    ["to-ship", "to-ship", false],
+    ["completed", "to-receive", false],
   ])("allows a drag from %s to %s: %s", (from, to, allowed) => {
     expect(allowsDrop(from, to)).toBe(allowed);
   });
 
   it("asks with the move's own dialog after a drop, and Cancel leaves the card where it was", () => {
     everyPhase();
-    dropOn(1, "to-pack", "preparing");
+    dropOn(1, "to-ship", "to-receive");
 
     const dialog = screen.getByRole("alertdialog", { name: "Pack Order #1?" });
     expect(startPreparing).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(links(column("To pack"))).toEqual(["#1"]);
+    expect(numbers(column("To ship"))).toEqual(["#1", "#2"]);
     expect(startPreparing).not.toHaveBeenCalled();
   });
 
@@ -497,19 +499,21 @@ describe("the All active board", () => {
     const pending = deferred<Awaited<ReturnType<typeof startPreparing>>>();
     vi.mocked(startPreparing).mockReturnValue(pending.promise);
     everyPhase();
-    dropOn(1, "to-pack", "preparing");
+    dropOn(1, "to-ship", "to-receive");
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Pack order" }));
 
-    expect(links(column("Preparing"))).toEqual(["#1", "#2"]);
+    // Packed at once: still To ship, its button now the dispatch.
+    expect(within(cardFor(1)).getByText("Packed")).toBeTruthy();
+    expect(within(cardFor(1)).getByRole("button", { name: "Mark as dispatched" })).toBeTruthy();
     await act(async () => pending.settle({ ok: false, reason: "Out of stock." }));
     expect(toast.error).toHaveBeenCalledWith("Out of stock.");
-    await waitFor(() => expect(links(column("To pack"))).toEqual(["#1"]));
+    await waitFor(() => expect(within(cardFor(1)).getByText("To pack")).toBeTruthy());
   });
 
   it.each([
-    [2, "preparing", "to-pack"],
-    [2, "preparing", null],
-    [1, "to-pack", "completed"],
+    [3, "to-receive", "to-ship"],
+    [2, "to-ship", null],
+    [1, "to-ship", "completed"],
   ])("does nothing when Order %s is dropped from %s on %s", (id, from, to) => {
     everyPhase();
     dropOn(id, from, to);
@@ -520,18 +524,19 @@ describe("the All active board", () => {
     board({
       ready: Array.from({ length: 21 }, (_, i) => card({ id: 100 + i })),
       preparing: [card({ id: 2, status: "preparing" })],
+      dispatched: [card({ id: 3, status: "dispatched" })],
     });
-    const ready = column("To pack");
+    const ready = column("To ship");
     expect(links(ready)).toHaveLength(20);
     fireEvent.click(within(ready).getByRole("button", { name: "Next page" }));
-    expect(links(ready)).toEqual(["#120"]);
-    expect(links(column("Preparing"))).toEqual(["#2"]);
-    expect(within(column("Preparing")).queryByRole("button", { name: "Next page" })).toBeNull();
+    expect(links(ready)).toEqual(["#120", "#2"]);
+    expect(links(column("To receive"))).toEqual(["#3"]);
+    expect(within(column("To receive")).queryByRole("button", { name: "Next page" })).toBeNull();
   });
 
   it("pages the grid of another tab, and starts again at page 1 on a new tab", () => {
     board({ ready: Array.from({ length: 21 }, (_, i) => card({ id: 100 + i })) });
-    tab("To pack");
+    tab("To ship");
     expect(screen.getByText("Showing 1–20 of 21 Orders")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     expect(screen.getByText("Showing 21–21 of 21 Orders")).toBeTruthy();
@@ -545,7 +550,7 @@ describe("the All active board", () => {
     show();
     const panel = screen.getByText("What each move does").closest("details") as HTMLDetailsElement;
     expect(panel.open).toBe(false);
-    expect(within(panel).getByText("To pack → Preparing")).toBeTruthy();
+    expect(within(panel).getByText("To ship: To pack → Packed → To receive")).toBeTruthy();
   });
 
   it("shows the Delivery list's headings and rows at once while loading", () => {

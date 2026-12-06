@@ -128,7 +128,7 @@ export function OrderDetailView({
               <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">
                 Order #{order.id}
               </h1>
-              <LiveStatus />
+              <LiveStatus order={order} />
               {hasFreeDelivery(order) && (
                 <span className="rounded-full bg-[#e3f4e8] px-2.5 py-0.5 text-xs font-medium text-[#1e6b3a]">Free delivery</span>
               )}
@@ -177,7 +177,7 @@ export function OrderDetailView({
       <section className={cn(CARD, "shrink-0")}>
         <h2 className={CARD_TITLE}>Order status</h2>
         <div className="overflow-x-auto">
-          <LiveProgress order={order} />
+          <LiveProgress order={order} hasReturn={(returns ?? []).some((r) => r.status !== "cancelled") || (returnSummary?.returns.length ?? 0) > 0} />
         </div>
       </section>
 

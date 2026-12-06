@@ -1,19 +1,7 @@
-import { orderLabel } from "@/features/customer-profiles/rules";
 import { PILL, Pill } from "@/features/tickets/pill";
 
+import { PHASE_PILLS, phaseOf, phaseWord, type PhaseInput } from "./order-phase";
 import type { PaymentLabel } from "./orders";
-
-export const STATUS_PILLS: Record<string, string> = {
-  placed: PILL.amber,
-  confirmed: PILL.blue,
-  "awaiting payment": PILL.amber,
-  paid: PILL.green,
-  preparing: PILL.purple,
-  dispatched: PILL.blue,
-  delivered: PILL.green,
-  received: PILL.green,
-  cancelled: PILL.grey,
-};
 
 const PAYMENT_PILLS: Record<PaymentLabel, string> = {
   Paid: PILL.green,
@@ -21,8 +9,9 @@ const PAYMENT_PILLS: Record<PaymentLabel, string> = {
   Cancelled: PILL.grey,
 };
 
-export function StatusPill({ status }: { status: string }) {
-  return <Pill className={STATUS_PILLS[status] ?? PILL.grey}>{orderLabel(status)}</Pill>;
+/** The Order's phase (To pay, To ship…; To ship shows its step, To pack or Packed), coloured by phase. */
+export function StatusPill({ order }: { order: PhaseInput }) {
+  return <Pill className={PHASE_PILLS[phaseOf(order)]}>{phaseWord(order)}</Pill>;
 }
 
 export function PaymentPill({ label }: { label: PaymentLabel }) {

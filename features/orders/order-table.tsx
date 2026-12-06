@@ -13,7 +13,6 @@ import {
   useTableState,
 } from "@/components/shared/table-controls/use-table-state";
 import { formatDate, formatPesos } from "@/features/customer-profiles/format";
-import { orderLabel } from "@/features/customer-profiles/rules";
 import { PRIORITY, PRIORITY_SORT } from "@/components/shared/table-controls/sort-menu";
 import { rankThenOldest, type ColumnDef } from "@/lib/table/sort-filter";
 import { cn } from "@/lib/utils";
@@ -24,6 +23,7 @@ import type { OrderRow } from "./orders";
 import { ABOVE_ROW_LINK } from "@/components/shared/row-link";
 
 import type { MoveStatus } from "./fulfilment-moves";
+import { PHASE_LABELS, phaseOf, type OrderPhase } from "./order-phase";
 import { PaymentPill } from "./status-pill";
 import { StatusMoveButton } from "./status-move";
 
@@ -31,7 +31,7 @@ function itemsText(row: OrderRow): string {
   return row.lines.map((l) => `${l.product} ×${l.quantity}`).join(", ");
 }
 
-function columns(statusOrder: readonly string[]): ColumnDef<OrderRow>[] {
+function columns(statusOrder: readonly OrderPhase[]): ColumnDef<OrderRow>[] {
   return [
     { key: "order", label: "Order", sortValue: (r) => r.id, searchText: (r) => `#${r.id}` },
     { key: "date", label: "Date", sortValue: (r) => new Date(r.createdAt) },
@@ -56,14 +56,11 @@ function columns(statusOrder: readonly string[]): ColumnDef<OrderRow>[] {
     {
       key: "status",
       label: "Status",
-      sortValue: (r) => {
-        const at = statusOrder.indexOf(r.status);
-        return at === -1 ? statusOrder.length : at;
-      },
+      sortValue: (r) => statusOrder.indexOf(phaseOf(r)),
       filter: {
         label: "Status",
-        options: statusOrder.map((s) => ({ value: s, label: orderLabel(s) })),
-        value: (r) => r.status,
+        options: statusOrder.map((s) => ({ value: s, label: PHASE_LABELS[s] })),
+        value: (r) => phaseOf(r),
       },
     },
   ];
@@ -81,7 +78,8 @@ export function OrderTable({
 }: {
   rows: OrderRow[];
   codFlags: ListCodFlags;
-  statusOrder: readonly string[];
+  /** The phases, in the order an Order moves through them. */
+  statusOrder: readonly OrderPhase[];
   /** True for people holding the Fulfilment Module: each status is then a button that moves the Order on. */
   canMove?: boolean;
 }) {
@@ -93,8 +91,8 @@ export function OrderTable({
   const sorts = useMemo<ColumnDef<OrderRow>[]>(() => [{
     key: PRIORITY,
     label: "Priority",
-    // Earliest stage first (it needs someone next), cancelled last; oldest first within a stage.
-    sortValue: (r) => rankThenOldest(statusOrder.includes(r.status) ? statusOrder.indexOf(r.status) : statusOrder.length, r.createdAt),
+    // Earliest phase first (it needs someone next), cancelled last; oldest first within a phase.
+    sortValue: (r) => rankThenOldest(statusOrder.indexOf(phaseOf(r)), r.createdAt),
   }], [statusOrder]);
   const table = useTableState(shown, defs, { sorts, initialSort: PRIORITY_SORT });
 
@@ -170,7 +168,7 @@ export function OrderTable({
                 <div className={cn(CELL, COLUMNS[6].className)}>
                   <span className={ABOVE_ROW_LINK}>
                     <StatusMoveButton
-                      order={{ id: row.id, status: row.status, paymentMethod: row.paymentMethod, total: row.amountDue ?? row.total }}
+                      order={{ id: row.id, status: row.status, paymentMethod: row.paymentMethod, total: row.amountDue ?? row.total, failedOpen: row.failedOpen }}
                       canMove={canMove}
                       size="pill"
                       onMove={(status) => move({ id: row.id, status })}

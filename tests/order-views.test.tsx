@@ -53,17 +53,14 @@ function list(rows: OrderRow[]) {
     rows,
     counts: {
       all: 12,
-      "cancel-requests": 0,
-      placed: 3,
-      confirmed: 2,
-      "awaiting payment": 1,
-      paid: 2,
-      preparing: 1,
-      dispatched: 1,
-      delivered: 1,
-      received: 0,
+      "cancel-requests": 1,
+      "to-pay": 3,
+      "to-ship": 4,
+      "to-receive": 2,
+      failed: 1,
+      completed: 1,
       cancelled: 1,
-      returned: 2,
+      returns: 2,
     },
     page: 1,
     pageSize: 25,
@@ -74,35 +71,27 @@ function list(rows: OrderRow[]) {
 }
 
 describe("the Orders list", () => {
-  it("has a tab per storefront status with its count, and not the design's names", () => {
+  it("has a tab per Order phase with its count, then Returns and All, in that order", () => {
     list([row({})]);
 
-    for (const name of [
-      "All 12",
-      "Placed 3",
-      "Confirmed 2",
-      "Awaiting payment 1",
-      "Paid 2",
-      "Preparing 1",
-      "Dispatched 1",
-      "Delivered 1",
-      "Cancelled 1",
-      "Returned 2",
-    ]) {
-      expect(screen.getByRole("link", { name })).toBeTruthy();
+    const tabs = within(screen.getByRole("navigation", { name: "Order tabs" })).getAllByRole("link").map((l) => l.textContent);
+    expect(tabs).toEqual(["To pay 3", "To ship 4", "To receive 2", "Completed 1", "Failed 1", "Cancelled 1", "Returns 2", "All 12"]);
+    for (const old of ["Placed", "Awaiting payment", "Dispatched", "Returned"]) {
+      expect(screen.queryByRole("link", { name: new RegExp(`^${old}`) })).toBeNull();
     }
-    for (const design of ["Pending", "Packed", "Shipped"]) {
-      expect(screen.queryByRole("link", { name: new RegExp(design) })).toBeNull();
-    }
+  });
+
+  it("offers Cancel requests as a filter beside the tabs, linked from the Dashboard", () => {
+    list([row({})]);
+
+    expect(screen.getByRole("link", { name: "Cancel requests 1" }).getAttribute("href")).toBe("/orders?tab=cancel-requests");
   });
 
   it("links each tab to its own address and marks the current one", () => {
     list([row({})]);
 
-    expect(screen.getByRole("link", { name: "Awaiting payment 1" }).getAttribute("href")).toBe(
-      "/orders?tab=awaiting+payment",
-    );
-    expect(screen.getByRole("link", { name: "Returned 2" }).getAttribute("href")).toBe("/orders?tab=returned");
+    expect(screen.getByRole("link", { name: "To pay 3" }).getAttribute("href")).toBe("/orders?tab=to-pay");
+    expect(screen.getByRole("link", { name: "Returns 2" }).getAttribute("href")).toBe("/orders?tab=returns");
     expect(screen.getByRole("link", { name: "All 12" }).getAttribute("href")).toBe("/orders");
     expect(screen.getByRole("link", { name: "All 12" }).getAttribute("aria-current")).toBe("page");
   });
@@ -119,22 +108,28 @@ describe("the Orders list", () => {
     expect(within(rowEl).getByText("Halaya ×2")).toBeTruthy();
     expect(within(rowEl).getByText("₱1,150.00")).toBeTruthy();
     expect(within(rowEl).getByText("Unpaid")).toBeTruthy();
-    expect(within(rowEl).getByText("Confirmed")).toBeTruthy();
+    expect(within(rowEl).getByText("To pay")).toBeTruthy();
   });
 
-  it("labels a paid, a cancelled and an awaiting-payment Order from their status", () => {
+  it("labels each Order with its phase, and To ship with its step", () => {
     list([
+      row({ id: 5, status: "confirmed", paymentMethod: "cash-on-delivery" }),
+      row({ id: 4, status: "dispatched", paymentLabel: "Paid", failedOpen: true }),
       row({ id: 3, status: "preparing", paymentLabel: "Paid" }),
       row({ id: 2, status: "cancelled", paymentLabel: "Cancelled" }),
-      row({ id: 1, status: "awaiting payment", paymentLabel: "Unpaid" }),
+      row({ id: 1, status: "awaiting payment", paymentLabel: "Unpaid", paymentMethod: "gcash" }),
+      row({ id: 6, status: "received", paymentLabel: "Paid" }),
     ]);
 
     const rowFor = (id: number) => screen.getByRole("link", { name: `#${id}` }).closest("[data-order-row]") as HTMLElement;
 
+    expect(within(rowFor(5)).getByText("To pack")).toBeTruthy();
+    expect(within(rowFor(4)).getByText("Failed")).toBeTruthy();
     expect(within(rowFor(3)).getByText("Paid")).toBeTruthy();
-    expect(within(rowFor(3)).getByText("Preparing")).toBeTruthy();
+    expect(within(rowFor(3)).getByText("Packed")).toBeTruthy();
     expect(within(rowFor(2)).getAllByText("Cancelled")).toHaveLength(2);
-    expect(within(rowFor(1)).getByText("Awaiting payment")).toBeTruthy();
+    expect(within(rowFor(1)).getByText("To pay")).toBeTruthy();
+    expect(within(rowFor(6)).getByText("Completed")).toBeTruthy();
   });
 
   it("says so when a tab has no Orders", () => {
@@ -265,33 +260,50 @@ describe("an Order's detail", () => {
     expect(screen.queryByText("Verified by")).toBeNull();
   });
 
-  it("shows the progress with the current status, using the storefront's statuses", () => {
+  const current = () => within(screen.getByRole("list", { name: "Order progress" })).getAllByRole("listitem").find((li) => li.getAttribute("aria-current") === "step")?.textContent;
+
+  it("shows the progress in the four phases, with To ship's step under it", () => {
     render(<OrderDetailView order={detail({ status: "paid" })} />);
 
     const steps = screen.getByRole("list", { name: "Order progress" });
     const names = within(steps).getAllByRole("listitem").map((li) => li.textContent);
 
-    expect(names).toEqual(["Placed", "Confirmed", "Awaiting payment", "Paid", "Preparing", "Dispatched", "Delivered"]);
-    expect(within(steps).getByText("Paid").closest("li")?.getAttribute("aria-current")).toBe("step");
-    expect(within(steps).getByText("Placed").closest("li")?.getAttribute("data-done")).toBe("true");
-    expect(within(steps).getByText("Preparing").closest("li")?.getAttribute("data-done")).toBe("false");
+    expect(names).toEqual(["To pay", "To shipTo pack", "To receive", "Completed"]);
+    expect(current()).toBe("To shipTo pack");
+    expect(within(steps).getByText("To pay").closest("li")?.getAttribute("data-done")).toBe("true");
+    expect(within(steps).getByText("To receive").closest("li")?.getAttribute("data-done")).toBe("false");
+    expect(screen.getByText("Status: Paid")).toBeTruthy();
   });
 
-  it("leaves the payment steps out for Cash on Delivery Orders", () => {
+  it("keeps a GCash, Maya or bank Order on To pay until it is paid", () => {
+    for (const paymentMethod of ["gcash", "maya", "bank-transfer"]) {
+      const view = render(<OrderDetailView order={detail({ paymentMethod, status: "awaiting payment" })} />);
+      expect(current()).toBe("To pay");
+      view.unmount();
+    }
+  });
+
+  it("keeps a Cash on Delivery Order on To pay until Staff confirm it, then To ship", () => {
+    const placed = render(<OrderDetailView order={detail({ paymentMethod: "cash-on-delivery", status: "placed" })} />);
+    expect(current()).toBe("To pay");
+    placed.unmount();
     render(<OrderDetailView order={detail({ paymentMethod: "cash-on-delivery", status: "confirmed" })} />);
+    expect(current()).toBe("To shipTo pack");
+  });
 
-    const names = within(screen.getByRole("list", { name: "Order progress" }))
-      .getAllByRole("listitem")
-      .map((li) => li.textContent);
+  it("shows a failed delivery as Failed, on To receive, with a banner", () => {
+    render(<OrderDetailView order={detail({ status: "dispatched", paymentLabel: "Paid", failedOpen: true })} />);
 
-    expect(names).toEqual(["Placed", "Confirmed", "Preparing", "Dispatched", "Delivered"]);
+    expect(current()).toBe("To receive");
+    expect(screen.getByRole("note").textContent).toMatch(/^Failed: a delivery attempt failed/);
+    expect(screen.getAllByText("Failed").length).toBeGreaterThan(0);
   });
 
   it("shows a cancelled Order as cancelled instead of a progress", () => {
     render(<OrderDetailView order={detail({ status: "cancelled", paymentLabel: "Cancelled" })} />);
 
     expect(screen.queryByRole("list", { name: "Order progress" })).toBeNull();
-    expect(screen.getByText("This Order was cancelled.")).toBeTruthy();
+    expect(screen.getByRole("note").textContent).toBe("This Order was cancelled.");
   });
 
   it("has no Orders actions for Staff without the Orders Module", () => {
@@ -463,7 +475,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Order already changed; refresh it before trying again."));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(toast.success).not.toHaveBeenCalled();
-    expect(screen.getAllByText("Confirmed").length).toBeGreaterThan(0);
+    expect(screen.getByText("Status: Confirmed")).toBeTruthy();
     // The page catches up with what the server really holds.
     expect(refresh).toHaveBeenCalled();
   });
@@ -725,8 +737,9 @@ describe("received Orders", () => {
   it("shows completed progress and paid status without allowing another Staff move", () => {
     render(<OrderDetailView order={detail({ status: "received", paymentLabel: "Paid" })} modules={["Orders", "Payments", "Fulfilment"]} />);
     const progress = screen.getByRole("list", { name: "Order progress" });
-    const current = within(progress).getAllByRole("listitem").find(item => item.getAttribute("aria-current") === "step");
-    expect(current?.textContent).toBe("Received");
+    expect(within(progress).getAllByRole("listitem").every(item => item.getAttribute("data-done") === "true")).toBe(true);
+    expect(within(progress).queryAllByRole("listitem").some(item => item.getAttribute("aria-current") === "step")).toBe(false);
+    expect(screen.getByText("Status: Received")).toBeTruthy();
     expect(actionButtons().map(b => b.textContent)).toEqual(["Print packing slip"]);
   });
 });
