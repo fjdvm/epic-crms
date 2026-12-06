@@ -278,7 +278,7 @@ _Avoid_: Chat thread, inbox message, Messenger or Instagram chat
 
 
 **Refund**:
-Money going back to a Customer, recorded once by the storefront (`order_refunds`) whatever caused it: a cancelled paid Order, a cancellation after dispatch, or a Return. A Manager approves it; Xendit sends it (a refund against the GCash or Maya invoice, or a payout to the Customer's account for a bank payment or a Cash on Delivery Return); Xendit's webhook settles it. Its statuses are Waiting for the Customer's account, On its way, Sent, Failed and Sent by hand. Transactions lists every refund; a Manager can Check, Retry or record one sent by hand.
+Money going back to a Customer, recorded once by the storefront (`order_refunds`) whatever caused it: a cancelled paid Order, a cancellation after dispatch, or a Return. A Manager approves it; Xendit sends it (a refund against the GCash or Maya invoice, or a payout to the Customer's account for a bank payment or a Cash on Delivery Return); Xendit's webhook settles it. Its statuses are Waiting for the Customer's account, On its way, Sent, Failed and Sent by hand. Transactions lists every refund; a Manager can Check, Retry or record one sent by hand. After a Customer-caused failed delivery a cancellation keeps the Delivery fee (see Failed delivery).
 _Avoid_: Reimbursement, store credit
 
 **Courier damage**:
@@ -389,7 +389,7 @@ A Customer's ask to cancel their own Order, with a reason, while it is in **To s
 _Avoid_: Cancel order (the Customer's button only sends a request)
 
 **Failed delivery**:
-An attempt where the rider could not deliver, recorded with a reason on the Order. The Order stays `dispatched`; Staff rebook the courier or ask a Manager to cancel it.
+An attempt where the rider could not deliver, recorded with a reason on the Order. The Order stays `dispatched`; Staff rebook the courier or ask a Manager to cancel it. Cancelling after a failed delivery the Customer caused (Customer not home, Wrong or incomplete address, Refused the item) refunds what was paid minus the Delivery fee, because the rider's trip was paid for; Damaged in transit, or a cancellation with no failed delivery, refunds in full (owner's decision, 2026-12-06). A Lalamove booking that ends with no rider (Expired, Rejected, or Cancelled before pickup) is not a failed delivery: the goods never left, so the storefront moves the Order back to `preparing` (To ship) and everyone holding Fulfilment gets a bell alert and an email to book again or use a manual courier.
 _Avoid_: Returned to sender
 
 **COD flag**:

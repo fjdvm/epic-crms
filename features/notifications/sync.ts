@@ -15,6 +15,7 @@ import { deliverGatewayAuditEvent } from "@/lib/gateway";
 import { fetchReturnPhoto } from "@/features/returns/photo-bytes";
 import { fingerprintReturnPhotos } from "@/features/returns/return-flags";
 import { syncReturnEvents } from "./return-events";
+import { syncNoRiderEvents } from "./no-rider-events";
 
 type Connection = () => postgres.Sql;
 
@@ -23,7 +24,7 @@ export async function fingerprintNewReturnPhotos(writer: postgres.Sql, reader: p
   await fingerprintReturnPhotos(reader, writer, fetchReturnPhoto, undefined, 10)
     .catch((error) => console.error("Return photo fingerprinting failed", error));
 }
-export type SyncBatch = Record<"customers" | "tickets" | "feedback" | "orders" | "returns" | "cancellations" | "cancelRequests" | "orderAudit", SyncResult | { error: string }>;
+export type SyncBatch = Record<"customers" | "tickets" | "feedback" | "orders" | "returns" | "cancellations" | "cancelRequests" | "orderAudit" | "noRider", SyncResult | { error: string }>;
 
 /** The poll, scheduler and signal use the same truth and ledgers. Each feed fails independently. */
 export async function syncNotifications({ writer = crmsDatabase, reader = database, tickets = ticketsDatabase, copies = true }: {
@@ -40,6 +41,7 @@ export async function syncNotifications({ writer = crmsDatabase, reader = databa
     tickets: await attempt("Ticket", () => syncTicketEvents(writer(), tickets())),
     feedback: await attempt("Feedback", () => syncFeedbackEvents(writer(), tickets())),
     orders: await attempt("Order", () => syncOrderEvents(writer(), tickets())),
+    noRider: await attempt("No rider", () => syncNoRiderEvents(writer(), reader())),
     orderAudit: await attempt("Order audit", async () => {
       await syncOrderAudit({
         orders: () => reader()`select id, created_at from public.orders`,

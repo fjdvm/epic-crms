@@ -170,6 +170,11 @@ export function OrderDetailView({
           </div>
         </div>
         <CancellationNote state={cancellation} />
+        {order.status === "preparing" && order.lalamoveBooking?.noRiderAt && (
+          <p role="note" aria-label="No rider" className="shrink-0 rounded-[10px] bg-[#fdf1d8] p-3 text-xs text-[#8a5a00]">
+            Lalamove found no rider, so this Order is back in To ship. Book again or use a manual courier.
+          </p>
+        )}
         <CancelRequestNote state={cancelRequest} />
         {order.emailFailures && order.emailFailures.length > 0 && <EmailNotSent orderId={order.id} failures={order.emailFailures} modules={modules} role={role} />}
       </div>

@@ -18,7 +18,7 @@ vi.mock("sonner", () => ({ toast }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const state = (status: CancellationState["status"], extra: Partial<CancellationState> = {}): CancellationState => ({
-  requestId: "r1", status, reason: "Wrong address", declineReason: null, stockOutcome: null, refundMethod: null, requestedBy: "Ana", ...extra,
+  requestId: "r1", status, reason: "Wrong address", declineReason: null, stockOutcome: null, refundMethod: null, requestedBy: "Ana", feeKept: null, ...extra,
 });
 const view = (role: "staff" | "manager" | null, s: CancellationState | null, paymentMethod = "gcash") =>
   render(<CancelDispatched id={7} total={115_000} paymentMethod={paymentMethod} role={role} state={s} />);
@@ -95,4 +95,28 @@ it("a declined request shows its reason and offers no new request", () => {
   cleanup();
   render(<CancellationNote state={declined} />);
   expect(screen.getByRole("note").textContent).toContain("Parcel is at the door");
+});
+
+it("after a Customer-caused failed delivery, Settle and Decide show the refund without the delivery fee", async () => {
+  vi.mocked(settleDispatchedCancellation).mockResolvedValue({ ok: true } as never);
+  const feeKept = { reason: "Customer not home", amount: 12_000 };
+  view("manager", state("approved", { feeKept }));
+  fireEvent.click(screen.getByRole("button", { name: "Refund and settle stock…" }));
+  expect(screen.getByText("Xendit refunds ₱1,030.00 to the Customer's GCash. The delivery fee of ₱120.00 is kept: Customer not home.")).toBeTruthy();
+  cleanup();
+  view("manager", state("waiting-manager", { feeKept }));
+  fireEvent.click(screen.getByRole("button", { name: "Review cancellation…" }));
+  expect(screen.getByText(/Xendit refunds ₱1,030.00 .*The delivery fee of ₱120.00 is kept: Customer not home\./)).toBeTruthy();
+});
+
+it("with no fee kept, Settle still refunds the full total; Cash on Delivery shows no fee line", () => {
+  view("manager", state("approved"));
+  fireEvent.click(screen.getByRole("button", { name: "Refund and settle stock…" }));
+  expect(screen.getByText(/Xendit refunds ₱1,150.00/)).toBeTruthy();
+  expect(screen.queryByText(/is kept/)).toBeNull();
+  cleanup();
+  view("manager", state("approved", { feeKept: { reason: "Customer not home", amount: 12_000 } }), "cash-on-delivery");
+  fireEvent.click(screen.getByRole("button", { name: "Refund and settle stock…" }));
+  expect(screen.getByText(/no refund/i)).toBeTruthy();
+  expect(screen.queryByText(/is kept/)).toBeNull();
 });

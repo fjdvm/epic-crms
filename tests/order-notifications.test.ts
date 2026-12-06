@@ -167,7 +167,8 @@ describe("Order notifications", () => {
     expect(orders.notifications.map((n) => n.kind)).toEqual(["order-delivery-fee"]);
     await markAllRead(db.sql, "crms", ordersViewer());
     expect((await listNotifications(db.sql, "crms", 20, both)).unread).toBe(0);
-    expect(viewerFor(staff, ["/delivery"])).toBeNull();
+    // Delivery alone now has a bell: No-rider alerts (owner's decision, 2026-12-06), but still no Order alerts.
+    expect(viewerFor(staff, ["/delivery"])).toMatchObject({ fulfilment: true, orders: false, payments: false });
     expect(viewerFor(staff, [])).toBeNull();
   });
 ;
