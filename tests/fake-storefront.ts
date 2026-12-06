@@ -133,40 +133,6 @@ export class FakeStorefront {
     });
   }
 
-  /** Replacement Order emails the fake storefront sent, one per Replacement Order. */
-  readonly replacementEmails: { returnId: number; replacementOrderId: number }[] = [];
-  /** Stock the fake storefront has set aside, by Size label. Defaults to plenty. */
-  reservations: { orderId: number; productName: string; sizeLabel: string; quantity: number }[] = [];
-  outOfStock = new Set<string>();
-
-  /** The new Order is ₱0, linked to the original, quoted no Delivery fee, and reserves its own stock. Repeating returns the same Order. */
-  private async createReplacementOrder(request: Request, returnId: number): Promise<Response> {
-    if (this.refusal) return Response.json({ error: this.refusal }, { status: 409 });
-    const input = await request.json();
-    if (!input.staffId || !input.staffName) return Response.json({ error: "Staff attribution is required." }, { status: 400 });
-    return this.sql.begin(async tx => {
-      const [ret] = await tx`select * from order_returns where id = ${returnId} for update`;
-      if (!ret) return Response.json({ error: "Return was not found." }, { status: 404 });
-      const [existing] = await tx`select id from orders where replacement_for_return_id = ${returnId}`;
-      if (existing) return Response.json({ returnId, replacementOrderId: existing.id });
-      if (ret.final_resolution !== "replacement") return Response.json({ error: "This Return is not a replacement." }, { status: 409 });
-      const items = await tx`select * from order_return_items where return_id = ${returnId} order by order_line_id`;
-      const short = items.find(item => this.outOfStock.has(`${item.product_name}|${item.size_label}`));
-      if (short) return Response.json({ error: `${short.product_name} (${short.size_label}) is out of stock for a replacement.` }, { status: 409 });
-      const [original] = await tx`select * from orders where id = ${ret.order_id}`;
-      const [created] = await tx`insert into orders (customer_id, status, subtotal_in_centavos, delivery_fee_in_centavos, fulfillment_method,
-        payment_method, replacement_for_order_id, replacement_for_return_id)
-        values (${original.customer_id}, 'paid', 0, 0, ${original.fulfillment_method}, ${original.payment_method}, ${original.id}, ${returnId}) returning id`;
-      for (const item of items) {
-        await tx`insert into order_lines (order_id, product_name, size_label, price_in_centavos, quantity)
-          values (${created.id}, ${item.product_name}, ${item.size_label}, 0, ${item.quantity})`;
-        this.reservations.push({ orderId: created.id, productName: item.product_name, sizeLabel: item.size_label, quantity: item.quantity });
-      }
-      this.replacementEmails.push({ returnId, replacementOrderId: created.id });
-      return Response.json({ returnId, replacementOrderId: created.id }, { status: 201 });
-    });
-  }
-
   /** One extension per Order, by 24 hours, with a reason, while the Order is delivered. */
   private async extendWindow(request: Request, orderId: number): Promise<Response> {
     if (this.refusal) return Response.json({ error: this.refusal }, { status: 409 });
@@ -322,7 +288,7 @@ export class FakeStorefront {
     const returnRequest = new URL(request.url).pathname.match(/^\/api\/orders\/(\d+)\/returns$/);
     if (returnRequest && request.method === "POST") return this.requestReturn(request, Number(returnRequest[1]));
     const returnDecision = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/status$/);
-    const resource = returnDecision || /^\/api\/internal\/returns\/\d+\/(inspection|replacement-order)$/.test(new URL(request.url).pathname) || /^\/api\/internal\/orders\/\d+\/refund-window\/extend$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund-destination$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund$/.test(new URL(request.url).pathname) ? "returns" : "orders";
+    const resource = returnDecision || /^\/api\/internal\/returns\/\d+\/inspection$/.test(new URL(request.url).pathname) || /^\/api\/internal\/orders\/\d+\/refund-window\/extend$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund-destination$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund$/.test(new URL(request.url).pathname) ? "returns" : "orders";
     const parts = request.headers.get("authorization")?.replace(/^Bearer /, "").split(".");
     if (!parts || parts.length !== 3) return Response.json({ error: "Unauthorized" }, { status: 401 });
     const [header, payload, signature] = parts;
@@ -336,8 +302,6 @@ export class FakeStorefront {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
     if (returnDecision && request.method === "POST") return this.decideReturn(request, Number(returnDecision[1]));
-    const replacement = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/replacement-order$/);
-    if (replacement && request.method === "POST") return this.createReplacementOrder(request, Number(replacement[1]));
     const returnRefund = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/refund$/);
     if (returnRefund && request.method === "POST") {
       if (this.refusal) return Response.json({ error: this.refusal }, { status: 409 });

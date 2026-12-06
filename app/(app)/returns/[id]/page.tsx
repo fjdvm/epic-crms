@@ -4,7 +4,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { ReturnDetailView } from "@/features/returns/return-detail";
 import { loadReturnDetail } from "@/features/returns/returns";
-import { loadReplacementStock } from "@/features/returns/replacement-stock";
 import { fetchReturnPhoto } from "@/features/returns/photo-bytes";
 import { keptFlagExplanation } from "@/features/returns/return-flag-explain";
 import { currentAutomaticChecks } from "@/features/settings/automatic-checks-server";
@@ -68,10 +67,6 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
     detail.refundProofFileId ? viewUrl(detail.refundProofFileId) : undefined,
   ]);
 
-  // Stock is read only while a replacement may still be chosen or sent.
-  const mayReplace = detail.status === "requested" || ((detail.status === "approved" || detail.status === "goods received") && detail.finalResolution === "replacement");
-  const stock = mayReplace ? await loadReplacementStock(ticketsDatabase, detail.id) : undefined;
-
   // Photos not yet fingerprinted are done now; a failure here only means no flag, never an error page.
   const flags = await (async () => {
     await fingerprintReturnPhotos(ticketsDatabase(), crmsDatabase(), fetchReturnPhoto, [detail.id]);
@@ -106,7 +101,6 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
         role={role}
         requests={returnRequests}
         destinationRequest={destinationRequest}
-        stock={stock}
       />
     </>
   );

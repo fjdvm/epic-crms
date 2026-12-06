@@ -4,7 +4,7 @@ import { approvals } from "@/features/approvals/server";
 import type { ApprovalOptions, ApprovalResult } from "@/features/approvals/workflow";
 import { canWork, READ_ONLY_REASON, shopRole } from "@/lib/portal/roles";
 import { revalidatePath } from "next/cache";
-import { changeReturnStatus, changeStorefrontRefundDestination, createStorefrontReplacementOrder, extendStorefrontRefundWindow, inspectStorefrontReturn, type ReturnInspectionResult, type ReturnChangeResult, type ReturnStatusUpdate, type ReturnDecision } from "@/lib/storefront";
+import { changeReturnStatus, changeStorefrontRefundDestination, extendStorefrontRefundWindow, inspectStorefrontReturn, type ReturnInspectionResult, type ReturnChangeResult, type ReturnStatusUpdate, type ReturnDecision } from "@/lib/storefront";
 import { recordAudit, staffAuditActor } from "@/lib/audit-trail";
 import type { Staff } from "@/lib/portal/client";
 import { auditReturnsDenied, auditReturnsDurable } from "./returns-audit";
@@ -25,7 +25,6 @@ import { refundMethodLabel, TRANSFER_VERIFIED } from "./refund-record";
 import type { ProofCorrection } from "@/features/orders/proof-read";
 import { refundFacts } from "./refund-facts";
 import { randomUUID } from "node:crypto";
-import { loadReplacementStock, shortStockReason } from "./replacement-stock";
 import { loadReturns, loadReturnDetail, loadReturnStats, type ReturnQuery } from "./returns";
 
 /** Each endpoint proves Returns access itself, before opening a database connection. */
@@ -42,8 +41,8 @@ export async function getReturnDetail(id: number) {
   return loadReturnDetail(database, id);
 }
 
-const DECISION_EVENTS = { approved: "return.approved", declined: "return.declined", "goods received": "return.goods_received", refunded: "return.refund_approved", replaced: "return.replaced" } as const;
-const DECISION_WORDS = { approved: "approve", declined: "decline", "goods received": "mark goods received on", refunded: "mark as refunded", replaced: "mark as replaced" } as const;
+const DECISION_EVENTS = { approved: "return.approved", declined: "return.declined", "goods received": "return.goods_received", refunded: "return.refund_approved" } as const;
+const DECISION_WORDS = { approved: "approve", declined: "decline", "goods received": "mark goods received on", refunded: "mark as refunded" } as const;
 /** A saved step whose follow-up failed is not a refusal; a request waiting for a Manager is the approval workflow's own event. */
 const isRefusal = (result: { ok: boolean; reason?: string; approvalId?: string }) => !result.ok && !result.approvalId && !/could not be made Permanent/.test(result.reason ?? "");
 
@@ -80,9 +79,9 @@ async function decideChecked(staff: Staff, id: number, decision: ReturnDecision,
   if (decision.status === "declined" && (typeof decision.declineReason !== "string" || !decision.declineReason.trim())) {
     return { ok: false, reason: "Enter a reason for declining the Return." };
   }
-  if (decision.status === "approved" && decision.finalResolution !== undefined &&
-    decision.finalResolution !== "refund" && decision.finalResolution !== "replacement") {
-    return { ok: false, reason: "Choose refund or replacement as the Resolution." };
+  // Returns are refund-only (owner's decision, 2026-12-06): a Customer who wants a new item orders again.
+  if (decision.status === "approved" && decision.finalResolution !== undefined && decision.finalResolution !== "refund") {
+    return { ok: false, reason: "Returns are refunded only; a Customer who wants a new item places a new Order." };
   }
   let result: ReturnChangeResult;
   let orderId: number;
@@ -96,9 +95,9 @@ async function decideChecked(staff: Staff, id: number, decision: ReturnDecision,
       : decision.status === "goods received"
         ? current.status === "approved" && current.goods_required === true
         : (current.status === "goods received" || (current.status === "approved" && current.goods_required === false)) &&
-          current.final_resolution === (decision.status === "refunded" ? "refund" : "replacement");
+          current.final_resolution === "refund";
     if (!allowed) return { ok: false, reason: "Return already changed or is not ready for this step; refresh it before trying again." };
-    if ((decision.status === "refunded" || decision.status === "replaced") && current.goods_required === true) {
+    if (decision.status === "refunded" && current.goods_required === true) {
       const [pending] = await database()`select count(*)::int as count from public.order_return_items where return_id = ${id}
         and coalesce(to_jsonb(order_return_items)->>'condition', '') = ''`;
       const [lines] = await database()`select count(*)::int as count from public.order_return_items where return_id = ${id}`;
@@ -128,13 +127,8 @@ async function decideChecked(staff: Staff, id: number, decision: ReturnDecision,
       refundItems = facts.itemsInCentavos;
       refundFee = checked.deliveryFeeInCentavos;
     }
-    if (decision.status === "approved") decision = { ...decision, finalResolution: decision.finalResolution ?? current.preferred_resolution };
-    // A replacement is only offered when the IMS has every item. Stock that could not be read is left to the storefront,
-    // which checks and reserves it when the Replacement Order is made.
-    if ((decision.status === "approved" && decision.finalResolution === "replacement") || decision.status === "replaced") {
-      const stock = await loadReplacementStock(database, id);
-      if (stock.state === "short") return { ok: false, reason: shortStockReason(stock) };
-    }
+    // An old Return may prefer a replacement; it is refunded all the same.
+    if (decision.status === "approved") decision = { ...decision, finalResolution: "refund" };
     const execute = async (): Promise<ReturnChangeResult> => {
     if (decision.status === "refunded") {
       if (!draft) return { ok: false, reason: "Save the refund proof and details first, then check the Proof reader's findings." };
@@ -153,29 +147,21 @@ async function decideChecked(staff: Staff, id: number, decision: ReturnDecision,
       decision = { status: "refunded", refundProofFileId: draft.fileId, ...(deliveryFeeReason ? { deliveryFeeReason } : {}),
         refundAmountInCentavos: draft.amountInCentavos, refundPaidMethod: draft.method, refundedOn: draft.refundedOn, refundReference: draft.reference };
     }
-    if (decision.status === "replaced") {
-      // Approving the replacement sends it as a linked ₱0 Order with its own Reservation. The Return id keeps this safe to repeat.
-      const created = await createStorefrontReplacementOrder(id, { id: staff.username, name: staff.name });
-      if (!created.ok) return created;
-      await auditReturnsDurable({ type: "return", id }, staff, "return.replacement_order_created",
-        `${staff.name} approved the replacement for Return RMA-${id} (Order #${orderId}): Replacement Order #${created.replacementOrderId} was created.`,
-        { orderId, replacementOrderId: created.replacementOrderId }, `return:${id}:replacement_order_created`);
-    }
     // Rebuild the payload so browser-supplied identity, time and unrelated fields never travel.
     const actor = { staffId: staff.username, staffName: staff.name };
     const update: ReturnStatusUpdate = decision.status === "approved"
-      ? { ...actor, status: "approved", goodsRequired: decision.goodsRequired, finalResolution: decision.finalResolution ?? current.preferred_resolution }
+      ? { ...actor, status: "approved", goodsRequired: decision.goodsRequired, finalResolution: "refund" }
       : decision.status === "declined"
         ? { ...actor, status: "declined", declineReason: decision.declineReason.trim() }
         : decision.status === "refunded"
           ? { ...actor, status: "refunded", refundProofFileId: decision.refundProofFileId, ...(decision.deliveryFeeReason ? { deliveryFeeReason: decision.deliveryFeeReason } : {}),
             refundAmountInCentavos: decision.refundAmountInCentavos, refundPaidMethod: decision.refundPaidMethod, refundedOn: decision.refundedOn, refundReference: decision.refundReference }
-          : { ...actor, status: decision.status };
+          : { ...actor, status: "goods received" };
     result = await changeReturnStatus(id, update);
     if (result.ok) {
       // A refund is only recorded once it was approved and carried out with proof, so it is audited as `return.refund_approved`.
       const action = update.status === "refunded" ? "return.refund_approved" : `return.${update.status.replaceAll(" ", "_")}`;
-      const record = update.status === "refunded" || update.status === "replaced" ? (event: Parameters<typeof recordAudit>[1]) => auditReturnsDurable({ type: "return", id }, staff, event.action, event.description, event.metadata, event.operationId) : (event: Parameters<typeof recordAudit>[1]) => recordAudit(gatewayAuditTrail, event);
+      const record = update.status === "refunded" ? (event: Parameters<typeof recordAudit>[1]) => auditReturnsDurable({ type: "return", id }, staff, event.action, event.description, event.metadata, event.operationId) : (event: Parameters<typeof recordAudit>[1]) => recordAudit(gatewayAuditTrail, event);
       await record({
         action, module: RETURNS_MODULE, outcome: "success", actor: staffAuditActor(staff),
         target: { type: "return", id: String(id), display_name: `RMA-${id}` },
@@ -203,7 +189,7 @@ async function decideChecked(staff: Staff, id: number, decision: ReturnDecision,
       const [amount] = await database()`select coalesce(sum(quantity::bigint * price_in_centavos), 0)::text as selling
         from public.order_return_items where return_id = ${id}`;
       const action = decision.status === "approved" ? "return.approve" : decision.status === "declined" ? "return.decline"
-        : decision.status === "refunded" ? "return.refund" : "return.replace";
+        : "return.refund";
       const approved = await approvals().run(staff, { module: RETURNS_MODULE, action, targetId: String(id),
         payload: decision.status === "refunded" ? { status: "refunded", ...(deliveryFeeReason ? { deliveryFee: true } : {}) } : { ...decision }, amountInCentavos: Number(amount.selling) }, options, execute);
       if (!approved.ok) return approved;
@@ -214,7 +200,7 @@ async function decideChecked(staff: Staff, id: number, decision: ReturnDecision,
   }
   if (result.ok && (decision.status === "approved" || decision.status === "declined")) {
     // The Manager picked the outcome, so the Staff request asking them to decide this Return is done.
-    const outcome = decision.status === "declined" ? "Rejected" : decision.finalResolution === "replacement" ? "Replacement" : "Refund";
+    const outcome = decision.status === "declined" ? "Rejected" : "Refund";
     await approvals().closeRequests(staff, RETURNS_MODULE, "return.decide", String(id), `${outcome} for RMA-${id}`)
       .catch((error) => console.error(`The decide request for RMA-${id} could not be closed`, error));
   }
@@ -234,12 +220,12 @@ export async function declineReturn(id: number, reason: string, options: Approva
   return decide(id, { status: "declined", declineReason: reason }, undefined, options);
 }
 
-export type ReturnOutcome = "reject" | "refund" | "replacement";
+export type ReturnOutcome = "reject" | "refund";
 
 /**
- * A Manager picks one outcome for a Requested Return: reject it with a reason the Customer sees, refund it to the way the
- * Customer paid, or send a replacement (only when in stock). When the goods need not come back, a replacement is made at
- * once as a linked ₱0 Order; a refund then goes on to the refund steps. Staff cannot decide; they use `requestReturnDecision`.
+ * A Manager picks one outcome for a Requested Return: reject it with a reason the Customer sees, or refund it through
+ * Xendit. There is no replacement (owner's decision, 2026-12-06): a Customer who wants a new item orders again.
+ * Staff cannot decide; they use `requestReturnDecision`.
  */
 export async function decideReturn(id: number, choice: { outcome: ReturnOutcome; goodsRequired?: boolean; reason?: string }): Promise<ReturnChangeResult | ApprovalResult> {
   const staff = await requireModule(RETURNS_MODULE);
@@ -252,12 +238,9 @@ export async function decideReturn(id: number, choice: { outcome: ReturnOutcome;
   if (role !== "manager") return refused({ ok: false, reason: READ_ONLY_REASON });
   const outcome = choice?.outcome;
   if (outcome === "reject") return declineReturn(id, typeof choice.reason === "string" ? choice.reason : "");
-  if (outcome !== "refund" && outcome !== "replacement") return refused({ ok: false, reason: "Choose reject, refund or replacement." });
+  if (outcome !== "refund") return refused({ ok: false, reason: "Choose reject or refund. Replacements are not offered; the Customer can place a new Order." });
   if (typeof choice.goodsRequired !== "boolean") return refused({ ok: false, reason: "Say whether the goods must come back." });
-  const approved = await approveReturn(id, choice.goodsRequired, outcome);
-  if (!approved.ok || outcome === "refund" || choice.goodsRequired) return approved;
-  const replaced = await markReturnReplaced(id);
-  return replaced.ok ? replaced : { ok: false, reason: `${replaced.reason} The Return is approved for a replacement; send it from the Return when it can be made.` };
+  return approveReturn(id, choice.goodsRequired, "refund");
 }
 
 /**
@@ -311,10 +294,6 @@ export async function markReturnGoodsReceived(id: number): Promise<ReturnChangeR
 export async function markReturnRefunded(id: number, form?: FormData, options: ApprovalOptions = {}): Promise<ReturnChangeResult | ApprovalResult> {
   // Only a confirmed, signed upload reference may supply the proof File id.
   return decide(id, { status: "refunded", refundProofFileId: "", refundAmountInCentavos: 0, refundPaidMethod: "", refundedOn: "", refundReference: "" }, form, options);
-}
-
-export async function markReturnReplaced(id: number, options: ApprovalOptions = {}): Promise<ReturnChangeResult | ApprovalResult> {
-  return decide(id, { status: "replaced" }, undefined, options);
 }
 
 /** Settle uncertain proof from the recorded Return without repeating the refund decision. */

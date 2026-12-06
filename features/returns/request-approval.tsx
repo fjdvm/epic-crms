@@ -9,20 +9,18 @@ import { requiredMark } from "@/lib/required";
 
 import { Check, X } from "lucide-react";
 
-import { approveReturn, declineReturn, markReturnReplaced, requestReturnDecision } from "./actions";
+import { approveReturn, declineReturn, requestReturnDecision } from "./actions";
 import { refundReturnThroughXendit } from "./xendit-refund-actions";
-import type { ReturnResolution } from "./returns";
 
-type Step = "approve" | "decline" | "refund" | "replace";
+type Step = "approve" | "decline" | "refund";
 const LABELS: Record<Step, [string, string]> = {
-  approve: ["Approve the return", "The Customer is told it is approved."],
+  approve: ["Approve the refund", "The Customer is told it is approved."],
   decline: ["Reject the return", "Customer is told why"],
   refund: ["Refund", "Sent back through Xendit to how the Customer paid."],
-  replace: ["Send a replacement", "A ₱0 Replacement Order, packed and dispatched like any Order."],
 };
 
 /** Figma "Dialog · Request manager approval": what Staff suggest and why. Never optimistic: a Manager decides. */
-export function RequestApproval({ id, number, steps, preferred }: { id: number; number: string; steps: Step[]; preferred: ReturnResolution }) {
+export function RequestApproval({ id, number, steps }: { id: number; number: string; steps: Step[] }) {
   const [step, setStep] = useState<Step>(steps[0]);
   const [goodsRequired, setGoodsRequired] = useState<boolean | null>(null);
   const [note, setNote] = useState("");
@@ -30,17 +28,16 @@ export function RequestApproval({ id, number, steps, preferred }: { id: number; 
 
   function run() {
     const options = { reason: note };
-    if (step === "approve") return approveReturn(id, goodsRequired as boolean, preferred, options);
+    if (step === "approve") return approveReturn(id, goodsRequired as boolean, "refund", options);
     if (step === "decline") return declineReturn(id, note, options);
-    if (step === "refund") return refundReturnThroughXendit(id, undefined, options);
-    return markReturnReplaced(id, options);
+    return refundReturnThroughXendit(id, undefined, options);
   }
 
   return (
     <OrderActionDialog
       trigger="Request approval…"
       title="Ask a Manager to approve"
-      description={`${number}. Replacements, refunds and rejections need a Manager. You can suggest one.`}
+      description={`${number}. Refunds and rejections need a Manager. You can suggest one.`}
       confirm="Send request" busy="Sending…"
       disabled={!note.trim() || (needsGoods && goodsRequired === null)}
       run={async () => {
@@ -92,7 +89,7 @@ export function RequestDecision({ id, number, inWindow, reason, label }: { id: n
     <OrderActionDialog
       trigger="Request approval · decide return"
       title={`Ask a Manager to decide ${number}`}
-      description="Check the request first. A Manager picks the outcome: reject, refund or replacement."
+      description="Check the request first. A Manager picks the outcome: reject or refund."
       confirm="Send request" busy="Sending…"
       disabled={supports === null || !note.trim() || cause === null}
       run={async () => {

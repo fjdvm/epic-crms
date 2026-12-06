@@ -12,22 +12,24 @@ import { formatPesos } from "@/features/customer-profiles/format";
 import { refundDestination } from "@/features/orders/payment-methods";
 import { requiredMark } from "@/lib/required";
 import type { ShopRole } from "@/lib/portal/roles";
-import { approveReturn, declineReturn, decideReturn, markReturnGoodsReceived, markReturnReplaced, type ReturnOutcome } from "./actions";
+import { approveReturn, declineReturn, decideReturn, markReturnGoodsReceived, type ReturnOutcome } from "./actions";
 import { refundReturnThroughXendit } from "./xendit-refund-actions";
-import type { ReplacementStock } from "./replacement-stock";
 import { RequestApproval, RequestDecision } from "./request-approval";
 import type { ReturnResolution, ReturnStatus } from "./returns";
 
-type Step = "approve" | "decline" | "receive" | "refund" | "replace";
+type Step = "approve" | "decline" | "receive" | "refund";
 
-/** The steps a Return in this state offers; mirrors the checks `decide` makes on the server. */
+/**
+ * The steps a Return in this state offers; mirrors the checks `decide` makes on the server. Returns are refund-only
+ * (owner's decision, 2026-12-06), so an old Return approved for a replacement has no step left here.
+ */
 export function availableSteps(
   status: ReturnStatus,
   goodsRequired: boolean | null,
   finalResolution: ReturnResolution | null,
 ): Step[] {
   if (status === "requested") return ["approve", "decline"];
-  const finish: Step[] = finalResolution === "refund" ? ["refund"] : finalResolution === "replacement" ? ["replace"] : [];
+  const finish: Step[] = finalResolution === "refund" ? ["refund"] : [];
   if (status === "approved") return goodsRequired === true ? ["receive"] : goodsRequired === false ? finish : [];
   if (status === "goods received") return finish;
 
@@ -37,38 +39,20 @@ export function availableSteps(
 /** Only an approved request adds an argument, so everyday calls stay as they were. */
 const withApproval = (approvalId?: string) => (approvalId ? [{ approvalId }] : []);
 
-const RESOLUTIONS: [ReturnResolution, string][] = [["refund", "Refund"], ["replacement", "Replacement"]];
-
-function Approve({ id, number, preferred, approvalId }: { id: number; number: string; preferred: ReturnResolution; approvalId?: string }) {
+function Approve({ id, number, approvalId }: { id: number; number: string; approvalId?: string }) {
   const [goodsRequired, setGoodsRequired] = useState<boolean | null>(null);
-  const [resolution, setResolution] = useState<ReturnResolution>(preferred);
 
   return (
     <OrderActionDialog
       trigger="Approve"
       title={`Approve ${number}?`}
-      description="The Customer is told the Return is approved."
+      description="The Customer is told the Return is approved for a refund."
       confirm="Approve Return"
       busy="Approving…"
       disabled={goodsRequired === null}
-      run={() => approveReturn(id, goodsRequired as boolean, resolution, ...withApproval(approvalId))}
+      run={() => approveReturn(id, goodsRequired as boolean, "refund", ...withApproval(approvalId))}
       successMessage={`${number} approved.`}
     >
-      <fieldset className="space-y-2">
-        <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Resolution</legend>
-        {RESOLUTIONS.map(([value, label]) => (
-          <label key={value} className="flex items-center gap-2 text-[#1f1a2e]">
-            <input
-              type="radio"
-              name={`resolution-${id}`}
-              checked={resolution === value}
-              onChange={() => setResolution(value)}
-            />
-            {label}
-            {value === preferred && <span className="text-xs text-[#6e6680]">(Customer&apos;s preference)</span>}
-          </label>
-        ))}
-      </fieldset>
       <fieldset className="space-y-2">
         <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>
           Must the goods come back?
@@ -187,48 +171,46 @@ function StaffCheck({ request }: { request: ApprovalView }) {
   );
 }
 
-const OUTCOMES: [ReturnOutcome, string][] = [["reject", "Reject"], ["refund", "Refund"], ["replacement", "Replacement"]];
+const OUTCOMES: [ReturnOutcome, string][] = [["reject", "Reject"], ["refund", "Refund"]];
 
 /**
- * Figma "Decide return": the Manager picks one outcome. Reject shows the reason to the Customer; Refund goes back the way the
- * Customer paid; Replacement is offered only when the items are in stock. Never optimistic: a Manager's decision waits for the server.
+ * Figma "Decide return": the Manager picks one outcome. Reject shows the reason to the Customer; Refund goes back through
+ * Xendit. There is no replacement (owner's decision, 2026-12-06): a Customer who wants a new item places a new Order.
+ * Never optimistic: a Manager's decision waits for the server.
  */
-function DecideReturn({ id, number, preferred, paymentMethod, stock, request }: {
-  id: number; number: string; preferred: ReturnResolution; paymentMethod?: string; stock?: ReplacementStock; request?: ApprovalView;
+function DecideReturn({ id, number, paymentMethod, request }: {
+  id: number; number: string; paymentMethod?: string; request?: ApprovalView;
 }) {
-  const short = stock?.state === "short";
-  const [outcome, setOutcome] = useState<ReturnOutcome | null>(preferred === "replacement" && short ? null : preferred);
+  // Starts on Refund, what the Customer asked for.
+  const [outcome, setOutcome] = useState<ReturnOutcome>("refund");
   const [goodsRequired, setGoodsRequired] = useState<boolean | null>(null);
   const [reason, setReason] = useState("");
   const destination = paymentMethod ? refundDestination(paymentMethod) : null;
-  const ready = outcome === "reject" ? reason.trim().length > 0 : outcome !== null && goodsRequired !== null;
+  const ready = outcome === "reject" ? reason.trim().length > 0 : goodsRequired !== null;
 
   return (
     <OrderActionDialog
       trigger="Decide return"
       title={`Decide ${number}`}
-      description="Reject, refund or replace. The store tells the Customer."
-      confirm={outcome === "reject" ? "Reject Return" : outcome === "replacement" ? "Approve replacement" : "Approve refund"}
+      description="Reject or refund. The store tells the Customer."
+      confirm={outcome === "reject" ? "Reject Return" : "Approve refund"}
       busy="Saving…"
       tone={outcome === "reject" ? "destructive" : "primary"}
       disabled={!ready}
-      run={() => decideReturn(id, outcome === "reject" ? { outcome, reason } : { outcome: outcome as ReturnOutcome, goodsRequired: goodsRequired as boolean })}
-      successMessage={outcome === "reject" ? `${number} rejected.` : outcome === "replacement" && goodsRequired === false ? `${number}: Replacement Order created.` : `${number} approved.`}
+      run={() => decideReturn(id, outcome === "reject" ? { outcome, reason } : { outcome: "refund", goodsRequired: goodsRequired as boolean })}
+      successMessage={outcome === "reject" ? `${number} rejected.` : `${number} approved.`}
     >
       {request && <StaffCheck request={request} />}
       <fieldset className="space-y-2">
         <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Decision</legend>
         {OUTCOMES.map(([value, label]) => {
-          const blocked = value === "replacement" && short;
           const hint = value === "reject" ? "The reason is shown to the Customer."
-            : value === "refund" ? `Paid back${destination ? ` by ${destination}` : " the way the Customer paid"}.`
-            : short ? `Out of stock: ${stock.items.map((item) => item.size ? `${item.product} (${item.size})` : item.product).join(", ")}.`
-            : stock?.state === "unknown" ? "Stock could not be checked now; the store checks it when you confirm." : "A ₱0 Order linked to this one, packed and dispatched like any Order.";
+            : `Paid back through Xendit${destination ? ` by ${destination}` : " the way the Customer paid"}.`;
           return (
-            <label key={value} className={`flex items-start gap-2 ${blocked ? "text-[#a1a1aa]" : "text-[#1f1a2e]"}`}>
-              <input type="radio" className="mt-1" name={`outcome-${id}`} disabled={blocked} checked={outcome === value} onChange={() => setOutcome(value)} />
+            <label key={value} className="flex items-start gap-2 text-[#1f1a2e]">
+              <input type="radio" className="mt-1" name={`outcome-${id}`} checked={outcome === value} onChange={() => setOutcome(value)} />
               <span>
-                <span className="block font-medium">{label}{value === preferred && <span className="ml-1 text-xs font-normal text-[#6e6680]">(Customer&apos;s preference)</span>}</span>
+                <span className="block font-medium">{label}</span>
                 <span className="block text-xs text-[#6e6680]">{hint}</span>
               </span>
             </label>
@@ -241,16 +223,17 @@ function DecideReturn({ id, number, preferred, paymentMethod, stock, request }: 
           <Textarea id={`reject-reason-${id}`} aria-required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why this Return is rejected" />
         </div>
       )}
-      {(outcome === "refund" || outcome === "replacement") && (
+      {outcome === "refund" && (
         <fieldset className="space-y-2">
           <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Must the goods come back?</legend>
-          {([[true, "Yes, inspect them before finishing"], [false, outcome === "refund" ? "No, refund without the goods" : "No, send the replacement now"]] as const).map(([value, label]) => (
+          {([[true, "Yes, inspect them before finishing"], [false, "No, refund without the goods"]] as const).map(([value, label]) => (
             <label key={String(value)} className="flex items-center gap-2 text-[#1f1a2e]">
               <input type="radio" name={`decide-goods-${id}`} checked={goodsRequired === value} onChange={() => setGoodsRequired(value)} />{label}
             </label>
           ))}
         </fieldset>
       )}
+      <p className="text-xs text-[#6e6680]">Replacements are not offered. A Customer who wants a new one places a new Order.</p>
     </OrderActionDialog>
   );
 }
@@ -267,7 +250,6 @@ export function ReturnActions({
   requests = [],
   refund,
   inWindow = true,
-  stock,
   reasonLabel = "",
   label,
 }: {
@@ -284,8 +266,6 @@ export function ReturnActions({
   refund?: RefundContext;
   /** Whether the Customer asked inside the Refund window, worked out on the server. */
   inWindow?: boolean;
-  /** Whether a replacement can be sent from stock; undefined when not read. */
-  stock?: ReplacementStock;
   /** The Customer's reason, as Staff read it. */
   reasonLabel?: string;
   /** The batch code and expiry date from the label, for Staff's QA check. */
@@ -304,7 +284,7 @@ export function ReturnActions({
       <div className="flex flex-col items-end gap-2">
         {waiting && <span className="rounded-full bg-[#fdf1d8] px-3 py-1 text-xs font-medium text-[#8a5a00]">{waitingLabel(waiting.status)}</span>}
         <div className="flex items-center gap-2">
-          {finishable.includes("approve") && <Approve id={id} number={number} preferred={preferredResolution} approvalId={ready("return.approve")} />}
+          {finishable.includes("approve") && <Approve id={id} number={number} approvalId={ready("return.approve")} />}
           {finishable.includes("decline") && <Decline id={id} number={number} approvalId={ready("return.decline")} />}
           {!waiting && finishable.length === 0 && <RequestDecision id={id} number={number} inWindow={inWindow} reason={reasonLabel} label={label} />}
         </div>
@@ -322,13 +302,9 @@ export function ReturnActions({
               confirm="Mark received" busy="Saving…" run={() => markReturnGoodsReceived(id)} successMessage={`${number} marked goods received.`} />
           )}
           {finishable.includes("refund") && <RefundThroughXendit id={id} number={number} approvalId={ready("return.refund")} context={refund} />}
-          {finishable.includes("approve") && <Approve id={id} number={number} preferred={preferredResolution} approvalId={ready("return.approve")} />}
+          {finishable.includes("approve") && <Approve id={id} number={number} approvalId={ready("return.approve")} />}
           {finishable.includes("decline") && <Decline id={id} number={number} approvalId={ready("return.decline")} />}
-          {finishable.includes("replace") && (
-            <OrderActionDialog trigger="Carry out approved replacement" title={`Mark ${number} replaced?`} description="Only confirm once the replacement has been sent to the Customer."
-              confirm="Mark replaced" busy="Saving…" run={() => markReturnReplaced(id, ...withApproval(ready("return.replace")))} successMessage={`${number} marked replaced.`} />
-          )}
-          {!waiting && gated.length > 0 && finishable.length === 0 && <RequestApproval id={id} number={number} steps={gated as ("approve" | "decline" | "refund" | "replace")[]} preferred={preferredResolution} />}
+          {!waiting && gated.length > 0 && finishable.length === 0 && <RequestApproval id={id} number={number} steps={gated as ("approve" | "decline" | "refund")[]} />}
         </div>
       </div>
     );
@@ -339,7 +315,7 @@ export function ReturnActions({
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
       {decideRequest && <span className="rounded-full bg-[#fdf1d8] px-3 py-1 text-xs font-medium text-[#8a5a00]">{decideRequest.requesterName} asked you to decide</span>}
-      {status === "requested" && <DecideReturn id={id} number={number} preferred={preferredResolution} paymentMethod={refund?.paymentMethod} stock={stock} request={decideRequest} />}
+      {status === "requested" && <DecideReturn id={id} number={number} paymentMethod={refund?.paymentMethod} request={decideRequest} />}
       {steps.includes("receive") && (
         <OrderActionDialog
           trigger="Mark goods received"
@@ -352,17 +328,6 @@ export function ReturnActions({
         />
       )}
       {steps.includes("refund") && <RefundThroughXendit id={id} number={number} approvalId={refundApproved} context={refund} canIncludeFee />}
-      {steps.includes("replace") && (
-        <OrderActionDialog
-          trigger="Send replacement"
-          title={`Send a replacement for ${number}?`}
-          description={stock?.state === "short" ? "Not enough stock right now; the store refuses until it is back." : "Creates a ₱0 Order linked to this one. It reserves stock and goes through Fulfilment like any Order."}
-          confirm="Create Replacement Order"
-          busy="Saving…"
-          run={() => markReturnReplaced(id, ...withApproval(ready("return.replace")))}
-          successMessage={`${number}: Replacement Order created.`}
-        />
-      )}
     </div>
   );
 }
