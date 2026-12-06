@@ -44,7 +44,7 @@ flowchart TD
   AP -->|"no Xendit: Customer pays outside the shop and uploads<br/>reference number + screenshot"| PV[Pending Verification<br/>deadline paused · Proof reader runs]
   AP -->|"no proof by the deadline"| X2[Cancelled · Expired<br/>stock released]
   X2 -. "✉ Payment window expired" .-> C1
-  AP -->|"Customer cancels, with reason"| X3[Cancelled<br/>stock released]
+  AP -->|"Customer cancels in To pay, with reason"| X3[Cancelled at once<br/>stock released]
   X3 -. "✉ Order cancelled + reason" .-> C1
   PV -->|"Staff reject proof, with reason"| AP
   PV -. "✉ Proof rejected: reason, new deadline" .-> C1
@@ -75,7 +75,7 @@ flowchart TD
 |---|---|---|---|
 | Place the Order | yes | never (except a Replacement Order) | |
 | Confirm with a Delivery fee, or reject with a reason | | yes | yes |
-| Cancel | until paid | up to Preparing | after dispatch, with a plan for courier, money and stock |
+| Cancel | at once in To pay; a request in To ship; never from To receive | see the Customer's request; Request approval for their own | decide the Customer's To ship request (emailed; refunds a paid Order); cancel after dispatch, with a plan for courier, money and stock |
 | Upload payment proof | yes | | |
 | Mark paid / Reject proof | | yes | yes |
 | Reused reference, 3rd rejection | | Request approval | approves |
