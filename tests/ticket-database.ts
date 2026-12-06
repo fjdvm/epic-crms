@@ -122,6 +122,7 @@ const SCHEMA = `
     driver_phone text,
     pod_image_url text,
     completed_at timestamptz,
+    no_rider_at timestamptz,
     booked_by_id text not null,
     booked_by_name text not null,
     created_at timestamptz not null default now(),

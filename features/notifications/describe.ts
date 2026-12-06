@@ -35,6 +35,8 @@ export function describeNotification(n: Notification): { text: string; href: str
       return { text: `Order #${n.orderId} from ${n.customerName} needs a Manager payment review after 3 rejected proofs`, href: `/orders/${n.orderId}` };
     case "payment-review-overdue":
       return { text: `The payment review for Order #${n.orderId} from ${n.customerName} is Overdue. Nothing is cancelled; a Manager must decide`, href: `/orders/${n.orderId}` };
+    case "delivery-no-rider":
+      return { text: `No rider took Order #${n.orderId}. It is back in To ship: book Lalamove again or use a manual courier.`, href: `/delivery/${n.orderId}` };
     case "return-requested":
       return { text: `${n.customerName} requested Return RMA-${n.returnId}`, href: `/returns#${returnAnchor(n.returnId!)}` };
     case "ticket-reassigned": {

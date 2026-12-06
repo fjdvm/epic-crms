@@ -26,8 +26,9 @@ export function viewerFor(staff: { username: string; role?: string }, permittedP
     orders: permittedPages.includes("/orders"),
     payments: permittedPages.includes("/transactions"),
     returns: permittedPages.includes("/returns"),
+    fulfilment: permittedPages.includes("/delivery"),
     manager: shopRole(staff.role ?? "") === "manager",
   };
 
-  return viewer.customerProfiles || viewer.ticketsStaffId !== null || viewer.feedback || viewer.orders || viewer.payments || viewer.returns ? viewer : null;
+  return viewer.customerProfiles || viewer.ticketsStaffId !== null || viewer.feedback || viewer.orders || viewer.payments || viewer.returns || viewer.fulfilment ? viewer : null;
 }

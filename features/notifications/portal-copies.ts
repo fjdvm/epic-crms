@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { AREAS, FEEDBACK_MODULE } from "@/lib/portal/config";
+import { AREAS, FEEDBACK_MODULE, FULFILMENT_MODULE } from "@/lib/portal/config";
 import { describeNotification } from "./describe";
 import { DEFAULT_SCHEMA, schemaIdent, visibleTo, type Notification, type Viewer } from "./notifications";
 
@@ -101,7 +101,7 @@ function staffViewer({ username, modules }: { id: string; username?: string; nam
   return { customerProfiles: modules.includes("Customer Profiles"),
     ticketsStaffId: modules.includes("Tickets") ? username ?? null : null,
     feedback: modules.includes(AREAS[FEEDBACK_MODULE]), returns: modules.includes("Returns"),
-    orders: modules.includes("Orders"), payments: modules.includes("Payments") };
+    orders: modules.includes("Orders"), payments: modules.includes("Payments"), fulfilment: modules.includes(FULFILMENT_MODULE) };
 }
 
 /** Bound outage delays; unattempted work remains durable for the next poll or scheduler sync. */
