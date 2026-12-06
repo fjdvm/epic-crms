@@ -32,7 +32,7 @@ beforeEach(async () => {
   await db.sql`insert into orders (customer_id, status) values ('c1', 'preparing')`;
 });
 
-const email = vi.fn(async (_bookings: { bookingId: string; orderId: number }[]) => undefined);
+const email = vi.fn(async (bookings: { bookingId: string; orderId: number }[]) => bookings.map(b => b.bookingId));
 const sync = () => syncNoRiderEvents(db.sql, db.sql, email);
 const viewer = (pages = ["/delivery"]) => viewerFor({ username: "ada" }, pages)!;
 async function noRider(id = "LL1") {
@@ -41,7 +41,7 @@ async function noRider(id = "LL1") {
 }
 
 describe("No-rider notifications", () => {
-  beforeEach(() => email.mockClear());
+  beforeEach(() => { email.mockClear(); });
 
   it("the first sync baselines existing no-rider bookings without alerting", async () => {
     await noRider();
@@ -74,6 +74,25 @@ describe("No-rider notifications", () => {
     expect(await listNotifications(db.sql, "crms", 20, ordersOnly)).toEqual({ unread: 0, notifications: [] });
   });
 
+  it("the migration starts the ledger, so a no-rider booking saved before CREOMS deploys still alerts", async () => {
+    await db.sql.unsafe(readFileSync("docs/db/crms-no-rider-notifications.sql", "utf8"));
+    await noRider();
+    expect(await sync()).toEqual({ baselined: false, created: 1 });
+    expect(email).toHaveBeenCalledWith([{ bookingId: "LL1", orderId: 1 }]);
+  });
+
+  it("an email that failed is sent on the next sync, and a sent one never again", async () => {
+    await sync();
+    await noRider();
+    email.mockResolvedValueOnce([]);
+    expect(await sync()).toEqual({ baselined: false, created: 1 });
+    expect(await sync()).toEqual({ baselined: false, created: 0 });
+    expect(email).toHaveBeenCalledTimes(2);
+    expect(email).toHaveBeenLastCalledWith([{ bookingId: "LL1", orderId: 1 }]);
+    await sync();
+    expect(email).toHaveBeenCalledTimes(2);
+  });
+
   it("a storefront without the column yet creates nothing", async () => {
     await db.sql`alter table order_lalamove_bookings drop column no_rider_at`;
     try {
@@ -93,7 +112,7 @@ describe("No-rider email", () => {
       { id: "u3", role: "Staff / Employee", email: "orders@shop.ph", modules: ["Orders"] },
       { id: "u4", role: "Staff / Employee", modules: ["Fulfilment"] },
     ];
-    await emailNoRider([{ bookingId: "LL1", orderId: 7 }], { recipients, send, appUrl: "https://creoms.test" });
+    expect(await emailNoRider([{ bookingId: "LL1", orderId: 7 }], { recipients, send, appUrl: "https://creoms.test" })).toEqual(["LL1"]);
     expect(send).toHaveBeenCalledTimes(2);
     expect(send).toHaveBeenCalledWith({
       to: "staff@shop.ph",
@@ -105,14 +124,20 @@ describe("No-rider email", () => {
     expect(send.mock.calls.map(([e]) => e.to)).toEqual(["staff@shop.ph", "manager@shop.ph"]);
   });
 
-  it("one failed email does not stop the others", async () => {
+  it("one failed email does not stop the others, and leaves the booking to retry", async () => {
     const send = vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValue(undefined);
     const recipients = async () => [
       { id: "u1", email: "a@shop.ph", modules: ["Fulfilment"] },
       { id: "u2", email: "b@shop.ph", modules: ["Fulfilment"] },
     ];
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await expect(emailNoRider([{ bookingId: "LL1", orderId: 7 }], { recipients, send, appUrl: "https://creoms.test" })).resolves.toBeUndefined();
+    await expect(emailNoRider([{ bookingId: "LL1", orderId: 7 }], { recipients, send, appUrl: "https://creoms.test" })).resolves.toEqual([]);
     expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("recipients that cannot be read leave every booking to retry", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const recipients = async () => { throw new Error("Portal down"); };
+    expect(await emailNoRider([{ bookingId: "LL1", orderId: 7 }], { recipients, send: vi.fn(), appUrl: "https://creoms.test" })).toEqual([]);
   });
 });

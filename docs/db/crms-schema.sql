@@ -134,7 +134,8 @@ CREATE TABLE crms.return_sync_state (
 -- Each Lalamove booking that ended with no rider alerts once (docs/db/crms-no-rider-notifications.sql).
 CREATE TABLE crms.seen_no_rider (
   booking_id text PRIMARY KEY,
-  seen_at    timestamptz NOT NULL DEFAULT now()
+  seen_at    timestamptz NOT NULL DEFAULT now(),
+  emailed_at timestamptz
 );
 
 CREATE TABLE crms.no_rider_sync_state (

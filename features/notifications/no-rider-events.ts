@@ -18,7 +18,7 @@ export type NoRiderBooking = { bookingId: string; orderId: number };
 export async function syncNoRiderEvents(
   writer: postgres.Sql,
   reader: postgres.Sql,
-  email: (bookings: NoRiderBooking[]) => Promise<void> = emailNoRider,
+  email: (bookings: NoRiderBooking[]) => Promise<string[]> = emailNoRider,
   schema: string = DEFAULT_SCHEMA,
 ): Promise<SyncResult> {
   // Before the storefront's migration 0079 there is nothing to read.
@@ -34,12 +34,13 @@ export async function syncNoRiderEvents(
     join public.customers c on c.id = o.customer_id
     where b.no_rider_at is not null`;
 
-  const fresh = await writer.begin(async (tx) => {
+  const created = await writer.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtext(${`${schema}.no-rider-sync`}))`;
     const [state] = await tx`select 1 from ${s}.no_rider_sync_state`;
+    // A baseline marks existing bookings seen and emailed, so they never alert.
     const inserted = await tx<{ booking_id: string }[]>`
-      insert into ${s}.seen_no_rider (booking_id)
-      select * from unnest(${events.map(e => e.booking_id)}::text[])
+      insert into ${s}.seen_no_rider (booking_id, emailed_at)
+      select id, ${state === undefined ? new Date() : null}::timestamptz from unnest(${events.map(e => e.booking_id)}::text[]) as id
       on conflict do nothing
       returning booking_id`;
     if (state === undefined) {
@@ -57,31 +58,43 @@ export async function syncNoRiderEvents(
           ${arrived.map(e => e.order_id)}::integer[]
         )`;
     }
-    return arrived;
+    return arrived.length;
   });
+  if (created === null) return { baselined: true, created: 0 };
 
-  if (fresh === null) return { baselined: true, created: 0 };
-  if (fresh.length) await email(fresh.map(e => ({ bookingId: e.booking_id, orderId: e.order_id })));
-  return { baselined: false, created: fresh.length };
+  // Emails go after the commit and are retried on the next sync until accepted; the gateway's key stops a double send.
+  const pending = await writer<{ booking_id: string }[]>`select booking_id from ${s}.seen_no_rider where emailed_at is null`;
+  const orderOf = new Map(events.map(e => [e.booking_id, e.order_id]));
+  const due = pending.filter(row => orderOf.has(row.booking_id)).map(row => ({ bookingId: row.booking_id, orderId: orderOf.get(row.booking_id)! }));
+  if (due.length) {
+    const sent = await email(due);
+    if (sent.length) await writer`update ${s}.seen_no_rider set emailed_at = now() where booking_id = any(${sent}::text[]) and emailed_at is null`;
+  }
+  return { baselined: false, created };
 }
 
 type Person = { id: string; email?: string; role?: string; modules: string[] };
 
-/** Emails everyone holding Fulfilment, whatever their Role (owner's decision, 2026-12-06), once per person per booking. */
+/**
+ * Emails everyone holding Fulfilment, whatever their Role (owner's decision, 2026-12-06), once per person per booking.
+ * Returns the bookings whose every email was accepted; the rest are retried on the next sync.
+ */
 export async function emailNoRider(
   bookings: NoRiderBooking[],
   { recipients = () => portalGateway().recipients(), send = sendAppEmail, appUrl = configuredAppUrl() }: {
     recipients?: () => Promise<Person[]>; send?: SendAppEmail; appUrl?: string;
   } = {},
-): Promise<void> {
+): Promise<string[]> {
   let people: Person[];
   try {
     people = (await recipients()).filter(person => person.email && person.modules.includes(FULFILMENT_MODULE));
   } catch (error) {
     console.error("No-rider email recipients could not be read", error);
-    return;
+    return [];
   }
+  const sent: string[] = [];
   for (const { bookingId, orderId } of bookings) {
+    let all = true;
     for (const person of people) {
       try {
         await send({
@@ -93,7 +106,10 @@ export async function emailNoRider(
         });
       } catch (error) {
         console.error(`The no-rider email for Order #${orderId} could not be sent`, error);
+        all = false;
       }
     }
+    if (all) sent.push(bookingId);
   }
+  return sent;
 }

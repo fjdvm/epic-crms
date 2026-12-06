@@ -11,10 +11,14 @@ CREATE TABLE IF NOT EXISTS crms.seen_no_rider (
   booking_id text PRIMARY KEY,
   seen_at    timestamptz NOT NULL DEFAULT now()
 );
+-- Set once every Fulfilment holder's email for the booking was accepted; until then each sync retries it.
+ALTER TABLE crms.seen_no_rider ADD COLUMN IF NOT EXISTS emailed_at timestamptz;
 
 CREATE TABLE IF NOT EXISTS crms.no_rider_sync_state (
   singleton    boolean PRIMARY KEY DEFAULT true CHECK (singleton),
   baselined_at timestamptz NOT NULL DEFAULT now()
 );
+-- Started here, not by the first sync: no booking had ended with no rider before this change, so none may be skipped.
+INSERT INTO crms.no_rider_sync_state DEFAULT VALUES ON CONFLICT DO NOTHING;
 
 COMMIT;
