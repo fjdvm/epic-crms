@@ -18,7 +18,7 @@ vi.mock("sonner", () => ({ toast }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const state = (status: CancellationState["status"], extra: Partial<CancellationState> = {}): CancellationState => ({
-  requestId: "r1", status, reason: "Wrong address", declineReason: null, stockOutcome: null, refundMethod: null, requestedBy: "Ana", feeKept: null, ...extra,
+  requestId: "r1", status, reason: "Wrong address", declineReason: null, stockOutcome: null, refundMethod: null, requestedBy: "Ana", feeKept: null, refundAmount: null, ...extra,
 });
 const view = (role: "staff" | "manager" | null, s: CancellationState | null, paymentMethod = "gcash") =>
   render(<CancelDispatched id={7} total={115_000} paymentMethod={paymentMethod} role={role} state={s} />);
@@ -119,4 +119,14 @@ it("with no fee kept, Settle still refunds the full total; Cash on Delivery show
   fireEvent.click(screen.getByRole("button", { name: "Refund and settle stock…" }));
   expect(screen.getByText(/no refund/i)).toBeTruthy();
   expect(screen.queryByText(/is kept/)).toBeNull();
+});
+
+it("the dialogs show what is really refunded after earlier refunds, and nothing when nothing is left", async () => {
+  view("manager", state("approved", { refundAmount: 50_000 }));
+  fireEvent.click(screen.getByRole("button", { name: "Refund and settle stock…" }));
+  expect(screen.getByText(/Xendit refunds ₱500.00/)).toBeTruthy();
+  cleanup();
+  view("manager", state("approved", { refundAmount: 0, feeKept: { reason: "Customer not home", amount: 12_000 } }));
+  fireEvent.click(screen.getByRole("button", { name: "Refund and settle stock…" }));
+  expect(screen.getByText("Nothing is left to refund: earlier refunds already returned what was paid. The delivery fee of ₱120.00 is kept: Customer not home.")).toBeTruthy();
 });

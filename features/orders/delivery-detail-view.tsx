@@ -227,6 +227,11 @@ export function DeliveryDetailView({ delivery, live, liveProblem, photoUrl, rout
         {!dropOff && <p className="text-xs text-[#6e6680]">This Order has no checkout pin, so only the shop is on the map.</p>}
       </section>
       <div className="min-h-0 space-y-5 overflow-y-auto pr-1">
+        {delivery.status === "preparing" && delivery.booking?.noRiderAt && (
+          <p role="note" aria-label="No rider" className="rounded-[10px] bg-[#fdf1d8] p-3 text-xs text-[#8a5a00]">
+            Lalamove found no rider, so this Order is back in To ship. Book again or use a manual courier.
+          </p>
+        )}
         <Steps delivery={delivery} live={details} />
         <Courier delivery={delivery} live={details} lalamoveNote={lalamoveNote} />
         <Proof delivery={delivery} live={details} photoUrl={photoUrl} />

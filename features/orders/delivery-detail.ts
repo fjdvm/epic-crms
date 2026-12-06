@@ -31,6 +31,8 @@ export interface DeliveryDetail {
   booking: {
     id: string; status: string; shareLink: string | null; price: number; bookedBy: string;
     bookedAt: Date; updatedAt: Date; completedAt: Date | null; podImageUrl: string | null;
+    /** When Lalamove ended the booking with no rider and the Order went back to To ship (owner's decision, 2026-12-06). */
+    noRiderAt?: Date | null;
   } | null;
 }
 
@@ -42,7 +44,7 @@ type Row = {
   packed_by_name: string | null; packed_at: string | null; dispatched_at: Date | null; delivered_at: Date | null; delivery_photo_file_id: string | null;
   cod_amount: number | null; cod_at: Date | null; cod_by: string | null; failed_open: boolean;
   booking_id: string | null; booking_status: string | null; share_link: string | null; booking_price: number | null; booked_by: string | null;
-  booked_at: Date | null; booking_updated_at: Date | null; completed_at: string | null; pod_image_url: string | null;
+  booked_at: Date | null; booking_updated_at: Date | null; completed_at: string | null; pod_image_url: string | null; no_rider_at: string | null;
 };
 
 const coordinate = (value: string | null, limit: number) => {
@@ -73,7 +75,7 @@ export async function loadDelivery(sql: postgres.Sql, orderId: number, withRider
       exists (select 1 from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null) as failed_open,
       b.id as booking_id, b.status as booking_status, b.share_link, b.price_in_centavos as booking_price, b.booked_by_name as booked_by,
       b.created_at as booked_at, b.updated_at as booking_updated_at,
-      to_jsonb(b)->>'completed_at' as completed_at, to_jsonb(b)->>'pod_image_url' as pod_image_url
+      to_jsonb(b)->>'completed_at' as completed_at, to_jsonb(b)->>'pod_image_url' as pod_image_url, to_jsonb(b)->>'no_rider_at' as no_rider_at
     from public.orders o
     join public.customers c on c.id = o.customer_id
     left join public.order_delivery_addresses a on a.order_id = o.id
@@ -99,6 +101,7 @@ export async function loadDelivery(sql: postgres.Sql, orderId: number, withRider
       id: row.booking_id, status: row.booking_status, shareLink: row.share_link, price: row.booking_price ?? 0, bookedBy: row.booked_by ?? "",
       bookedAt: row.booked_at, updatedAt: row.booking_updated_at,
       completedAt: row.completed_at ? new Date(row.completed_at) : null, podImageUrl: row.pod_image_url,
+      noRiderAt: row.no_rider_at ? new Date(row.no_rider_at) : null,
     } : null,
   };
 }

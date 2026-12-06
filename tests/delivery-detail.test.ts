@@ -78,3 +78,14 @@ describe("the Delivery list's data", () => {
     expect(after.ok && after.board.orders[0].cashToRecord).toBe(false);
   });
 });
+
+describe("a booking Lalamove found no rider for", () => {
+  it("carries when Lalamove found no rider, so the page can say why the Order is back in To ship", async () => {
+    await db.sql`insert into customers (id, full_name, email) values ('c9', 'Jane Doe', 'jane@example.com') on conflict do nothing`;
+    const [{ id }] = await db.sql<{ id: number }[]>`insert into orders (customer_id, status) values ('c9', 'preparing') returning id`;
+    await db.sql`insert into order_lalamove_bookings (id, order_id, status, price_in_centavos, booked_by_id, booked_by_name, no_rider_at)
+      values ('LL9', ${id}, 'EXPIRED', 10500, 's1', 'Ana', '2026-12-06T03:00:00Z')`;
+    const delivery = await loadDelivery(db.sql, id, true);
+    expect(delivery?.booking?.noRiderAt?.toISOString()).toBe("2026-12-06T03:00:00.000Z");
+  });
+});

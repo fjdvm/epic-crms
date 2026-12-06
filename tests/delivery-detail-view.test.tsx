@@ -143,3 +143,14 @@ describe("one delivery's details", () => {
     expect(since("2026-11-30T04:10:00Z", now)).toBe("2 h ago");
   });
 });
+
+describe("no rider", () => {
+  it("says why a packed Order is back in To ship", () => {
+    const now = new Date("2026-12-06T04:00:00Z");
+    render(<DeliveryDetailView delivery={delivery({ status: "preparing", booking: { ...delivery().booking!, status: "EXPIRED", noRiderAt: new Date("2026-12-06T03:00:00Z") } })} live={null} photoUrl={undefined} now={now} />);
+    expect(screen.getByRole("note", { name: "No rider" }).textContent).toBe("Lalamove found no rider, so this Order is back in To ship. Book again or use a manual courier.");
+    cleanup();
+    render(<DeliveryDetailView delivery={delivery()} live={null} photoUrl={undefined} now={now} />);
+    expect(screen.queryByRole("note", { name: "No rider" })).toBeNull();
+  });
+});
