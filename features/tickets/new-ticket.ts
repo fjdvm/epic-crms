@@ -100,7 +100,8 @@ export interface OpenTicketDeps {
 export async function openTicket(
   writer: postgres.Sql,
   reader: postgres.Sql,
-  actor: Actor,
+  /** Who opens and Claims it; null opens it unclaimed, as CREOMS does for a failed delivery. */
+  actor: Actor | null,
   input: NewTicketInput,
   deps: OpenTicketDeps,
 ): Promise<OpenTicketResult> {
@@ -155,7 +156,7 @@ export async function openTicket(
     saved = await writer.begin(async (tx) => {
       const [ticket] = await tx<{ id: number }[]>`
         insert into tickets (customer_id, subject, order_id, priority, category, claimed_by_id, claimed_by_name)
-        values (${input.customerId}, ${subject}, ${input.orderId}, ${input.priority}, ${input.category}, ${actor.id}, ${actor.name})
+        values (${input.customerId}, ${subject}, ${input.orderId}, ${input.priority}, ${input.category}, ${actor?.id ?? null}, ${actor?.name ?? null})
         returning id`;
       const [message] = await tx<{ id: number }[]>`
         insert into ticket_messages (ticket_id, sender, body, file_id)
