@@ -242,8 +242,14 @@ export async function startTestDatabase(): Promise<TestDatabase> {
   await db.exec(`create table order_cancellations (
     id uuid primary key, order_id integer not null unique references orders(id) on delete cascade,
     reason text not null, actor_type text not null, actor_id text not null, actor_name text not null,
-    status text not null default 'waiting-manager', approval_status text not null default 'waiting-manager', decline_reason text, stock_outcome text, refund_method text, refund_proof_file_id text,
+    status text not null default 'waiting-manager', approval_status text not null default 'waiting-manager', decline_reason text, stock_outcome text, refund_method text, refund_proof_file_id text, loss_reason text,
     created_at timestamptz not null default now()
+  )`);
+  await db.exec(`create table order_loss_write_offs (
+    cancellation_id uuid not null references order_cancellations(id), order_id integer not null references orders(id) on delete cascade,
+    line_id text not null, order_line_id integer, product_id integer not null, product_name text not null, quantity integer not null,
+    source text not null, reason text not null, state text not null default 'pending', ims_number text, error text,
+    created_at timestamptz not null default now(), updated_at timestamptz not null default now(), primary key (cancellation_id, line_id)
   )`);
   await db.exec(`create table order_cancel_requests (
     id uuid primary key, order_id integer not null references orders(id) on delete cascade, reason text not null,

@@ -130,3 +130,20 @@ it("the dialogs show what is really refunded after earlier refunds, and nothing 
   fireEvent.click(screen.getByRole("button", { name: "Refund and settle stock…" }));
   expect(screen.getByText("Nothing is left to refund: earlier refunds already returned what was paid. The delivery fee of ₱120.00 is kept: Customer not home.")).toBeTruthy();
 });
+
+it("goods that never came back need the Manager's reason, then settle as a written-off company loss", async () => {
+  vi.mocked(settleDispatchedCancellation).mockImplementation(never);
+  view("manager", state("approved"));
+  fireEvent.click(screen.getByRole("button", { name: "Refund and settle stock…" }));
+  expect(screen.queryByText(/company loss/)).toBeNull();
+  fireEvent.click(screen.getByLabelText(/Never came back/));
+  expect(screen.getByText(/IMS records the goods as a company loss/)).toBeTruthy();
+  const confirm = screen.getByRole("button", { name: "Cancel order" }) as HTMLButtonElement;
+  expect(confirm.disabled).toBe(true);
+  fireEvent.click(screen.getByLabelText("Kept by the rider"));
+  expect(confirm.disabled).toBe(false);
+  fireEvent.click(confirm);
+  // Money and stock: it waits for the server with a spinner.
+  expect((await screen.findByRole("button", { name: "Cancelling…" })).getAttribute("aria-busy")).toBe("true");
+  expect(settleDispatchedCancellation).toHaveBeenCalledWith(7, "r1", "write-off", undefined, {}, "kept-by-rider");
+});

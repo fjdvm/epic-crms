@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { OrderDetailView } from "@/features/orders/order-detail";
+import { loadLossWriteOffs } from "@/features/orders/loss-write-offs";
 import { loadCodFlags } from "@/features/orders/cod-actions";
 import { flagFor } from "@/features/orders/failed-delivery";
 import { loadFailedDeliveryFlags } from "@/features/orders/failed-delivery-flag";
@@ -71,6 +72,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   ]);
 
   const cancellation = order.status === "dispatched" && modules.includes(FULFILMENT_MODULE) ? await loadCancellationState(order.id) : null;
+  // A cancelled Order's company loss in IMS, for those who hold Fulfilment (where the settlement and Retry live).
+  const lossWriteOffs = order.status === "cancelled" && modules.includes(FULFILMENT_MODULE) ? await loadLossWriteOffs(order.id) : null;
   const cancelRequest = ["placed", "confirmed", "awaiting payment"].includes(order.status) ? await loadCancelRequest(order.id) : null;
   const role = shopRole(staff.role);
   // Flags are for Staff and Managers who hold Orders; Admin see none, and a Customer never reaches this page.
@@ -89,6 +92,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       <OrderDetailView
         role={role}
         cancellation={cancellation}
+        lossWriteOffs={lossWriteOffs}
         cancelRequest={cancelRequest}
         order={order}
         dispatch={dispatch}

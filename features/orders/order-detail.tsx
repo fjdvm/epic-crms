@@ -26,6 +26,8 @@ import { DispatchRecordCard } from "./dispatch-record-card";
 import type { DispatchRecord } from "./dispatch-record";
 import { ZoomableImage } from "@/components/zoomable-image";
 import { FailedDeliveryFlagBadge } from "./failed-delivery-flag-badge";
+import { LossWriteOffsCard } from "./loss-write-offs-card";
+import type { LossWriteOffItem } from "@/lib/storefront";
 import type { FailedDeliveryFlag } from "./failed-delivery";
 
 /** A Delivery Order whose entered Delivery fee is ₱0 ships free, whatever the subtotal. */
@@ -102,7 +104,10 @@ export function OrderDetailView({
   dispatch = null,
   returnSummary = null,
   failedDeliveryFlag = null,
+  lossWriteOffs = null,
 }: {
+  /** The company-loss IMS write-offs of this cancelled Order's written-off goods (epic-crms#913); null or empty shows nothing. */
+  lossWriteOffs?: readonly LossWriteOffItem[] | null;
   /** The Customer's latest failed delivery they caused on another Order, for Staff and Managers (2026-12-07); never blocks. */
   failedDeliveryFlag?: FailedDeliveryFlag | null;
   /** How this Order's Returns ended and what it replaces, for anyone who can open the Order; null when unread. */
@@ -301,6 +306,8 @@ export function OrderDetailView({
               </div>
             )}
           </section>
+
+          {lossWriteOffs && lossWriteOffs.length > 0 && <LossWriteOffsCard orderId={order.id} items={lossWriteOffs} role={role} />}
 
           {/* Staff without the Returns Module still see how this Order's Returns ended, but not the Returns themselves. */}
           {!modules.includes(RETURNS_MODULE) && returnSummary && returnSummary.returns.length > 0 && (

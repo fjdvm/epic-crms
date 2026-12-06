@@ -648,8 +648,12 @@ export async function changeFailedDelivery(id: number, update: FailedDeliveryUpd
   } catch { return { ok: false, reason: uncertain }; }
 }
 
-export type CancellationDecision = { requestId: string; stockOutcome: "restock" | "write-off"; refundMethod: string | null; refundProofFileId: string | null };
-export type CancellationResult = { ok: true; requestId: string; status: string } | { ok: false; reason: string };
+/** Why written-off goods never came back, recorded by the settling Manager (epic-crms#913). */
+export type LossReason = "lost-by-courier" | "kept-by-rider" | "perishable";
+export type CancellationDecision = { requestId: string; stockOutcome: "restock" | "write-off"; refundMethod: string | null; refundProofFileId: string | null; lossReason?: LossReason | null };
+/** One written-off line's company-loss Stock Write-Off in IMS: pending, sent (with its number) or failed (with why). */
+export type LossWriteOffItem = { orderLineId: number | null; productName: string; quantity: number; state: "pending" | "sent" | "failed"; number: string | null; error: string | null };
+export type CancellationResult = { ok: true; requestId: string; status: string; writeOffs?: LossWriteOffItem[] } | { ok: false; reason: string };
 
 /** Stable request IDs make explicit recovery safe; never automatically retry a cancellation. */
 export async function changeDispatchedCancellation(id: number, input: { action: "request"; reason: string } | { action: "decide"; requestId: string; decision: "approved" | "declined"; reason: string } | ({ action: "settle" } & CancellationDecision), staff: { id: string; name: string }): Promise<CancellationResult> {
@@ -659,13 +663,14 @@ export async function changeDispatchedCancellation(id: number, input: { action: 
   try {
     const response = await fetch(new URL(`/api/internal/orders/${id}/cancellation`, origin), {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${credential(secret)}` },
-      body: JSON.stringify({ ...input, staffId: staff.id, staffName: staff.name }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000),
+      // A settlement's company-loss write-offs go to IMS before the storefront answers, so it may take longer.
+      body: JSON.stringify({ ...input, staffId: staff.id, staffName: staff.name }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(input.action === "settle" ? 30_000 : 10_000),
     });
     const body = await response.json();
     if (!response.ok) return { ok: false, reason: typeof body.error === "string" ? body.error : uncertain };
     if (body.id !== id || typeof body.requestId !== "string" || (input.action === "request" ? !["waiting-manager", "approved", "declined"].includes(body.status) : body.status !== (input.action === "decide" ? input.decision : "cancelled")) ||
-      input.action === "settle" && (body.requestId !== input.requestId || body.stockOutcome !== input.stockOutcome || body.refundMethod !== input.refundMethod || body.refundProofFileId !== input.refundProofFileId)) return { ok: false, reason: uncertain };
-    return { ok: true, requestId: body.requestId, status: body.status };
+      input.action === "settle" && (body.requestId !== input.requestId || body.stockOutcome !== input.stockOutcome || body.refundMethod !== input.refundMethod || body.refundProofFileId !== input.refundProofFileId || (body.lossReason ?? null) !== (input.lossReason ?? null))) return { ok: false, reason: uncertain };
+    return { ok: true, requestId: body.requestId, status: body.status, ...(Array.isArray(body.writeOffs) ? { writeOffs: body.writeOffs as LossWriteOffItem[] } : {}) };
   } catch { return { ok: false, reason: uncertain }; }
 }
 
@@ -767,6 +772,22 @@ export function sendReturnWriteOff(returnId: number, staff: { id: string; name: 
     { method: "POST", body: { staffId: staff.id, staffName: staff.name, ...(orderLineIds ? { orderLineIds } : {}) } },
     body => Array.isArray((body as { items?: unknown })?.items) ? (body as { items: ReturnWriteOffItem[] }).items : null,
     "The write-off could not be sent to IMS. Retry it.");
+}
+
+/** A Manager's Retry write-off: sends a cancelled Order's company-loss write-offs IMS refused or never got. Repeating is safe. */
+export async function sendOrderLossWriteOff(orderId: number, staff: { id: string; name: string }): Promise<{ ok: true; value: LossWriteOffItem[] } | { ok: false; reason: string }> {
+  const origin = process.env.CREOMS_STOREFRONT_URL, secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return { ok: false, reason: "Storefront is not configured." };
+  const failure = "The write-off could not be sent to IMS. Retry it.";
+  try {
+    const response = await fetch(new URL(`/api/internal/orders/${orderId}/ims-write-off`, origin), {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${credential(secret)}` },
+      body: JSON.stringify({ staffId: staff.id, staffName: staff.name }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000),
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : failure };
+    return Array.isArray(body?.items) ? { ok: true, value: body.items as LossWriteOffItem[] } : { ok: false, reason: failure };
+  } catch { return { ok: false, reason: failure }; }
 }
 
 export type RefundWindowResult = { ok: true; endsAt: Date } | { ok: false; reason: string };

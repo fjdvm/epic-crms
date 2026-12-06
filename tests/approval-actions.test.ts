@@ -2,6 +2,8 @@ import { withRefundDetails } from "./refund-details";
 import { randomUUID } from "node:crypto";
 import { changeFailedDelivery, loadFailedDeliveryHistory } from "@/features/orders/failed-delivery-actions";
 import { requestDispatchedCancellation, settleDispatchedCancellation, loadDispatchedCancellations } from "@/features/orders/cancellation-actions";
+import { retryLossWriteOff } from "@/features/orders/loss-write-off-actions";
+import { loadLossWriteOffs } from "@/features/orders/loss-write-offs";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -303,6 +305,55 @@ it.each([["gcash", "restock"], ["cash-on-delivery", "write-off"]] as const)("set
   await signIn("mario"); await decideApproval("Fulfilment", id, "approve");
   expect(await settleDispatchedCancellation(1, id, outcome)).toMatchObject({ ok: true, status: "cancelled" });
   expect((await db.sql`select status from crms.approval_requests where status = 'waiting-ceo'`)).toHaveLength(0);
+});
+
+describe("company loss in IMS for written-off goods (#913)", () => {
+  it("records goods that never came back with the Manager's reason, and the IMS write-off under the Manager's name", async () => {
+    const id = await cancellation(30000, "gcash");
+    await signIn("mario"); await decideApproval("Fulfilment", id, "approve");
+    expect(await settleDispatchedCancellation(1, id, "write-off", undefined, {}, "lost-by-courier")).toMatchObject({ ok: true, status: "cancelled",
+      writeOffs: [expect.objectContaining({ productName: "Cake", state: "sent", number: "SWO-2026-0001" })] });
+    expect((await db.sql`select loss_reason from order_cancellations where id = ${id}`)[0].loss_reason).toBe("lost-by-courier");
+    expect(await loadLossWriteOffs(1)).toEqual([expect.objectContaining({ productName: "Cake", quantity: 1, state: "sent", number: "SWO-2026-0001", source: "cancellation-after-dispatch" })]);
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "order.cancelled_after_dispatch", metadata: expect.objectContaining({ loss_reason: "lost-by-courier" }) }));
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "writeoff.requested", outcome: "success" }));
+  });
+
+  it("refuses never came back with a restock, before anything reaches the storefront", async () => {
+    const id = await cancellation(30000, "gcash");
+    await signIn("mario"); await decideApproval("Fulfilment", id, "approve");
+    expect(await settleDispatchedCancellation(1, id, "restock", undefined, {}, "kept-by-rider")).toMatchObject({ ok: false, reason: "Choose why the goods never came back, and write them off." });
+    expect(await settleDispatchedCancellation(1, id, "write-off", undefined, {}, "anything" as never)).toMatchObject({ ok: false });
+    expect((await db.sql`select status from orders where id = 1`)[0].status).toBe("dispatched");
+  });
+
+  it("a restock opens no write-off", async () => {
+    const id = await cancellation(30000, "gcash");
+    await signIn("mario"); await decideApproval("Fulfilment", id, "approve");
+    const settled = await settleDispatchedCancellation(1, id, "restock");
+    expect(settled).toMatchObject({ ok: true });
+    expect(settled).not.toHaveProperty("writeOffs");
+    expect(await loadLossWriteOffs(1)).toEqual([]);
+  });
+
+  it("when IMS is down the cancellation and refund stand; only a Manager retries, and Retry sends it", async () => {
+    const id = await cancellation(30000, "gcash");
+    await signIn("mario"); await decideApproval("Fulfilment", id, "approve");
+    storefront.imsDown = true;
+    expect(await settleDispatchedCancellation(1, id, "write-off")).toMatchObject({ ok: true, status: "cancelled", writeOffs: [expect.objectContaining({ state: "failed" })] });
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "writeoff.requested", outcome: "failure" }));
+    expect(await loadLossWriteOffs(1)).toEqual([expect.objectContaining({ state: "failed", error: "IMS could not be reached. Retry the write-off." })]);
+
+    await signIn("ana");
+    expect(await retryLossWriteOff(1)).toEqual({ ok: false, reason: "Only a Manager can send the write-off to IMS." });
+    await signIn("mario");
+    expect(await retryLossWriteOff(1)).toMatchObject({ ok: true, items: [expect.objectContaining({ state: "failed" })] });
+    storefront.imsDown = false;
+    expect(await retryLossWriteOff(1)).toMatchObject({ ok: true, items: [expect.objectContaining({ state: "sent", number: "SWO-2026-0001" })] });
+    // A second Retry is a replay: still one write-off.
+    expect(await retryLossWriteOff(1)).toMatchObject({ ok: true, items: [expect.objectContaining({ state: "sent", number: "SWO-2026-0001" })] });
+    expect(await db.sql`select * from order_loss_write_offs`).toHaveLength(1);
+  });
 });
 
 it("preserves storefront refusals and does not consume the cancellation approval", async () => {
