@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { decideReturn, getReturnDetail, markReturnRefunded, requestReturnDecision } from "@/features/returns/actions";
 import { decideApproval, getApprovalRequests } from "@/features/approvals/actions";
-import { loadReplacementStock } from "@/features/returns/replacement-stock";
 import { FakePortal, FAKE_CALLBACK, FAKE_PORTAL_URL, FAKE_SYSTEM, FAKE_SECRET, portalFetch } from "./fake-portal";
 import { FakeStorefront, FAKE_SERVICE_SECRET, FAKE_STOREFRONT_URL, storefrontFetch } from "./fake-storefront";
 import { FakeFileStorage, PNG } from "./fake-file-storage";
@@ -138,36 +137,14 @@ it("the Manager picks the outcome on the Return; the request closes under their 
   expect((await getApprovalRequests()).find((r) => r.action === "return.decide")).toMatchObject({ status: "completed" });
 });
 
-it("a replacement without the goods back is made at once as a linked ₱0 Order", async () => {
+it("offers no replacement: a Return that preferred one is refunded, and a replacement outcome is refused (2026-12-06)", async () => {
   const id = await requested({ preferred: "replacement" });
   await signIn("mario");
-  expect(await decideReturn(id, { outcome: "replacement" } as never)).toEqual({ ok: false, reason: "Say whether the goods must come back." });
-  expect(await decideReturn(id, { outcome: "replacement", goodsRequired: false })).toMatchObject({ ok: true });
-  const [order] = await db.sql`select * from orders where replacement_for_return_id = ${id}`;
-  expect(order).toMatchObject({ subtotal_in_centavos: 0, replacement_for_order_id: 1 });
-  expect(await getReturnDetail(id)).toMatchObject({ ok: true, detail: { status: "replaced", finalResolution: "replacement", replacementOrderId: order.id } });
-});
-
-it("a replacement with the goods back is only approved; the Order is made after inspection", async () => {
-  const id = await requested({ preferred: "replacement" });
-  await signIn("mario");
-  expect(await decideReturn(id, { outcome: "replacement", goodsRequired: true })).toMatchObject({ ok: true });
-  expect(await getReturnDetail(id)).toMatchObject({ ok: true, detail: { status: "approved", goodsRequired: true, finalResolution: "replacement" } });
-  expect(await db.sql`select 1 from orders where replacement_for_return_id = ${id}`).toHaveLength(0);
-});
-
-it("refuses a replacement when the IMS is short of an item, and leaves stock it cannot read to the store", async () => {
-  const id = await requested({ preferred: "replacement" });
-  stock.available.set(7, 1);
-  expect(await loadReplacementStock(() => db.sql, id)).toEqual({ state: "short", items: [{ product: "Halaya tub", size: "L" }] });
-  await signIn("mario");
-  expect(await decideReturn(id, { outcome: "replacement", goodsRequired: false })).toEqual({ ok: false, reason: "Not enough stock for a replacement: Halaya tub (L)." });
+  expect(await decideReturn(id, { outcome: "replacement", goodsRequired: false } as never)).toMatchObject({ ok: false, reason: expect.stringMatching(/Replacements are not offered/) });
   expect(await getReturnDetail(id)).toMatchObject({ ok: true, detail: { status: "requested" } });
-  stock.available.set(7, 2);
-  expect(await loadReplacementStock(() => db.sql, id)).toEqual({ state: "available" });
-  stock.down = true;
-  expect(await loadReplacementStock(() => db.sql, id)).toEqual({ state: "unknown" });
-  expect(await decideReturn(id, { outcome: "replacement", goodsRequired: false })).toMatchObject({ ok: true });
+  expect(await decideReturn(id, { outcome: "refund", goodsRequired: false })).toMatchObject({ ok: true });
+  expect(await getReturnDetail(id)).toMatchObject({ ok: true, detail: { status: "approved", finalResolution: "refund" } });
+  expect(await db.sql`select 1 from orders where replacement_for_return_id = ${id}`).toHaveLength(0);
 });
 
 it("over the Approval limit the CEO decides the refund as a Manager, with no extra CEO step", async () => {

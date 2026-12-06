@@ -8,7 +8,7 @@ vi.mock("sonner", () => ({ toast }));
 vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn() }));
 vi.mock("@/features/approvals/actions", () => ({ decideApproval: vi.fn() }));
 vi.mock("@/features/returns/actions", () => ({
-  approveReturn: vi.fn(), declineReturn: vi.fn(), decideReturn: vi.fn(), requestReturnDecision: vi.fn(), markReturnGoodsReceived: vi.fn(), markReturnReplaced: vi.fn(),
+  approveReturn: vi.fn(), declineReturn: vi.fn(), decideReturn: vi.fn(), requestReturnDecision: vi.fn(), markReturnGoodsReceived: vi.fn(),
 }));
 vi.mock("@/features/returns/xendit-refund-actions", () => ({ refundReturnThroughXendit: vi.fn() }));
 

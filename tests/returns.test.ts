@@ -173,7 +173,7 @@ describe("Returns read model", () => {
       ('c1', 'delivered', '2026-10-31T15:59:59.999Z'), ('c1', 'delivered', '2026-10-31T16:00:00Z'),
       ('c1', 'delivered', '2026-09-30T15:59:59.999Z')`;
     expect(await loadReturnStats(() => db.sql, new Date('2026-10-23T00:00:00Z'))).toEqual({ ok: true,
-      stats: { openReturns: 3, requestedThisMonth: 3, deliveredThisMonth: 4, returnRate: 75, refundedThisMonth: 25000, replacedThisMonth: 1 } });
+      stats: { openReturns: 3, requestedThisMonth: 3, deliveredThisMonth: 4, returnRate: 75, refundedThisMonth: 25000 } });
   });
   it("provides item snapshots and pages a status-filtered list without losing counts", async () => {
     const first = await request('requested', '2026-10-21T00:00:00Z');

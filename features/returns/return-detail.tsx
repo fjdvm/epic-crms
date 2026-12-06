@@ -17,7 +17,6 @@ import { mayChangeDestination } from "./refund-destination";
 import { ReturnActions } from "./return-actions";
 import { ReturnFlagNotes } from "./return-flag-notes";
 import type { ReturnFlag } from "./return-flags";
-import type { ReplacementStock } from "./replacement-stock";
 import type { ReturnDetail } from "./returns";
 import { ZoomableImage } from "@/components/zoomable-image";
 
@@ -89,11 +88,8 @@ export function ReturnDetailView({
   destinationRequest,
   flags,
   flagExplanations,
-  stock,
 }: {
   detail: ReturnDetail;
-  /** Whether a replacement can be sent from stock; read only while a replacement may still be chosen or sent. */
-  stock?: ReplacementStock;
   imageUrls: ImageUrls;
   /** Null when the Delivery photo exists but could not be reached; undefined when the Order has none. */
   deliveryPhotoUrl?: string | null;
@@ -141,7 +137,6 @@ export function ReturnDetailView({
             role={role}
             requests={requests}
             inWindow={inWindow}
-            stock={stock}
             reasonLabel={orderLabel(detail.reason)}
             label={{ batchCode: detail.batchCode ?? null, expiryDate: detail.expiryDate ?? null }}
             refund={{ customerName: detail.customer.name, amount: detail.amount, paymentMethod: detail.paymentMethod, deliveryFee: detail.deliveryFeeRefundable ? detail.orderDeliveryFee : 0, items: detail.items.map((item) => ({ name: `${item.product} · ${item.size}`, quantity: item.quantity })) }}

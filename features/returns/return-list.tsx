@@ -24,7 +24,7 @@ export const TAB_LABELS: Record<ReturnTab, string> = Object.fromEntries(
 ) as Record<ReturnTab, string>;
 
 export const RATE_CAPTION = "Of Orders delivered this month";
-export const STAT_LABELS = ["Open returns", "Return rate", "Refunded this month", "Replaced this month"] as const;
+export const STAT_LABELS = ["Open returns", "Return rate", "Refunded this month"] as const;
 
 export function StatCard({ label, caption, children }: { label: string; caption?: string; children: React.ReactNode }) {
   return (
@@ -42,13 +42,12 @@ function Stats({ stats }: { stats: ReturnStats | null }) {
   const rate = stats && `${Number(stats.returnRate.toFixed(1))}%`;
 
   return (
-    <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-4">
+    <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-3">
       <StatCard label="Open returns">{value(stats && String(stats.openReturns))}</StatCard>
       <StatCard label="Return rate" caption={RATE_CAPTION}>
         {value(rate)}
       </StatCard>
       <StatCard label="Refunded this month">{value(stats && formatPesos(stats.refundedThisMonth))}</StatCard>
-      <StatCard label="Replaced this month">{value(stats && String(stats.replacedThisMonth))}</StatCard>
     </div>
   );
 }

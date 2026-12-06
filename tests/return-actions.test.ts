@@ -2,7 +2,7 @@ import { withRefundDetails } from "./refund-details";
 import { todayInManila } from "@/features/returns/refund-record";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { approveReturn, declineReturn, markReturnGoodsReceived, markReturnRefunded, markReturnReplaced, getReturnDetail, reconcileRefundProof } from "@/features/returns/actions";
+import { approveReturn, declineReturn, markReturnGoodsReceived, markReturnRefunded, getReturnDetail, reconcileRefundProof } from "@/features/returns/actions";
 import { requireModule } from "@/lib/portal/staff";
 import { database } from "@/lib/db";
 import { revalidatePath } from "next/cache";
@@ -113,45 +113,23 @@ describe("Staff Return decisions", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("defaults approval to the Customer's preferred Resolution and allows an override", async () => {
+  it("approves every Return as a refund, even one that preferred a replacement, and refuses a replacement (2026-12-06)", async () => {
     const id = await requested();
     await db.sql`update order_returns set preferred_resolution = 'replacement' where id = ${id}`;
     expect(await approveReturn(id)).toMatchObject({ ok: true });
     expect(await getReturnDetail(id)).toMatchObject({ ok: true, detail: {
-      preferredResolution: "replacement", finalResolution: "replacement", goodsRequired: false,
+      preferredResolution: "replacement", finalResolution: "refund", goodsRequired: false,
     } });
     const other = await requested();
-    expect(await approveReturn(other, false, "replacement")).toMatchObject({ ok: true });
-    expect(await getReturnDetail(other)).toMatchObject({ ok: true, detail: {
-      preferredResolution: "refund", finalResolution: "replacement",
-    } });
-  });
-
-  it("closes replacement Returns only after the required goods step and never refunds them", async () => {
-    for (const goods of [true, false]) {
-      const id = await requested();
-      await approveReturn(id, goods, "replacement");
-      if (goods) {
-        expect(await markReturnReplaced(id)).toMatchObject({ ok: false });
-        expect(await markReturnGoodsReceived(id)).toMatchObject({ ok: true });
-      }
-      expect(await refundVia(db.sql, id, proof())).toMatchObject({ ok: false });
-      expect([...storage.files.values()].every(file => file.retentionType === "temporary" && !file.returnId)).toBe(true);
-      expect(await markReturnReplaced(id)).toMatchObject({ ok: true, return: { id, status: "replaced" } });
-      expect(await getReturnDetail(id)).toMatchObject({ ok: true, detail: {
-        status: "replaced", finalResolution: "replacement", replacedAt: now,
-        refundedAt: null, refundProofFileId: null, orderStatus: "delivered",
-      } });
-      expect(await markReturnReplaced(id)).toMatchObject({ ok: false });
-      expect(await declineReturn(id, "Changed my mind")).toMatchObject({ ok: false });
-    }
+    expect(await approveReturn(other, false, "replacement")).toMatchObject({ ok: false, reason: expect.stringContaining("refunded only") });
+    expect(await getReturnDetail(other)).toMatchObject({ ok: true, detail: { status: "requested", finalResolution: null } });
   });
 
   it("refuses invalid Resolutions before sending a write", async () => {
     const id = await requested();
-    for (const resolution of [null, "store credit", "REFUND", {}, 1]) {
+    for (const resolution of [null, "store credit", "REFUND", "replacement", {}, 1]) {
       // @ts-expect-error Untrusted Server Action input.
-      expect(await approveReturn(id, false, resolution)).toMatchObject({ ok: false, reason: expect.stringContaining("Resolution") });
+      expect(await approveReturn(id, false, resolution)).toMatchObject({ ok: false, reason: expect.stringContaining("refunded only") });
     }
     expect(storefront.requests).toBe(0);
   });
@@ -245,7 +223,6 @@ describe("Staff Return decisions", () => {
       declined: (id: number) => declineReturn(id, "Wrong Order"),
       "goods received": markReturnGoodsReceived,
       refunded: (id: number) => refundVia(db.sql, id, proof()),
-      replaced: markReturnReplaced,
     };
     for (const step of steps) {
       const id = await requested();
@@ -262,7 +239,7 @@ describe("Staff Return decisions", () => {
 
   it("refuses missing or invalid Return numbers, bad goods decisions and an unavailable database", async () => {
     const actions = [(id: number) => approveReturn(id, true), (id: number) => declineReturn(id, "Wrong Order"),
-      markReturnGoodsReceived, (id: number) => refundVia(db.sql, id, proof()), markReturnReplaced];
+      markReturnGoodsReceived, (id: number) => refundVia(db.sql, id, proof())];
     for (const act of actions) {
       for (const id of [0, -1, 1.5, NaN, Infinity, "1", null]) {
         expect(await act(id as number)).toEqual({ ok: false, reason: "Invalid Return number." });
@@ -417,12 +394,11 @@ describe("Return Audit Events", () => {
     { status: "requested", next: "declined", run: (id: number) => declineReturn(id, "Wrong item") },
     { status: "approved", next: "goods received", run: markReturnGoodsReceived },
     { status: "goods received", next: "refunded", run: (id: number) => refundVia(db.sql, id, proof()) },
-    { status: "goods received", next: "replaced", run: markReturnReplaced },
   ];
   async function ready(test: typeof cases[number]) {
     const id = await requested();
     await db.sql`update order_returns set status = ${test.status}, goods_required = true,
-      final_resolution = ${test.next === "replaced" ? "replacement" : "refund"} where id = ${id}`;
+      final_resolution = 'refund' where id = ${id}`;
     vi.mocked(requireModule).mockResolvedValue({ ...ana, id: "portal-user-123" });
     return id;
   }
@@ -443,7 +419,7 @@ describe("Return Audit Events", () => {
       ...(test.next === "refunded" ? { metadata: { amountInCentavos: 10000, method: "gcash", refundedOn: todayInManila(), itemsInCentavos: 10000, deliveryFeeIncluded: false, deliveryFeeInCentavos: 0, transferVerified: true, proofChanges: [] } } : {}),
     };
     // Sending a replacement also records the linked Replacement Order, once.
-    const calls = test.next === "replaced" ? 2 : 1;
+    const calls = 1;
     expect(successes()).toHaveLength(calls);
     expect(audit).toHaveBeenCalledWith(decided);
     expect((await test.run(id)).ok).toBe(false);
@@ -460,7 +436,7 @@ describe("Return Audit Events", () => {
     const id = await ready(test);
     const error = new Error("offline");
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    const durable = test.next === "refunded" || test.next === "replaced";
+    const durable = test.next === "refunded";
     if (durable) audit.mockRejectedValue(error); else audit.mockRejectedValueOnce(error);
     expect((await test.run(id)).ok).toBe(true);
     if (durable) {

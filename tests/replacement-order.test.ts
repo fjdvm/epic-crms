@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { approveReturn, markReturnReplaced, extendRefundWindow, getReturnDetail } from "@/features/returns/actions";
+import { approveReturn, extendRefundWindow, getReturnDetail } from "@/features/returns/actions";
 import { customersByStageAt } from "@/features/dashboard/customers";
 import { ordersIn, salesIn, averageOrderIn, returningBuyersIn } from "@/features/dashboard/figures";
 import { decideApproval } from "@/features/approvals/actions";
@@ -88,59 +88,24 @@ async function wantsReplacement(status = "requested", goodsRequired: boolean | n
 }
 const replacementOrders = () => db.sql`select * from orders where replacement_for_order_id is not null`;
 
-it("a Manager approving the replacement creates the linked ₱0 Order, reserves its stock, quotes no fee and emails once", async () => {
-  const id = await wantsReplacement("approved", false);
+it("a Return that wants a replacement is approved as a refund and makes no Replacement Order (refund-only, 2026-12-06)", async () => {
+  const id = await wantsReplacement("requested");
   await signIn("mario");
-  expect(await markReturnReplaced(id)).toMatchObject({ ok: true });
-  const [created] = await replacementOrders();
-  expect(created).toMatchObject({ replacement_for_order_id: 1, replacement_for_return_id: id, subtotal_in_centavos: 0, delivery_fee_in_centavos: 0, customer_id: "c1" });
-  expect(storefront.reservations).toEqual([{ orderId: created.id, productName: "Halaya tub", sizeLabel: "L", quantity: 2 }]);
-  expect(storefront.replacementEmails).toEqual([{ returnId: id, replacementOrderId: created.id }]);
-  expect(await getReturnDetail(id)).toMatchObject({ ok: true, detail: { status: "replaced", replacementOrderId: created.id } });
-  expect(audit.mock.calls).toContainEqual([expect.objectContaining({ action: "return.replacement_order_created", operationId: `return:${id}:replacement_order_created`, actor: expect.objectContaining({ id: "mario" }) })]);
-});
-
-it("repeating the approval never makes a second Order or a second email", async () => {
-  const id = await wantsReplacement("approved", false);
-  await signIn("mario");
-  await markReturnReplaced(id);
-  await db.sql`update order_returns set status = 'approved' where id = ${id}`;
-  expect(await markReturnReplaced(id)).toMatchObject({ ok: true });
-  expect(await replacementOrders()).toHaveLength(1);
-  expect(storefront.replacementEmails).toHaveLength(1);
-});
-
-it("refuses the replacement, and does not mark it Replaced, when the stock is gone", async () => {
-  const id = await wantsReplacement("approved", false);
-  storefront.outOfStock.add("Halaya tub|L");
-  await signIn("mario");
-  expect(await markReturnReplaced(id)).toMatchObject({ ok: false, reason: "Halaya tub (L) is out of stock for a replacement." });
+  expect(await approveReturn(id, false, "replacement")).toMatchObject({ ok: false, reason: expect.stringMatching(/refunded only/) });
+  expect(await approveReturn(id, false)).toMatchObject({ ok: true });
+  expect(await getReturnDetail(id)).toMatchObject({ ok: true, detail: { status: "approved", finalResolution: "refund" } });
   expect(await replacementOrders()).toHaveLength(0);
-  expect(await getReturnDetail(id)).toMatchObject({ detail: { status: "approved" } });
-  expect(audit.mock.calls.map(([e]) => e.action)).not.toContain("return.replacement_order_created");
 });
 
-it("Staff ask a Manager for the replacement and nothing is created until it is approved", async () => {
-  const id = await wantsReplacement("approved", false);
-  await signIn("ana");
-  const asked = await markReturnReplaced(id, { reason: "Same item, damaged in transit" });
-  expect(asked).toMatchObject({ ok: false, reason: "Waiting for approval" });
-  expect(await replacementOrders()).toHaveLength(0);
-  await signIn("mario");
-  expect(await decideApproval("Returns", (asked as { approvalId: string }).approvalId, "approve")).toMatchObject({ ok: true });
-  await signIn("ana");
-  expect(await markReturnReplaced(id, { approvalId: (asked as { approvalId: string }).approvalId })).toMatchObject({ ok: true });
-  expect(await replacementOrders()).toHaveLength(1);
-});
-
-it("Total spent, order count, Stage, Buyers and Sales ignore the Replacement Order", async () => {
-  const id = await wantsReplacement("approved", false);
+it("Total spent, order count, Stage, Buyers and Sales ignore an old Replacement Order", async () => {
+  const id = await wantsReplacement("replaced", false);
   await db.sql`update orders set status = 'delivered' where id = 1`;
   const sql = db.sql;
   const span = { start: new Date(Date.now() - 86_400_000), end: new Date(Date.now() + 86_400_000) };
   const before = { sales: await salesIn(sql, span), orders: await ordersIn(sql, span), average: await averageOrderIn(sql, span), buyers: await returningBuyersIn(sql, span) };
-  await signIn("mario");
-  await markReturnReplaced(id);
+  // Replacement Orders made before Returns became refund-only stay as history.
+  await db.sql`insert into orders (customer_id, status, payment_method, subtotal_in_centavos, delivery_fee_in_centavos, replacement_for_order_id, replacement_for_return_id, delivered_at)
+    values ('c1', 'delivered', 'gcash', 0, 0, 1, ${id}, now())`;
   expect(await replacementOrders()).toHaveLength(1);
   expect({ sales: await salesIn(sql, span), orders: await ordersIn(sql, span), average: await averageOrderIn(sql, span), buyers: await returningBuyersIn(sql, span) }).toEqual(before);
   const stages = await customersByStageAt(sql, new Date());

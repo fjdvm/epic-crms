@@ -19,7 +19,6 @@ vi.mock("@/features/returns/actions", () => ({
   decideReturn: vi.fn(),
   requestReturnDecision: vi.fn(),
   markReturnGoodsReceived: vi.fn(),
-  markReturnReplaced: vi.fn(),
   changeRefundDestination: vi.fn(),
   inspectReturn: vi.fn(),
   writeOffReturn: vi.fn(),
@@ -30,7 +29,7 @@ vi.mock("sonner", () => ({ toast }));
 
 import { resendStatusEmail } from "@/features/orders/actions";
 import { refundReturnThroughXendit } from "@/features/returns/xendit-refund-actions";
-import { approveReturn, changeRefundDestination, declineReturn, decideReturn, markReturnGoodsReceived, markReturnReplaced } from "@/features/returns/actions";
+import { approveReturn, changeRefundDestination, declineReturn, decideReturn, markReturnGoodsReceived } from "@/features/returns/actions";
 import { selectOption } from "./select-option";
 
 /** Every button except the Back navigation, which is not an action. */
@@ -144,13 +143,10 @@ describe("the Return detail", () => {
     expect(buttons()).toEqual(expected);
   });
 
-  it("offers Mark replaced, not Mark refunded, once Staff chose a replacement", () => {
+  it("offers no step on an old Return approved for a replacement (refund-only since 2026-12-06)", () => {
     view(detail({ status: "approved", goodsRequired: false, finalResolution: "replacement" }));
-    expect(buttons()).toEqual(["Send replacement"]);
-    cleanup();
-
-    view(detail({ status: "goods received", goodsRequired: true, finalResolution: "replacement" }));
-    expect(buttons()).toEqual(["Send replacement", "Save inspection"]);
+    expect(buttons()).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Send replacement" })).toBeNull();
   });
 
   const resolution = () => screen.getByText("Resolution").nextElementSibling?.textContent;
@@ -269,8 +265,8 @@ describe("the Return detail layout", () => {
 });
 
 describe("deciding a Return", () => {
-  const open = (overrides: Partial<ReturnDetail> = {}, stock?: import("@/features/returns/replacement-stock").ReplacementStock) => {
-    render(<ReturnDetailView detail={detail(overrides)} imageUrls={[]} stock={stock} />);
+  const open = (overrides: Partial<ReturnDetail> = {}) => {
+    render(<ReturnDetailView detail={detail(overrides)} imageUrls={[]} />);
     fireEvent.click(screen.getByRole("button", { name: "Decide return" }));
 
     return screen.getByRole("alertdialog");
@@ -298,31 +294,13 @@ describe("deciding a Return", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("RMA-15 approved."));
   });
 
-  it.each(["refund", "replacement"] as const)("starts on the Customer's preference (%s)", (preferred) => {
-    const dialog = open({ preferredResolution: preferred });
+  it("offers only Reject and Refund, starting on Refund, even when the Customer preferred a replacement", () => {
+    const dialog = open({ preferredResolution: "replacement" });
 
-    expect((within(dialog).getByLabelText(new RegExp(`^${preferred}`, "i")) as HTMLInputElement).checked).toBe(true);
-  });
-
-  it("sends a replacement now when the goods need not come back", async () => {
-    vi.mocked(decideReturn).mockResolvedValue({ ok: true, return: { id: 15, status: "replaced" } });
-    const dialog = open({}, { state: "available" });
-
-    fireEvent.click(within(dialog).getByLabelText(/^replacement/i));
-    fireEvent.click(within(dialog).getByLabelText("No, send the replacement now"));
-    fireEvent.click(confirm(dialog, /Approve replacement/));
-
-    await waitFor(() => expect(decideReturn).toHaveBeenCalledWith(15, { outcome: "replacement", goodsRequired: false }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("RMA-15: Replacement Order created."));
-  });
-
-  it("does not offer a replacement when an item is out of stock, and says which", () => {
-    const dialog = open({ preferredResolution: "replacement" }, { state: "short", items: [{ product: "Halaya tub", size: "L" }] });
-    const replacement = within(dialog).getByLabelText(/^replacement/i) as HTMLInputElement;
-
-    expect(replacement.disabled).toBe(true);
-    expect(replacement.checked).toBe(false);
-    expect(within(dialog).getByText("Out of stock: Halaya tub (L).")).toBeTruthy();
+    expect((within(dialog).getByLabelText(/^Refund/) as HTMLInputElement).checked).toBe(true);
+    expect(within(dialog).getByLabelText(/^Reject/)).toBeTruthy();
+    expect(within(dialog).queryByLabelText(/^Replacement/i)).toBeNull();
+    expect(within(dialog).getByText("Replacements are not offered. A Customer who wants a new one places a new Order.")).toBeTruthy();
   });
 
   it("rejects only with a reason, which is shown to the Customer", async () => {
@@ -419,18 +397,6 @@ describe("goods received and refunded", () => {
     view(refundable());
     fireEvent.click(screen.getByRole("button", { name: "Refund through Xendit" }));
     expect(screen.queryByRole("checkbox", { name: /Delivery fee/ })).toBeNull();
-  });
-
-  it("asks before marking replaced", async () => {
-    vi.mocked(markReturnReplaced).mockResolvedValue({ ok: true, return: { id: 15, status: "replaced" } });
-    view(detail({ status: "approved", goodsRequired: false, finalResolution: "replacement" }));
-
-    fireEvent.click(screen.getByRole("button", { name: "Send replacement" }));
-    expect(markReturnReplaced).not.toHaveBeenCalled();
-    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Create Replacement Order" }));
-
-    await waitFor(() => expect(markReturnReplaced).toHaveBeenCalledWith(15));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("RMA-15: Replacement Order created."));
   });
 
   it("shows a refusal as an error and never as success", async () => {

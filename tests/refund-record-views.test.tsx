@@ -9,7 +9,7 @@ import type { ReturnDetail } from "@/features/returns/returns";
 const { refresh, toast } = vi.hoisted(() => ({ refresh: vi.fn(), toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/features/returns/actions", () => ({
-  approveReturn: vi.fn(), declineReturn: vi.fn(), markReturnGoodsReceived: vi.fn(), markReturnReplaced: vi.fn(), changeRefundDestination: vi.fn(),
+  approveReturn: vi.fn(), declineReturn: vi.fn(), markReturnGoodsReceived: vi.fn(), changeRefundDestination: vi.fn(),
   inspectReturn: vi.fn(), writeOffReturn: vi.fn(),
 }));
 vi.mock("@/features/returns/xendit-refund-actions", () => ({ refundReturnThroughXendit: vi.fn() }));

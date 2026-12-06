@@ -1,5 +1,7 @@
 # Replacement Order and the Refund window extension (#349)
 
+> **Refund-only since 2026-12-06 (owner's decision).** There is no replacement: a Manager decides a Return as Reject or Refund (through Xendit), and a Customer who wants a new item places a new Order. Returns are asked for only on online-paid Orders after delivery; Cash on Delivery Returns are switched off on the storefront. `Replaced` Returns and Replacement Orders from before that date stay readable as history; the replacement rules below describe them only.
+
 CREOMS never owns these rules; it asks the storefront (`returns` credential) and audits the result.
 
 - **Replacement Order.** `markReturnReplaced` (a Manager approves; Staff "Request approval") first calls

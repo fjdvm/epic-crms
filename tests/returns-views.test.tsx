@@ -46,7 +46,6 @@ const STATS: ReturnStats = {
   deliveredThisMonth: 500,
   returnRate: 0.6,
   refundedThisMonth: 295_000,
-  replacedThisMonth: 2,
 };
 
 function view(
@@ -83,14 +82,13 @@ describe("the Returns page", () => {
     expect(within(rate).getByText("Of Orders delivered this month")).toBeTruthy();
     const refunded = screen.getByText("Refunded this month").parentElement!;
     expect(within(refunded).getByText("₱2,950.00")).toBeTruthy();
-    const replaced = screen.getByText("Replaced this month").parentElement!;
-    expect(within(replaced).getByText("2")).toBeTruthy();
+    expect(screen.queryByText("Replaced this month")).toBeNull();
   });
 
   it("says the stats are unavailable rather than showing zeros", () => {
     view([row({})], { stats: null });
 
-    expect(screen.getAllByText("Unavailable")).toHaveLength(4);
+    expect(screen.getAllByText("Unavailable")).toHaveLength(3);
   });
 
   it("has a tab per status with its count, and no All or Cancelled tab", () => {
