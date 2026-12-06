@@ -1,4 +1,5 @@
 import { syncCancellationRequests } from "@/features/orders/cancellation-sync";
+import { syncCancelRequests } from "@/features/orders/cancel-request-sync";
 import { syncPortalCopies } from "./portal-copies";
 import { portalGateway } from "./portal-gateway";
 import type postgres from "postgres";
@@ -22,7 +23,7 @@ export async function fingerprintNewReturnPhotos(writer: postgres.Sql, reader: p
   await fingerprintReturnPhotos(reader, writer, fetchReturnPhoto, undefined, 10)
     .catch((error) => console.error("Return photo fingerprinting failed", error));
 }
-export type SyncBatch = Record<"customers" | "tickets" | "feedback" | "orders" | "returns" | "cancellations" | "orderAudit", SyncResult | { error: string }>;
+export type SyncBatch = Record<"customers" | "tickets" | "feedback" | "orders" | "returns" | "cancellations" | "cancelRequests" | "orderAudit", SyncResult | { error: string }>;
 
 /** The poll, scheduler and signal use the same truth and ledgers. Each feed fails independently. */
 export async function syncNotifications({ writer = crmsDatabase, reader = database, tickets = ticketsDatabase, copies = true }: {
@@ -34,6 +35,7 @@ export async function syncNotifications({ writer = crmsDatabase, reader = databa
   };
   const batch: SyncBatch = {
     cancellations: await attempt("Cancellation", () => syncCancellationRequests(reader(), writer())),
+    cancelRequests: await attempt("Cancel request", () => syncCancelRequests(reader(), writer())),
     customers: await attempt("Customer", async () => syncNewCustomers(writer(), await readCustomers(reader()))),
     tickets: await attempt("Ticket", () => syncTicketEvents(writer(), tickets())),
     feedback: await attempt("Feedback", () => syncFeedbackEvents(writer(), tickets())),

@@ -13,7 +13,7 @@ import type { CancelRequestState } from "./cancel-request-state";
 
 const PILL = "rounded-full bg-[#fdf1d8] px-3 py-1 text-xs font-medium text-[#8a5a00]";
 
-/** Staff or a Manager decides. Approving cancels the Order, frees its stock and emails the Customer, so it waits for the server. */
+/** A Manager decides. Approving cancels the Order, frees its stock, refunds a paid Order through Xendit and emails the Customer, so it waits for the server. */
 function Decide({ id, state }: { id: number; state: CancelRequestState }) {
   const [decision, setDecision] = useState<"approve" | "decline">("approve");
   const [reason, setReason] = useState("");
@@ -27,14 +27,14 @@ function Decide({ id, state }: { id: number; state: CancelRequestState }) {
       keepLabel="Decide later"
       disabled={decision === "decline" && !reason.trim()}
       run={() => decision === "approve" ? approveCancelRequest(id, state.requestId) : declineCancelRequest(id, state.requestId, reason)}
-      successMessage={decision === "approve" ? `Order #${id} is cancelled and the Customer is emailed.` : "Declined. The Customer is emailed and the Order carries on."}
+      successMessage={decision === "approve" ? (state.paid ? `Order #${id} is cancelled, its refund is on its way through Xendit, and the Customer is emailed.` : `Order #${id} is cancelled and the Customer is emailed.`) : "Declined. The Customer is emailed and the Order carries on."}
     >
       <fieldset className="space-y-2">
         <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Your decision</legend>
         {(["approve", "decline"] as const).map((value) => (
           <label key={value} className="flex items-center gap-2 text-sm">
             <input type="radio" name={`cancel-request-${id}`} checked={decision === value} onChange={() => setDecision(value)} />
-            {value === "approve" ? "Approve: cancel the Order and release its stock" : "Decline: the Order carries on"}
+            {value === "approve" ? (state.paid ? "Approve: cancel the Order, release its stock and refund the Customer through Xendit" : "Approve: cancel the Order and release its stock") : "Decline: the Order carries on"}
           </label>
         ))}
       </fieldset>
@@ -48,11 +48,11 @@ function Decide({ id, state }: { id: number; state: CancelRequestState }) {
   );
 }
 
-/** The button for a waiting request: a decision for Staff and Managers with Orders, a read-only badge for everyone else. */
+/** The button for a waiting request: a decision for Managers with Orders (owner's decision, 2026-12-06), a badge for everyone else. */
 export function CancelRequestAction({ id, state, role, canDecide }: { id: number; state: CancelRequestState | null; role?: ShopRole | null; canDecide: boolean }) {
   if (state?.status !== "waiting") return null;
-  if (canDecide && (role === "staff" || role === "manager")) return <Decide id={id} state={state} />;
-  return <span className={PILL}>Customer asked to cancel</span>;
+  if (canDecide && role === "manager") return <Decide id={id} state={state} />;
+  return <span className={PILL}>Customer asked to cancel · a Manager decides</span>;
 }
 
 /** Tells everyone why the Order's actions are paused, and what happened to the last request. */
@@ -60,7 +60,7 @@ export function CancelRequestNote({ state }: { state: CancelRequestState | null 
   if (state?.status === "waiting") {
     return (
       <p role="note" aria-label="Cancellation requested" className="shrink-0 rounded-[10px] bg-[#fdf1d8] p-3 text-xs text-[#8a5a00]">
-        {state.requestedBy} asked to cancel this Order: {state.reason}. Other actions are paused until someone approves or declines the request.
+        {state.requestedBy} asked to cancel this Order: {state.reason}. Packing and shipping are paused until a Manager approves or declines the request.
       </p>
     );
   }

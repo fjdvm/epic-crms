@@ -1,6 +1,6 @@
 import { database } from "@/lib/db";
 
-/** A Customer's cancellation request on an Order before payment or preparing, as the Order page shows it. */
+/** A Customer's cancellation request on a To ship Order, as the Order page shows it. A Manager decides it. */
 export interface CancelRequestState {
   requestId: string;
   status: "waiting" | "approved" | "declined" | "withdrawn";
@@ -9,16 +9,18 @@ export interface CancelRequestState {
   requestedAt: Date;
   declineReason: string | null;
   decidedBy: string | null;
+  /** The Order was paid, so approving refunds it through Xendit. */
+  paid: boolean;
 }
 
 /** The latest request on this Order, or null when there is none or CREOMS cannot read it (the Order then shows no request). */
 export async function loadCancelRequest(orderId: number): Promise<CancelRequestState | null> {
   try {
-    const [row] = await database()`select id, status, reason, requested_by_name, created_at, decline_reason, decided_by_name
-      from public.order_cancel_requests where order_id = ${orderId} order by created_at desc limit 1`;
+    const [row] = await database()`select r.id, r.status, r.reason, r.requested_by_name, r.created_at, r.decline_reason, r.decided_by_name, o.paid_at
+      from public.order_cancel_requests r join public.orders o on o.id = r.order_id where r.order_id = ${orderId} order by r.created_at desc limit 1`;
     if (!row) return null;
     return { requestId: String(row.id), status: row.status, reason: String(row.reason), requestedBy: String(row.requested_by_name),
-      requestedAt: new Date(row.created_at), declineReason: row.decline_reason ?? null, decidedBy: row.decided_by_name ?? null };
+      requestedAt: new Date(row.created_at), declineReason: row.decline_reason ?? null, decidedBy: row.decided_by_name ?? null, paid: row.paid_at != null };
   } catch {
     return null;
   }

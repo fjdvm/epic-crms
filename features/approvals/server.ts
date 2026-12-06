@@ -33,6 +33,42 @@ async function settleCancel(request: ApprovalRequest) {
   await crmsDatabase()`update crms.approval_requests set status = 'completed', completed_at = now() where id = ${request.id} and status = 'approved'`;
 }
 
+/**
+ * A Manager decided a Customer's To ship cancel request on Approvals: the storefront cancels (refunding a paid Order through
+ * Xendit, named after the Manager) or declines it with the Manager's reason. A request the Customer withdrew meanwhile is left alone.
+ */
+async function settleCancelRequest(request: ApprovalRequest) {
+  const [{ database }, { decideCancelRequest }] = await Promise.all([import("@/lib/db"), import("@/lib/storefront")]);
+  const requestId = String((request.payload as { requestId?: unknown }).requestId ?? request.id);
+  const [current] = await database()`select status from public.order_cancel_requests where id = ${requestId}`;
+  if (current?.status === "waiting") {
+    const [row] = await crmsDatabase()`select decline_reason from crms.approval_requests where id = ${request.id}`;
+    const result = await decideCancelRequest(Number(request.target_id),
+      request.status === "approved" ? { requestId, decision: "approved" } : { requestId, decision: "declined", reason: row?.decline_reason ?? "" },
+      { id: request.manager_id!, name: request.manager_name! });
+    if (!result.ok) throw new Error(result.reason);
+  }
+  if (request.status === "approved") await crmsDatabase()`update crms.approval_requests set status = 'completed', completed_at = now() where id = ${request.id} and status = 'approved'`;
+}
+
+/** Emails every Manager-level person holding Orders about a Customer's waiting cancel request, once per person. */
+async function emailManagers(request: ApprovalRequest, people: { id: string; email?: string; role?: string; modules: string[] }[]) {
+  if (request.status !== "waiting-manager") return;
+  const { sendAppEmail } = await import("@/lib/gateway");
+  const amount = Number(request.amount_in_centavos);
+  const paid = amount > 0 ? ` They paid ₱${(amount / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })}, which is refunded through Xendit if you approve.` : "";
+  for (const person of people) {
+    if (!person.email || !person.modules.includes(request.module) || shopRole(person.role ?? "") !== "manager") continue;
+    await sendAppEmail({
+      to: person.email,
+      title: `Order #${request.target_id}: the Customer asked to cancel`,
+      body: `${request.requester_name} asked to cancel Order #${request.target_id}: ${request.reason}.${paid} Packing and shipping are paused until a Manager approves or declines.`,
+      button: { label: "Review on Approvals", link: `${appUrl()}/approvals` },
+      idempotencyKey: `cancel-request:${request.id}:manager-email:${person.id}`,
+    });
+  }
+}
+
 export function approvals() {
   return approvalWorkflow(crmsDatabase(), gatewayAuditTrail, async ({ request, audience, text, key }) => {
     if (audience === "requester" && request.action === "order.cancel-after-dispatch" && ["approved", "declined"].includes(request.status)) {
@@ -43,6 +79,7 @@ export function approvals() {
       if (!result.ok) throw new Error(result.reason);
     }
     if (audience === "requester" && request.action === "product.price" && request.status === "approved") await settleProductPrice(request);
+    if (audience === "requester" && request.action === "order.cancel-request" && ["approved", "declined"].includes(request.status)) await settleCancelRequest(request);
     if (audience === "requester" && CANCEL_ACTIONS.has(request.action) && request.status === "approved") await settleCancel(request);
     if (audience === "requester" && request.requester_id.startsWith("customer:")) return;
     const portal = portalGateway();
@@ -53,10 +90,12 @@ export function approvals() {
     const recipients = people.filter(person => person.modules.includes(request.module) &&
       (audience === "requester" ? person.id === request.requester_id : shopRole(person.role ?? "") === audience));
     if (!recipients.length) throw new Error("No eligible approval recipient is available");
+    // Owner's decision, 2026-12-06: Managers are emailed about a Customer's cancel request as well as notified in the Portal.
+    if (audience === "manager" && request.action === "order.cancel-request") await emailManagers(request, recipients);
     for (const person of recipients) {
       if (!person.modules.includes(request.module)) continue;
       if (audience === "requester" ? person.id !== request.requester_id : shopRole(person.role ?? "") !== audience) continue;
-      await portal.send({ key: `${key}:${person.id}`, userId: person.id, text, link: `${appUrl()}/${request.action === "product.price" ? "orders/stock" : request.module === "Fulfilment" ? "fulfilment" : request.action.startsWith("order.") ? "fulfilment" : request.action.startsWith("payment.") ? "payments" : "returns"}` });
+      await portal.send({ key: `${key}:${person.id}`, userId: person.id, text, link: `${appUrl()}/${request.action === "order.cancel-request" ? "approvals" : request.action === "product.price" ? "orders/stock" : request.module === "Fulfilment" ? "fulfilment" : request.action.startsWith("order.") ? "fulfilment" : request.action.startsWith("payment.") ? "payments" : "returns"}` });
     }
   }, after);
 }

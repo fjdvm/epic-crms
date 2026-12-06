@@ -4,7 +4,7 @@ import { changeFailedDelivery, loadFailedDeliveryHistory } from "@/features/orde
 import { requestDispatchedCancellation, settleDispatchedCancellation, loadDispatchedCancellations } from "@/features/orders/cancellation-actions";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { approveReturn, markReturnRefunded, getReturnDetail } from "@/features/returns/actions";
 import { decideApproval, getApprovalRequests, setApprovalLimit, requestWriteOff, acceptAISuggestion } from "@/features/approvals/actions";
 import { FakePortal, FAKE_CALLBACK, FAKE_PORTAL_URL, FAKE_SYSTEM, FAKE_SECRET, portalFetch } from "./fake-portal";
@@ -15,8 +15,9 @@ import { startTestDatabase, type TestDatabase } from "./ticket-database";
 
 const session = vi.hoisted(() => ({ handle: "" }));
 const audit = vi.hoisted(() => vi.fn(async (_event: import("@/lib/audit-trail").AuditEvent) => {}));
+const emails = vi.hoisted(() => vi.fn(async (_email: { to: string; title: string; body: string; idempotencyKey?: string }) => {}));
 const storage = new FakeFileStorage();
-vi.mock("@/lib/gateway", () => ({ gatewayAuditTrail: audit, deliverGatewayAuditEvent: audit, get gatewayFileStorage() { return storage; } }));
+vi.mock("@/lib/gateway", () => ({ gatewayAuditTrail: audit, deliverGatewayAuditEvent: audit, sendAppEmail: emails, get gatewayFileStorage() { return storage; } }));
 vi.mock("@/features/files/storage", () => ({ storageUrl: (url: string) => url, directFileStorage: { view: (id: string) => storage.view(id) } }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: session.handle }) }), headers: async () => new Headers() }));
 vi.mock("@/features/returns/refund-proof-start", () => ({ startRefundProofRead: vi.fn() }));
@@ -401,4 +402,67 @@ it("audits a dispatched cancellation request and settlement through pending reco
   await signIn("ana");
   await settleDispatchedCancellation(1, id, "restock");
   expect(eventsOf("failure").at(-1)).toMatchObject({ actor: expect.objectContaining({ id: "ana" }), metadata: { request_id: id, reason: "Only a CREOMS Manager can settle a dispatched cancellation." } });
+});
+
+describe("a Customer's To ship cancel request on Approvals (owner's decision, 2026-12-06)", () => {
+  const rid = "44444444-4444-4444-8444-444444444444";
+  async function waiting(paid: boolean) {
+    for (const [id, role] of Object.entries({ ana: "Staff/Employee", mario: "CRMS Manager", owner: "CEO" })) {
+      portal.addStaff(id, { id, username: id, name: `${id} Person`, email: `${id}@example.com`, role }, ["Orders"]);
+    }
+    const [order] = await db.sql`insert into orders (customer_id, status, payment_method, subtotal_in_centavos, total_in_centavos, paid_at)
+      values ('c1', ${paid ? "paid" : "confirmed"}, ${paid ? "gcash" : "cash-on-delivery"}, 50000, 50000, ${paid ? new Date() : null}) returning id`;
+    await db.sql`insert into order_cancel_requests (id, order_id, reason) values (${rid}, ${order.id}, 'Ordered twice')`;
+    return Number(order.id);
+  }
+  beforeEach(async () => { emails.mockClear(); await db.sql`delete from order_cancel_requests`; });
+
+  it("appears for Managers, emails each Manager-level person holding Orders once, and never Staff", async () => {
+    const id = await waiting(true);
+    const { syncCancelRequests } = await import("@/features/orders/cancel-request-sync");
+    await syncCancelRequests();
+    await syncCancelRequests();
+    const [row] = await db.sql`select * from crms.approval_requests where id = ${rid}`;
+    expect(row).toMatchObject({ module: "Orders", action: "order.cancel-request", target_id: String(id), amount_in_centavos: "50000", requester_id: "customer:c1", status: "waiting-manager" });
+    expect(emails.mock.calls.map(([email]) => email.to).sort()).toEqual(["mario@example.com", "owner@example.com"]);
+    expect(emails.mock.calls[0][0]).toMatchObject({ title: `Order #${id}: the Customer asked to cancel`, body: expect.stringContaining("refunded through Xendit") });
+    expect(new Set(emails.mock.calls.map(([email]) => email.idempotencyKey)).size).toBe(2);
+  });
+
+  it("a Manager approving on Approvals cancels the Order on the storefront under their name", async () => {
+    const id = await waiting(false);
+    const { syncCancelRequests } = await import("@/features/orders/cancel-request-sync");
+    await syncCancelRequests();
+    await signIn("ana");
+    expect(await decideApproval("Orders", rid, "approve")).toMatchObject({ ok: false });
+    await signIn("mario");
+    expect(await decideApproval("Orders", rid, "approve")).toMatchObject({ ok: true });
+    const { approvals } = await import("@/features/approvals/server");
+    await approvals().deliverNotices();
+    expect((await db.sql`select status from orders where id = ${id}`)[0].status).toBe("cancelled");
+    expect((await db.sql`select status, decided_by_name from order_cancel_requests where id = ${rid}`)[0]).toMatchObject({ status: "approved", decided_by_name: "mario Person" });
+    expect((await db.sql`select status from crms.approval_requests where id = ${rid}`)[0].status).toBe("completed");
+  });
+
+  it("declining on Approvals needs a reason and keeps the Order", async () => {
+    const id = await waiting(false);
+    const { syncCancelRequests } = await import("@/features/orders/cancel-request-sync");
+    await syncCancelRequests();
+    await signIn("mario");
+    expect(await decideApproval("Orders", rid, "decline", "  ")).toMatchObject({ ok: false });
+    expect(await decideApproval("Orders", rid, "decline", "Already with the courier")).toMatchObject({ ok: true });
+    const { approvals } = await import("@/features/approvals/server");
+    await approvals().deliverNotices();
+    expect((await db.sql`select status from orders where id = ${id}`)[0].status).toBe("confirmed");
+    expect((await db.sql`select status, decline_reason from order_cancel_requests where id = ${rid}`)[0]).toMatchObject({ status: "declined", decline_reason: "Already with the courier" });
+  });
+
+  it("leaves Approvals when the Customer withdraws it", async () => {
+    await waiting(false);
+    const { syncCancelRequests } = await import("@/features/orders/cancel-request-sync");
+    await syncCancelRequests();
+    await db.sql`update order_cancel_requests set status = 'withdrawn' where id = ${rid}`;
+    await syncCancelRequests();
+    expect((await db.sql`select status from crms.approval_requests where id = ${rid}`)[0].status).toBe("completed");
+  });
 });

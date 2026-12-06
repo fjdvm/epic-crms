@@ -1068,16 +1068,39 @@ describe("a Customer's cancellation request", () => {
   }
   const requestStatus = async () => (await db.sql`select status, decline_reason, decided_by_name from order_cancel_requests where id = ${rid}`)[0];
 
-  it("Staff approve it: the storefront cancels the Order, and the decision is audited with their name", async () => {
+  const asManager = () => vi.mocked(requireModule).mockResolvedValue({ id: "mo", username: "mo", name: "Mo", email: "mo@example.com", role: "CREOMS Manager" });
+
+  it("Staff cannot decide it: a Manager does (owner's decision, 2026-12-06)", async () => {
     const id = await requested();
+    const refusal = { ok: false, reason: "A Manager decides a Customer's cancel request. It is waiting on Approvals." };
+    expect(await approveCancelRequest(id, rid)).toEqual(refusal);
+    expect(await declineCancelRequest(id, rid, "Already packed")).toEqual(refusal);
+    expect((await requestStatus()).status).toBe("waiting");
+  });
+
+  it("a Manager approves it: the storefront cancels the Order, and the decision is audited with their name", async () => {
+    const id = await requested();
+    asManager();
     expect(await approveCancelRequest(id, rid)).toMatchObject({ ok: true });
-    expect(await requestStatus()).toMatchObject({ status: "approved", decided_by_name: "Ana" });
+    expect(await requestStatus()).toMatchObject({ status: "approved", decided_by_name: "Mo" });
     expect((await db.sql`select status from orders where id = ${id}`)[0].status).toBe("cancelled");
-    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "order.cancel_request_approved", description: expect.stringContaining("Ana") }));
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "order.cancel_request_approved", description: expect.stringContaining("Mo") }));
+  });
+
+  it("a Manager decides it on a paid or packed Order too", async () => {
+    for (const status of ["paid", "preparing"]) {
+      await db.sql`delete from order_cancel_requests where id = ${rid}`;
+      const id = await requested(status);
+      await db.sql`update orders set paid_at = now() where id = ${id}`;
+      asManager();
+      expect(await approveCancelRequest(id, rid)).toMatchObject({ ok: true });
+      expect((await db.sql`select status from orders where id = ${id}`)[0].status).toBe("cancelled");
+    }
   });
 
   it("declining needs a reason, keeps the Order, and a second decision is refused", async () => {
     const id = await requested();
+    asManager();
     expect(await declineCancelRequest(id, rid, "  ")).toEqual({ ok: false, reason: "Say why you are declining this request." });
     expect(await declineCancelRequest(id, rid, "Already packed")).toMatchObject({ ok: true });
     expect(await requestStatus()).toMatchObject({ status: "declined", decline_reason: "Already packed" });
@@ -1085,39 +1108,22 @@ describe("a Customer's cancellation request", () => {
     expect(await approveCancelRequest(id, rid)).toEqual({ ok: false, reason: "This request was already decided or withdrawn. Refresh the Order." });
   });
 
-  it("only works on a waiting request for that Order, before payment", async () => {
+  it("only works on a waiting request for that Order, before it ships", async () => {
     const id = await requested();
     const other = await order("delivery", "confirmed");
+    asManager();
     expect(await approveCancelRequest(other, rid)).toMatchObject({ ok: false });
     expect(await approveCancelRequest(id, "not-a-uuid")).toMatchObject({ ok: false });
-    await db.sql`update orders set status = 'paid' where id = ${id}`;
+    await db.sql`update orders set status = 'dispatched' where id = ${id}`;
     expect(await approveCancelRequest(id, rid)).toEqual({ ok: false, reason: "Order already changed; refresh it before trying again." });
   });
 
-  it("Admin and CEO only view: neither can decide", async () => {
+  it("view-only Roles cannot decide", async () => {
     const id = await requested();
-    for (const role of ["Auditor"]) {
-      vi.mocked(requireModule).mockResolvedValue({ id: "x", username: "x", name: "X", email: "x@example.com", role });
-      expect(await approveCancelRequest(id, rid)).toMatchObject({ ok: false });
-      expect(await declineCancelRequest(id, rid, "No")).toMatchObject({ ok: false });
-    }
+    vi.mocked(requireModule).mockResolvedValue({ id: "x", username: "x", name: "X", email: "x@example.com", role: "Auditor" });
+    expect(await approveCancelRequest(id, rid)).toMatchObject({ ok: false });
+    expect(await declineCancelRequest(id, rid, "No")).toMatchObject({ ok: false });
     expect((await requestStatus()).status).toBe("waiting");
-  });
-
-  it("Staff cannot approve it once the Order is paid: cancelling refunds, so a Manager decides", async () => {
-    const id = await requested();
-    await db.sql`update orders set paid_at = now() where id = ${id}`;
-    expect(await approveCancelRequest(id, rid)).toEqual({ ok: false, reason: "Cancelling a paid Order refunds the Customer, so a Manager decides. Request approval with a reason." });
-    expect((await requestStatus()).status).toBe("waiting");
-    vi.mocked(requireModule).mockResolvedValue({ id: "mo", username: "mo", name: "Mo", email: "mo@example.com", role: "CREOMS Manager" });
-    expect(await approveCancelRequest(id, rid)).toMatchObject({ ok: true });
-  });
-
-  it("a Manager can decide too", async () => {
-    const id = await requested("awaiting payment");
-    vi.mocked(requireModule).mockResolvedValue({ id: "mo", username: "mo", name: "Mo", email: "mo@example.com", role: "CREOMS Manager" });
-    expect(await approveCancelRequest(id, rid)).toMatchObject({ ok: true });
-    expect(await requestStatus()).toMatchObject({ decided_by_name: "Mo" });
   });
 
   it("shows up under the Cancel requests tab with a badge, and nowhere else's count", async () => {

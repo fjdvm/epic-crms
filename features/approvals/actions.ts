@@ -10,6 +10,10 @@ export async function getApprovalRequests(module: string = RETURNS_MODULE) {
     const { syncCancellationRequests } = await import("@/features/orders/cancellation-sync");
     await syncCancellationRequests();
   }
+  if (module === "Orders") {
+    const { syncCancelRequests } = await import("@/features/orders/cancel-request-sync");
+    await syncCancelRequests();
+  }
   return approvals().list(staff, module);
 }
 export async function decideApproval(module: string, id: string, decision: "approve" | "decline", reason = "") {
