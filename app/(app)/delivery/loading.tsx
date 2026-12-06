@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import { TABLE_HEAD_ROW, TABLE_ROW } from "@/components/ui/table";
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TABS } from "@/features/orders/fulfilment";
+import { DELIVERY_TABS } from "@/features/orders/fulfilment";
 import { PAGE_FRAME } from "@/features/orders/fulfilment-layout";
 import { DELIVERY_COLUMNS } from "@/features/orders/delivery-layout";
 
@@ -19,8 +19,8 @@ export default function Loading() {
       <div className="flex min-h-0 flex-1 flex-col gap-5">
         <StatusTabs
           label="Delivery"
-          active={TABS[0].key as string}
-          tabs={TABS.map(({ key, label }) => ({ key: key as string, label, count: <Skeleton className="inline-block h-3 w-3" /> }))}
+          active={DELIVERY_TABS[0].key as string}
+          tabs={DELIVERY_TABS.map(({ key, label }) => ({ key: key as string, label, count: <Skeleton className="inline-block h-3 w-3" /> }))}
         />
         <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-[#e6e1ee] bg-white px-4 py-2">
           <div className={cn("flex w-full gap-2", TABLE_HEAD_ROW)}>

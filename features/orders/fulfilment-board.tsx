@@ -12,16 +12,16 @@ import { formatDate } from "@/features/customer-profiles/format";
 import { orderLabel } from "@/features/customer-profiles/rules";
 
 import { useDeliveryFilter } from "./delivery-filters";
-import { ordersOnTab, TABS, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
-import { BOARD_COLUMNS, boardStatusLabel, COLUMN_FRAME, COLUMNS_FRAME } from "./fulfilment-layout";
+import { DELIVERY_TABS, ordersOnTab, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
+import { boardNote, COLUMN_FRAME, COLUMNS_FRAME_3, DELIVERY_BOARD_COLUMNS } from "./fulfilment-layout";
+import { PhaseChips } from "./phase-chips";
 import { FulfilmentMove, type MoveStatus } from "./fulfilment-moves";
 import { MoveRules } from "./move-rules";
 
-/** The columns a card may be dragged to from each column: only its Order's one next move. */
+/** The columns a card may be dragged to from each column. A drop only opens the card's own next move (pack, dispatch or deliver) to confirm. */
 const DROPS: Record<string, string> = {
-  "to-pack": "preparing",
-  preparing: "out-for-delivery",
-  "out-for-delivery": "completed",
+  "to-ship": "to-receive",
+  "to-receive": "completed",
 };
 
 export function allowsDrop(from: string, to: string): boolean {
@@ -47,9 +47,7 @@ function FulfilmentCard({ order, moves, ref, ...drag }: { order: FulfilmentOrder
         <RowLink href={`/delivery/${order.id}`} draggable={false} className="flex-1 text-sm font-semibold text-[#5b2a86]">
           #{order.id}
         </RowLink>
-        <span className="rounded-full bg-[#efe6f8] px-2.5 py-[3px] text-xs font-medium text-[#5b2a86]">
-          {boardStatusLabel(order.status)}
-        </span>
+        <PhaseChips order={order} />
       </div>
       <p className="truncate text-[13px] font-medium text-[#1f1a2e]">{order.customerName}</p>
       <p className="truncate text-xs text-[#6e6680]">
@@ -80,7 +78,6 @@ function FulfilmentCard({ order, moves, ref, ...drag }: { order: FulfilmentOrder
 }
 
 const EMPTY = <EmptyState bare compact title="No Orders here." description="Nothing at this step right now." />;
-const COMPLETED_NOTE = "Completed shows the last 7 days.";
 
 /** One phase of the All active board: scrolls and pages on its own. */
 function Column({ id, label, orders, dragFrom, moves }: { id: string; label: string; orders: FulfilmentOrder[]; dragFrom: string | null; moves: Moves }) {
@@ -98,7 +95,7 @@ function Column({ id, label, orders, dragFrom, moves }: { id: string; label: str
         {label}
         <span className="rounded-full bg-white px-1.5 py-px text-[11px] text-[#52525b]">{orders.length}</span>
       </h2>
-      {id === "completed" && <p className="px-1 pb-2 text-xs text-[#6e6680]">{COMPLETED_NOTE}</p>}
+      {boardNote(id) && <p className="px-1 pb-2 text-xs text-[#6e6680]">{boardNote(id)}</p>}
       <Droppable droppableId={id} isDropDisabled={dragFrom !== null && dragFrom !== id && !allowsDrop(dragFrom, id)}>
         {(drop, { isDraggingOver }) => (
           <ul
@@ -134,8 +131,8 @@ function Columns({ board, moves, sorted }: { board: FulfilmentBoard; moves: Move
 
   return (
     <DragDropContext onDragStart={({ source }) => setDragFrom(source.droppableId)} onDragEnd={dropped}>
-      <div className={COLUMNS_FRAME}>
-        {BOARD_COLUMNS.map(({ key, label }) => (
+      <div className={COLUMNS_FRAME_3}>
+        {DELIVERY_BOARD_COLUMNS.map(({ key, label }) => (
           <Column key={key} id={key} label={label} orders={sorted(ordersOnTab(board, key))} dragFrom={dragFrom} moves={moves} />
         ))}
       </div>
@@ -149,7 +146,7 @@ function Grid({ tab, orders, moves }: { tab: FulfilmentTab; orders: FulfilmentOr
 
   return (
     <div className="flex min-h-0 flex-1 flex-col rounded-xl bg-[#efebf4] px-3 py-3.5 leading-[normal]">
-      {tab === "completed" || tab === "all" ? <p className="px-1 pb-2.5 text-xs text-[#6e6680]">{COMPLETED_NOTE}</p> : null}
+      {boardNote(tab) ? <p className="px-1 pb-2.5 text-xs text-[#6e6680]">{boardNote(tab)}</p> : null}
       {orders.length === 0 ? (
         EMPTY
       ) : (
@@ -187,11 +184,11 @@ export function FulfilmentBoardView({ board: served }: { board: FulfilmentBoard 
         label="Delivery"
         active={tab}
         onSelect={setTab}
-        tabs={TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
+        tabs={DELIVERY_TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
         children={menus}
       />
 
-      <div role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label} className="flex min-h-0 flex-1 flex-col">
+      <div role="tabpanel" aria-label={DELIVERY_TABS.find((t) => t.key === tab)?.label} className="flex min-h-0 flex-1 flex-col">
         {tab === "all-active" ? <Columns board={board} moves={moves} sorted={sorted} /> : <Grid key={tab} tab={tab} orders={sorted(ordersOnTab(board, tab))} moves={moves} />}
       </div>
 

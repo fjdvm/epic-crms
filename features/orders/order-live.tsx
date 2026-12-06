@@ -9,6 +9,7 @@ import type { ShopRole } from "@/lib/portal/roles";
 import { cn } from "@/lib/utils";
 
 import { FulfilmentMove } from "./fulfilment-moves";
+import { PHASE_LABELS, phaseOf, shipStep, type OrderPhase } from "./order-phase";
 import type { OrderDetail } from "./orders";
 import { PrintPackingSlip } from "./packing-slip";
 import { OrdersActions } from "./orders-actions";
@@ -35,35 +36,55 @@ export function LiveWhen({ status, children }: { status: string; children: React
   return useLiveStatus().status === status ? children : null;
 }
 
-export function LiveStatus() {
-  return <StatusPill status={useLiveStatus().status} />;
+/** The phase pill, with the stored status beside it for Staff. */
+export function LiveStatus({ order }: { order: Pick<OrderDetail, "paymentMethod" | "failedOpen"> }) {
+  const { status } = useLiveStatus();
+  return (
+    <span className="flex items-center gap-2">
+      <StatusPill order={{ ...order, status }} />
+      <span className="text-xs text-[#6e6680]">Status: {orderLabel(status)}</span>
+    </span>
+  );
 }
 
-/** The steps an Order moves through. Only GCash Orders go through the payment steps, plus any Order already in one. */
-function progressFor(order: OrderDetail): string[] {
-  const pays =
-    order.paymentMethod === "gcash" ||
-    order.status === "awaiting payment" ||
-    order.status === "paid";
+/** Every Order goes through the same four phases; Cash on Delivery waits in To pay until Staff confirm it. */
+const STEPS: OrderPhase[] = ["to-pay", "to-ship", "to-receive", "completed"];
 
-  return [
-    "placed",
-    "confirmed",
-    ...(pays ? ["awaiting payment", "paid"] : []),
-    "preparing",
-    "dispatched",
-    "delivered",
-    ...(order.status === "received" ? ["received"] : []),
-  ];
+function Banner({ tone, children }: { tone: "red" | "grey" | "purple"; children: React.ReactNode }) {
+  const colours = { red: "bg-[#fbe6e0] text-[#9a3412]", grey: "bg-[#f4f2f7] text-[#5a5368]", purple: "bg-[#f3eefa] text-[#5b2a86]" }[tone];
+  return <p role="note" className={cn("rounded-lg px-3 py-2 text-sm font-medium", colours)}>{children}</p>;
 }
 
-function Progress({ order }: { order: OrderDetail }) {
-  if (order.status === "cancelled") {
-    return <p className="text-sm text-[#6e6680]">This Order was cancelled.</p>;
+function Progress({ order, hasReturn }: { order: OrderDetail; hasReturn: boolean }) {
+  const phase = phaseOf(order);
+  const returnNote = hasReturn ? <Banner tone="purple">This Order has a Return. It is also under Returns.</Banner> : null;
+  if (phase === "cancelled") {
+    return (
+      <div className="space-y-2">
+        <Banner tone="grey">This Order was cancelled.</Banner>
+        {returnNote}
+      </div>
+    );
   }
 
-  const steps = progressFor(order);
-  const current = steps.indexOf(order.status);
+  // A failed delivery stays on To receive until it is rebooked or the Order cancelled.
+  const current = STEPS.indexOf(phase === "failed" ? "to-receive" : phase);
+  const done = phase === "completed";
+  const step = shipStep(order);
+
+  return (
+    <div className="space-y-3">
+      {phase === "failed" && <Banner tone="red">Failed: a delivery attempt failed and has not been rebooked.</Banner>}
+      {returnNote}
+      <Steps current={current} done={done} subStep={step} />
+    </div>
+  );
+}
+
+function Steps({ current: at, done, subStep }: { current: number; done: boolean; subStep: string | null }) {
+  const steps = STEPS;
+  // Once completed, every step is done.
+  const current = done ? steps.length : at;
 
   return (
     <ol aria-label="Order progress" className="flex min-w-max items-start">
@@ -95,7 +116,8 @@ function Progress({ order }: { order: OrderDetail }) {
                 i <= current ? "font-medium text-[#1f1a2e]" : "text-[#9a93a8]",
               )}
             >
-              {orderLabel(step)}
+              {PHASE_LABELS[step]}
+              {i === current && step === "to-ship" && subStep && <span className="block text-[11px] font-normal text-[#6e6680]">{subStep}</span>}
             </span>
           </div>
           {i < steps.length - 1 && (
@@ -113,8 +135,8 @@ function Progress({ order }: { order: OrderDetail }) {
   );
 }
 
-export function LiveProgress({ order }: { order: OrderDetail }) {
-  return <Progress order={{ ...order, status: useLiveStatus().status }} />;
+export function LiveProgress({ order, hasReturn = false }: { order: OrderDetail; hasReturn?: boolean }) {
+  return <Progress order={{ ...order, status: useLiveStatus().status }} hasReturn={hasReturn} />;
 }
 
 /** The actions the viewer's Modules allow, shown against the live status. */

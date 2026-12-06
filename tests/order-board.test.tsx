@@ -98,8 +98,8 @@ describe("Cards / List toggle", () => {
     expect(screen.getByRole("link", { name: "List view" }).getAttribute("aria-current")).toBe("page");
 
     cleanup();
-    render(<OrderListView list={{ rows: [], counts: { all: 0 }, page: 1, pageSize: 25, totalPages: 1 } as unknown as OrderList} params={{ tab: "dispatched", page: 1 }} />);
-    expect(screen.getByRole("link", { name: "Card view" }).getAttribute("href")).toBe("/orders?view=cards&tab=dispatched");
+    render(<OrderListView list={{ rows: [], counts: { all: 0 }, page: 1, pageSize: 25, totalPages: 1 } as unknown as OrderList} params={{ tab: "to-receive", page: 1 }} />);
+    expect(screen.getByRole("link", { name: "Card view" }).getAttribute("href")).toBe("/orders?view=cards&tab=to-receive");
   });
 
   it("goes back to the table from the card view, and never links to Delivery", () => {
@@ -122,14 +122,14 @@ describe("Cards / List toggle", () => {
   });
 
   it("keeps tab and page links on the table without naming the view", () => {
-    render(<OrderListView list={{ rows: [], counts: { all: 0 }, page: 1, pageSize: 25, totalPages: 1 } as unknown as OrderList} params={{ tab: "dispatched", page: 1 }} />);
-    expect(screen.getByRole("link", { name: "List view" }).getAttribute("href")).toBe("/orders?view=list&tab=dispatched");
+    render(<OrderListView list={{ rows: [], counts: { all: 0 }, page: 1, pageSize: 25, totalPages: 1 } as unknown as OrderList} params={{ tab: "to-receive", page: 1 }} />);
+    expect(screen.getByRole("link", { name: "List view" }).getAttribute("href")).toBe("/orders?view=list&tab=to-receive");
   });
 
   it("shows the board's frame at once while the card view loads", () => {
     render(<OrdersSkeleton params={CARDS} />);
     const loading = screen.getByRole("status", { name: "Loading Orders" });
-    for (const column of ["To pack", "Preparing", "Out for delivery", "Completed"]) {
+    for (const column of ["To pay", "To ship", "To receive", "Completed"]) {
       expect(within(loading).getByRole("region", { name: column })).toBeTruthy();
     }
     expect(screen.getByRole("link", { name: "Card view" }).getAttribute("aria-current")).toBe("page");
@@ -142,53 +142,74 @@ describe("the Orders board", () => {
     chooseFilter("Payment", "Cash on delivery");
     expect(screen.getByRole("link", { name: "#1" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "#2" })).toBeNull();
-    expect(screen.getByRole("tab", { name: /^To pack/ }).textContent).toBe("To pack 1");
+    expect(screen.getByRole("tab", { name: /^To ship/ }).textContent).toBe("To ship 1");
+  });
+
+  it("has the phase tabs, then Returns and All, opening on All with a column for each phase", () => {
+    board([card({ id: 1, status: "awaiting payment" }), card({ id: 2, status: "cancelled" })]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["To pay 1", "To ship 0", "To receive 0", "Completed 0", "Failed 0", "Cancelled 1", "Returns 0", "All 2"]);
+    expect(screen.getByRole("tab", { name: /^All/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("link", { name: "#2" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /^Cancelled/ }));
+    expect(screen.getByRole("link", { name: "#2" })).toBeTruthy();
   });
 
   it("has a column for each phase, and its cards open the Order", () => {
-    board([card({ id: 1 }), card({ id: 2, status: "preparing" }), card({ id: 3, status: "dispatched" })]);
-    expect(within(screen.getByRole("region", { name: "To pack" })).getByRole("link", { name: "#1" }).getAttribute("href")).toBe("/orders/1");
-    expect(within(screen.getByRole("region", { name: "Preparing" })).getByRole("link", { name: "#2" })).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "Out for delivery" })).getByRole("link", { name: "#3" })).toBeTruthy();
+    board([card({ id: 4, status: "placed" }), card({ id: 1 }), card({ id: 2, status: "preparing" }), card({ id: 3, status: "dispatched" }), card({ id: 5, status: "dispatched", failedOpen: true })]);
+    expect(within(screen.getByRole("region", { name: "To pay" })).getByRole("link", { name: "#4" })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "To ship" })).getByRole("link", { name: "#1" }).getAttribute("href")).toBe("/orders/1");
+    expect(within(screen.getByRole("region", { name: "To ship" })).getByRole("link", { name: "#2" })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "To receive" })).getByRole("link", { name: "#3" })).toBeTruthy();
+    // A Failed Order is on the Failed tab, with its red link, not among the deliveries on the way.
+    expect(screen.queryByRole("link", { name: "#5" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /^Failed/ }));
+    expect(within(cardFor(5)).getByRole("link", { name: "Failed delivery · resolve" })).toBeTruthy();
   });
 
-  it("labels each card's button with where the Order is now", () => {
+  it("asks Staff to confirm a Cash on Delivery Order in To pay on the Order, and says an online one waits for payment", () => {
+    board([card({ id: 1, status: "placed", paymentMethod: "cash-on-delivery" }), card({ id: 2, status: "confirmed", paymentMethod: "gcash" })]);
+    expect(within(cardFor(1)).getByRole("link", { name: "Confirm order" }).getAttribute("href")).toBe("/orders/1");
+    expect(within(cardFor(2)).getByText("Waiting for the Customer to pay")).toBeTruthy();
+    expect(within(cardFor(2)).queryByRole("button")).toBeNull();
+  });
+
+  it("labels each card with its phase and its button with where the Order is now", () => {
     board([card({ id: 1 }), card({ id: 2, status: "preparing" }), card({ id: 3, status: "dispatched" })]);
-    expect(within(cardFor(1)).getByRole("button", { name: "Paid" })).toBeTruthy();
-    expect(within(cardFor(2)).getByRole("button", { name: "Preparing" })).toBeTruthy();
-    expect(within(cardFor(3)).getByRole("button", { name: "Out for delivery" })).toBeTruthy();
+    expect(within(cardFor(1)).getByText("To ship")).toBeTruthy();
+    expect(within(cardFor(1)).getByRole("button", { name: "To pack" })).toBeTruthy();
+    expect(within(cardFor(2)).getByRole("button", { name: "Packed" })).toBeTruthy();
+    expect(within(cardFor(3)).getByRole("button", { name: "To receive" })).toBeTruthy();
   });
 
   it("opens the next phase's dialog from the status button", () => {
     board([card({ id: 1 }), card({ id: 2, status: "preparing" })]);
-    fireEvent.click(within(cardFor(1)).getByRole("button", { name: "Paid" }));
+    fireEvent.click(within(cardFor(1)).getByRole("button", { name: "To pack" }));
     expect(screen.getByRole("alertdialog", { name: "Pack Order #1?" })).toBeTruthy();
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
 
-    fireEvent.click(within(cardFor(2)).getByRole("button", { name: "Preparing" }));
+    fireEvent.click(within(cardFor(2)).getByRole("button", { name: "Packed" }));
     expect(screen.getByRole("alertdialog", { name: "Mark Order #2 as dispatched?" })).toBeTruthy();
   });
 
-  it("moves the card to Preparing at once, and puts it back with the reason on refusal", async () => {
+  it("marks the card Packed at once, and puts it back with the reason on refusal", async () => {
     const pending = deferred<Awaited<ReturnType<typeof startPreparing>>>();
     vi.mocked(startPreparing).mockReturnValue(pending.promise);
     board([card({})]);
-    fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "Paid" }));
+    fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "To pack" }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Pack order" }));
 
-    expect(within(screen.getByRole("region", { name: "Preparing" })).getByRole("link", { name: "#1042" })).toBeTruthy();
-    expect(within(cardFor(1042)).getByRole("button", { name: "Preparing" })).toBeTruthy();
+    expect(within(cardFor(1042)).getByRole("button", { name: "Packed" })).toBeTruthy();
 
     await act(async () => pending.settle({ ok: false, reason: "IMS deduction could not be confirmed. Refresh before retrying." }));
     expect(toast.error).toHaveBeenCalledWith("IMS deduction could not be confirmed. Refresh before retrying.");
-    await waitFor(() => expect(within(screen.getByRole("region", { name: "To pack" })).getByRole("link", { name: "#1042" })).toBeTruthy());
+    await waitFor(() => expect(within(cardFor(1042)).getByRole("button", { name: "To pack" })).toBeTruthy());
     expect(startPreparing).toHaveBeenCalledWith(1042);
   });
 
   it("shows a read-only status, with no button, to people without the Fulfilment Module", () => {
     board([card({})], false);
     expect(within(cardFor(1042)).queryByRole("button")).toBeNull();
-    expect(within(cardFor(1042)).getAllByText("Paid").length).toBeGreaterThan(0);
+    expect(within(cardFor(1042)).getAllByText("To pack").length).toBeGreaterThan(0);
   });
 
   it("offers no button on a completed Order", () => {
@@ -202,28 +223,30 @@ describe("the status button in the list", () => {
   it("is a button with the current status where there is a next phase, and a plain pill otherwise", () => {
     list([row({ id: 1 }), row({ id: 2, status: "delivered" }), row({ id: 3, status: "placed", paymentLabel: "Unpaid" })]);
     const rowOf = (id: number) => screen.getByRole("link", { name: `#${id}` }).closest("[data-order-row]") as HTMLElement;
-    expect(within(rowOf(1)).getByRole("button", { name: "Paid" })).toBeTruthy();
-    expect(within(rowOf(2)).queryByRole("button", { name: "Delivered" })).toBeNull();
-    expect(within(rowOf(3)).queryByRole("button", { name: "Placed" })).toBeNull();
+    expect(within(rowOf(1)).getByRole("button", { name: "To pack" })).toBeTruthy();
+    expect(within(rowOf(2)).queryByRole("button")).toBeNull();
+    expect(within(rowOf(2)).getByText("Completed")).toBeTruthy();
+    expect(within(rowOf(3)).queryByRole("button")).toBeNull();
+    expect(within(rowOf(3)).getByText("To pay")).toBeTruthy();
   });
 
   it("is a plain pill for people without the Fulfilment Module", () => {
     list([row({ id: 1, status: "preparing" })], false);
-    expect(screen.queryByRole("button", { name: "Preparing" })).toBeNull();
-    expect(screen.getAllByText("Preparing").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Packed" })).toBeNull();
+    expect(screen.getAllByText("Packed").length).toBeGreaterThan(0);
   });
 
   it("packs a paid Order from the list, optimistically, with rollback on refusal", async () => {
     const pending = deferred<Awaited<ReturnType<typeof startPreparing>>>();
     vi.mocked(startPreparing).mockReturnValue(pending.promise);
     list([row({ id: 9 })]);
-    fireEvent.click(screen.getByRole("button", { name: "Paid" }));
+    fireEvent.click(screen.getByRole("button", { name: "To pack" }));
     fireEvent.click(within(screen.getByRole("alertdialog", { name: "Pack Order #9?" })).getByRole("button", { name: "Pack order" }));
-    expect(screen.getByRole("button", { name: "Preparing" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Packed" })).toBeTruthy();
 
     await act(async () => pending.settle({ ok: false, reason: "The stock could not be deducted." }));
     expect(toast.error).toHaveBeenCalledWith("The stock could not be deducted.");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Paid" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("button", { name: "To pack" })).toBeTruthy());
   });
 });
 

@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { customerNameSql } from "@/lib/deleted-customer";
 
 import { paymentStatusOf } from "@/features/customer-profiles/rules";
+import { ORDER_PHASES, phaseOf, type OrderPhase } from "./order-phase";
 import type { OrderRow } from "./orders";
 
 export interface FulfilmentOrder extends OrderRow {
@@ -19,6 +20,8 @@ export interface FulfilmentOrder extends OrderRow {
   lalamove: { status: string; updatedAt: Date } | null;
   /** A Cash on Delivery Order delivered (by Lalamove) before Staff recorded the cash. */
   cashToRecord: boolean;
+  /** The Order has a Return that was not cancelled: it is also under Returns. */
+  returnOpen?: boolean;
 }
 
 /** Lalamove's booking statuses in the shop's words. */
@@ -36,41 +39,60 @@ export function lalamoveStatusLabel(status: string): string {
   return LALAMOVE_STATUS_LABELS[status] ?? status.toLowerCase().replace(/_/g, " ");
 }
 
-export const TABS = [
-  { key: "all-active", label: "All active" },
-  { key: "to-pack", label: "To pack" },
-  { key: "preparing", label: "Preparing" },
-  { key: "out-for-delivery", label: "Out for delivery" },
-  { key: "failed", label: "Failed" },
-  { key: "completed", label: "Completed" },
+/** The Orders page's card view: the phases, then Returns and All (owner's decision, 2026-12-06). All shows the columns. */
+export const ORDER_BOARD_TABS = [
+  ...ORDER_PHASES,
+  { key: "returns", label: "Returns" },
   { key: "all", label: "All" },
 ] as const;
-export type FulfilmentTab = (typeof TABS)[number]["key"];
+
+/** The Delivery page: nothing there is To pay. All active shows the columns. */
+export const DELIVERY_TABS = [
+  { key: "all-active", label: "All active" },
+  { key: "to-ship", label: "To ship" },
+  { key: "to-receive", label: "To receive" },
+  { key: "failed", label: "Failed" },
+  { key: "completed", label: "Completed" },
+  { key: "cancelled", label: "Cancelled" },
+  { key: "returns", label: "Returns" },
+  { key: "all", label: "All" },
+] as const;
+
+export type FulfilmentTab = (typeof ORDER_BOARD_TABS)[number]["key"] | (typeof DELIVERY_TABS)[number]["key"];
 
 export type FulfilmentBoard = { orders: FulfilmentOrder[] };
 export type FulfilmentBoardResult = { ok: true; board: FulfilmentBoard } | { ok: false };
 
 const COMPLETED = ["delivered", "received"];
 
-/** The phase an Order is in. Tabs are views, never statuses. */
-export function tabOf(order: FulfilmentOrder): Exclude<FulfilmentTab, "all-active" | "all"> | null {
-  if (readyToPrepare(order)) return "to-pack";
-  if (order.status === "preparing") return "preparing";
-  if (order.status === "dispatched") return order.failedOpen ? "failed" : "out-for-delivery";
-  if (COMPLETED.includes(order.status)) return "completed";
-  return null;
-}
+/** How long finished Orders stay on the boards: Completed by when it was delivered; Cancelled by when it was placed and Returns by when the Return was asked. The list view has every Order. */
+export const RECENT_DAYS = 7;
+export const RECENT_LIST_DAYS = 30;
 
-/** Orders on a tab: To pack and the like oldest first, Completed newest first by original completion time. */
+/** The Order's phase on the boards. */
+export const boardPhaseOf = (order: FulfilmentOrder): OrderPhase => phaseOf(order);
+
+const PHASE_ORDER: OrderPhase[] = ["to-pay", "to-ship", "to-receive", "failed", "completed", "cancelled"];
+
+/**
+ * Orders under a tab or column: open phases oldest first, Completed newest first by completion. Failed Orders are
+ * only on Failed (and All) until the failed delivery is rebooked, so they never sit among the deliveries on the way.
+ */
 export function ordersOnTab(board: FulfilmentBoard, tab: FulfilmentTab): FulfilmentOrder[] {
   const completedFirst = (a: FulfilmentOrder, b: FulfilmentOrder) => (b.deliveredAt?.getTime() ?? 0) - (a.deliveredAt?.getTime() ?? 0);
-  const openOrders = board.orders.filter(o => { const t = tabOf(o); return t !== null && t !== "completed"; });
-  const done = board.orders.filter(o => tabOf(o) === "completed").sort(completedFirst);
-  // An open failed delivery leaves All active and Out for delivery; it is listed on Failed until it is rebooked.
-  if (tab === "all-active") return openOrders.filter(o => tabOf(o) !== "failed");
-  if (tab === "all") return [...openOrders, ...done];
-  if (tab === "completed") return done;
-  return openOrders.filter(o => tabOf(o) === tab);
+  const byPhase = (phase: OrderPhase) => {
+    const orders = board.orders.filter((o) => boardPhaseOf(o) === phase);
+    return phase === "completed" ? orders.sort(completedFirst) : orders;
+  };
+  if (tab === "all") return PHASE_ORDER.flatMap(byPhase);
+  if (tab === "all-active") return (["to-ship", "to-receive"] as const).flatMap(byPhase);
+  if (tab === "returns") return board.orders.filter((o) => o.returnOpen);
+  return byPhase(tab);
+}
+
+/** The Delivery page's board: every Order but those still To pay, which are not ready to ship. */
+export function deliveryBoard(board: FulfilmentBoard): FulfilmentBoard {
+  return { orders: board.orders.filter((o) => boardPhaseOf(o) !== "to-pay") };
 }
 
 /** The storefront permits preparation once Cash on Delivery is confirmed, or payment is accepted. */
@@ -78,20 +100,24 @@ export function readyToPrepare(order: { status: string; paymentMethod: string })
   return order.status === "paid" || (order.status === "confirmed" && order.paymentMethod === "cash-on-delivery");
 }
 
-/** Open Orders oldest first; completed Orders within a rolling seven days of their original completion time. */
+/**
+ * Open Orders (To pay through Failed) oldest first; completed Orders within a rolling seven days of delivery;
+ * cancelled Orders placed, and Orders with a Return not cancelled asked, within thirty days.
+ */
 export async function loadFulfilmentBoard(
   connect: () => postgres.Sql,
   options: { now?: Date } = {},
 ): Promise<FulfilmentBoardResult> {
   const now = options.now ?? new Date();
-  const completedSince = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const completedSince = new Date(now.getTime() - RECENT_DAYS * 24 * 60 * 60 * 1000);
+  const recentSince = new Date(now.getTime() - RECENT_LIST_DAYS * 24 * 60 * 60 * 1000);
   try {
     const sql = connect();
     const rows = await sql<{
       id: number; status: string; fulfillment_method: string; payment_method: string;
       completed_at: Date | null; packed_by_name: string | null; failed_open: boolean; created_at: Date; customer_id: string; full_name: string; total: number;
       courier: string | null; courier_tracking_url: string | null; rider_name: string | null; cod_collected: boolean;
-      lalamove_status: string | null; lalamove_updated_at: Date | null;
+      lalamove_status: string | null; lalamove_updated_at: Date | null; return_open: boolean;
     }[]>`
       select o.id, o.status, o.fulfillment_method, o.payment_method,
         o.delivered_at as completed_at,
@@ -100,15 +126,18 @@ export async function loadFulfilmentBoard(
         o.created_at, o.customer_id, ${sql.unsafe(customerNameSql('c'))} as full_name,
         coalesce(o.total_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0)) as total,
         o.courier, o.courier_tracking_url, o.rider_name, o.cod_collected_at is not null as cod_collected,
-        b.status as lalamove_status, b.updated_at as lalamove_updated_at
+        b.status as lalamove_status, b.updated_at as lalamove_updated_at,
+        exists (select 1 from public.order_returns r where r.order_id = o.id and r.status <> 'cancelled') as return_open
       from public.orders o join public.customers c on c.id = o.customer_id
       left join lateral (
         select status, updated_at from public.order_lalamove_bookings where order_id = o.id order by created_at desc limit 1
       ) b on true
-      where o.status in ('confirmed', 'paid', 'preparing', 'dispatched')
+      where o.status in ('placed', 'confirmed', 'awaiting payment', 'paid', 'preparing', 'dispatched')
         or (o.status in ('delivered', 'received')
           and o.delivered_at >= ${completedSince}
           and o.delivered_at <= ${now})
+        or (o.status = 'cancelled' and o.created_at >= ${recentSince})
+        or exists (select 1 from public.order_returns r where r.order_id = o.id and r.status <> 'cancelled' and r.requested_at >= ${recentSince})
       order by o.created_at, o.id`;
     const lines = rows.length === 0 ? [] : await sql<{ order_id: number; product_name: string; quantity: number }[]>`
       select order_id, product_name, quantity from public.order_lines
@@ -122,6 +151,7 @@ export async function loadFulfilmentBoard(
       courier: row.courier ? { name: row.courier, trackingUrl: row.courier_tracking_url, rider: row.rider_name } : null,
       lalamove: row.lalamove_status && row.lalamove_updated_at ? { status: row.lalamove_status, updatedAt: row.lalamove_updated_at } : null,
       cashToRecord: row.payment_method === "cash-on-delivery" && COMPLETED.includes(row.status) && !row.cod_collected,
+      returnOpen: row.return_open,
       lines: lines.filter(line => line.order_id === row.id).map(line => ({ product: line.product_name, quantity: line.quantity })),
     }));
     return { ok: true, board: { orders } };

@@ -49,7 +49,7 @@ describe('Customer Profile Total spent', () => {
     expect(payments.collected).toEqual({ count: 1, centavos: 115000 });
     const board = await loadFulfilmentBoard(() => db.sql, { now });
     expect(board.ok && board.board.orders.filter(row => row.status === 'received').map(row => row.id)).toEqual([cod, gcash]);
-    expect(board.ok && ordersOnTab(board.board, 'to-pack')).toEqual([]);
+    expect(board.ok && ordersOnTab(board.board, 'to-ship')).toEqual([]);
   });
   it('counts an Order paid online through Xendit at checkout as paid, at its saved total, with no proof', async () => {
     const id = await order('paid', 21900, 13600);

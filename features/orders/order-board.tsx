@@ -11,8 +11,10 @@ import { formatDate } from "@/features/customer-profiles/format";
 import { orderLabel } from "@/features/customer-profiles/rules";
 
 import { useDeliveryFilter } from "./delivery-filters";
-import { ordersOnTab, TABS, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
-import { BOARD_COLUMNS, boardStatusLabel, COLUMN_FRAME, COLUMNS_FRAME } from "./fulfilment-layout";
+import { ORDER_BOARD_TABS, ordersOnTab, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
+import { boardNote, COLUMN_FRAME, COLUMNS_FRAME, ORDER_BOARD_COLUMNS } from "./fulfilment-layout";
+import { awaitsConfirmation, phaseOf } from "./order-phase";
+import { PhaseChips } from "./phase-chips";
 import type { MoveStatus } from "./fulfilment-moves";
 import { MoveRules } from "./move-rules";
 import { ViewToggle, type OrderListParams } from "./order-view-toggle";
@@ -36,9 +38,7 @@ function OrderCard({ order, canMove, onMove }: { order: FulfilmentOrder; canMove
         <RowLink href={`/orders/${order.id}`} className="flex-1 text-sm font-semibold text-[#5b2a86]">
           #{order.id}
         </RowLink>
-        <span className="rounded-full bg-[#efe6f8] px-2.5 py-[3px] text-xs font-medium text-[#5b2a86]">
-          {boardStatusLabel(order.status)}
-        </span>
+        <PhaseChips order={order} />
       </div>
       <p className="truncate text-[13px] font-medium text-[#1f1a2e]">{order.customerName}</p>
       <p className="truncate text-xs text-[#6e6680]">
@@ -55,7 +55,14 @@ function OrderCard({ order, canMove, onMove }: { order: FulfilmentOrder; canMove
         </Link>
       )}
       {order.packedBy && <p className="truncate text-xs text-[#6e6680]">Packed by {order.packedBy.name}</p>}
-      {!["delivered", "received"].includes(order.status) && (
+      {awaitsConfirmation(order) ? (
+        // Confirming quotes the delivery fee and checks the Cash on Delivery flags, on the Order itself.
+        <Link href={`/orders/${order.id}`} prefetch className={`${ABOVE_ROW_LINK} mt-1 block w-full rounded-lg bg-[#fdf1d8] px-2 py-1.5 text-center text-[13px] font-semibold text-[#8a5a00] hover:brightness-95`}>
+          Confirm order
+        </Link>
+      ) : phaseOf(order) === "to-pay" ? (
+        <p className="mt-1 rounded-lg bg-[#fdf1d8] px-2 py-1.5 text-center text-[13px] font-medium text-[#8a5a00]">Waiting for the Customer to pay</p>
+      ) : !["completed", "cancelled"].includes(phaseOf(order)) && (
         <div className={`${ABOVE_ROW_LINK} mt-1`}>
           <StatusMoveButton order={order} canMove={canMove} size="card" onMove={(status) => onMove(order.id, status)} />
         </div>
@@ -65,9 +72,8 @@ function OrderCard({ order, canMove, onMove }: { order: FulfilmentOrder; canMove
 }
 
 const EMPTY = <EmptyState bare compact title="No Orders here." description="Nothing at this step right now." />;
-const COMPLETED_NOTE = "Completed shows the last 7 days.";
 
-/** One phase of the All active board: scrolls and pages on its own. */
+/** One phase of the All board: scrolls and pages on its own. */
 function Column({ id, label, orders, canMove, onMove }: { id: string; label: string; orders: FulfilmentOrder[]; canMove: boolean; onMove: Move }) {
   const pages = useClientPagination(orders);
   const list = useRef<HTMLUListElement>(null);
@@ -82,7 +88,7 @@ function Column({ id, label, orders, canMove, onMove }: { id: string; label: str
         {label}
         <span className="rounded-full bg-white px-1.5 py-px text-[11px] text-[#52525b]">{orders.length}</span>
       </h2>
-      {id === "completed" && <p className="px-1 pb-2 text-xs text-[#6e6680]">{COMPLETED_NOTE}</p>}
+      {boardNote(id) && <p className="px-1 pb-2 text-xs text-[#6e6680]">{boardNote(id)}</p>}
       <ul ref={list} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto rounded-lg">
         {pages.pageItems.map((order) => (
           <OrderCard key={order.id} order={order} canMove={canMove} onMove={onMove} />
@@ -100,7 +106,7 @@ function Grid({ tab, orders, canMove, onMove }: { tab: FulfilmentTab; orders: Fu
 
   return (
     <div className="flex min-h-0 flex-1 flex-col rounded-xl bg-[#efebf4] px-3 py-3.5 leading-[normal]">
-      {tab === "completed" || tab === "all" ? <p className="px-1 pb-2.5 text-xs text-[#6e6680]">{COMPLETED_NOTE}</p> : null}
+      {boardNote(tab) ? <p className="px-1 pb-2.5 text-xs text-[#6e6680]">{boardNote(tab)}</p> : null}
       {orders.length === 0 ? (
         EMPTY
       ) : (
@@ -128,7 +134,7 @@ function moved(board: FulfilmentBoard, { id, status }: { id: number; status: Mov
 export function OrderBoardView({ board: served, params, canMove }: { board: FulfilmentBoard; params: OrderListParams; canMove: boolean }) {
   const [all, move] = useOptimistic(served, moved);
   const { filtered: board, sorted, menus } = useDeliveryFilter(all);
-  const [tab, setTab] = useState<FulfilmentTab>("all-active");
+  const [tab, setTab] = useState<FulfilmentTab>("all");
   const onMove: Move = (id, status) => move({ id, status });
 
   return (
@@ -139,18 +145,21 @@ export function OrderBoardView({ board: served, params, canMove }: { board: Fulf
           className="min-w-0 flex-1"
           active={tab}
           onSelect={setTab}
-          tabs={TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
+          tabs={ORDER_BOARD_TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
           children={menus}
         />
         <ViewToggle params={params} />
       </div>
 
-      <div role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label} className="flex min-h-0 flex-1 flex-col">
-        {tab === "all-active" ? (
-          <div className={COLUMNS_FRAME}>
-            {BOARD_COLUMNS.map(({ key, label }) => (
-              <Column key={key} id={key} label={label} orders={sorted(ordersOnTab(board, key))} canMove={canMove} onMove={onMove} />
-            ))}
+      <div role="tabpanel" aria-label={ORDER_BOARD_TABS.find((t) => t.key === tab)?.label} className="flex min-h-0 flex-1 flex-col">
+        {tab === "all" ? (
+          <div className="flex min-h-0 flex-1 flex-col gap-2">
+            <div className={COLUMNS_FRAME}>
+              {ORDER_BOARD_COLUMNS.map(({ key, label }) => (
+                <Column key={key} id={key} label={label} orders={sorted(ordersOnTab(board, key))} canMove={canMove} onMove={onMove} />
+              ))}
+            </div>
+            <p className="shrink-0 text-xs text-[#6e6680]">Failed and Cancelled Orders are on their own tabs.</p>
           </div>
         ) : (
           <Grid key={tab} tab={tab} orders={sorted(ordersOnTab(board, tab))} canMove={canMove} onMove={onMove} />

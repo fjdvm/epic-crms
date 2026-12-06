@@ -45,18 +45,18 @@ describe("the Delivery list", () => {
     expect(ids()).toEqual(["#4", "#2", "#3", "#1"]);
   });
 
-  it("moves an open failed delivery off All active and Out for delivery, onto Failed", () => {
+  it("moves an open failed delivery off All active and To receive, onto Failed", () => {
     render(<DeliveryListView board={{ orders: [
       order({ id: 1, status: "dispatched" }),
       order({ id: 2, status: "dispatched", failedOpen: true }),
     ] }} />);
     const tabNamed = (name: RegExp) => screen.getByRole("tab", { name });
     expect(tabNamed(/^All active/).textContent).toBe("All active 1");
-    expect(tabNamed(/^Out for delivery/).textContent).toBe("Out for delivery 1");
+    expect(tabNamed(/^To receive/).textContent).toBe("To receive 1");
     expect(tabNamed(/^Failed/).textContent).toBe("Failed 1");
     expect(screen.getByRole("link", { name: "Delivery of Order #1" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Delivery of Order #2" })).toBeNull();
-    fireEvent.click(tabNamed(/^Out for delivery/));
+    fireEvent.click(tabNamed(/^To receive/));
     expect(screen.queryByRole("link", { name: "Delivery of Order #2" })).toBeNull();
     fireEvent.click(tabNamed(/^Failed/));
     expect(screen.getByRole("link", { name: "Delivery of Order #2" })).toBeTruthy();
@@ -94,7 +94,7 @@ describe("the Delivery list", () => {
       order({ id: 2, status: "paid" }),
     ] }} />);
     chooseFilter("Courier", "Lalamove");
-    fireEvent.click(screen.getByRole("tab", { name: /^To pack/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /^To ship/ }));
     expect(screen.getByText("No deliveries match.")).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" }).at(-1)!);
     expect(screen.getByRole("link", { name: "Delivery of Order #2" })).toBeTruthy();
@@ -122,7 +122,7 @@ describe("the Delivery list", () => {
     ] }} />);
     expect(screen.queryByRole("link", { name: "Delivery of Order #5" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /Completed/ }));
-    expect(within(row(5)).getByText("Delivered")).toBeTruthy();
+    expect(within(row(5)).getByText("Completed")).toBeTruthy();
     expect(within(row(5)).getByText("Delivered by Lalamove")).toBeTruthy();
     expect(within(row(5)).getByText("Cash to record")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Delivery of Order #6" })).toBeNull();
@@ -134,10 +134,10 @@ describe("the Delivery list", () => {
     render(<DeliveryListView board={{ orders: [order({})] }} />);
     fireEvent.click(within(row(1042)).getByRole("button"));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Pack order" }));
-    await waitFor(() => expect(within(row(1042)).getByRole("button").textContent).toContain("Preparing"));
+    await waitFor(() => expect(within(row(1042)).getByRole("button").textContent).toContain("Packed"));
     await act(async () => settle({ ok: false, reason: "IMS deduction could not be confirmed. Refresh before retrying." }));
     expect(toast.error).toHaveBeenCalledWith("IMS deduction could not be confirmed. Refresh before retrying.");
-    await waitFor(() => expect(within(row(1042)).getByRole("button").textContent).not.toContain("Preparing"));
+    await waitFor(() => expect(within(row(1042)).getByRole("button").textContent).toContain("To pack"));
   });
 
   it("names how each Order is booked", () => {

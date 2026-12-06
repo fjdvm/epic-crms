@@ -128,7 +128,7 @@ function MarkDelivered({ id, cod, total, triggerClassName, triggerLabel, trigger
       successMessage={`Order #${id} delivered.`}
     >
       <ProofOfDelivery source={source} onSource={setSource} photo={photo} onPhoto={setPhoto} link={link} onLink={setLink} linkError={linkError} />
-      {cod && <CollectedAmount move="Out for delivery → Delivered" total={total} value={collected} onChange={setCollected} />}
+      {cod && <CollectedAmount move="To receive → Completed" total={total} value={collected} onChange={setCollected} />}
       {/* The Figma dialog's Feedback request row; the storefront always schedules it, so there is no toggle. */}
       <div className="space-y-1">
         <p className="font-medium text-foreground">Send Feedback request in 2 days</p>
@@ -207,7 +207,7 @@ export function FulfilmentMove({
         triggerVariant={triggerVariant}
         triggerClassName={cn(triggerLabel === undefined && PACK_COLOUR, triggerClassName)}
         title={`Pack Order #${id}?`}
-        description="Your name is recorded as the packer and the stock is deducted. The Order moves to Preparing; Staff with the Orders Module can still cancel it until it is dispatched."
+        description="Your name is recorded as the packer and the stock is deducted. The Order stays in To ship, marked Packed; Staff with the Orders Module can still cancel it until it is dispatched."
         confirm="Pack order"
         busy="Packing…"
         run={() => startPreparing(id)}

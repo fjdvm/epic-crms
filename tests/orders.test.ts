@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { phaseOf } from "@/features/orders/order-phase";
 import { loadOrder, loadOrders, ORDER_TABS } from "@/features/orders/orders";
 
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
@@ -15,7 +16,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await db.sql`truncate order_returns, order_delivery_addresses, order_lines, orders, customers restart identity cascade`;
+  await db.sql`truncate failed_deliveries, order_returns, order_delivery_addresses, order_lines, orders, customers restart identity cascade`;
   await db.sql`insert into customers (id, full_name, first_name, email) values
     ('c1', 'Maria Santos', 'Maria', 'maria@example.com'),
     ('c2', 'Jose Reyes', 'Jose', 'jose@example.com')`;
@@ -57,63 +58,67 @@ async function list(query: Parameters<typeof loadOrders>[1] = {}) {
 }
 
 describe("the Orders list", () => {
-  it("has a tab per storefront status, after All", () => {
-    expect(ORDER_TABS).toEqual([
-      "all",
-      "placed",
-      "confirmed",
-      "awaiting payment",
-      "paid",
-      "preparing",
-      "dispatched",
-      "delivered",
-      "received",
-      "cancelled",
-      "returned",
-      "cancel-requests",
-    ]);
+  it("has a tab per Order phase, then Returns and All", () => {
+    expect(ORDER_TABS).toEqual(["to-pay", "to-ship", "to-receive", "completed", "failed", "cancelled", "returns", "all"]);
   });
 
-  it("filters Returned by Orders that have a Return, whatever their status, and counts each Order once", async () => {
+  it("filters Returns by Orders that have a Return not cancelled, whatever their phase, and counts each Order once", async () => {
     const delivered = await order({ status: "delivered" });
     const received = await order({ status: "received" });
-    await order({ status: "delivered" });
+    const withdrawn = await order({ status: "delivered" });
     for (const id of [delivered, delivered, received]) {
       await db.sql`insert into order_returns (order_id, reason, amount_in_centavos) values (${id}, 'damaged', 1000)`;
     }
+    await db.sql`insert into order_returns (order_id, reason, amount_in_centavos, status) values (${withdrawn}, 'damaged', 1000, 'cancelled')`;
 
-    const returned = await list({ tab: "returned" });
+    const returned = await list({ tab: "returns" });
 
     expect(returned.rows.map((r) => r.id).sort()).toEqual([delivered, received].sort());
-    expect(returned.rows.every((r) => r.status !== "returned")).toBe(true);
-    expect(returned.counts.returned).toBe(2);
+    expect(returned.counts.returns).toBe(2);
     expect(returned.counts.all).toBe(3);
-    expect(returned.counts.delivered).toBe(2);
+    expect(returned.counts.completed).toBe(3);
   });
 
-  it("counts every status, and All is the sum", async () => {
+  it("counts every phase, and All is the sum", async () => {
     await order({ status: "placed" });
-    await order({ status: "placed" });
-    await order({ status: "paid" });
+    await order({ status: "placed", payment: "gcash" });
+    await order({ status: "confirmed" });
+    await order({ status: "paid", payment: "gcash" });
+    await order({ status: "dispatched" });
+    const failed = await order({ status: "dispatched" });
+    await db.sql`insert into failed_deliveries (id, order_id, reason, next_step, customer_message, staff_id, staff_name)
+      values ('00000000-0000-0000-0000-000000000001', ${failed}, 'Customer not home', 'rebook', 'x', 'u1', 'Liza')`;
     await order({ status: "delivered" });
     await order({ status: "cancelled" });
 
     const { counts } = await list();
 
     expect(counts).toEqual({
-      all: 5,
-      "cancel-requests": 0,
-      placed: 2,
-      confirmed: 0,
-      "awaiting payment": 0,
-      paid: 1,
-      preparing: 0,
-      dispatched: 0,
-      delivered: 1,
-      received: 0,
+      all: 8,
+      "to-pay": 2,
+      "to-ship": 2,
+      "to-receive": 1,
+      failed: 1,
+      completed: 1,
       cancelled: 1,
-      returned: 0,
+      returns: 0,
+      "cancel-requests": 0,
     });
+  });
+
+  it("files every status and payment method under the same phase on the server as phaseOf does", async () => {
+    const statuses = ["placed", "confirmed", "awaiting payment", "paid", "preparing", "dispatched", "ready for pickup", "delivered", "collected", "received", "cancelled"];
+    const expected = new Map<number, string>();
+    for (const status of statuses) {
+      for (const payment of ["cash-on-delivery", "gcash", "maya", "bank-transfer"]) {
+        expected.set(await order({ status, payment }), phaseOf({ status, paymentMethod: payment }));
+      }
+    }
+
+    for (const tab of ["to-pay", "to-ship", "to-receive", "completed", "cancelled"] as const) {
+      const { rows } = await list({ tab, pageSize: 100 });
+      expect(rows.map((r) => r.id).sort((a, b) => a - b)).toEqual([...expected].filter(([, phase]) => phase === tab).map(([id]) => id));
+    }
   });
 
   it("shows only the Orders of the chosen tab, newest first", async () => {
@@ -121,7 +126,7 @@ describe("the Orders list", () => {
     const newer = await order({ status: "paid", createdAt: "2026-10-19T00:00:00Z" });
     await order({ status: "placed" });
 
-    const { rows } = await list({ tab: "paid" });
+    const { rows } = await list({ tab: "to-ship" });
 
     expect(rows.map((r) => r.id)).toEqual([newer, older]);
   });
@@ -184,10 +189,10 @@ describe("the Orders list", () => {
   it("pages the list and keeps counts across pages", async () => {
     for (let i = 0; i < 3; i++) await order({ status: "placed" });
 
-    const second = await list({ tab: "placed", page: 2, pageSize: 2 });
+    const second = await list({ tab: "to-pay", page: 2, pageSize: 2 });
 
     expect(second.rows).toHaveLength(1);
-    expect(second).toMatchObject({ page: 2, totalPages: 2, counts: { placed: 3, all: 3 } });
+    expect(second).toMatchObject({ page: 2, totalPages: 2, counts: { "to-pay": 3, all: 3 } });
   });
 
   it("says so instead of throwing when the database cannot be read", async () => {

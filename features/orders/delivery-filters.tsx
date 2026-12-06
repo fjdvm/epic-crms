@@ -7,7 +7,8 @@ import { PRIORITY, PRIORITY_SORT, SortMenu, useSortState } from "@/components/sh
 import { orderLabel } from "@/features/customer-profiles/rules";
 import { filterByFields, rankThenOldest, sortRows, type ColumnDef, type FilterField } from "@/lib/table/sort-filter";
 
-import { lalamoveStatusLabel, tabOf, type FulfilmentBoard, type FulfilmentOrder } from "./fulfilment";
+import { boardPhaseOf, lalamoveStatusLabel, type FulfilmentBoard, type FulfilmentOrder } from "./fulfilment";
+import type { OrderPhase } from "./order-phase";
 
 /** Who carries the Order, as the Courier column shows it. */
 export function courierOf(order: FulfilmentOrder): string {
@@ -33,12 +34,13 @@ export function updatedAt(order: FulfilmentOrder): Date {
   return new Date(Math.max(...times.map((t) => new Date(t).getTime())));
 }
 
-const PHASE_RANK = { "to-pack": 2, preparing: 3, "out-for-delivery": 4, failed: 4, completed: 5 } as const;
+const PHASE_RANK: Record<OrderPhase, number> = { "to-pay": 2, "to-ship": 3, "to-receive": 5, failed: 5, completed: 6, cancelled: 7 };
 
 /** Needs attention first: an open failed delivery, then cash to record, then each phase in turn; oldest first within. */
 export function deliveryPriority(order: FulfilmentOrder): number {
-  const phase = tabOf(order);
-  const rank = order.failedOpen ? 0 : order.cashToRecord ? 1 : phase ? PHASE_RANK[phase] : 6;
+  const phase = boardPhaseOf(order);
+  // Within To ship, an Order still to pack comes before a packed one.
+  const rank = order.failedOpen ? 0 : order.cashToRecord ? 1 : PHASE_RANK[phase] + (phase === "to-ship" && order.status === "preparing" ? 1 : 0);
   return rankThenOldest(rank, order.createdAt);
 }
 

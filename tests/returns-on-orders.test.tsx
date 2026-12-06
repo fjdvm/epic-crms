@@ -149,13 +149,19 @@ describe("Returns on the Order detail page", () => {
     expect(links[0].closest("tr")?.className).toContain("relative");
   });
 
-  it("shows a received Order as a status with its own step", () => {
+  it("shows a received Order as Completed, every step done, with Received as its stored status", () => {
     render(<OrderDetailView order={detail({ status: "received" })} />);
 
-    expect(screen.getAllByText("Received").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByRole("list", { name: "Order progress" }).querySelector("[aria-current=step]")?.textContent).toContain(
-      "Received",
-    );
+    expect(screen.getByText("Status: Received")).toBeTruthy();
+    const steps = screen.getByRole("list", { name: "Order progress" });
+    expect([...steps.querySelectorAll("li")].every((li) => li.getAttribute("data-done") === "true")).toBe(true);
+    expect(steps.querySelector("[aria-current=step]")).toBeNull();
+  });
+
+  it("says on the progress that the Order has a Return", () => {
+    render(<OrderDetailView order={detail({ status: "received" })} returnSummary={{ returns: [{ id: 15 } as never], replacementFor: null }} />);
+
+    expect(screen.getAllByRole("note").map((n) => n.textContent)).toContain("This Order has a Return. It is also under Returns.");
   });
 });
 

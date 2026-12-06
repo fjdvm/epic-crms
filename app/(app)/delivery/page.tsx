@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { mayReadFulfilmentReport } from "@/features/reports/fulfilment-report";
-import { loadFulfilmentBoard } from "@/features/orders/fulfilment";
+import { deliveryBoard, loadFulfilmentBoard } from "@/features/orders/fulfilment";
 import { FulfilmentBoardView } from "@/features/orders/fulfilment-board";
 import { DeliveryListView } from "@/features/orders/delivery-list";
 import { DeliveryViewToggle, parseDeliveryView } from "@/features/orders/delivery-view-toggle";
@@ -41,7 +41,7 @@ export default async function DeliveryPage({ searchParams }: { searchParams: Sea
        )}
       </div>
       {result.ok ? (
-        view === "cards" ? <FulfilmentBoardView board={result.board} /> : <DeliveryListView board={result.board} />
+        view === "cards" ? <FulfilmentBoardView board={deliveryBoard(result.board)} /> : <DeliveryListView board={deliveryBoard(result.board)} />
       ) : (
         <Alert variant="destructive">
           <AlertTitle>Delivery is temporarily unavailable</AlertTitle>

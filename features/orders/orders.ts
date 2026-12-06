@@ -6,6 +6,7 @@ import { paymentStatusOf } from "@/features/customer-profiles/rules";
 import { safeReason } from "./placement-audit";
 import { isOccurrence, isStatusEmailKind, type FailedEmail, type StatusEmailKind } from "./status-emails";
 import { freeDeliveryRule, type FreeDeliveryRule } from "./free-delivery";
+import { ORDER_PHASES, PHASE_SQL, type OrderPhase } from "./order-phase";
 
 export const ORDERS_PAGE_SIZE = 25;
 
@@ -28,13 +29,17 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const CANCELLABLE_STATUSES: readonly string[] = ["placed", "confirmed", "awaiting payment", "paid", "preparing"];
 
 /**
- * "returned" is a filter, not an Order status: it shows the Orders that have a Return, whatever
- * their status. The status tabs are the storefront's own.
+ * The Orders page's tabs are the Order phases (owner's decision, 2026-12-06), then Returns and All. "returns" is a
+ * filter, not a phase: the Orders with a Return not cancelled, whatever their phase. "cancel-requests" is a filter
+ * reached from the Dashboard and the Cancel requests link: Orders whose Customer asked to cancel and wait for a person.
  */
-export type OrderTab = "all" | OrderStatus | "returned" | "cancel-requests";
+export type OrderTab = OrderPhase | "returns" | "all" | "cancel-requests";
 
-/** "cancel-requests" is a filter too: the Orders whose Customer asked to cancel and is waiting for a person to decide. */
-export const ORDER_TABS: OrderTab[] = ["all", ...ORDER_STATUSES, "returned", "cancel-requests"];
+/** The tabs shown, in order. */
+export const ORDER_TABS: OrderTab[] = [...ORDER_PHASES.map(({ key }) => key), "returns", "all"];
+
+/** Every tab a link may open, the Cancel requests filter included. */
+export const LIST_FILTERS: OrderTab[] = [...ORDER_TABS, "cancel-requests"];
 
 export type PaymentLabel = ReturnType<typeof paymentStatusOf>;
 
@@ -57,6 +62,8 @@ export interface OrderRow {
   paymentLabel: PaymentLabel;
   /** The Customer asked to cancel and a person has yet to decide. */
   cancelRequested?: boolean;
+  /** Dispatched with a failed delivery not yet rebooked: the Order is under Failed. */
+  failedOpen?: boolean;
   /** How the Customer pays; the status button needs it to know a Cash on Delivery Order is ready to pack. */
   paymentMethod?: string;
   /** Centavos the Customer owes: the cash a Cash on Delivery delivery must collect. */
@@ -77,20 +84,22 @@ export type OrderListResult = { ok: true; list: OrderList } | { ok: false };
 export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Promise<OrderList> {
   const tab = query.tab ?? "all";
   const pageSize = query.pageSize ?? ORDERS_PAGE_SIZE;
+  const phase = sql.unsafe(PHASE_SQL);
 
-  const grouped = await sql<{ status: string; count: number }[]>`
-    select status, count(*)::int as count from public.orders group by status`;
+  const grouped = await sql<{ phase: OrderPhase; count: number }[]>`
+    select ${phase} as phase, count(*)::int as count from public.orders o group by 1`;
 
-  const counts = Object.fromEntries(ORDER_TABS.map((t) => [t, 0])) as Record<OrderTab, number>;
+  const counts = Object.fromEntries(LIST_FILTERS.map((t) => [t, 0])) as Record<OrderTab, number>;
 
-  for (const { status, count } of grouped) {
-    if (status in counts) counts[status as OrderStatus] = count;
+  for (const { phase: key, count } of grouped) {
+    counts[key] += count;
     counts.all += count;
   }
 
+  // A cancelled Return no longer counts: the Order is back to its own phase only.
   const [{ returned }] = await sql<{ returned: number }[]>`
-    select count(distinct order_id)::int as returned from public.order_returns`;
-  counts.returned = returned;
+    select count(distinct order_id)::int as returned from public.order_returns where status <> 'cancelled'`;
+  counts.returns = returned;
 
   // Read on its own: if CREOMS cannot read the requests yet, the Orders list still opens, without the filter.
   const waiting = await sql<{ order_id: number }[]>`select order_id from public.order_cancel_requests where status = 'waiting'`.catch((error) => {
@@ -105,6 +114,7 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
 
   const orders = await sql<Record<string, unknown>[]>`
     select o.id, o.created_at, o.status, o.customer_id, ${sql.unsafe(customerNameSql('c'))} as full_name,
+      exists (select 1 from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null) as failed_open,
       o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0) as total,
       o.payment_method,
       coalesce(o.total_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0)) as amount_due
@@ -113,11 +123,11 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
     ${
       tab === "all"
         ? sql``
-        : tab === "returned"
-          ? sql`where exists (select 1 from public.order_returns r where r.order_id = o.id)`
+        : tab === "returns"
+          ? sql`where exists (select 1 from public.order_returns r where r.order_id = o.id and r.status <> 'cancelled')`
           : tab === "cancel-requests"
             ? sql`where o.id = any(${[...waitingIds]}::int[])`
-            : sql`where o.status = ${tab}`
+            : sql`where ${phase} = ${tab}`
     }
     order by o.created_at desc, o.id desc
     limit ${pageSize} offset ${(page - 1) * pageSize}`;
@@ -141,6 +151,7 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
         .map((l) => ({ product: l.product_name as string, quantity: l.quantity as number })),
       total: o.total as number,
       status: o.status as string,
+      failedOpen: o.failed_open as boolean,
       paymentLabel: paymentStatusOf(o.status as string),
       cancelRequested: waitingIds.has(o.id as number),
       paymentMethod: o.payment_method as string | undefined,
@@ -188,6 +199,8 @@ export interface OrderDetail extends CustomerOrder {
   emailFailures?: FailedEmail[];
   /** Whether this Order qualifies for free delivery under the rule saved when it was placed (#579); absent when not loaded. */
   freeDelivery?: FreeDeliveryRule;
+  /** Dispatched with a failed delivery not yet rebooked: the Order's phase is Failed. Absent when not loaded. */
+  failedOpen?: boolean;
   /** The live Lalamove fee the Customer saw at checkout, before free delivery; Staff confirm with it. Null when none was quoted. */
   lalamoveQuote?: number | null;
   /** The latest Xendit invoice, when the Customer paid or tried to pay online. */
@@ -275,7 +288,7 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
 
     if (!order) return { ok: true, order: null };
 
-    const [customer] = await sql<{ id: string; full_name: string; deleted: boolean; paid_by_id: string | null; paid_by_name: string | null; paid_at: Date | null; packed_by_id: string | null; packed_by_name: string | null; packed_at: string | null; delivery_photo_file_id: string | null; delivery_photo_removed_at: string | null; cod_amount: string | null; cod_at: string | null; cod_by_name: string | null; free_delivery: boolean; free_delivery_threshold: number | null; lalamove_quote: number | null }[]>`
+    const [customer] = await sql<{ id: string; full_name: string; deleted: boolean; paid_by_id: string | null; paid_by_name: string | null; paid_at: Date | null; packed_by_id: string | null; packed_by_name: string | null; packed_at: string | null; delivery_photo_file_id: string | null; delivery_photo_removed_at: string | null; cod_amount: string | null; cod_at: string | null; cod_by_name: string | null; free_delivery: boolean; free_delivery_threshold: number | null; lalamove_quote: number | null; failed_open: boolean }[]>`
       select c.id, ${sql.unsafe(customerNameSql('c'))} as full_name, (to_jsonb(c)->>'deleted_at' is not null) as deleted, o.paid_by_id, o.paid_by_name, o.paid_at,
         to_jsonb(o)->>'packed_by_id' as packed_by_id, to_jsonb(o)->>'packed_by_name' as packed_by_name,
         to_jsonb(o)->>'packed_at' as packed_at,
@@ -284,7 +297,9 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
         to_jsonb(o)->>'delivery_photo_removed_at' as delivery_photo_removed_at,
         coalesce((to_jsonb(o)->>'free_delivery')::boolean, false) as free_delivery,
         (to_jsonb(o)->>'free_delivery_threshold_in_centavos')::bigint::float8 as free_delivery_threshold,
-        (to_jsonb(o)->>'lalamove_quote_in_centavos')::int as lalamove_quote from public.orders o
+        (to_jsonb(o)->>'lalamove_quote_in_centavos')::int as lalamove_quote,
+        exists (select 1 from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null) as failed_open
+      from public.orders o
       join public.customers c on c.id = o.customer_id
       where o.id = ${orderId}`;
 
@@ -301,6 +316,7 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
         freeDelivery: await freeDeliveryRule(sql, { freeDelivery: customer.free_delivery, thresholdInCentavos: customer.free_delivery_threshold }, order.subtotal),
         emailFailures: await failedEmails(sql, orderId),
         lalamoveQuote: customer.lalamove_quote,
+        failedOpen: customer.failed_open,
         onlinePayment: await onlinePaymentOf(sql, orderId),
         cancellationRefund: order.status === "cancelled" && customer.paid_at ? await cancellationRefundOf(sql, orderId) : null,
         lalamoveBooking: await lalamoveBookingOf(sql, orderId),
