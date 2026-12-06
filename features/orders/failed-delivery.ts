@@ -12,7 +12,11 @@ export const FAILED_REASONS = [
 /** The reasons Staff are offered; Cash on Delivery's is hidden while COD is (2026-12-06), but older records keep it. */
 export const REASON_CHOICES: readonly string[] = COD_ENABLED ? FAILED_REASONS : FAILED_REASONS.filter((reason) => reason !== "Refused to pay COD");
 
-export type NextStep = "rebook" | "request-cancellation";
+/** `await-customer`: Lalamove could not deliver, and the Customer chooses a refund or a paid redelivery (owner's decision, 2026-12-06). */
+export type NextStep = "rebook" | "request-cancellation" | "await-customer";
+
+/** Lalamove's reason when the rider could not reach the recipient after pickup; the storefront saves it. */
+export const LALAMOVE_FAILED_REASON = "Recipient unreachable";
 
 /** One failed attempt as the screen shows it; the storefront keeps these after rebooking. */
 export interface FailedAttempt {
@@ -20,6 +24,8 @@ export interface FailedAttempt {
   orderId: number;
   reason: string;
   nextStep: NextStep;
+  /** Who reported it: Staff recorded it, or Lalamove's own report after pickup. */
+  source: "staff" | "lalamove";
   customerMessage: string;
   staffName: string;
   createdAt: string;
@@ -34,7 +40,8 @@ export function toAttempts(rows: readonly Record<string, unknown>[]): FailedAtte
   const iso = (v: unknown) => (v ? new Date(v as string | Date).toISOString() : null);
   return rows.map((r) => ({
     id: String(r.id), orderId: Number(r.order_id), reason: String(r.reason),
-    nextStep: r.next_step === "request-cancellation" ? "request-cancellation" : "rebook",
+    nextStep: r.next_step === "request-cancellation" || r.next_step === "await-customer" ? r.next_step : "rebook",
+    source: r.source === "lalamove" ? "lalamove" : "staff",
     customerMessage: String(r.customer_message), staffName: String(r.staff_name),
     createdAt: iso(r.created_at) as string,
     disposition: r.disposition === "restock" || r.disposition === "write-off" ? r.disposition : null,

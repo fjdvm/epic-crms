@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { uploadFile } from "@/features/files/client";
-import { deliverOrder } from "@/features/orders/actions";
 import { approveReturn } from "@/features/returns/actions";
 import { refundVia, REFUND_PROOF_SQL, REFUND_PROOF_TABLES } from "./refund-via";
 import { requireModule } from "@/lib/portal/staff";
@@ -46,11 +45,6 @@ async function attachment(module: "Fulfilment" | "Returns", field: string) {
   const form = new FormData(); form.set(field, ready.reference);
   return form;
 }
-it("delivers with a confirmed shared upload and makes it Permanent after confirmation", async () => {
-  expect(await deliverOrder(1, await attachment("Fulfilment", "photo"))).toMatchObject({ ok: true });
-  expect(storage.files.get("direct-1")).toMatchObject({ visibility: "private", retentionType: "permanent" });
-  expect(await db.sql`select delivery_photo_file_id from orders where id = 1`).toEqual([{ delivery_photo_file_id: "direct-1" }]);
-});
 it("refunds with shared proof, links it and makes it Permanent after confirmation", async () => {
   await db.sql`update orders set status = 'delivered', delivered_at = now() where id = 1`;
   await db.sql`insert into order_returns (order_id, reason, amount_in_centavos) values (1, 'damaged', 10000)`;
@@ -58,35 +52,23 @@ it("refunds with shared proof, links it and makes it Permanent after confirmatio
   expect(await refundVia(db.sql, 1, withRefundDetails(await attachment("Returns", "proof")))).toMatchObject({ ok: true });
   expect(storage.files.get("direct-1")).toMatchObject({ visibility: "private", retentionType: "permanent", returnId: 1 });
 });
-it.each(["Fulfilment", "Returns"] as const)("leaves refused %s evidence Temporary without retrying", async module => {
-  const field = module === "Fulfilment" ? "photo" : "proof";
-  if (module === "Returns") {
-    await db.sql`update orders set status = 'delivered', delivered_at = now() where id = 1`;
-    await db.sql`insert into order_returns (order_id, reason, amount_in_centavos) values (1, 'damaged', 10000)`;
-    await approveReturn(1, false);
-  }
-  const form = module === "Returns" ? withRefundDetails(await attachment(module, field)) : await attachment(module, field);
+it("leaves refused Returns evidence Temporary without retrying", async () => {
+  await db.sql`update orders set status = 'delivered', delivered_at = now() where id = 1`;
+  await db.sql`insert into order_returns (order_id, reason, amount_in_centavos) values (1, 'damaged', 10000)`;
+  await approveReturn(1, false);
+  const form = withRefundDetails(await attachment("Returns", "proof"));
   storefront.refusal = "The record already changed. Refresh it.";
   const requests = storefront.requests;
-  const act = module === "Fulfilment" ? deliverOrder : (id: number, f: FormData) => refundVia(db.sql, id, f);
-  expect(await act(1, form)).toEqual({ ok: false, reason: storefront.refusal });
+  expect(await refundVia(db.sql, 1, form)).toEqual({ ok: false, reason: storefront.refusal });
   expect(storefront.requests).toBe(requests + 1);
   expect(storage.files.get("direct-1")?.retentionType).toBe("temporary");
   expect(storage.calls.some(call => call.method === "PATCH")).toBe(false);
 });
-it("refuses another Module's reference and another Staff member's reference", async () => {
-  const proof = await attachment("Returns", "photo");
-  expect(await deliverOrder(1, proof)).toMatchObject({ ok: false });
-  const delivery = await attachment("Fulfilment", "photo");
-  vi.mocked(requireModule).mockResolvedValue({ id: "bob", username: "bob", name: "Bob", email: "bob@example.com", role: "CRMS Manager" });
-  expect(await deliverOrder(1, delivery)).toMatchObject({ ok: false });
-  expect(storefront.requests).toBe(0);
-});
-it.each(["Fulfilment", "Returns"] as const)("rechecks %s access after upload and before record access", async module => {
-  const form = await attachment(module, module === "Fulfilment" ? "photo" : "proof");
+it("rechecks Returns access after upload and before record access", async () => {
+  const form = await attachment("Returns", "proof");
   const calls = storage.calls.length;
   vi.mocked(requireModule).mockRejectedValue(new Error("Module revoked"));
-  const action = module === "Fulfilment" ? () => deliverOrder(1, form) : () => refundVia(db.sql, 1, form);
+  const action = () => refundVia(db.sql, 1, form);
   await expect(action()).rejects.toThrow("Module revoked");
   expect(storage.calls).toHaveLength(calls);
   expect(storefront.requests).toBe(0);

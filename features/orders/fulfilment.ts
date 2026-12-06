@@ -5,6 +5,7 @@ import { paymentStatusOf } from "@/features/customer-profiles/rules";
 import { ORDER_PHASES, phaseOf, type OrderPhase } from "./order-phase";
 import type { OrderRow } from "./orders";
 import { shownOrdersSql } from "./payment-methods";
+import { lalamoveLiveSql } from "./lalamove-live";
 
 export interface FulfilmentOrder extends OrderRow {
   fulfillmentMethod: string;
@@ -118,7 +119,7 @@ export async function loadFulfilmentBoard(
       id: number; status: string; fulfillment_method: string; payment_method: string;
       completed_at: Date | null; packed_by_name: string | null; failed_open: boolean; created_at: Date; customer_id: string; full_name: string; total: number;
       courier: string | null; courier_tracking_url: string | null; rider_name: string | null; cod_collected: boolean;
-      lalamove_status: string | null; lalamove_updated_at: Date | null; return_open: boolean;
+      lalamove_status: string | null; lalamove_updated_at: Date | null; return_open: boolean; lalamove_live: boolean;
     }[]>`
       select o.id, o.status, o.fulfillment_method, o.payment_method,
         o.delivered_at as completed_at,
@@ -127,7 +128,7 @@ export async function loadFulfilmentBoard(
         o.created_at, o.customer_id, ${sql.unsafe(customerNameSql('c'))} as full_name,
         coalesce(o.total_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0)) as total,
         o.courier, o.courier_tracking_url, o.rider_name, o.cod_collected_at is not null as cod_collected,
-        b.status as lalamove_status, b.updated_at as lalamove_updated_at,
+        b.status as lalamove_status, b.updated_at as lalamove_updated_at, ${sql.unsafe(lalamoveLiveSql("o"))} as lalamove_live,
         exists (select 1 from public.order_returns r where r.order_id = o.id and r.status <> 'cancelled') as return_open
       from public.orders o join public.customers c on c.id = o.customer_id
       left join lateral (
@@ -152,6 +153,7 @@ export async function loadFulfilmentBoard(
       paymentLabel: paymentStatusOf(row.status),
       courier: row.courier ? { name: row.courier, trackingUrl: row.courier_tracking_url, rider: row.rider_name } : null,
       lalamove: row.lalamove_status && row.lalamove_updated_at ? { status: row.lalamove_status, updatedAt: row.lalamove_updated_at } : null,
+      lalamoveLive: row.lalamove_live,
       cashToRecord: row.payment_method === "cash-on-delivery" && COMPLETED.includes(row.status) && !row.cod_collected,
       returnOpen: row.return_open,
       lines: lines.filter(line => line.order_id === row.id).map(line => ({ product: line.product_name, quantity: line.quantity })),

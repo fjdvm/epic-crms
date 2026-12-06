@@ -8,6 +8,7 @@ import { isOccurrence, isStatusEmailKind, type FailedEmail, type StatusEmailKind
 import { freeDeliveryRule, type FreeDeliveryRule } from "./free-delivery";
 import { ORDER_PHASES, PHASE_SQL, type OrderPhase } from "./order-phase";
 import { isHiddenPayment, shownOrdersSql } from "./payment-methods";
+import { lalamoveLiveSql } from "./lalamove-live";
 
 export const ORDERS_PAGE_SIZE = 25;
 
@@ -65,6 +66,8 @@ export interface OrderRow {
   cancelRequested?: boolean;
   /** Dispatched with a failed delivery not yet rebooked: the Order is under Failed. */
   failedOpen?: boolean;
+  /** Lalamove's own booking is still out: Lalamove marks it delivered, so Staff do not. */
+  lalamoveLive?: boolean;
   /** How the Customer pays; the status button needs it to know a Cash on Delivery Order is ready to pack. */
   paymentMethod?: string;
   /** Centavos the Customer owes: the cash a Cash on Delivery delivery must collect. */
@@ -122,6 +125,7 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
   const orders = await sql<Record<string, unknown>[]>`
     select o.id, o.created_at, o.status, o.customer_id, ${sql.unsafe(customerNameSql('c'))} as full_name,
       exists (select 1 from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null) as failed_open,
+      ${sql.unsafe(lalamoveLiveSql("o"))} as lalamove_live,
       o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0) as total,
       o.payment_method,
       coalesce(o.total_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0)) as amount_due
@@ -159,6 +163,7 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
       total: o.total as number,
       status: o.status as string,
       failedOpen: o.failed_open as boolean,
+      lalamoveLive: o.lalamove_live as boolean,
       paymentLabel: paymentStatusOf(o.status as string),
       cancelRequested: waitingIds.has(o.id as number),
       paymentMethod: o.payment_method as string | undefined,
@@ -208,6 +213,10 @@ export interface OrderDetail extends CustomerOrder {
   freeDelivery?: FreeDeliveryRule;
   /** Dispatched with a failed delivery not yet rebooked: the Order's phase is Failed. Absent when not loaded. */
   failedOpen?: boolean;
+  /** Lalamove's own booking is still out: Lalamove marks it delivered, so Staff do not. */
+  lalamoveLive?: boolean;
+  /** The courier's delivery page Staff gave when marking a manual booking delivered (owner's decision, 2026-12-06). */
+  deliveryProofUrl?: string | null;
   /** The live Lalamove fee the Customer saw at checkout, before free delivery; Staff confirm with it. Null when none was quoted. */
   lalamoveQuote?: number | null;
   /** The latest Xendit invoice, when the Customer paid or tried to pay online. */
@@ -301,7 +310,7 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
     // A Cash on Delivery Order is hidden for now (2026-12-06): it opens as no such Order.
     if (!order || isHiddenPayment(order.paymentMethod)) return { ok: true, order: null };
 
-    const [customer] = await sql<{ id: string; full_name: string; deleted: boolean; paid_by_id: string | null; paid_by_name: string | null; paid_at: Date | null; packed_by_id: string | null; packed_by_name: string | null; packed_at: string | null; delivery_photo_file_id: string | null; delivery_photo_removed_at: string | null; cod_amount: string | null; cod_at: string | null; cod_by_name: string | null; free_delivery: boolean; free_delivery_threshold: number | null; lalamove_quote: number | null; failed_open: boolean }[]>`
+    const [customer] = await sql<{ id: string; full_name: string; deleted: boolean; paid_by_id: string | null; paid_by_name: string | null; paid_at: Date | null; packed_by_id: string | null; packed_by_name: string | null; packed_at: string | null; delivery_photo_file_id: string | null; delivery_photo_removed_at: string | null; cod_amount: string | null; cod_at: string | null; cod_by_name: string | null; free_delivery: boolean; free_delivery_threshold: number | null; lalamove_quote: number | null; failed_open: boolean; lalamove_live: boolean; delivery_proof_url: string | null }[]>`
       select c.id, ${sql.unsafe(customerNameSql('c'))} as full_name, (to_jsonb(c)->>'deleted_at' is not null) as deleted, o.paid_by_id, o.paid_by_name, o.paid_at,
         to_jsonb(o)->>'packed_by_id' as packed_by_id, to_jsonb(o)->>'packed_by_name' as packed_by_name,
         to_jsonb(o)->>'packed_at' as packed_at,
@@ -311,7 +320,9 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
         coalesce((to_jsonb(o)->>'free_delivery')::boolean, false) as free_delivery,
         (to_jsonb(o)->>'free_delivery_threshold_in_centavos')::bigint::float8 as free_delivery_threshold,
         (to_jsonb(o)->>'lalamove_quote_in_centavos')::int as lalamove_quote,
-        exists (select 1 from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null) as failed_open
+        exists (select 1 from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null) as failed_open,
+        ${sql.unsafe(lalamoveLiveSql("o"))} as lalamove_live,
+        to_jsonb(o)->>'delivery_proof_url' as delivery_proof_url
       from public.orders o
       join public.customers c on c.id = o.customer_id
       where o.id = ${orderId}`;
@@ -330,6 +341,8 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
         emailFailures: await failedEmails(sql, orderId),
         lalamoveQuote: customer.lalamove_quote,
         failedOpen: customer.failed_open,
+        lalamoveLive: customer.lalamove_live,
+        deliveryProofUrl: customer.delivery_proof_url?.startsWith("https://") ? customer.delivery_proof_url : null,
         onlinePayment: await onlinePaymentOf(sql, orderId),
         cancellationRefund: order.status === "cancelled" && customer.paid_at ? await cancellationRefundOf(sql, orderId) : null,
         lalamoveBooking: await lalamoveBookingOf(sql, orderId),

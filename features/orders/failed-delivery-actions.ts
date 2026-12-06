@@ -3,9 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
 import { requireModule } from "@/lib/portal/staff";
-import { FULFILMENT_MODULE } from "@/lib/portal/config";
-import { canWork, READ_ONLY_REASON } from "@/lib/portal/roles";
-import { changeFailedDelivery as changeStorefrontFailedDelivery, type FailedDeliveryUpdate, type FailedDeliveryResult } from "@/lib/storefront";
+import { FULFILMENT_MODULE, ORDERS_MODULE } from "@/lib/portal/config";
+import { canWork, READ_ONLY_REASON, shopRole } from "@/lib/portal/roles";
+import {
+  bookStorefrontLalamove, changeFailedDelivery as changeStorefrontFailedDelivery, readRedeliveryFee, sendStorefrontRedeliveryFee,
+  type FailedDeliveryUpdate, type FailedDeliveryResult, type RedeliveryFee, type RedeliveryFeeResult,
+} from "@/lib/storefront";
+import { recordAudit, staffAuditActor } from "@/lib/audit-trail";
+import { gatewayAuditTrail } from "@/lib/gateway";
+import { ticketsDatabase } from "@/lib/tickets-db";
+import { failedTicketSubject } from "@/features/notifications/failed-delivery-events";
 import { approvals } from "@/features/approvals/server";
 import { auditFulfilment, auditFulfilmentDenied } from "./fulfilment-audit";
 import type { ApprovalOptions, ApprovalResult } from "@/features/approvals/workflow";
@@ -64,4 +71,90 @@ export async function loadFailedDeliveryHistory(id: number) {
       where o.customer_id = (select customer_id from public.orders where id = ${id}) order by f.created_at, f.id`;
     return { ok: true as const, history };
   } catch { return { ok: false as const, reason: "Failed delivery history is temporarily unavailable." }; }
+}
+
+const pesos = (centavos: number) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(centavos / 100);
+
+/** The open failed delivery of a dispatched Delivery Order, as the storefront saved it; null when there is none. */
+async function openFailure(id: number) {
+  const [order] = await database()`select status, fulfillment_method from public.orders where id = ${id}`;
+  if (!order || order.status !== "dispatched" || order.fulfillment_method !== "delivery") return null;
+  const [attempt] = await database()<{ id: string; next_step: string; disposition: string | null }[]>`
+    select id, next_step, disposition from public.failed_deliveries where order_id = ${id} and rebooked_at is null order by created_at desc limit 1`;
+  return attempt && !attempt.disposition ? attempt : null;
+}
+
+/**
+ * A Manager sends the Customer a Xendit pay link to deliver a failed Order again (owner's decision, 2026-12-06). Staff ask a
+ * Manager first ("Request approval"). The Manager confirms the goods are still good to send. Moves money and has an outside
+ * effect, so it waits for the storefront: never optimistic.
+ */
+export async function sendRedeliveryFee(id: number, input: { goodsChecked: boolean }, options: ApprovalOptions = {}): Promise<RedeliveryFeeResult | ApprovalResult> {
+  const staff = await requireModule(FULFILMENT_MODULE);
+  const role = shopRole(staff.role);
+  const refused = async <T extends { ok: false; reason: string }>(refusal: T): Promise<T> => {
+    if (Number.isSafeInteger(id) && id >= 1 && !(refusal as ApprovalResult).approvalId) {
+      await auditFulfilmentDenied(id, staff, "failed_delivery.recorded", "send the redelivery fee for", refusal.reason);
+    }
+    return refusal;
+  };
+  if (!canWork(staff)) return refused({ ok: false, reason: READ_ONLY_REASON });
+  if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "Invalid Order number." };
+  if (input?.goodsChecked !== true) return refused({ ok: false, reason: "Confirm the goods are still good to send first." });
+  try {
+    const attempt = await openFailure(id);
+    if (!attempt) return refused({ ok: false, reason: "This Order has no failed delivery to send again. Refresh it before trying again." });
+    const execute = () => sendStorefrontRedeliveryFee(id, { staffId: staff.username, staffName: staff.name });
+    const result = await approvals().run(staff, { module: FULFILMENT_MODULE, action: "order.redelivery-fee", targetId: String(id), payload: { attemptId: attempt.id }, amountInCentavos: 0 }, options, execute);
+    if (!result.ok) return refused(result);
+    if ("fee" in result && !result.replayed) {
+      await recordAudit(gatewayAuditTrail, {
+        module: ORDERS_MODULE, action: "order.delivery_fee_quoted", outcome: "success", actor: staffAuditActor(staff),
+        target: { type: "order", id: String(id), display_name: `Order #${id}` },
+        description: `${staff.name} sent the Customer a ${pesos(result.fee.amountInCentavos)} redelivery fee pay link for Order #${id}.`,
+        metadata: { redelivery: true, attempt_id: attempt.id, fee_id: result.fee.id, amount_in_centavos: result.fee.amountInCentavos, role },
+        occurred_at: new Date().toISOString(), operationId: `order:${id}:redelivery-fee:${result.fee.id}`,
+      });
+    }
+    revalidatePath(`/orders/${id}/failed-delivery`);
+    return result;
+  } catch {
+    return refused({ ok: false, reason: "The redelivery fee is temporarily unavailable. Refresh the Order before trying again." });
+  }
+}
+
+/** Once the redelivery fee is paid, Staff or a Manager book Lalamove again for the Customer's pin. An outside effect: never optimistic. */
+export async function rebookLalamove(id: number): Promise<{ ok: true; shareLink: string | null; priceInCentavos: number } | { ok: false; reason: string }> {
+  const staff = await requireModule(FULFILMENT_MODULE);
+  const refused = async (reason: string) => {
+    if (Number.isSafeInteger(id) && id >= 1) await auditFulfilmentDenied(id, staff, "failed_delivery.rebooked", "book Lalamove again for", reason);
+    return { ok: false as const, reason };
+  };
+  if (!canWork(staff)) return refused(READ_ONLY_REASON);
+  if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "Invalid Order number." };
+  try {
+    const attempt = await openFailure(id);
+    if (!attempt) return refused("This Order has no failed delivery to book again. Refresh it before trying again.");
+    if (attempt.next_step !== "rebook") return refused("The Customer hasn't paid the redelivery fee yet.");
+    const booked = await bookStorefrontLalamove(id, { staffId: staff.username, staffName: staff.name });
+    if (!booked.ok) return refused(booked.reason);
+    await auditFulfilment(id, staff, "failed_delivery.rebooked", `${staff.name} booked Lalamove again for Order #${id} (${pesos(booked.booking.priceInCentavos)}).`,
+      { attempt_id: attempt.id, courier: "Lalamove", lalamove_order_id: booked.booking.lalamoveOrderId, price_in_centavos: booked.booking.priceInCentavos }, attempt.id);
+    revalidatePath(`/orders/${id}/failed-delivery`);
+    revalidatePath(`/orders/${id}`);
+    revalidatePath("/delivery");
+    return { ok: true, shareLink: booked.booking.shareLink, priceInCentavos: booked.booking.priceInCentavos };
+  } catch {
+    return refused("Lalamove booking is temporarily unavailable. Refresh the Order before trying again.");
+  }
+}
+
+/** What the failed-delivery page shows next to the attempt: the redelivery fee and the Ticket CREOMS opened. */
+export async function loadRedelivery(id: number): Promise<{ fee: RedeliveryFee | null; feeError: string | null; ticketId: number | null }> {
+  await requireModule(FULFILMENT_MODULE);
+  const [fee, ticket] = await Promise.all([
+    readRedeliveryFee(id),
+    ticketsDatabase()<{ id: number }[]>`select id from tickets where order_id = ${id} and subject = ${failedTicketSubject(id)} order by id desc limit 1`.catch(() => []),
+  ]);
+  return { fee: fee.ok ? fee.fee : null, feeError: fee.ok ? null : fee.reason, ticketId: ticket[0]?.id ?? null };
 }

@@ -54,6 +54,7 @@ const SCHEMA = `
     cod_collected_by_id text,
     cod_collected_by_name text,
     delivery_photo_file_id text,
+    delivery_proof_url text,
     delivery_photo_removed_at timestamptz,
     packed_by_id text,
     packed_by_name text,
@@ -252,7 +253,14 @@ export async function startTestDatabase(): Promise<TestDatabase> {
   await db.exec(`create table failed_deliveries (
     id text primary key, order_id integer not null references orders(id), reason text not null, next_step text not null,
     customer_message text not null, staff_id text not null, staff_name text not null, created_at timestamptz not null default now(),
-    disposition text, disposed_at timestamptz, rebooked_at timestamptz, courier jsonb
+    disposition text, disposed_at timestamptz, rebooked_at timestamptz, courier jsonb,
+    source text not null default 'staff', lalamove_booking_id text unique
+  )`);
+  await db.exec(`create table order_redelivery_fees (
+    id text primary key, order_id integer not null references orders(id), failed_delivery_id text not null references failed_deliveries(id),
+    amount_in_centavos integer not null, xendit_invoice_id text not null unique, external_id text not null, invoice_url text not null,
+    expires_at timestamptz not null, status text not null default 'waiting', paid_at timestamptz,
+    requested_by_id text not null, requested_by_name text not null, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
   )`);
 
   const port = await freePort();

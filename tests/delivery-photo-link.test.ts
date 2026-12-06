@@ -5,7 +5,6 @@ import {
   downloadLinkImage, isPublicAddress, publicLookup, LINK_IMAGE_REASON, LINK_INVALID_REASON, LINK_TOO_LARGE_REASON, LINK_UNREACHABLE_REASON,
   type LinkFetcher, type LinkResponse,
 } from "@/features/files/link-download";
-import { deliverOrder } from "@/features/orders/actions";
 import { requireModule } from "@/lib/portal/staff";
 import { FakeFileStorage, PDF } from "./fake-file-storage";
 import { FakeStorefront, FAKE_SERVICE_SECRET, FAKE_STOREFRONT_URL, storefrontFetch } from "./fake-storefront";
@@ -127,17 +126,10 @@ describe("marking delivered with a courier image link", () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
-  it("stores the linked image as a private Delivery photo and delivers the Order with it", async () => {
+  it("stores the linked image as a private Fulfilment file", async () => {
     const ready = await importDeliveryPhotoLink("https://share.lalamove.com/pod.png");
     expect(ready).toMatchObject({ ok: true, contentType: "image/png", filename: "delivery-proof.png", size: png.length });
-    if (!ready.ok) throw new Error(ready.reason);
-    const form = new FormData();
-    form.set("photo", ready.reference);
-    form.set("photoLink", "https://share.lalamove.com/pod.png");
-
-    expect(await deliverOrder(1, form)).toMatchObject({ ok: true });
-    expect(storage.files.get("direct-1")).toMatchObject({ visibility: "private", retentionType: "permanent", contentType: "image/png" });
-    expect(await db.sql`select status, delivery_photo_file_id from orders where id = 1`).toEqual([{ status: "delivered", delivery_photo_file_id: "direct-1" }]);
+    expect(storage.files.get("direct-1")).toMatchObject({ visibility: "private", contentType: "image/png" });
   });
 
   it("stores nothing when the link gives no image", async () => {

@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { uploadFile } from "@/features/files/client";
-import { importDeliveryPhotoLink } from "@/features/files/actions";
 
 import { Input } from "@/components/ui/input";
 import { NumericInput } from "@/components/ui/numeric-input";
@@ -15,7 +13,6 @@ import { cn } from "@/lib/utils";
 import { OrderActionDialog } from "./action-dialog";
 import { bookLalamoveAndDispatch, deliverOrder, dispatchOrder, startPreparing } from "./actions";
 import { CourierFields, useCourierForm } from "./courier-fields";
-import { DeliveryPhotoPicker } from "./delivery-photo-picker";
 import { LINK_MAX, linkProblem } from "./dispatch-record";
 import { formatPesos } from "@/features/customer-profiles/format";
 import { readyToPrepare } from "./fulfilment";
@@ -60,49 +57,17 @@ type Trigger = { triggerClassName?: string; triggerLabel?: React.ReactNode; trig
 
 const totalText = (total: number) => (total / 100).toFixed(2);
 
-type ProofSource = "upload" | "link";
-const PROOF_SOURCES: { value: ProofSource; label: string }[] = [{ value: "upload", label: "Upload photo" }, { value: "link", label: "Paste image link" }];
+const DELIVERY_LINK_REASON = "Paste the courier's delivery page as a web address starting with https://.";
 
-/** Proof of delivery is required: an uploaded photo, or the image link copied from the Lalamove or Grab booking. */
-function ProofOfDelivery({ source, onSource, photo, onPhoto, link, onLink, linkError }: {
-  source: ProofSource; onSource: (source: ProofSource) => void; photo: File | null; onPhoto: (photo: File | null) => void;
-  link: string; onLink: (link: string) => void; linkError: string | null;
-}) {
-  return (
-    <div className="space-y-3">
-      <div className="space-y-1.5">
-        <p id="proof-of-delivery" className={cn("text-[13px] font-medium text-foreground", requiredMark)}>Proof of delivery</p>
-        <p className="text-xs text-[#71717a]">Upload the photo, or paste the image link from Lalamove or Grab.</p>
-        <ToggleGroup type="single" variant="chip" aria-labelledby="proof-of-delivery" aria-required value={source}
-          onValueChange={v => v && onSource(v as ProofSource)} className="gap-2">
-          {PROOF_SOURCES.map(option => (
-            <ToggleGroupItem key={option.value} value={option.value} className="flex-1 text-[13px]">{option.label}</ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
-      {source === "upload" ? <DeliveryPhotoPicker photo={photo} onChange={onPhoto} /> : (
-        <div className="space-y-1.5">
-          <Label required htmlFor="delivery-photo-link" className="text-[13px] font-medium text-foreground">Delivery photo link</Label>
-          <Input id="delivery-photo-link" aria-required type="url" autoComplete="off" placeholder="https://…" maxLength={LINK_MAX + 1} value={link}
-            onChange={e => onLink(e.target.value)} aria-invalid={linkError ? true : undefined} />
-          {linkError ? <p role="alert" className="text-xs text-[#dc2626]">{linkError}</p>
-            : <p className="text-xs text-[#71717a]">We download the image and keep it as the Delivery photo. JPG or PNG, up to 5 MB.</p>}
-        </div>
-      )}
-    </div>
-  );
-}
-
-const PHOTO_LINK_REASON = "Paste the image link as a web address starting with https://.";
-
-/** Marking delivered needs the proof of delivery, so this keeps the chosen file or pasted link for the dialog. */
+/**
+ * Marking a manually booked Order delivered needs the courier's delivery page as its proof (owner's decision, 2026-12-06):
+ * the Lalamove or Grab link that shows the completed delivery. No photo is uploaded.
+ */
 function MarkDelivered({ id, cod, total, triggerClassName, triggerLabel, triggerVariant, onMove, ...control }: DialogControl & Trigger & { id: number; cod: boolean; total: number; onMove?: (status: MoveStatus) => void }) {
-  const [source, setSource] = useState<ProofSource>("upload");
-  const [photo, setPhoto] = useState<File | null>(null);
   const [link, setLink] = useState("");
   const [collected, setCollected] = useState(totalText(total));
-  const linkError = link.trim() && linkProblem(link) ? PHOTO_LINK_REASON : null;
-  const proofReady = source === "upload" ? photo !== null : link.trim() !== "" && !linkError;
+  const linkError = link.trim() && linkProblem(link) ? DELIVERY_LINK_REASON : null;
+  const proofReady = link.trim() !== "" && !linkError;
 
   return (
     <OrderActionDialog
@@ -111,23 +76,21 @@ function MarkDelivered({ id, cod, total, triggerClassName, triggerLabel, trigger
       triggerVariant={triggerVariant}
       triggerClassName={cn(triggerLabel === undefined && DELIVER_COLOUR, triggerClassName)}
       title={`Mark Order #${id} as delivered?`}
-      description="The store records the delivery time now and emails the Customer."
+      description="The store records the delivery time now and emails the Customer, with this link as the proof of delivery."
       confirm="Mark as delivered"
       busy="Marking delivered…"
       disabled={!proofReady || (cod && Number.isNaN(centavosOf(collected)))}
-      run={async () => {
-        const uploaded = source === "upload" ? await uploadFile("Fulfilment", photo as File) : await importDeliveryPhotoLink(link.trim());
-        if (!uploaded.ok) return uploaded;
-        const form = new FormData();
-        form.set("photo", uploaded.reference);
-        if (source === "link") form.set("photoLink", link.trim());
-
-        return deliverOrder(id, form, cod ? centavosOf(collected) : undefined);
-      }}
+      run={() => deliverOrder(id, link.trim(), cod ? centavosOf(collected) : undefined)}
       onOptimistic={onMove && (() => onMove("delivered"))}
       successMessage={`Order #${id} delivered.`}
     >
-      <ProofOfDelivery source={source} onSource={setSource} photo={photo} onPhoto={setPhoto} link={link} onLink={setLink} linkError={linkError} />
+      <div className="space-y-1.5">
+        <Label required htmlFor="delivery-proof-link" className="text-[13px] font-medium text-foreground">Courier&apos;s delivery link</Label>
+        <Input id="delivery-proof-link" aria-required type="url" autoComplete="off" placeholder="https://…" maxLength={LINK_MAX + 1} value={link}
+          onChange={e => setLink(e.target.value)} aria-invalid={linkError ? true : undefined} />
+        {linkError ? <p role="alert" className="text-xs text-[#dc2626]">{linkError}</p>
+          : <p className="text-xs text-[#71717a]">The Lalamove or Grab page that shows the completed delivery. The Customer gets it as the proof.</p>}
+      </div>
       {cod && <CollectedAmount move="To receive → Completed" total={total} value={collected} onChange={setCollected} />}
       {/* The Figma dialog's Feedback request row; the storefront always schedules it, so there is no toggle. */}
       <div className="space-y-1">
@@ -192,8 +155,11 @@ export function FulfilmentMove({
   onMove,
   ...control
 }: DialogControl & Trigger & {
-  /** `failedOpen`: an open failed delivery, which is resolved on the Order first, so it cannot be marked delivered. */
-  order: { id: number; status: string; paymentMethod: string; total: number; failedOpen?: boolean };
+  /**
+   * `failedOpen`: an open failed delivery, which is resolved on the Order first, so it cannot be marked delivered.
+   * `lalamoveLive`: Lalamove's own booking is out, and Lalamove marks it delivered with its proof.
+   */
+  order: { id: number; status: string; paymentMethod: string; total: number; failedOpen?: boolean; lalamoveLive?: boolean };
   /** Shows the Order in its next status at once; every move calls it, and a refusal rolls it back. */
   onMove?: (status: MoveStatus) => void;
 }) {
@@ -218,6 +184,9 @@ export function FulfilmentMove({
   }
   if (order.status === "preparing") {
     return <DispatchDelivery {...control} id={id} triggerClassName={triggerClassName} triggerLabel={triggerLabel} triggerVariant={triggerVariant} onMove={onMove} />;
+  }
+  if (order.status === "dispatched" && !order.failedOpen && order.lalamoveLive) {
+    return <span className="block text-center text-xs text-[#71717a]">Lalamove marks it delivered</span>;
   }
   if (order.status === "dispatched" && !order.failedOpen) {
     return <MarkDelivered {...control} id={id} cod={order.paymentMethod === "cash-on-delivery"} total={order.total} triggerClassName={triggerClassName} triggerLabel={triggerLabel} triggerVariant={triggerVariant} onMove={onMove} />;

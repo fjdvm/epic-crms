@@ -37,6 +37,10 @@ export function describeNotification(n: Notification): { text: string; href: str
       return { text: `The payment review for Order #${n.orderId} from ${n.customerName} is Overdue. Nothing is cancelled; a Manager must decide`, href: `/orders/${n.orderId}` };
     case "delivery-no-rider":
       return { text: `No rider took Order #${n.orderId}. It is back in To ship: book Lalamove again or use a manual courier.`, href: `/delivery/${n.orderId}` };
+    case "delivery-failed":
+      return { text: `Lalamove could not deliver Order #${n.orderId} to ${n.customerName}. A Ticket was opened: refund or deliver again.`, href: `/orders/${n.orderId}/failed-delivery` };
+    case "delivery-fee-paid":
+      return { text: `${n.customerName} paid the redelivery fee for Order #${n.orderId}. Book the rider again.`, href: `/orders/${n.orderId}/failed-delivery` };
     case "return-requested":
       return { text: `${n.customerName} requested Return RMA-${n.returnId}`, href: `/refund-requests#${returnAnchor(n.returnId!)}` };
     case "ticket-reassigned": {

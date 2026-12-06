@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { toAttempts, type FailedAttempt } from "@/features/orders/failed-delivery";
-import { changeFailedDelivery } from "@/features/orders/failed-delivery-actions";
+import { changeFailedDelivery, rebookLalamove, sendRedeliveryFee } from "@/features/orders/failed-delivery-actions";
 import { FailedDeliveryView } from "@/features/orders/failed-delivery-view";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, back: vi.fn() }), useParams: () => ({ id: "1042" }) }));
-vi.mock("@/features/orders/failed-delivery-actions", () => ({ changeFailedDelivery: vi.fn() }));
+vi.mock("@/features/orders/failed-delivery-actions", () => ({ changeFailedDelivery: vi.fn(), sendRedeliveryFee: vi.fn(), rebookLalamove: vi.fn() }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -16,7 +16,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 const order = { id: 7, status: "dispatched", customerName: "Ana Reyes", paymentMethod: "cod", total: 79_800, lines: [{ product: "Smooth tub", quantity: 2 }] };
 const attempt = (o: Partial<FailedAttempt> = {}): FailedAttempt => ({
   id: "11111111-1111-4111-8111-111111111111", orderId: 7, reason: "Customer not home", nextStep: "rebook", customerMessage: "Hi",
-  staffName: "Sam", createdAt: "2026-11-10T00:00:00.000Z", disposition: null, disposedAt: null, rebookedAt: null, courier: null, ...o,
+  staffName: "Sam", createdAt: "2026-11-10T00:00:00.000Z", disposition: null, disposedAt: null, rebookedAt: null, courier: null, source: "staff", ...o,
 });
 const none = { waiting: false };
 
@@ -87,3 +87,82 @@ describe("the Failed delivery loading state", () => {
     expect(screen.getByText("Failed delivery")).toBeTruthy();
   });
 });
+
+describe("a failed delivery Lalamove reported (owner's decision, 2026-12-06)", () => {
+  const reported = (o: Partial<FailedAttempt> = {}) => attempt({ source: "lalamove", reason: "Recipient unreachable", nextStep: "await-customer", staffName: "Lalamove", ...o });
+  const fee = { id: "fee-1", orderId: 7, amountInCentavos: 14400, invoiceUrl: "https://checkout-staging.xendit.co/web/inv_1", status: "waiting" as const,
+    expiresAt: "2026-12-07T13:00:00.000Z", paidAt: null, requestedByName: "Mario Cruz", createdAt: "2026-12-06T13:00:00.000Z" };
+  const report = () => screen.getByRole("region", { name: "Lalamove's report" });
+
+  it("says Lalamove reported it and links the Ticket CREOMS opened", () => {
+    render(<FailedDeliveryView order={order} attempts={[reported()]} role="staff" writeOff={none} redelivery={{ fee: null, feeError: null, ticketId: 41 }} />);
+    expect(within(report()).getByText(/reported by Lalamove/)).toBeTruthy();
+    expect(within(report()).getByRole("link", { name: "TKT-41" }).getAttribute("href")).toBe("/tickets/41");
+  });
+
+  it("lets a Manager send the fee only after the goods check, waiting for the server with a spinner", async () => {
+    let settle!: (value: { ok: true; fee: typeof fee; replayed: boolean }) => void;
+    vi.mocked(sendRedeliveryFee).mockReturnValue(new Promise((resolve) => { settle = resolve; }));
+    render(<FailedDeliveryView order={order} attempts={[reported()]} role="manager" writeOff={none} />);
+    fireEvent.click(within(report()).getByRole("button", { name: "Send redelivery fee…" }));
+    const send = await screen.findByRole("button", { name: "Send pay link" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(send.disabled).toBe(false);
+    fireEvent.click(send);
+    expect(await screen.findByText("Sending pay link…")).toBeTruthy();
+    expect(sendRedeliveryFee).toHaveBeenCalledWith(7, { goodsChecked: true }, { reason: "", approvalId: undefined });
+    settle({ ok: true, fee, replayed: false });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Pay link sent to Ana."));
+  });
+
+  it("shows Staff 'Request approval' with a reason, then Waiting for approval", async () => {
+    vi.mocked(sendRedeliveryFee).mockResolvedValue({ ok: false, reason: "Waiting for approval" });
+    const { unmount } = render(<FailedDeliveryView order={order} attempts={[reported()]} role="staff" writeOff={none} />);
+    expect(within(report()).queryByRole("button", { name: "Send redelivery fee…" })).toBeNull();
+    fireEvent.click(within(report()).getByRole("button", { name: "Request approval…" }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    const send = await screen.findByRole("button", { name: "Send request" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "She asked us to deliver it again" } });
+    fireEvent.click(send);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Sent to a Manager. The Order shows Waiting for approval."));
+    unmount();
+    render(<FailedDeliveryView order={order} attempts={[reported()]} role="staff" writeOff={none} feeApproval={{ waiting: true }} />);
+    expect(within(report()).getByText("Waiting for approval")).toBeTruthy();
+  });
+
+  it("says why when the fee is refused", async () => {
+    vi.mocked(sendRedeliveryFee).mockResolvedValue({ ok: false, reason: "A cancellation was already asked for. Decide it in Approvals first." });
+    render(<FailedDeliveryView order={order} attempts={[reported()]} role="manager" writeOff={none} />);
+    fireEvent.click(within(report()).getByRole("button", { name: "Send redelivery fee…" }));
+    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Send pay link" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Decide it in Approvals first")));
+  });
+
+  it("shows a waiting fee with its pay link and no second Send button", () => {
+    render(<FailedDeliveryView order={order} attempts={[reported()]} role="manager" writeOff={none} redelivery={{ fee, feeError: null, ticketId: null }} />);
+    expect(within(report()).getByText("Waiting for payment")).toBeTruthy();
+    expect(within(report()).getByRole("link", { name: "Open the pay link" }).getAttribute("href")).toBe(fee.invoiceUrl);
+    expect(within(report()).queryByRole("button", { name: "Send redelivery fee…" })).toBeNull();
+  });
+
+  it("offers Book Lalamove now once paid, waiting for Lalamove", async () => {
+    vi.mocked(rebookLalamove).mockResolvedValue({ ok: true, shareLink: "https://share.lalamove.com/2", priceInCentavos: 15000 });
+    render(<FailedDeliveryView order={order} attempts={[reported({ nextStep: "rebook" })]} role="staff" writeOff={none}
+      redelivery={{ fee: { ...fee, status: "paid", paidAt: "2026-12-06T14:00:00.000Z" }, feeError: null, ticketId: null }} />);
+    expect(within(report()).getByText("Paid")).toBeTruthy();
+    fireEvent.click(within(report()).getByRole("button", { name: "Book Lalamove now" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Book Lalamove" }));
+    expect(await screen.findByText("Booking Lalamove…")).toBeTruthy();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Lalamove booked. Order #7 is out for delivery again."));
+    expect(rebookLalamove).toHaveBeenCalledWith(7);
+  });
+
+  it("maps the storefront's source and await-customer step", () => {
+    const [mapped] = toAttempts([{ id: "a", order_id: 7, reason: "Recipient unreachable", next_step: "await-customer", source: "lalamove", customer_message: "m", staff_name: "Lalamove", created_at: new Date("2026-12-06"), disposition: null, disposed_at: null, rebooked_at: null, courier: null }]);
+    expect(mapped).toMatchObject({ nextStep: "await-customer", source: "lalamove" });
+  });
+});
+
