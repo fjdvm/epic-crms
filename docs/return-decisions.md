@@ -1,5 +1,7 @@
 # Staff Return decisions (#171, #195)
 
+> **Refund-only since 2026-12-06 (owner's decision).** There is no replacement: a Manager decides a Return as Reject or Refund (through Xendit), and a Customer who wants a new item places a new Order. Returns are asked for only on online-paid Orders after delivery; Cash on Delivery Returns are switched off on the storefront. `Replaced` Returns and Replacement Orders from before that date stay readable as history; the replacement rules below describe them only.
+
 The complete [storefront contract](creoms-returns-and-delivery-photo.md) also covers
 Customer requests and cancellation, Received, Delivery photos and Customer Notifications.
 
@@ -11,7 +13,6 @@ Customer requests and cancellation, Received, Delivery photos and Customer Notif
 | `declineReturn(id, reason)` | Requested | `declined`, trimmed nonempty `declineReason` |
 | `markReturnGoodsReceived(id)` | Approved with `goodsRequired: true` | `goods received` |
 | `markReturnRefunded(id, form)` | Final Resolution refund; Goods received, or Approved with `goodsRequired: false` | `refunded`, uploaded `refundProofFileId` |
-| `markReturnReplaced(id)` | Final Resolution replacement; Goods received, or Approved with `goodsRequired: false` | `replaced` |
 
 Every action checks the Returns Module through the Portal before validating input or opening the read-only database. Orders, Payments and Fulfilment grants do not authorize Return decisions. Access is rechecked on every call, including revocations. Any Returns Staff member may perform the next eligible step, regardless of who approved it. Staff identity is always taken from the Portal; neither identity nor timestamps are accepted from the browser. A previously requested Return does not expire with the Customer's Refund window.
 
@@ -117,15 +118,11 @@ A Manager decides on the Return itself with `decideReturn(id, { outcome, goodsRe
 | --- | --- |
 | `reject` | `declineReturn` with the reason, which the Customer sees. |
 | `refund` | `approveReturn(id, goodsRequired, "refund")`. The refund steps follow at any amount; there is no CEO step. |
-| `replacement` | `approveReturn(id, goodsRequired, "replacement")`. With no goods to come back, `markReturnReplaced` then creates the ₱0 Replacement Order at once. |
 
 The `return.decide` request is closed (`completed`, under the Manager's name) by any successful Manager approve or decline,
 and the requester is notified through the approval outbox. `decideApproval` refuses a `return.decide` request: the
 Approvals list links to the Return instead.
 
-**Stock.** `loadReplacementStock` (`features/returns/replacement-stock.ts`) maps each Return line to its Size through the
-original Order's `stock_reservations` lines, the same way the storefront does, and reads the IMS through `readStock`. A
-known shortage refuses approving or sending a replacement with the items named. Stock that cannot be read (IMS down, no
-Reservation) is left to the storefront, which checks and reserves when the Replacement Order is made.
+Any other outcome, including `replacement`, is refused. `approveReturn` always records `finalResolution: "refund"`.
 
 Tests: `tests/return-decide.test.ts`, `tests/role-approvals-ui.test.tsx`, `tests/return-detail-views.test.tsx`.
