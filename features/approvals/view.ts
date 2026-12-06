@@ -67,7 +67,7 @@ export function targetOf(r: Pick<ApprovalView, "action" | "targetId" | "module">
   const aboutOrder = r.action.startsWith("order.") || r.action.startsWith("payment.") || (r.action === "write-off" && r.module === "Fulfilment");
   return aboutOrder
     ? { label: `BR-${r.targetId}`, href: `/orders/${r.targetId}` }
-    : { label: `RMA-${r.targetId}`, href: `/returns/${r.targetId}` };
+    : { label: `RMA-${r.targetId}`, href: `/refund-requests/${r.targetId}` };
 }
 
 export function actionLabel(action: ApprovalListAction): string {

@@ -33,7 +33,7 @@ beforeEach(async () => {
 });
 
 const sync = () => syncReturnEvents(db.sql, db.sql);
-const viewer = (username = "ada", pages = ["/returns"]) => viewerFor({ username }, pages)!;
+const viewer = (username = "ada", pages = ["/refund-requests"]) => viewerFor({ username }, pages)!;
 async function request() {
   const [row] = await db.sql<{ id: number }[]>`insert into order_returns (order_id, reason, amount_in_centavos)
     values (1, 'damaged', 10000) returning id`;
@@ -52,7 +52,7 @@ describe("Return notifications", () => {
         { kind: "return-requested", returnId: id, orderId: 1, customerId: "c1", customerName: "Jane Doe" },
       ]);
       expect(describeNotification(feed.notifications[0])).toEqual({
-        text: `Jane Doe requested Return RMA-${id}`, href: `/returns#return-${id}`,
+        text: `Jane Doe requested Return RMA-${id}`, href: `/refund-requests#return-${id}`,
       });
     }
   });

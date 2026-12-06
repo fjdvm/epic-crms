@@ -97,7 +97,7 @@ describe("navigations", () => {
 
   it("a second navigation replaces the first instead of stacking", () => {
     navigationStarted("/tickets", "push");
-    navigationStarted("/returns", "push");
+    navigationStarted("/refund-requests", "push");
     expect(getLoadingSnapshot().pending).toBe(1);
   });
 });

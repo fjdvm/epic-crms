@@ -66,8 +66,8 @@ export async function refundReturnThroughXendit(id: number, deliveryFeeReason?: 
       return sent;
     });
     if (!result.ok) return refused(result);
-    revalidatePath(`/returns/${id}`);
-    revalidatePath("/returns");
+    revalidatePath(`/refund-requests/${id}`);
+    revalidatePath("/refund-requests");
     revalidatePath("/transactions");
     return result;
   } catch (error) {

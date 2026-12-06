@@ -205,7 +205,7 @@ async function decideChecked(staff: Staff, id: number, decision: ReturnDecision,
       .catch((error) => console.error(`The decide request for RMA-${id} could not be closed`, error));
   }
   if (result.ok) {
-    revalidatePath("/(app)/returns", "layout");
+    revalidatePath("/(app)/refund-requests", "layout");
     revalidatePath(`/orders/${orderId}`);
     revalidatePath("/(app)/customer-profiles", "layout");
   }
@@ -279,7 +279,7 @@ export async function requestReturnDecision(id: number, check: { photoSupportsRe
         ...(qa ? { batchCodeMatches: qa.batchCodeMatches, expiryMatches: qa.expiryMatches, cause: qa.cause } : {}) }, amountInCentavos: Number(amount.selling) },
       { reason: note }, async () => ({ ok: false as const, reason: "A Manager decides Returns." }));
     if (result.ok || !("approvalId" in result) || !result.approvalId) return { ok: false, reason: result.reason };
-    revalidatePath("/(app)/returns", "layout");
+    revalidatePath("/(app)/refund-requests", "layout");
     revalidatePath("/approvals");
     return { ok: true, approvalId: result.approvalId };
   } catch {
@@ -354,7 +354,7 @@ export async function inspectReturn(id: number, inspectionId: string, items: { o
     await auditReturnsDurable({ type: "return", id }, staff, "return.inspected",
       `${staff.name} inspected Return RMA-${id} (Order #${current.order_id}): ${items.length - damaged} sellable, ${damaged} damaged.`,
       { inspection_id: inspectionId, sellable: items.length - damaged, damaged }, `return:${id}:inspected:${inspectionId}`);
-    revalidatePath("/(app)/returns", "layout");
+    revalidatePath("/(app)/refund-requests", "layout");
     revalidatePath(`/orders/${current.order_id}`);
     return result;
   } catch { return refused({ ok: false, reason: "Inspection is temporarily unavailable. Refresh the Return before retrying." }); }
@@ -395,7 +395,7 @@ export async function writeOffReturn(id: number, options: ApprovalOptions = {}):
       return done;
     });
     if (result.ok) {
-      revalidatePath("/(app)/returns", "layout");
+      revalidatePath("/(app)/refund-requests", "layout");
       revalidatePath(`/orders/${current.order_id}`);
       revalidatePath("/approvals");
       return result;
@@ -435,7 +435,7 @@ export async function extendRefundWindow(orderId: number, reason: string, option
       return done;
     });
     if (result.ok) {
-      revalidatePath("/(app)/returns", "layout");
+      revalidatePath("/(app)/refund-requests", "layout");
       revalidatePath(`/orders/${orderId}`);
       revalidatePath("/approvals");
       return result;
@@ -524,7 +524,7 @@ export async function changeRefundDestination(
       return done.ok ? { ok: true as const, destination: maskDestination(next) } : done;
     });
     if (result.ok) {
-      revalidatePath("/(app)/returns", "layout");
+      revalidatePath("/(app)/refund-requests", "layout");
       revalidatePath("/approvals");
       return result;
     }

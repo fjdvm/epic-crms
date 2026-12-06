@@ -129,7 +129,7 @@ describe("the Return detail", () => {
   });
 
   it.each([
-    ["requested", null, ["Decide return"]],
+    ["requested", null, ["Decide request"]],
     ["approved", true, ["Mark goods received"]],
     ["approved", false, ["Refund through Xendit"]],
     ["goods received", true, ["Refund through Xendit", "Save inspection"]],
@@ -151,19 +151,17 @@ describe("the Return detail", () => {
 
   const resolution = () => screen.getByText("Resolution").nextElementSibling?.textContent;
 
-  it("shows the decided Resolution on one line, with the Customer's preference only when it differs", () => {
-    view(detail({ status: "approved", goodsRequired: false, preferredResolution: "refund", finalResolution: "replacement" }));
-    expect(resolution()).toBe("Replacement · Customer preferred Refund");
+  it("shows Refund until decided, whatever an older request preferred, and the decision once made", () => {
+    view(detail({ preferredResolution: "replacement" }));
+    expect(resolution()).toBe("Refund");
     cleanup();
 
-    view(detail({ status: "approved", goodsRequired: false, preferredResolution: "refund", finalResolution: "refund" }));
+    view(detail({ status: "approved", goodsRequired: false, preferredResolution: "replacement", finalResolution: "refund" }));
     expect(resolution()).toBe("Refund");
-  });
+    cleanup();
 
-  it("shows only the preference before a Manager decides", () => {
-    view(detail({ preferredResolution: "replacement" }));
-
-    expect(resolution()).toBe("Replacement (Customer's preference)");
+    view(detail({ status: "replaced", goodsRequired: false, preferredResolution: "replacement", finalResolution: "replacement" }));
+    expect(resolution()).toBe("Replacement");
   });
 
   it("says in the Reason card whether the Return was requested within the Refund window", () => {
@@ -267,30 +265,21 @@ describe("the Return detail layout", () => {
 describe("deciding a Return", () => {
   const open = (overrides: Partial<ReturnDetail> = {}) => {
     render(<ReturnDetailView detail={detail(overrides)} imageUrls={[]} />);
-    fireEvent.click(screen.getByRole("button", { name: "Decide return" }));
+    fireEvent.click(screen.getByRole("button", { name: "Decide request" }));
 
     return screen.getByRole("alertdialog");
   };
   const confirm = (dialog: HTMLElement, name: RegExp) => within(dialog).getByRole("button", { name }) as HTMLButtonElement;
 
-  it("cannot be confirmed until the Manager says whether the goods must come back", () => {
-    const dialog = open();
-
-    expect(confirm(dialog, /Approve refund/).disabled).toBe(true);
-    expect(decideReturn).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["Yes, inspect them before finishing", true],
-    ["No, refund without the goods", false],
-  ])("sends a refund with the choice %s", async (label, goodsRequired) => {
+  it("approves a refund with nothing to send back: there is no goods question (2026-12-06)", async () => {
     vi.mocked(decideReturn).mockResolvedValue({ ok: true, return: { id: 15, status: "approved" } });
     const dialog = open();
 
-    fireEvent.click(within(dialog).getByLabelText(label));
+    expect(within(dialog).queryByText(/Must the goods come back/)).toBeNull();
+    expect(confirm(dialog, /Approve refund/).disabled).toBe(false);
     fireEvent.click(confirm(dialog, /Approve refund/));
 
-    await waitFor(() => expect(decideReturn).toHaveBeenCalledWith(15, { outcome: "refund", goodsRequired }));
+    await waitFor(() => expect(decideReturn).toHaveBeenCalledWith(15, { outcome: "refund", goodsRequired: false }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("RMA-15 approved."));
   });
 
@@ -303,21 +292,38 @@ describe("deciding a Return", () => {
     expect(within(dialog).getByText("Replacements are not offered. A Customer who wants a new one places a new Order.")).toBeTruthy();
   });
 
-  it("rejects only with a reason, which is shown to the Customer", async () => {
+  it("rejects only with a listed reason, which is what the Customer sees", async () => {
     vi.mocked(decideReturn).mockResolvedValue({ ok: true, return: { id: 15, status: "declined" } });
     const dialog = open();
 
     fireEvent.click(within(dialog).getByLabelText(/^reject/i));
-    const reject = confirm(dialog, /Reject Return/);
+    const reject = confirm(dialog, /Reject request/);
     expect(reject.disabled).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText(/Reason, shown to the Customer/), { target: { value: "   " } });
-    expect(reject.disabled).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText(/Reason, shown to the Customer/), { target: { value: "Normal wear" } });
+    fireEvent.click(within(dialog).getByLabelText("It was requested after the 24-hour window"));
+    expect(reject.disabled).toBe(false);
     fireEvent.click(reject);
 
-    await waitFor(() => expect(decideReturn).toHaveBeenCalledWith(15, { outcome: "reject", reason: "Normal wear" }));
+    await waitFor(() => expect(decideReturn).toHaveBeenCalledWith(15, { outcome: "reject", reason: "It was requested after the 24-hour window" }));
     expect(approveReturn).not.toHaveBeenCalled();
     expect(declineReturn).not.toHaveBeenCalled();
+  });
+
+  it("asks for the reason in words when Other is picked", async () => {
+    vi.mocked(decideReturn).mockResolvedValue({ ok: true, return: { id: 15, status: "declined" } });
+    const dialog = open();
+
+    fireEvent.click(within(dialog).getByLabelText(/^reject/i));
+    expect(within(dialog).queryByLabelText(/What is the reason/)).toBeNull();
+    fireEvent.click(within(dialog).getByLabelText("Other"));
+    const reject = confirm(dialog, /Reject request/);
+    const other = within(dialog).getByLabelText(/What is the reason/);
+    expect(reject.disabled).toBe(true);
+    fireEvent.change(other, { target: { value: "   " } });
+    expect(reject.disabled).toBe(true);
+    fireEvent.change(other, { target: { value: "  The item was opened and used  " } });
+    fireEvent.click(reject);
+
+    await waitFor(() => expect(decideReturn).toHaveBeenCalledWith(15, { outcome: "reject", reason: "The item was opened and used" }));
   });
 
   it("shows what Staff checked when they asked", () => {
@@ -325,7 +331,7 @@ describe("deciding a Return", () => {
       reason: "Seal is broken in the photo", requesterId: "ana", requesterName: "Ana Reyes", status: "waiting-manager", requestedAt: new Date().toISOString(),
       managerName: null, ceoName: null, declineReason: null, check: { inWindow: true, photoSupportsReason: true } }]} />);
     expect(screen.getByText("Ana Reyes asked you to decide")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Decide return" }));
+    fireEvent.click(screen.getByRole("button", { name: "Decide request" }));
     const dialog = screen.getByRole("alertdialog");
     expect(within(dialog).getByText("✓ Requested within the Refund window")).toBeTruthy();
     expect(within(dialog).getByText("✓ The photo supports the reason")).toBeTruthy();
@@ -444,7 +450,7 @@ describe("Return detail for a Deleted Customer", () => {
     render(<ReturnDetailView detail={detail({ customer: { id: "c1", name: "Deleted customer", deleted: true } })} imageUrls={[]} />);
     expect(screen.getByTestId("deleted-customer-tag").textContent).toBe("Deleted customer");
     expect(screen.queryByRole("link", { name: "Deleted customer" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Decide return" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Decide request" })).toBeTruthy();
   });
 });
 
@@ -568,7 +574,7 @@ describe("Refund email not sent", () => {
 
 describe("the Return loading skeleton", () => {
   it("shows the page's two columns, with the same cards, at once", async () => {
-    const { default: Loading } = await import("@/app/(app)/returns/[id]/loading");
+    const { default: Loading } = await import("@/app/(app)/refund-requests/[id]/loading");
     render(<Loading />);
     expect(screen.getByRole("status", { name: "Loading Return" })).toBeTruthy();
     const columns = screen.getAllByTestId("loading-column").map((c) => within(c).queryAllByRole("heading", { level: 2 }).map((h) => h.textContent));

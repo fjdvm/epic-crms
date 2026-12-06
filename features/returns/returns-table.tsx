@@ -103,7 +103,7 @@ export function ReturnsTable({
               {table.rows.map((r) => (
                 <TableRow key={r.id} clickable>
                   <TableCell className="font-medium text-[#5b2a86]">
-                    <RowLink href={`/returns/${r.id}`}>{r.number}</RowLink>
+                    <RowLink href={`/refund-requests/${r.id}`}>{r.number}</RowLink>
                   </TableCell>
                   {showOrder && (
                     <TableCell>

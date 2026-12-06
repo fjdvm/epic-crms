@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
       { source: "/fulfilment/:path*", destination: "/delivery/:path*", permanent: true },
       { source: "/payments", destination: "/transactions", permanent: true },
       { source: "/payments/:path*", destination: "/transactions/:path*", permanent: true },
+      // Returns are refund-only and nothing comes back, so the page is Refund requests (owner's decision, 2026-12-06).
+      { source: "/returns", destination: "/refund-requests", permanent: true },
+      { source: "/returns/:path*", destination: "/refund-requests/:path*", permanent: true },
     ];
   },
   experimental: {

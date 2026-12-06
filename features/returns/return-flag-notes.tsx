@@ -98,7 +98,7 @@ export function ReturnFlagNotes({ flags, compact = false, explain }: {
           {flag.earlier.map((earlier, i) => (
             <span key={earlier.id}>
               {i > 0 && ", "}
-              <Link href={`/returns/${earlier.id}`} className="font-medium text-[#5b2a86] hover:underline">{earlier.number}</Link>
+              <Link href={`/refund-requests/${earlier.id}`} className="font-medium text-[#5b2a86] hover:underline">{earlier.number}</Link>
             </span>
           ))}
           {explain && (

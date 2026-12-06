@@ -108,7 +108,7 @@ describe("the sidebar", () => {
   it("lists Overview, Business, Support and Manage in order, with their renamed pages", async () => {
     renderSidebar([
       "/dashboard", "/dashboard/ai-insights", "/customer-profiles", "/orders", "/orders/stock", "/transactions", "/delivery",
-      "/returns", "/tickets", "/conversations", "/approvals", "/management/commerce-settings",
+      "/refund-requests", "/tickets", "/conversations", "/approvals", "/management/commerce-settings",
     ]);
 
     await screen.findByText("OVERVIEW");
@@ -122,7 +122,7 @@ describe("the sidebar", () => {
       ["Products", "/orders/stock"],
       ["Transactions", "/transactions"],
       ["Delivery", "/delivery"],
-      ["Returns", "/returns"],
+      ["Refund requests", "/refund-requests"],
       ["Tickets", "/tickets"],
       ["Conversations", "/conversations"],
       ["Approvals", "/approvals"],
@@ -188,15 +188,15 @@ describe("the sidebar", () => {
     expect(screen.queryByText("Transactions")).toBeNull();
   });
 
-  it("links Returns only for Staff holding the Returns Module", async () => {
-    renderSidebar(["/returns"]);
+  it("links Refund requests only for Staff holding the Returns Module", async () => {
+    renderSidebar(["/refund-requests"]);
 
-    expect((await screen.findByRole("link", { name: "Returns" })).getAttribute("href")).toBe("/returns");
+    expect((await screen.findByRole("link", { name: "Refund requests" })).getAttribute("href")).toBe("/refund-requests");
     cleanup();
     renderSidebar(["/customer-profiles"]);
     await screen.findByRole("link", { name: "Customers" });
 
-    expect(screen.queryByText("Returns")).toBeNull();
+    expect(screen.queryByText("Refund requests")).toBeNull();
   });
 
   it("hides Orders, Transactions and Delivery entirely, not even dimmed, without their Modules", async () => {

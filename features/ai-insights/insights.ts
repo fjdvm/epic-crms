@@ -318,7 +318,7 @@ export function buildInsights(facts: InsightFacts): Insight[] {
         ],
         numbers: { percent: pct(p.share), returned: p.returned },
         records: p.returnIds.slice(0, MAX_RECORDS).map((id) => ({ type: "return", id })),
-        action: { label: "Open Returns", href: "/returns" },
+        action: { label: "Open Returns", href: "/refund-requests" },
         nextStep: `Read the return reasons for ${p.product} and check the batch and the packing.`,
       });
     }

@@ -133,7 +133,7 @@ describe("Returns on the Order detail page", () => {
     expect(screen.queryByRole("link", { name: "RMA-15" })).toBeNull();
     unmount();
     render(<OrderDetailView order={detail()} modules={RETURNS} returnSummary={summary} />);
-    expect(screen.getByRole("link", { name: "RMA-15" }).getAttribute("href")).toBe("/returns/15");
+    expect(screen.getByRole("link", { name: "RMA-15" }).getAttribute("href")).toBe("/refund-requests/15");
   });
 
   it("offers Returns Staff no Return action here: each row only opens its Return", () => {
@@ -145,7 +145,7 @@ describe("Returns on the Order detail page", () => {
     const actions = within(card).queryAllByRole("button").filter((b) => b.getAttribute("aria-haspopup") !== "menu" && !/^Sort by |, sorted /.test(b.getAttribute("aria-label") ?? ""));
     expect(actions).toHaveLength(0);
     const links = within(card).getAllByRole("link");
-    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/returns/15"]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/refund-requests/15"]);
     expect(links[0].closest("tr")?.className).toContain("relative");
   });
 

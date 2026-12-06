@@ -15,6 +15,7 @@ import type { ShopRole } from "@/lib/portal/roles";
 import { approveReturn, declineReturn, decideReturn, markReturnGoodsReceived, type ReturnOutcome } from "./actions";
 import { refundReturnThroughXendit } from "./xendit-refund-actions";
 import { RequestApproval, RequestDecision } from "./request-approval";
+import { NO_REJECT_CHOICE, RejectReason, rejectReasonText, type RejectChoice } from "./reject-reason";
 import type { ReturnResolution, ReturnStatus } from "./returns";
 
 type Step = "approve" | "decline" | "receive" | "refund";
@@ -39,69 +40,38 @@ export function availableSteps(
 /** Only an approved request adds an argument, so everyday calls stay as they were. */
 const withApproval = (approvalId?: string) => (approvalId ? [{ approvalId }] : []);
 
+/** Carries out a Staff request a Manager approved. Nothing comes back since 2026-12-06, so it is a refund without the goods. */
 function Approve({ id, number, approvalId }: { id: number; number: string; approvalId?: string }) {
-  const [goodsRequired, setGoodsRequired] = useState<boolean | null>(null);
-
   return (
     <OrderActionDialog
       trigger="Approve"
       title={`Approve ${number}?`}
-      description="The Customer is told the Return is approved for a refund."
-      confirm="Approve Return"
+      description="The Customer is told the request is approved for a refund. Nothing needs to come back."
+      confirm="Approve refund"
       busy="Approving…"
-      disabled={goodsRequired === null}
-      run={() => approveReturn(id, goodsRequired as boolean, "refund", ...withApproval(approvalId))}
+      run={() => approveReturn(id, false, "refund", ...withApproval(approvalId))}
       successMessage={`${number} approved.`}
-    >
-      <fieldset className="space-y-2">
-        <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>
-          Must the goods come back?
-        </legend>
-        {([[true, "Yes, the Customer returns the goods"], [false, "No, refund without the goods"]] as const).map(
-          ([value, label]) => (
-            <label key={String(value)} className="flex items-center gap-2 text-[#1f1a2e]">
-              <input
-                type="radio"
-                name={`goods-required-${id}`}
-                checked={goodsRequired === value}
-                onChange={() => setGoodsRequired(value)}
-              />
-              {label}
-            </label>
-          ),
-        )}
-      </fieldset>
-    </OrderActionDialog>
+    />
   );
 }
 
 function Decline({ id, number, approvalId }: { id: number; number: string; approvalId?: string }) {
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState<RejectChoice>(NO_REJECT_CHOICE);
 
   return (
     <OrderActionDialog
-      trigger="Decline"
+      trigger="Reject"
       tone="destructive"
-      title={`Decline ${number}?`}
-      description="The Customer is told why. A declined Return cannot be reopened."
-      confirm="Decline Return"
-      busy="Declining…"
-      keepLabel="Keep Return"
-      disabled={!reason.trim()}
-      run={() => declineReturn(id, reason, ...withApproval(approvalId))}
-      successMessage={`${number} declined.`}
+      title={`Reject ${number}?`}
+      description="The Customer is told why. A rejected request cannot be reopened."
+      confirm="Reject request"
+      busy="Rejecting…"
+      keepLabel="Keep request"
+      disabled={!rejectReasonText(reason)}
+      run={() => declineReturn(id, rejectReasonText(reason), ...withApproval(approvalId))}
+      successMessage={`${number} rejected.`}
     >
-      <div className="space-y-1.5">
-        <Label required htmlFor={`decline-reason-${id}`} className="text-[13px] font-medium text-foreground">
-          Reason
-        </Label>
-        <Textarea
-          id={`decline-reason-${id}`} aria-required
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          placeholder="Why this Return is declined"
-        />
-      </div>
+      <RejectReason id={`decline-${id}`} value={reason} onChange={setReason} />
     </OrderActionDialog>
   );
 }
@@ -174,38 +144,37 @@ function StaffCheck({ request }: { request: ApprovalView }) {
 const OUTCOMES: [ReturnOutcome, string][] = [["reject", "Reject"], ["refund", "Refund"]];
 
 /**
- * Figma "Decide return": the Manager picks one outcome. Reject shows the reason to the Customer; Refund goes back through
- * Xendit. There is no replacement (owner's decision, 2026-12-06): a Customer who wants a new item places a new Order.
- * Never optimistic: a Manager's decision waits for the server.
+ * Figma "Decide return": the Manager picks one outcome. Reject needs a reason, picked from the list or written under
+ * Other, which the Customer sees. Refund goes back through Xendit; nothing comes back and nothing is replaced (owner's
+ * decisions, 2026-12-06). Never optimistic: a Manager's decision waits for the server.
  */
 function DecideReturn({ id, number, paymentMethod, request }: {
   id: number; number: string; paymentMethod?: string; request?: ApprovalView;
 }) {
   // Starts on Refund, what the Customer asked for.
   const [outcome, setOutcome] = useState<ReturnOutcome>("refund");
-  const [goodsRequired, setGoodsRequired] = useState<boolean | null>(null);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState<RejectChoice>(NO_REJECT_CHOICE);
   const destination = paymentMethod ? refundDestination(paymentMethod) : null;
-  const ready = outcome === "reject" ? reason.trim().length > 0 : goodsRequired !== null;
+  const ready = outcome === "refund" || rejectReasonText(reason).length > 0;
 
   return (
     <OrderActionDialog
-      trigger="Decide return"
+      trigger="Decide request"
       title={`Decide ${number}`}
       description="Reject or refund. The store tells the Customer."
-      confirm={outcome === "reject" ? "Reject Return" : "Approve refund"}
+      confirm={outcome === "reject" ? "Reject request" : "Approve refund"}
       busy="Saving…"
       tone={outcome === "reject" ? "destructive" : "primary"}
       disabled={!ready}
-      run={() => decideReturn(id, outcome === "reject" ? { outcome, reason } : { outcome: "refund", goodsRequired: goodsRequired as boolean })}
+      run={() => decideReturn(id, outcome === "reject" ? { outcome, reason: rejectReasonText(reason) } : { outcome: "refund", goodsRequired: false })}
       successMessage={outcome === "reject" ? `${number} rejected.` : `${number} approved.`}
     >
       {request && <StaffCheck request={request} />}
       <fieldset className="space-y-2">
         <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Decision</legend>
         {OUTCOMES.map(([value, label]) => {
-          const hint = value === "reject" ? "The reason is shown to the Customer."
-            : `Paid back through Xendit${destination ? ` by ${destination}` : " the way the Customer paid"}.`;
+          const hint = value === "reject" ? "Pick the reason the Customer will see."
+            : `Paid back through Xendit${destination ? ` by ${destination}` : " the way the Customer paid"}. Nothing needs to come back.`;
           return (
             <label key={value} className="flex items-start gap-2 text-[#1f1a2e]">
               <input type="radio" className="mt-1" name={`outcome-${id}`} checked={outcome === value} onChange={() => setOutcome(value)} />
@@ -217,22 +186,7 @@ function DecideReturn({ id, number, paymentMethod, request }: {
           );
         })}
       </fieldset>
-      {outcome === "reject" && (
-        <div className="space-y-1.5">
-          <Label required htmlFor={`reject-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason, shown to the Customer</Label>
-          <Textarea id={`reject-reason-${id}`} aria-required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why this Return is rejected" />
-        </div>
-      )}
-      {outcome === "refund" && (
-        <fieldset className="space-y-2">
-          <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Must the goods come back?</legend>
-          {([[true, "Yes, inspect them before finishing"], [false, "No, refund without the goods"]] as const).map(([value, label]) => (
-            <label key={String(value)} className="flex items-center gap-2 text-[#1f1a2e]">
-              <input type="radio" name={`decide-goods-${id}`} checked={goodsRequired === value} onChange={() => setGoodsRequired(value)} />{label}
-            </label>
-          ))}
-        </fieldset>
-      )}
+      {outcome === "reject" && <RejectReason id={`decide-${id}`} value={reason} onChange={setReason} />}
       <p className="text-xs text-[#6e6680]">Replacements are not offered. A Customer who wants a new one places a new Order.</p>
     </OrderActionDialog>
   );

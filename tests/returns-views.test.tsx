@@ -56,7 +56,7 @@ function view(
     <ReturnListView
       list={list(rows, options.list)}
       stats={options.stats === undefined ? STATS : options.stats}
-      params={{ tab: options.tab ?? "requested", page: options.list?.page ?? 1 }}
+      params={{ tab: options.tab ?? "pending", page: options.list?.page ?? 1 }}
     />,
   );
 }
@@ -72,12 +72,12 @@ describe("the Returns page", () => {
     expect(numbers).toEqual(["RMA-3", "RMA-2", "RMA-1"]);
   });
 
-  it("shows the stat cards from the read model, including Replacements", () => {
+  it("shows the stat cards from the read model, with no Replacements", () => {
     view([row({})]);
 
-    const open = screen.getByText("Open returns").parentElement!;
+    const open = screen.getByText("Open requests").parentElement!;
     expect(within(open).getByText("6")).toBeTruthy();
-    const rate = screen.getByText("Return rate").parentElement!;
+    const rate = screen.getByText("Request rate").parentElement!;
     expect(within(rate).getByText("0.6%")).toBeTruthy();
     expect(within(rate).getByText("Of Orders delivered this month")).toBeTruthy();
     const refunded = screen.getByText("Refunded this month").parentElement!;
@@ -91,21 +91,16 @@ describe("the Returns page", () => {
     expect(screen.getAllByText("Unavailable")).toHaveLength(3);
   });
 
-  it("has a tab per status with its count, and no All or Cancelled tab", () => {
+  it("has Pending, Refunded, Rejected and All tabs with their counts (owner's decision, 2026-12-06)", () => {
     view([row({})]);
 
     const tabs = within(screen.getByRole("navigation", { name: "Return tabs" })).getAllByRole("link");
-    expect(tabs.map((t) => t.textContent)).toEqual([
-      "Pending Review 3",
-      "Awaiting Return 2",
-      "Returned 1",
-      "Refunded 4",
-      "Replaced 7",
-      "Rejected 1",
-    ]);
+    // Pending = Requested 3 + Approved 2 + Goods received 1; All also counts Replaced 7 and Cancelled 5 from before.
+    expect(tabs.map((t) => t.textContent)).toEqual(["Pending 6", "Refunded 4", "Rejected 1", "All 23"]);
     expect(tabs[0].getAttribute("aria-current")).toBe("page");
-    expect(tabs[1].getAttribute("href")).toBe("/returns?tab=approved");
-    expect(tabs[0].getAttribute("href")).toBe("/returns");
+    expect(tabs[1].getAttribute("href")).toBe("/refund-requests?tab=refunded");
+    expect(tabs[3].getAttribute("href")).toBe("/refund-requests?tab=all");
+    expect(tabs[0].getAttribute("href")).toBe("/refund-requests");
   });
 
   it("has the table columns, including Resolution, and no New return button", () => {
@@ -141,21 +136,21 @@ describe("the Returns page", () => {
     const r = document.querySelector("[data-return-row]") as HTMLElement;
     expect(r.className).toContain("relative");
     const open = within(r).getByRole("link", { name: "RMA-15" });
-    expect(open.getAttribute("href")).toBe("/returns/15");
+    expect(open.getAttribute("href")).toBe("/refund-requests/15");
     expect(open.className).toContain("after:inset-0");
     expect(within(r).getByRole("link", { name: "#1042" }).className).toContain("z-10");
   });
 
-  it("shows the Customer's preferred Resolution until Staff choose a final one", () => {
+  it("reads Refund until decided, whatever an older request preferred; a decided Return shows its decision", () => {
     view([
       row({ id: 1, number: "RMA-1", preferredResolution: "replacement" }),
-      row({ id: 2, number: "RMA-2", preferredResolution: "refund", finalResolution: "replacement", status: "approved" }),
-    ]);
+      row({ id: 2, number: "RMA-2", preferredResolution: "refund", finalResolution: "replacement", status: "replaced" }),
+    ], { tab: "all" });
 
     const [pending, decided] = Array.from(document.querySelectorAll<HTMLElement>("[data-return-row]"));
-    expect(within(pending).getByText("Replacement")).toBeTruthy();
+    expect(within(pending).getByText("Refund")).toBeTruthy();
+    expect(within(pending).queryByText("Replacement")).toBeNull();
     expect(within(decided).getByText("Replacement")).toBeTruthy();
-    expect(within(decided).queryByText("Refund")).toBeNull();
   });
 
   it("keeps the read model's order of rows", () => {
@@ -176,7 +171,7 @@ describe("the Returns page", () => {
     view([row({})], { tab: "refunded", list: { page: 2, totalPages: 3 } });
 
     expect(screen.getByText("Page 2 of 3")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Previous/ }).getAttribute("href")).toBe("/returns?tab=refunded");
-    expect(screen.getByRole("link", { name: /Next/ }).getAttribute("href")).toBe("/returns?tab=refunded&page=3");
+    expect(screen.getByRole("link", { name: /Previous/ }).getAttribute("href")).toBe("/refund-requests?tab=refunded");
+    expect(screen.getByRole("link", { name: /Next/ }).getAttribute("href")).toBe("/refund-requests?tab=refunded&page=3");
   });
 });

@@ -98,8 +98,8 @@ async function saveChecked(staff: Staff, id: number, form: FormData): Promise<Re
     });
     // The Proof reader reads it in the background; this response never waits for it, and a failure is picked up by the schedule.
     startRefundProofRead(id);
-    revalidatePath(`/returns/${id}`);
-    revalidatePath("/(app)/returns", "layout");
+    revalidatePath(`/refund-requests/${id}`);
+    revalidatePath("/(app)/refund-requests", "layout");
     return { ok: true };
   } catch {
     return { ok: false, reason: "The refund proof could not be saved. Refresh the Return before trying again." };
@@ -158,7 +158,7 @@ async function recordChecked(staff: Staff, id: number, field: string, kind: "cor
         metadata: { returnId: id, field: f, reason: why, originalValue: original.read, originalFinding: original.finding, ...(kind === "correction" ? { correctedValue: typed } : {}) },
       });
     } catch (error) { await crms`delete from crms.refund_proof_corrections where id = ${made.id}`; throw error; }
-    revalidatePath(`/returns/${id}`);
+    revalidatePath(`/refund-requests/${id}`);
     return { ok: true };
   } catch {
     return { ok: false, reason: "That could not be saved. Try again in a moment." };

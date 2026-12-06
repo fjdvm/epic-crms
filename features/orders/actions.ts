@@ -657,6 +657,6 @@ export async function resendStatusEmail(id: number, kind: string, occurrence: st
     metadata: { kind, ...(occurrence ? { occurrence } : {}), reconciled: result.reconciled }, occurred_at: new Date().toISOString(), operationId: `order:${id}:email-resend:${randomUUID()}`,
   });
   revalidatePath(`/orders/${id}`);
-  if (kind === RETURN_REFUNDED_EMAIL) revalidatePath(`/returns/${occurrence}`);
+  if (kind === RETURN_REFUNDED_EMAIL) revalidatePath(`/refund-requests/${occurrence}`);
   return { ok: true };
 }

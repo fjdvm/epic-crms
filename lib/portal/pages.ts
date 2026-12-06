@@ -25,7 +25,7 @@ export const pages = [
   { href: "/orders/stock", module: PRODUCTS_STOCKS_MODULE },
   { href: "/transactions", module: PAYMENTS_MODULE },
   { href: "/delivery", module: FULFILMENT_MODULE },
-  { href: "/returns", module: RETURNS_MODULE },
+  { href: "/refund-requests", module: RETURNS_MODULE },
   { href: "/tickets", module: TICKETS_MODULE },
   { href: "/conversations", module: TICKETS_MODULE },
   { href: "/feedback", module: FEEDBACK_MODULE },

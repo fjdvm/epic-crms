@@ -51,7 +51,7 @@ it("counts distinct Returns per product across sizes, excluding the seven-day bo
   await returned("Flan");
   expect((await open(staff, ["Returns"])).cards).toEqual([]);
   const id = await returned("Ube", new Date(+boundary + 1));
-  expect((await open(staff, ["Returns"])).cards[0]).toMatchObject({ key: "return-spike:Ube", numbers: { count: 3, days: 7 }, links: expect.arrayContaining([{ label: `Return #${id}`, href: `/returns/${id}` }]) });
+  expect((await open(staff, ["Returns"])).cards[0]).toMatchObject({ key: "return-spike:Ube", numbers: { count: 3, days: 7 }, links: expect.arrayContaining([{ label: `Return #${id}`, href: `/refund-requests/${id}` }]) });
 });
 async function failed(id: number, attempt: string, disposition: string | null = null, rebooked: Date | null = null) {
   await db.sql`insert into failed_deliveries (id, order_id, reason, next_step, customer_message, staff_id, staff_name, disposition, rebooked_at)

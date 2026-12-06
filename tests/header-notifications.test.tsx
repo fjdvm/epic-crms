@@ -135,7 +135,7 @@ describe("the header bell", () => {
     await userEvent.click(screen.getByTitle("Notifications"));
 
     const link = await screen.findByRole("link", { name: /Ada Lim requested Return RMA-7/ });
-    expect(link.getAttribute("href")).toBe("/returns#return-7");
+    expect(link.getAttribute("href")).toBe("/refund-requests#return-7");
   });
 
   it("shows nothing for Staff without the Returns Module, whose feed carries no Return alert", async () => {

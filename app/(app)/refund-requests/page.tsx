@@ -5,13 +5,16 @@ import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { ReturnListView, type ReturnListParams } from "@/features/returns/return-list";
 import { ReturnsSkeleton } from "@/features/returns/returns-skeleton";
 import { PageHeader } from "./page-header";
-import { loadReturns, loadReturnStats, RETURN_TABS } from "@/features/returns/returns";
+import { loadReturns, loadReturnStats, RETURN_TABS, type ReturnTab } from "@/features/returns/returns";
 import { currentAutomaticChecks } from "@/features/settings/automatic-checks-server";
 import { loadReturnFlags } from "@/features/returns/return-flags";
 import { crmsDatabase } from "@/lib/crms-db";
 import { ticketsDatabase } from "@/lib/tickets-db";
 import { RETURNS_MODULE } from "@/lib/portal/config";
 import { requireModule } from "@/lib/portal/staff";
+
+/** Tabs from before Returns became refund-only (bookmarks, old links), mapped to where those Returns now sit. */
+const OLD_TABS: Record<string, ReturnTab> = { requested: "pending", approved: "pending", "goods received": "pending", replaced: "all" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -22,7 +25,7 @@ function first(value: string | string[] | undefined): string {
 // Nothing here waits on the Portal or the database, so the header and skeleton reach the browser at once.
 export default async function ReturnsPage({ searchParams }: { searchParams: SearchParams }) {
   const raw = await searchParams;
-  const tab = RETURN_TABS.find((t) => t === first(raw.tab)) ?? "requested";
+  const tab = RETURN_TABS.find((t) => t === first(raw.tab)) ?? OLD_TABS[first(raw.tab)] ?? "pending";
   const page = Math.max(1, Number.parseInt(first(raw.page), 10) || 1);
 
   const params = { tab, page };
@@ -43,7 +46,7 @@ async function ReturnsData({ params }: { params: ReturnListParams }) {
   await requireModule(RETURNS_MODULE);
 
   const [result, stats] = await Promise.all([
-    loadReturns(ticketsDatabase, { status: params.tab, page: params.page }),
+    loadReturns(ticketsDatabase, { tab: params.tab, page: params.page }),
     loadReturnStats(ticketsDatabase),
   ]);
 

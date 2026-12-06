@@ -96,8 +96,8 @@ export const fulfilmentItem: NavItem = {
 
 export const returnsItem: NavItem = {
   group: "BUSINESS",
-  name: "Returns",
-  href: "/returns",
+  name: "Refund requests",
+  href: "/refund-requests",
   icon: RotateCcw,
 };
 

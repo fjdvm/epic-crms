@@ -22,8 +22,8 @@ describe("AI Insights in the shell", () => {
   });
 
   it("never adds Approvals: it is a Management page, listed only with that Module", () => {
-    expect(shellPages(["/returns"], "Staff / Employee")).toEqual(["/returns"]);
-    expect(shellPages(["/returns"], "CREOMS Manager")).toEqual(["/returns"]);
+    expect(shellPages(["/refund-requests"], "Staff / Employee")).toEqual(["/refund-requests"]);
+    expect(shellPages(["/refund-requests"], "CREOMS Manager")).toEqual(["/refund-requests"]);
   });
 });
 

@@ -25,7 +25,7 @@ export function viewerFor(staff: { username: string; role?: string }, permittedP
     feedback: permittedPages.includes("/feedback"),
     orders: permittedPages.includes("/orders"),
     payments: permittedPages.includes("/transactions"),
-    returns: permittedPages.includes("/returns"),
+    returns: permittedPages.includes("/refund-requests"),
     fulfilment: permittedPages.includes("/delivery"),
     manager: shopRole(staff.role ?? "") === "manager",
   };

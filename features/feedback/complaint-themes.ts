@@ -84,7 +84,7 @@ async function readCandidates(sql: postgres.Sql, from: string, to: string) {
   const all: Candidate[] = [
     ...tickets.map((r): Candidate => ({ id: `T${r.id}`, source: "ticket", recordId: Number(r.id), href: `/tickets/${r.id}`,
       customerId: String(r.customer_id), at: r.created_at as Date, text: cut(String(r.body)) })),
-    ...returns.map((r): Candidate => ({ id: `R${r.id}`, source: "return", recordId: Number(r.id), href: `/returns/${r.id}`,
+    ...returns.map((r): Candidate => ({ id: `R${r.id}`, source: "return", recordId: Number(r.id), href: `/refund-requests/${r.id}`,
       customerId: String(r.customer_id), at: r.created_at as Date, text: cut(`${r.reason}${r.note ? `: ${r.note}` : ""}`) })),
     ...feedback.map((r): Candidate => ({ id: `F${r.id}`, source: "feedback", recordId: Number(r.id), href: `/orders/${r.id}`,
       customerId: String(r.customer_id), at: r.created_at as Date, text: cut(String(r.comment)) })),

@@ -50,7 +50,7 @@ async function returnCards(sql: postgres.Sql, now: Date, rules: Dashboard): Prom
     key: `return-spike:${product}`, module: RETURNS_MODULE,
     rule: `At least ${spikeCount} Returns for ${product} in the last ${spikeDays} days`,
     numbers: { count: ids.length, days: spikeDays }, urgency: ids.length / spikeCount,
-    links: ids.map(id => ({ label: `Return #${id}`, href: `/returns/${id}` })),
+    links: ids.map(id => ({ label: `Return #${id}`, href: `/refund-requests/${id}` })),
   }]);
 }
 

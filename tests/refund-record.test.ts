@@ -54,7 +54,7 @@ describe("the refund record rules (#613)", () => {
   it("labels the stored statuses without changing them", () => {
     expect([returnLabel("requested"), returnLabel("declined"), returnLabel("approved", true), returnLabel("goods received"), returnLabel("refunded")])
       .toEqual(["Pending Review", "Rejected", "Awaiting Return", "Returned", "Refunded"]);
-    expect(returnLabel("approved", false)).toBe("Returned");
+    expect(returnLabel("approved", false)).toBe("Approved · refund pending");
   });
 });
 
