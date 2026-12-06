@@ -720,6 +720,54 @@ export async function inspectStorefrontReturn(id: number, update: ReturnInspecti
   } catch { return { ok: false, reason: uncertain }; }
 }
 
+/** Whether a returned item's lot code is in IMS and holds that product (owner's decision, 2026-12-06). */
+export type ReturnLotCheck = {
+  orderLineId: number; lotCode: string | null;
+  result: "found" | "other-product" | "not-found" | "missing" | "unavailable";
+  expiryDate?: string | null; productionDate?: string | null; quantityRemaining?: number;
+};
+export type ReturnWriteOffItem = { orderLineId: number; state: "sent" | "failed"; number: string | null; error: string | null };
+
+async function returnLotRequest<T>(path: string, init: { method: "GET" } | { method: "POST"; body: unknown }, read: (body: unknown) => T | null, failure: string):
+  Promise<{ ok: true; value: T } | { ok: false; reason: string }> {
+  const origin = process.env.CREOMS_STOREFRONT_URL;
+  const secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return { ok: false, reason: "Storefront is not configured." };
+  try {
+    const response = await fetch(new URL(path, origin), {
+      method: init.method, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(init.method === "GET" ? 8_000 : 20_000),
+      headers: { ...(init.method === "POST" ? { "Content-Type": "application/json" } : {}), Authorization: `Bearer ${credential(secret, "returns")}` },
+      ...(init.method === "POST" ? { body: JSON.stringify(init.body) } : {}),
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : failure };
+    const value = read(body);
+    return value === null ? { ok: false, reason: failure } : { ok: true, value };
+  } catch { return { ok: false, reason: failure }; }
+}
+
+/** Reads, on demand, whether each returned item's lot code is in IMS. Never cached. */
+export function readReturnLotCheck(returnId: number) {
+  return returnLotRequest(`/api/internal/returns/${returnId}/lot-check`, { method: "GET" },
+    body => Array.isArray((body as { items?: unknown })?.items) ? (body as { items: ReturnLotCheck[] }).items : null,
+    "IMS could not be checked right now.");
+}
+
+/** Staff or a Manager corrects returned items' lot codes; the storefront refuses once a Return is decided against or written off. */
+export function changeReturnLotCodes(returnId: number, items: { orderLineId: number; lotCode: string }[], staff: { id: string; name: string }) {
+  return returnLotRequest(`/api/internal/returns/${returnId}/lot-codes`, { method: "POST", body: { items, staffId: staff.id, staffName: staff.name } },
+    body => (body as { id?: unknown })?.id === returnId ? body as { id: number; changed: { orderLineId: number; from: string | null; to: string }[] } : null,
+    "The lot code could not be saved. Try again.");
+}
+
+/** Opens the IMS Stock Write-Off for a refunded Return's items. Repeating is safe; an IMS refusal comes back as `failed` items. */
+export function sendReturnWriteOff(returnId: number, staff: { id: string; name: string }, orderLineIds?: number[]) {
+  return returnLotRequest(`/api/internal/returns/${returnId}/ims-write-off`,
+    { method: "POST", body: { staffId: staff.id, staffName: staff.name, ...(orderLineIds ? { orderLineIds } : {}) } },
+    body => Array.isArray((body as { items?: unknown })?.items) ? (body as { items: ReturnWriteOffItem[] }).items : null,
+    "The write-off could not be sent to IMS. Retry it.");
+}
+
 export type RefundWindowResult = { ok: true; endsAt: Date } | { ok: false; reason: string };
 
 /** The storefront extends an Order's Refund window once by 24 hours and keeps the reason. It refuses a second extension. */

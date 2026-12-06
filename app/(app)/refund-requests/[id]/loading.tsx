@@ -77,6 +77,17 @@ export default function Loading() {
           </section>
 
           <section className={CARD}>
+            <h2 className={CARD_TITLE}>Lot codes</h2>
+            {[0, 1].map((row) => (
+              <div key={row} className="flex items-center justify-between gap-3">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-5 w-24 rounded-full" />
+              </div>
+            ))}
+          </section>
+
+          <section className={CARD}>
             <h2 className={CARD_TITLE}>Evidence</h2>
             <div className="grid grid-cols-3 gap-4">
               {["Defect image", "Video", "Delivery photo"].map((label) => (

@@ -107,7 +107,7 @@ export function RequestDecision({ id, number, inWindow, reason, label }: { id: n
         <legend className="text-[13px] font-medium text-foreground">QA check of the photos and video</legend>
         <label className="flex items-center gap-2 text-[#1f1a2e]">
           <input type="checkbox" checked={batchMatches} onChange={(e) => setBatchMatches(e.target.checked)} />
-          Batch code visible and matches{label?.batchCode ? ` (${label.batchCode})` : ""}
+          Lot code visible and matches{label?.batchCode ? ` (${label.batchCode})` : ""}
         </label>
         <label className="flex items-center gap-2 text-[#1f1a2e]">
           <input type="checkbox" checked={expiryMatches} onChange={(e) => setExpiryMatches(e.target.checked)} />

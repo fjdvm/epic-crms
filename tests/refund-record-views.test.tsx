@@ -12,6 +12,12 @@ vi.mock("@/features/returns/actions", () => ({
   approveReturn: vi.fn(), declineReturn: vi.fn(), markReturnGoodsReceived: vi.fn(), changeRefundDestination: vi.fn(),
   inspectReturn: vi.fn(), writeOffReturn: vi.fn(),
 }));
+// The IMS lot check streams in from the server; here the lot codes render as they do before it answers.
+vi.mock("@/features/returns/return-lots-section", async () => {
+  const { ReturnLots } = await import("@/features/returns/return-lots");
+  return { ReturnLotsSection: (props: Parameters<typeof ReturnLots>[0]) => <ReturnLots {...props} checks={undefined} /> };
+});
+vi.mock("@/features/returns/lot-actions", () => ({ changeLotCode: vi.fn(), retryReturnWriteOff: vi.fn() }));
 vi.mock("@/features/returns/xendit-refund-actions", () => ({ refundReturnThroughXendit: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 

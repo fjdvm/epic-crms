@@ -131,7 +131,7 @@ function StaffCheck({ request }: { request: ApprovalView }) {
         <>
           <p>{check.inWindow ? "✓ Requested within the Refund window" : "✗ Requested after the Refund window closed"}</p>
           <p>{check.photoSupportsReason ? "✓ The photo supports the reason" : "✗ The photo does not clearly support the reason"}</p>
-          {check.batchCodeMatches !== undefined && <p>{check.batchCodeMatches ? "✓ Batch code visible and matches" : "✗ Batch code missing or different"}</p>}
+          {check.batchCodeMatches !== undefined && <p>{check.batchCodeMatches ? "✓ Lot code visible and matches" : "✗ Lot code missing or different"}</p>}
           {check.expiryMatches !== undefined && <p>{check.expiryMatches ? "✓ Expiry date visible and matches" : "✗ Expiry date missing or different"}</p>}
           {check.cause && <p className="font-medium">{check.cause === "courier-damage" ? "Cause: courier damage after handover (not covered)" : "Cause: product fault (covered)"}</p>}
         </>
