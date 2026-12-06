@@ -15,7 +15,7 @@ import { requiredMark } from "@/lib/required";
 import { cn } from "@/lib/utils";
 
 import { OrderActionDialog } from "./action-dialog";
-import { CUSTOMER_CAUSED, defaultMessage, historySummary, nextStepFor, REASON_CHOICES, openAttempt, type FailedAttempt } from "./failed-delivery";
+import { CUSTOMER_CAUSED, defaultMessage, historySummary, REASON_CHOICES, openAttempt, type FailedAttempt } from "./failed-delivery";
 import { changeFailedDelivery, rebookLalamove, type OldRedeliveryFee } from "./failed-delivery-actions";
 import type { CancellationState } from "./cancellation-state";
 import { COD_ENABLED } from "./payment-methods";
@@ -30,23 +30,16 @@ export interface FailedDeliveryExtras { ticketId: number | null; oldFees: OldRed
 
 /**
  * The reason is a local choice, so it reacts at once. There is no redelivery (owner's decision, 2026-12-07): saving opens the
- * Order's cancellation with refund for a Manager, except "No rider found", which is booked again. Saving sends the Customer a
+ * Order's cancellation with refund for a Manager. Saving sends the Customer a
  * message and opens an Approval, so it waits for the server.
  */
 function RecordForm({ order }: { order: FailedDeliveryOrder }) {
   const first = order.customerName.split(" ")[0] || "there";
   const [reason, setReason] = useState<string>(REASON_CHOICES[0]);
-  const [message, setMessage] = useState(() => defaultMessage(first, order.id, nextStepFor(REASON_CHOICES[0])));
-  const [edited, setEdited] = useState(false);
+  const [message, setMessage] = useState(() => defaultMessage(first, order.id, "request-cancellation"));
   // One reference per attempt: a retry after a timeout reuses it, so the storefront never records it twice.
   const attemptId = useRef(crypto.randomUUID());
-  const step = nextStepFor(reason);
   const refund = CUSTOMER_CAUSED.has(reason) ? "The refund keeps the delivery fee, because the Customer caused it." : "The refund is in full.";
-
-  function chooseReason(next: string) {
-    setReason(next);
-    if (!edited) setMessage(defaultMessage(first, order.id, nextStepFor(next)));
-  }
 
   return (
     <section className={CARD} aria-label="Record the failed delivery">
@@ -54,32 +47,28 @@ function RecordForm({ order }: { order: FailedDeliveryOrder }) {
       <fieldset className="space-y-2">
         <legend id="failed-reason" className={cn("text-[13px] font-medium text-[#18181b]", requiredMark)}>Reason</legend>
         <ToggleGroup type="single" variant="chip" aria-labelledby="failed-reason" aria-required value={reason}
-          onValueChange={(v) => v && chooseReason(v)} className="flex-wrap justify-start gap-2">
+          onValueChange={(v) => v && setReason(v)} className="flex-wrap justify-start gap-2">
           {REASON_CHOICES.map((value) => (
             <ToggleGroupItem key={value} value={value} className="text-[13px]">{value}</ToggleGroupItem>
           ))}
         </ToggleGroup>
       </fieldset>
       <p className="rounded-[10px] bg-[#fafafa] p-3 text-xs text-[#52525b]" data-testid="failed-next-step">
-        {step === "rebook"
-          ? "Next step: book a courier again. The Order stays dispatched."
-          : `Next step: the Order's cancellation with refund waits for a Manager in Approvals. ${refund}`}
+        Next step: the Order&apos;s cancellation with refund waits for a Manager in Approvals. {refund}
       </p>
       <div className="space-y-1.5">
         <Label required htmlFor="failed-message" className="text-[13px] font-medium text-[#18181b]">Message to {first}</Label>
-        <Textarea id="failed-message" aria-required value={message} onChange={(e) => { setMessage(e.target.value); setEdited(true); }} />
+        <Textarea id="failed-message" aria-required value={message} onChange={(e) => setMessage(e.target.value)} />
       </div>
       <OrderActionDialog
         trigger="Save and send message"
         triggerClassName="w-full"
         title={`Save the failed delivery of Order #${order.id}?`}
-        description={step === "rebook"
-          ? `${first} is emailed this message. The Order stays dispatched for you to book again.`
-          : `${first} is emailed this message, and the cancellation with refund goes to a Manager. Nothing is refunded until a Manager approves.`}
+        description={`${first} is emailed this message, and the cancellation with refund goes to a Manager. Nothing is refunded until a Manager approves.`}
         confirm="Save and send" busy="Saving…"
         disabled={!message.trim()}
-        run={() => changeFailedDelivery(order.id, { action: "record", attemptId: attemptId.current, reason, nextStep: step, customerMessage: message.trim() })}
-        successMessage={step === "rebook" ? `Failed delivery saved. ${first} was sent the message.` : `Failed delivery saved. The cancellation is waiting for a Manager, and ${first} was sent the message.`}
+        run={() => changeFailedDelivery(order.id, { action: "record", attemptId: attemptId.current, reason, nextStep: "request-cancellation", customerMessage: message.trim() })}
+        successMessage={`Failed delivery saved. The cancellation is waiting for a Manager, and ${first} was sent the message.`}
       >
         <p className="text-[#3f3f46]">Reason: <span className="font-medium">{reason}</span></p>
         <p className="whitespace-pre-wrap rounded-[10px] bg-[#fafafa] p-3 text-[13px] text-[#18181b]">{message}</p>
@@ -198,7 +187,7 @@ function OldFees({ fees }: { fees: OldRedeliveryFee[] }) {
   );
 }
 
-/** Books Lalamove again for the Customer's pin after "No rider found". An outside effect: waits for Lalamove. */
+/** Books Lalamove again for an older attempt set to rebook (before 2026-12-07). An outside effect: waits for Lalamove. */
 function RebookLalamove({ order }: { order: FailedDeliveryOrder }) {
   return (
     <OrderActionDialog
@@ -235,7 +224,7 @@ const CANCELLATION_STATUS: Record<CancellationState["status"], string> = {
 };
 
 /**
- * The next step of every failure but "No rider found" (owner's decision, 2026-12-07): the cancellation with refund, waiting
+ * The next step of every failure (owner's decision, 2026-12-07): the cancellation with refund, waiting
  * for a Manager. Managers open it in Approvals; Staff cannot open Approvals, so theirs links to the Order.
  */
 function NextStep({ order, role, cancellation }: { order: FailedDeliveryOrder; role: ShopRole | null; cancellation: CancellationState | null }) {
@@ -275,7 +264,7 @@ function Outcome({ order, attempt, role, writeOff }: { order: FailedDeliveryOrde
         <p className="text-xs text-[#71717a]">View only.</p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          {/* Rebook only after "No rider found" (owner's decision, 2026-12-07). */}
+          {/* Only older attempts set to rebook; since 2026-12-07 a failure is cancelled, and no-rider goes back to To ship (#898). */}
           {attempt.nextStep === "rebook" && <><RebookLalamove order={order} /><Rebook order={order} attempt={attempt} /></>}
           <Restock order={order} attempt={attempt} />
           <WriteOff order={order} attempt={attempt} role={role} writeOff={writeOff} />

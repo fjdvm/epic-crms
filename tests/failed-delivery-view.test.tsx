@@ -40,18 +40,17 @@ describe("the Failed delivery screen", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Failed delivery saved. The cancellation is waiting for a Manager, and Ana was sent the message."));
   });
 
-  it("offers Recipient unreachable, refunds damage in full, and books again only after No rider found", async () => {
+  it("offers Recipient unreachable, refunds damage in full, and always sends the cancellation (no rebook choice)", async () => {
     vi.mocked(changeFailedDelivery).mockResolvedValue({ ok: true, attemptId: "x" });
     render(<FailedDeliveryView order={order} attempts={[]} role="staff" writeOff={none} />);
     expect(screen.getByRole("radio", { name: "Recipient unreachable" })).toBeTruthy();
     expect(screen.queryByRole("radio", { name: "Refused to pay COD" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "No rider found" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Damaged in transit" }));
     expect(screen.getByTestId("failed-next-step").textContent).toContain("The refund is in full.");
-    fireEvent.click(screen.getByRole("radio", { name: "No rider found" }));
-    expect(screen.getByTestId("failed-next-step").textContent).toBe("Next step: book a courier again. The Order stays dispatched.");
     fireEvent.click(screen.getByRole("button", { name: "Save and send message" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save and send" }));
-    await waitFor(() => expect(changeFailedDelivery).toHaveBeenCalledWith(7, expect.objectContaining({ reason: "No rider found", nextStep: "rebook" })));
+    await waitFor(() => expect(changeFailedDelivery).toHaveBeenCalledWith(7, expect.objectContaining({ reason: "Damaged in transit", nextStep: "request-cancellation" })));
   });
 
   it("says why when the server refuses", async () => {
@@ -139,9 +138,9 @@ describe("the next step: cancellation waiting for a Manager (owner's decision, 2
     expect(screen.getByText(/The refund is in full\./)).toBeTruthy();
   });
 
-  it("offers Book Lalamove now only after No rider found, waiting for Lalamove", async () => {
+  it("offers Book Lalamove now only for an older attempt set to rebook, waiting for Lalamove", async () => {
     vi.mocked(rebookLalamove).mockResolvedValue({ ok: true, shareLink: "https://share.lalamove.com/2", priceInCentavos: 15000 });
-    render(<FailedDeliveryView order={order} attempts={[attempt({ reason: "No rider found", nextStep: "rebook" })]} role="staff" writeOff={none} />);
+    render(<FailedDeliveryView order={order} attempts={[attempt({ nextStep: "rebook" })]} role="staff" writeOff={none} />);
     expect(screen.queryByTestId("cancellation-link")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Book Lalamove now" }));
     fireEvent.click(await screen.findByRole("button", { name: "Book Lalamove" }));

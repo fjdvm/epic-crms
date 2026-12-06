@@ -62,7 +62,6 @@ flowchart TD
   DS -->|"Lalamove: no rider (Expired, Rejected,<br/>Cancelled before pickup)<br/>bell + email to Fulfilment"| PR
   DS -->|"failed delivery, with reason<br/>(Lalamove or Staff)"| FD[Failed tab<br/>stays Out for delivery<br/>cancellation waits for a Manager]
   FD -. "✉ We couldn't deliver: cancelled and refunded once approved, order again" .-> C1
-  FD -->|"No rider found only: rebook courier"| DS
   FD -->|"Manager approves the cancellation<br/>(no redelivery)"| X4[Cancelled and refunded<br/>stock back only after inspection<br/>Customer's fault: Delivery fee kept]
   DS -->|"Staff mark delivered<br/>COD: record the cash collected"| DL[Delivered<br/>24 h Return window starts]
   DL -. "✉ Delivered (COD: payment collected)" .-> C1

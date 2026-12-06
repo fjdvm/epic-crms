@@ -348,7 +348,7 @@ it("audits each failed-delivery change once, with ids only, and its refusals as 
   await db.sql`insert into order_lines (order_id, product_name, price_in_centavos, quantity) values (1,'Cake',1000,1)`;
   const attemptId = randomUUID();
   await signIn("ana");
-  expect(await changeFailedDelivery(1, { action: "record", attemptId, reason: "No rider found", nextStep: "rebook", customerMessage: "Gate locked, Maria 0917. Staff will rebook." })).toMatchObject({ ok: true });
+  expect(await changeFailedDelivery(1, { action: "record", attemptId, reason: "Customer not home", nextStep: "rebook", customerMessage: "Gate locked, Maria 0917. Staff will rebook." })).toMatchObject({ ok: true });
   storefront.refusal = "Courier booking changed. Refresh first.";
   expect((await changeFailedDelivery(1, { action: "rebook", attemptId, courier: { name: "Grab" } })).ok).toBe(false);
   expect((await changeFailedDelivery(1, { action: "rebook", attemptId, courier: { name: "Grab" } })).ok).toBe(false);
@@ -356,7 +356,7 @@ it("audits each failed-delivery change once, with ids only, and its refusals as 
   expect((await changeFailedDelivery(1, { action: "rebook", attemptId, courier: { name: "Grab" } })).ok).toBe(true);
   const done = eventsOf("success");
   expect(done.map(event => event.action)).toEqual(["failed_delivery.recorded", "failed_delivery.rebooked"]);
-  expect(done[0]).toMatchObject({ module: "Fulfilment", target: { type: "order", id: "1" }, actor: expect.objectContaining({ id: "ana" }), metadata: { attempt_id: attemptId, next_step: "rebook" } });
+  expect(done[0]).toMatchObject({ module: "Fulfilment", target: { type: "order", id: "1" }, actor: expect.objectContaining({ id: "ana" }), metadata: { attempt_id: attemptId, next_step: "request-cancellation" } });
   const denied = eventsOf("failure");
   expect(denied).toHaveLength(2);
   expect(denied[0]).toMatchObject({ action: "failed_delivery.rebooked", metadata: { attempt_id: attemptId, reason: "Courier booking changed. Refresh first." } });

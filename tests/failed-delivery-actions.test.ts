@@ -43,11 +43,6 @@ describe("Record a failed delivery (owner's decision, 2026-12-07)", () => {
     expect(auditFulfilment).toHaveBeenCalledWith(1, STAFF, "failed_delivery.recorded", expect.any(String), { attempt_id: ATTEMPT, next_step: "request-cancellation" }, ATTEMPT, false);
   });
 
-  it("No rider found is audited as a rebook", async () => {
-    vi.mocked(changeStorefront).mockResolvedValue({ ok: true, attemptId: ATTEMPT });
-    await changeFailedDelivery(1, { action: "record", attemptId: ATTEMPT, reason: "No rider found", nextStep: "rebook", customerMessage: "Hi" });
-    expect(auditFulfilment).toHaveBeenCalledWith(1, STAFF, "failed_delivery.recorded", expect.any(String), { attempt_id: ATTEMPT, next_step: "rebook" }, ATTEMPT, false);
-  });
 });
 
 describe("Book Lalamove again", () => {
@@ -57,19 +52,19 @@ describe("Book Lalamove again", () => {
   });
 
   it("is refused for a failure being cancelled and refunded", async () => {
-    expect(await rebookLalamove(1)).toEqual({ ok: false, reason: "Only a delivery with no rider found is booked again. This one is being cancelled and refunded." });
+    expect(await rebookLalamove(1)).toEqual({ ok: false, reason: "There is no redelivery: this failed delivery is being cancelled and refunded." });
     expect(bookStorefrontLalamove).not.toHaveBeenCalled();
   });
 
-  it("books through the storefront after No rider found, and audits the rebook on the attempt", async () => {
-    await db.sql`update failed_deliveries set reason = 'No rider found', next_step = 'rebook'`;
+  it("books an older attempt set to rebook through the storefront, and audits the rebook on the attempt", async () => {
+    await db.sql`update failed_deliveries set next_step = 'rebook'`;
     vi.mocked(bookStorefrontLalamove).mockResolvedValue({ ok: true, booking: { lalamoveOrderId: "LL2", status: "ASSIGNING_DRIVER", shareLink: "https://share.lalamove.com/2", priceInCentavos: 15000, checkoutQuoteInCentavos: null, replayed: false } });
     expect(await rebookLalamove(1)).toEqual({ ok: true, shareLink: "https://share.lalamove.com/2", priceInCentavos: 15000 });
     expect(auditFulfilment).toHaveBeenCalledWith(1, STAFF, "failed_delivery.rebooked", expect.stringContaining("booked Lalamove again"), expect.objectContaining({ lalamove_order_id: "LL2" }), "fd-1");
   });
 
   it("says why Lalamove refused", async () => {
-    await db.sql`update failed_deliveries set reason = 'No rider found', next_step = 'rebook'`;
+    await db.sql`update failed_deliveries set next_step = 'rebook'`;
     vi.mocked(bookStorefrontLalamove).mockResolvedValue({ ok: false, reason: "Lalamove could not be reached." });
     expect(await rebookLalamove(1)).toEqual({ ok: false, reason: "Lalamove could not be reached." });
     expect(auditFulfilment).not.toHaveBeenCalled();

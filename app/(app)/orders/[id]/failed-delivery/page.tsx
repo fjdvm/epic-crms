@@ -40,7 +40,7 @@ export default async function FailedDeliveryPage({ params }: { params: Promise<{
   const [all, extras, cancellation] = await Promise.all([
     approvals().list(staff, FULFILMENT_MODULE).catch(() => []),
     loadFailedDeliveryExtras(Number(id)),
-    // Every failure but "No rider found" opened the Order's cancellation with refund (owner's decision, 2026-12-07).
+    // Every failure recorded since 2026-12-07 opened the Order's cancellation with refund (owner's decision, 2026-12-07).
     open && open.nextStep !== "rebook" ? loadCancellationState(Number(id)) : null,
   ]);
   const views = all.map((row) => toView(row as unknown as Record<string, unknown>)).filter((r) => r.targetId === id);

@@ -13,7 +13,6 @@ import { ticketsDatabase } from "@/lib/tickets-db";
 import { failedTicketSubject, oldFailedTicketSubject } from "@/features/notifications/failed-delivery-events";
 import { approvals } from "@/features/approvals/server";
 import { syncCancellationRequests } from "./cancellation-sync";
-import { nextStepFor } from "./failed-delivery";
 import { auditFulfilment, auditFulfilmentDenied } from "./fulfilment-audit";
 import type { ApprovalOptions, ApprovalResult } from "@/features/approvals/workflow";
 
@@ -52,7 +51,7 @@ export async function changeFailedDelivery(id: number, update: FailedDeliveryUpd
     if (result.ok) {
       // Stock and money decisions keep a pending audit record; the attempt id makes a replay one event.
       await auditFulfilment(id, staff, FAILED_DELIVERY_EVENTS[kind], `${staff.name} ${FAILED_DELIVERY_DONE[kind]} Order #${id}.`,
-        { attempt_id: attemptId, ...(update.action === "record" ? { next_step: nextStepFor(update.reason) } : {}) }, attemptId, kind === "restock" || kind === "write-off");
+        { attempt_id: attemptId, ...(update.action === "record" ? { next_step: "request-cancellation" } : {}) }, attemptId, kind === "restock" || kind === "write-off");
       // Recording it opened the cancellation with refund in the storefront (2026-12-07): bring it into Approvals now.
       if (update.action === "record") await syncCancellationRequests().catch((error) => console.error("The cancellation waits for the next Approvals sync", error));
       revalidatePath(`/orders/${id}`);
@@ -86,7 +85,7 @@ async function openFailure(id: number) {
   return attempt && !attempt.disposition ? attempt : null;
 }
 
-/** After "No rider found", Staff or a Manager book Lalamove again for the Customer's pin (2026-12-07). An outside effect: never optimistic. */
+/** For an older attempt set to rebook (before 2026-12-07), Staff or a Manager book Lalamove again for the Customer's pin. An outside effect: never optimistic. */
 export async function rebookLalamove(id: number): Promise<{ ok: true; shareLink: string | null; priceInCentavos: number } | { ok: false; reason: string }> {
   const staff = await requireModule(FULFILMENT_MODULE);
   const refused = async (reason: string) => {
@@ -98,7 +97,7 @@ export async function rebookLalamove(id: number): Promise<{ ok: true; shareLink:
   try {
     const attempt = await openFailure(id);
     if (!attempt) return refused("This Order has no failed delivery to book again. Refresh it before trying again.");
-    if (attempt.next_step !== "rebook") return refused("Only a delivery with no rider found is booked again. This one is being cancelled and refunded.");
+    if (attempt.next_step !== "rebook") return refused("There is no redelivery: this failed delivery is being cancelled and refunded.");
     const booked = await bookStorefrontLalamove(id, { staffId: staff.username, staffName: staff.name });
     if (!booked.ok) return refused(booked.reason);
     await auditFulfilment(id, staff, "failed_delivery.rebooked", `${staff.name} booked Lalamove again for Order #${id} (${pesos(booked.booking.priceInCentavos)}).`,

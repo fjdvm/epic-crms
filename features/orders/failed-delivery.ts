@@ -2,7 +2,7 @@ import { COD_ENABLED } from "./payment-methods";
 
 /**
  * The reasons Staff pick from, as designed in the Figma "Fulfilment · Failed delivery" frame, plus "Recipient unreachable"
- * and "No rider found" (owner's decision, 2026-12-07).
+ * (owner's decision, 2026-12-07).
  */
 export const FAILED_REASONS = [
   "Recipient unreachable",
@@ -11,11 +11,7 @@ export const FAILED_REASONS = [
   "Refused to pay COD",
   "Refused the item",
   "Damaged in transit",
-  "No rider found",
 ] as const;
-
-/** "No rider found": the goods are booked again instead of cancelled; the only failure that offers Rebook (2026-12-07). */
-export const NO_RIDER_REASON = "No rider found";
 
 /**
  * Failed deliveries the Customer caused (owner's decision, 2026-12-07). One set for two rules: cancelling after one keeps the
@@ -43,15 +39,12 @@ export const REASON_CHOICES: readonly string[] = COD_ENABLED ? FAILED_REASONS : 
 
 /**
  * `request-cancellation`: the cancellation with refund waits for a Manager in Approvals, opened when the failure was recorded
- * (owner's decision, 2026-12-07). `rebook`: No rider found. `await-customer` is kept only for failures recorded on
+ * (owner's decision, 2026-12-07); every failure recorded since takes it. `rebook` is kept for older attempts, and the only
+ * rebook now is Lalamove's no-rider ending, which sends the Order back to To ship (#898). `await-customer` is kept for failures recorded on
  * 2026-12-06, when the Customer chose between a refund and a paid redelivery.
  */
 export type NextStep = "rebook" | "request-cancellation" | "await-customer";
 
-/** The next step follows the reason; the storefront decides it the same way when it records the failure. */
-export function nextStepFor(reason: string): Exclude<NextStep, "await-customer"> {
-  return reason === NO_RIDER_REASON ? "rebook" : "request-cancellation";
-}
 
 /** Lalamove's reason when the rider could not reach the recipient after pickup; the storefront saves it. */
 export const LALAMOVE_FAILED_REASON = "Recipient unreachable";
