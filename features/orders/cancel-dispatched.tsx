@@ -70,9 +70,17 @@ function Request({ id, role }: { id: number; role?: ShopRole | null }) {
 function refundLine(state: CancellationState, paymentMethod: string, total: number): string {
   const kept = state.feeKept;
   const to = `the Customer's ${orderLabel(paymentMethod)}`;
+  const amount = refundOf(state, total);
+  const keptNote = kept ? ` The delivery fee of ${formatPesos(kept.amount)} is kept: ${kept.reason}.` : "";
+  if (amount === 0) return `Nothing is left to refund: earlier refunds already returned what was paid.${keptNote}`;
   return kept
-    ? `Xendit refunds ${formatPesos(total - kept.amount)} to ${to}. The delivery fee of ${formatPesos(kept.amount)} is kept: ${kept.reason}.`
-    : `Xendit refunds ${formatPesos(total)} to ${to}, the way it was paid. No proof needed.`;
+    ? `Xendit refunds ${formatPesos(amount)} to ${to}.${keptNote}`
+    : `Xendit refunds ${formatPesos(amount)} to ${to}, the way it was paid. No proof needed.`;
+}
+
+/** The refund the storefront will send; the Order total less a kept fee when it could not be read. */
+function refundOf(state: CancellationState, total: number): number {
+  return state.refundAmount ?? Math.max(0, total - (state.feeKept?.amount ?? 0));
 }
 
 /** The Manager's decision. Money and stock hang on it, so it is never optimistic. */
@@ -128,7 +136,7 @@ function Settle({ id, state, paymentMethod, total }: { id: number; state: Cancel
       confirm="Cancel order" busy="Cancelling…"
       keepLabel="Keep order"
       run={() => settleDispatchedCancellation(id, state.requestId, outcome)}
-      successMessage={prepaid ? `Order #${id} is cancelled. ${formatPesos(total - (state.feeKept?.amount ?? 0))} is on its way back to the Customer; follow it in Transactions.` : `Order #${id} is cancelled.`}
+      successMessage={prepaid ? `Order #${id} is cancelled. ${formatPesos(refundOf(state, total))} is on its way back to the Customer; follow it in Transactions.` : `Order #${id} is cancelled.`}
     >
       <fieldset className="space-y-2">
         <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>What happens to the stock?</legend>
