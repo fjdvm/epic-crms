@@ -4,7 +4,7 @@ import { describeNotification } from "./describe";
 import { DEFAULT_SCHEMA, schemaIdent, visibleTo, type Notification, type Viewer } from "./notifications";
 
 export interface PortalCopies {
-  recipients(): Promise<{ id: string; username?: string; name?: string; role?: string; modules: string[] }[]>;
+  recipients(): Promise<{ id: string; username?: string; email?: string; name?: string; role?: string; modules: string[] }[]>;
   send(copy: { key: string; userId: string; text: string; link: string }): Promise<{ id: string; read: boolean }>;
   find(userId: string, key: string): Promise<{ id: string; read: boolean } | null>;
   status(userId: string, id: string): Promise<{ id: string; read: boolean }>;

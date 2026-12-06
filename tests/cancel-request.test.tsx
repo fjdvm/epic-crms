@@ -15,35 +15,42 @@ vi.mock("sonner", () => ({ toast }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const request: CancelRequestState = { requestId: "11111111-1111-4111-8111-111111111111", status: "waiting", reason: "Wrong address", requestedBy: "Maria Santos",
-  requestedAt: new Date("2026-11-22T00:00:00Z"), declineReason: null, decidedBy: null };
+  requestedAt: new Date("2026-11-22T00:00:00Z"), declineReason: null, decidedBy: null, paid: false };
 
 describe("the cancel request on an Order", () => {
-  it("Staff and Managers with Orders can open the decision; nobody else can", () => {
-    for (const role of ["staff", "manager"] as const) {
-      render(<CancelRequestAction id={7} state={request} role={role} canDecide />);
-      expect(screen.getByRole("button", { name: /Review cancel request/ })).toBeTruthy();
-      cleanup();
-    }
-    for (const [role, canDecide] of [[null, true], ["staff", false]] as const) {
+  it("only a Manager with Orders can open the decision (owner's decision, 2026-12-06); Staff see who decides", () => {
+    render(<CancelRequestAction id={7} state={request} role="manager" canDecide />);
+    expect(screen.getByRole("button", { name: /Review cancel request/ })).toBeTruthy();
+    cleanup();
+    for (const [role, canDecide] of [["staff", true], [null, true], ["manager", false]] as const) {
       render(<CancelRequestAction id={7} state={request} role={role} canDecide={canDecide} />);
       expect(screen.queryByRole("button", { name: /Review cancel request/ })).toBeNull();
-      expect(screen.getByText("Customer asked to cancel")).toBeTruthy();
+      expect(screen.getByText("Customer asked to cancel · a Manager decides")).toBeTruthy();
       cleanup();
     }
   });
 
   it("shows nothing once the request is decided", () => {
-    const { container } = render(<CancelRequestAction id={7} state={{ ...request, status: "approved" }} role="staff" canDecide />);
+    const { container } = render(<CancelRequestAction id={7} state={{ ...request, status: "approved" }} role="manager" canDecide />);
     expect(container.textContent).toBe("");
   });
 
   it("approving waits for the server, then says the Customer is emailed", async () => {
     vi.mocked(approveCancelRequest).mockResolvedValue({ ok: true, order: { id: 7, status: "cancelled", deliveryFeeInCentavos: null } });
-    render(<CancelRequestAction id={7} state={request} role="staff" canDecide />);
+    render(<CancelRequestAction id={7} state={request} role="manager" canDecide />);
     fireEvent.click(screen.getByRole("button", { name: /Review cancel request/ }));
     fireEvent.click(screen.getByRole("button", { name: "Approve and cancel" }));
     await waitFor(() => expect(approveCancelRequest).toHaveBeenCalledWith(7, request.requestId));
     expect(toast.success).toHaveBeenCalledWith("Order #7 is cancelled and the Customer is emailed.");
+  });
+
+  it("approving a paid Order says its refund goes through Xendit", async () => {
+    vi.mocked(approveCancelRequest).mockResolvedValue({ ok: true, order: { id: 7, status: "cancelled", deliveryFeeInCentavos: null } });
+    render(<CancelRequestAction id={7} state={{ ...request, paid: true }} role="manager" canDecide />);
+    fireEvent.click(screen.getByRole("button", { name: /Review cancel request/ }));
+    expect(screen.getByLabelText(/refund the Customer through Xendit/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Approve and cancel" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Order #7 is cancelled, its refund is on its way through Xendit, and the Customer is emailed."));
   });
 
   it("declining needs a reason the Customer will see", async () => {
@@ -59,7 +66,7 @@ describe("the cancel request on an Order", () => {
 
   it("says why when the server refuses", async () => {
     vi.mocked(approveCancelRequest).mockResolvedValue({ ok: false, reason: "This request was already decided or withdrawn. Refresh the Order." });
-    render(<CancelRequestAction id={7} state={request} role="staff" canDecide />);
+    render(<CancelRequestAction id={7} state={request} role="manager" canDecide />);
     fireEvent.click(screen.getByRole("button", { name: /Review cancel request/ }));
     fireEvent.click(screen.getByRole("button", { name: "Approve and cancel" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("This request was already decided or withdrawn. Refresh the Order."));
@@ -67,7 +74,7 @@ describe("the cancel request on an Order", () => {
 
   it("the note explains the pause and the last decline", () => {
     render(<CancelRequestNote state={request} />);
-    expect(screen.getByRole("note").textContent).toContain("Other actions are paused");
+    expect(screen.getByRole("note").textContent).toContain("paused until a Manager approves or declines");
     cleanup();
     render(<CancelRequestNote state={{ ...request, status: "declined", declineReason: "Already packed", decidedBy: "Ana" }} />);
     expect(screen.getByRole("note").textContent).toContain("declined by Ana: Already packed");

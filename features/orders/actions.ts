@@ -206,6 +206,7 @@ export async function quoteDeliveryFee(id: number, deliveryFeeInCentavos: number
 /** What the Customer paid for an Order, in centavos: the amount a cancellation refunds. */
 const paidTotal = (order: CurrentOrder) => order.total_in_centavos ?? order.subtotal_in_centavos + (order.delivery_fee_in_centavos ?? 0);
 
+const CANCEL_REQUEST_NEEDS_MANAGER = "A Manager decides a Customer's cancel request. It is waiting on Approvals.";
 const CANCEL_PAID_NEEDS_MANAGER = "Cancelling a paid Order refunds the Customer, so a Manager decides. Request approval with a reason.";
 const CANCEL_NEEDS_REASON = "Say why you are cancelling this Order.";
 const CANCEL_REASON_INVALID = "Keep the reason under 500 characters, in plain text.";
@@ -337,17 +338,27 @@ async function waitingRequest(id: number, requestId: string): Promise<boolean> {
   return Boolean(row);
 }
 
+/** A request decided from the Order page leaves Approvals too, under the same Manager's name. */
+async function closeOnApprovals(staff: Staff, id: number, result: OrderChangeResult, outcome: "approved" | "declined"): Promise<OrderChangeResult> {
+  if (!result.ok) return result;
+  try {
+    const { approvals } = await import("@/features/approvals/server");
+    await approvals().closeRequests(staff, ORDERS_MODULE, "order.cancel-request", String(id), outcome);
+  } catch (error) { console.error("Approvals will drop the decided cancel request on its next sync", error); }
+  return result;
+}
+
 /**
- * Staff or a Manager approves a Customer's request to cancel before payment or preparing. The storefront cancels the Order, releases
- * its stock and emails the Customer, so this waits for the server and is never optimistic.
+ * A Manager approves a Customer's request to cancel. Requests arrive only in To ship (owner's decision, 2026-12-06): To pay
+ * cancels at once on the storefront, and To receive cannot be cancelled. The storefront cancels the Order, releases its stock,
+ * refunds a paid Order through Xendit named after the Manager, and emails the Customer, so this is never optimistic.
  */
 export async function approveCancelRequest(id: number, requestId: string): Promise<OrderChangeResult> {
   return act(id, async (order, staff) => {
-    if (!CANCELLABLE_STATUSES.includes(order.status) || ["paid", "preparing"].includes(order.status)) return { ok: false, reason: ALREADY_CHANGED };
-    // Approving cancels the Order; once it is paid that refunds the Customer, which only a Manager decides.
-    if (order.paid_at && shopRole(staff.role) !== "manager") return { ok: false, reason: CANCEL_PAID_NEEDS_MANAGER };
+    if (shopRole(staff.role) !== "manager") return { ok: false, reason: CANCEL_REQUEST_NEEDS_MANAGER };
+    if (!CANCELLABLE_STATUSES.includes(order.status)) return { ok: false, reason: ALREADY_CHANGED };
     if (!(await waitingRequest(id, requestId))) return { ok: false, reason: "This request was already decided or withdrawn. Refresh the Order." };
-    return decideCancelRequest(id, { requestId, decision: "approved" }, { id: staff.username, name: staff.name });
+    return closeOnApprovals(staff, id, await decideCancelRequest(id, { requestId, decision: "approved" }, { id: staff.username, name: staff.name }), "approved");
   }, ORDERS_MODULE, {
     action: "order.cancel_request_approved", attempt: "approve the cancel request for", description: staff => `${staff.name} approved the Customer's request to cancel Order #${id}.`, metadata: { request_id: requestId },
   });
@@ -357,10 +368,11 @@ export async function approveCancelRequest(id: number, requestId: string): Promi
 export async function declineCancelRequest(id: number, requestId: string, reason: string): Promise<OrderChangeResult> {
   const text = typeof reason === "string" ? reason.trim() : "";
   return act(id, async (_order, staff) => {
+    if (shopRole(staff.role) !== "manager") return { ok: false, reason: CANCEL_REQUEST_NEEDS_MANAGER };
     if (!text) return { ok: false, reason: "Say why you are declining this request." };
     if (text.length > 500 || /[<>\p{Cc}]/u.test(text)) return { ok: false, reason: "Keep the reason under 500 characters, in plain text." };
     if (!(await waitingRequest(id, requestId))) return { ok: false, reason: "This request was already decided or withdrawn. Refresh the Order." };
-    return decideCancelRequest(id, { requestId, decision: "declined", reason: text }, { id: staff.username, name: staff.name });
+    return closeOnApprovals(staff, id, await decideCancelRequest(id, { requestId, decision: "declined", reason: text }, { id: staff.username, name: staff.name }), "declined");
   }, ORDERS_MODULE, {
     action: "order.cancel_request_declined", attempt: "decline the cancel request for", description: staff => `${staff.name} declined the Customer's request to cancel Order #${id}: ${text}`, metadata: { request_id: requestId, reason: text },
   });

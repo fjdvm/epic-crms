@@ -1,0 +1,533 @@
+{
+ "_comment": "One Order phase table for the storefront and CREOMS (owner's decision, 2026-12-06). Identical copies live in brenraphaels-ecommerce __tests__/fixtures/order-phases.json and creoms tests/fixtures/order-phases.json: change both together. failedOpen = a failed delivery not yet rebooked.",
+ "cases": [
+  {
+   "status": "placed",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": false,
+   "phase": "to-pay"
+  },
+  {
+   "status": "placed",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": true,
+   "phase": "to-pay"
+  },
+  {
+   "status": "placed",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "phase": "to-pay"
+  },
+  {
+   "status": "placed",
+   "paymentMethod": "gcash",
+   "failedOpen": true,
+   "phase": "to-pay"
+  },
+  {
+   "status": "placed",
+   "paymentMethod": "maya",
+   "failedOpen": false,
+   "phase": "to-pay"
+  },
+  {
+   "status": "placed",
+   "paymentMethod": "maya",
+   "failedOpen": true,
+   "phase": "to-pay"
+  },
+  {
+   "status": "placed",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": false,
+   "phase": "to-pay"
+  },
+  {
+   "status": "placed",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": true,
+   "phase": "to-pay"
+  },
+  {
+   "status": "confirmed",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": false,
+   "phase": "to-ship"
+  },
+  {
+   "status": "confirmed",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": true,
+   "phase": "to-ship"
+  },
+  {
+   "status": "confirmed",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "phase": "to-pay"
+  },
+  {
+   "status": "confirmed",
+   "paymentMethod": "gcash",
+   "failedOpen": true,
+   "phase": "to-pay"
+  },
+  {
+   "status": "confirmed",
+   "paymentMethod": "maya",
+   "failedOpen": false,
+   "phase": "to-pay"
+  },
+  {
+   "status": "confirmed",
+   "paymentMethod": "maya",
+   "failedOpen": true,
+   "phase": "to-pay"
+  },
+  {
+   "status": "confirmed",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": false,
+   "phase": "to-pay"
+  },
+  {
+   "status": "confirmed",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": true,
+   "phase": "to-pay"
+  },
+  {
+   "status": "awaiting payment",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": false,
+   "phase": "to-pay"
+  },
+  {
+   "status": "awaiting payment",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": true,
+   "phase": "to-pay"
+  },
+  {
+   "status": "awaiting payment",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "phase": "to-pay"
+  },
+  {
+   "status": "awaiting payment",
+   "paymentMethod": "gcash",
+   "failedOpen": true,
+   "phase": "to-pay"
+  },
+  {
+   "status": "awaiting payment",
+   "paymentMethod": "maya",
+   "failedOpen": false,
+   "phase": "to-pay"
+  },
+  {
+   "status": "awaiting payment",
+   "paymentMethod": "maya",
+   "failedOpen": true,
+   "phase": "to-pay"
+  },
+  {
+   "status": "awaiting payment",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": false,
+   "phase": "to-pay"
+  },
+  {
+   "status": "awaiting payment",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": true,
+   "phase": "to-pay"
+  },
+  {
+   "status": "paid",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": false,
+   "phase": "to-ship"
+  },
+  {
+   "status": "paid",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": true,
+   "phase": "to-ship"
+  },
+  {
+   "status": "paid",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "phase": "to-ship"
+  },
+  {
+   "status": "paid",
+   "paymentMethod": "gcash",
+   "failedOpen": true,
+   "phase": "to-ship"
+  },
+  {
+   "status": "paid",
+   "paymentMethod": "maya",
+   "failedOpen": false,
+   "phase": "to-ship"
+  },
+  {
+   "status": "paid",
+   "paymentMethod": "maya",
+   "failedOpen": true,
+   "phase": "to-ship"
+  },
+  {
+   "status": "paid",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": false,
+   "phase": "to-ship"
+  },
+  {
+   "status": "paid",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": true,
+   "phase": "to-ship"
+  },
+  {
+   "status": "preparing",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": false,
+   "phase": "to-ship"
+  },
+  {
+   "status": "preparing",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": true,
+   "phase": "to-ship"
+  },
+  {
+   "status": "preparing",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "phase": "to-ship"
+  },
+  {
+   "status": "preparing",
+   "paymentMethod": "gcash",
+   "failedOpen": true,
+   "phase": "to-ship"
+  },
+  {
+   "status": "preparing",
+   "paymentMethod": "maya",
+   "failedOpen": false,
+   "phase": "to-ship"
+  },
+  {
+   "status": "preparing",
+   "paymentMethod": "maya",
+   "failedOpen": true,
+   "phase": "to-ship"
+  },
+  {
+   "status": "preparing",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": false,
+   "phase": "to-ship"
+  },
+  {
+   "status": "preparing",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": true,
+   "phase": "to-ship"
+  },
+  {
+   "status": "dispatched",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": false,
+   "phase": "to-receive"
+  },
+  {
+   "status": "dispatched",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": true,
+   "phase": "failed"
+  },
+  {
+   "status": "dispatched",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "phase": "to-receive"
+  },
+  {
+   "status": "dispatched",
+   "paymentMethod": "gcash",
+   "failedOpen": true,
+   "phase": "failed"
+  },
+  {
+   "status": "dispatched",
+   "paymentMethod": "maya",
+   "failedOpen": false,
+   "phase": "to-receive"
+  },
+  {
+   "status": "dispatched",
+   "paymentMethod": "maya",
+   "failedOpen": true,
+   "phase": "failed"
+  },
+  {
+   "status": "dispatched",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": false,
+   "phase": "to-receive"
+  },
+  {
+   "status": "dispatched",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": true,
+   "phase": "failed"
+  },
+  {
+   "status": "ready for pickup",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": false,
+   "phase": "to-receive"
+  },
+  {
+   "status": "ready for pickup",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": true,
+   "phase": "to-receive"
+  },
+  {
+   "status": "ready for pickup",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "phase": "to-receive"
+  },
+  {
+   "status": "ready for pickup",
+   "paymentMethod": "gcash",
+   "failedOpen": true,
+   "phase": "to-receive"
+  },
+  {
+   "status": "ready for pickup",
+   "paymentMethod": "maya",
+   "failedOpen": false,
+   "phase": "to-receive"
+  },
+  {
+   "status": "ready for pickup",
+   "paymentMethod": "maya",
+   "failedOpen": true,
+   "phase": "to-receive"
+  },
+  {
+   "status": "ready for pickup",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": false,
+   "phase": "to-receive"
+  },
+  {
+   "status": "ready for pickup",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": true,
+   "phase": "to-receive"
+  },
+  {
+   "status": "delivered",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": false,
+   "phase": "completed"
+  },
+  {
+   "status": "delivered",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": true,
+   "phase": "completed"
+  },
+  {
+   "status": "delivered",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "phase": "completed"
+  },
+  {
+   "status": "delivered",
+   "paymentMethod": "gcash",
+   "failedOpen": true,
+   "phase": "completed"
+  },
+  {
+   "status": "delivered",
+   "paymentMethod": "maya",
+   "failedOpen": false,
+   "phase": "completed"
+  },
+  {
+   "status": "delivered",
+   "paymentMethod": "maya",
+   "failedOpen": true,
+   "phase": "completed"
+  },
+  {
+   "status": "delivered",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": false,
+   "phase": "completed"
+  },
+  {
+   "status": "delivered",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": true,
+   "phase": "completed"
+  },
+  {
+   "status": "collected",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": false,
+   "phase": "completed"
+  },
+  {
+   "status": "collected",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": true,
+   "phase": "completed"
+  },
+  {
+   "status": "collected",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "phase": "completed"
+  },
+  {
+   "status": "collected",
+   "paymentMethod": "gcash",
+   "failedOpen": true,
+   "phase": "completed"
+  },
+  {
+   "status": "collected",
+   "paymentMethod": "maya",
+   "failedOpen": false,
+   "phase": "completed"
+  },
+  {
+   "status": "collected",
+   "paymentMethod": "maya",
+   "failedOpen": true,
+   "phase": "completed"
+  },
+  {
+   "status": "collected",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": false,
+   "phase": "completed"
+  },
+  {
+   "status": "collected",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": true,
+   "phase": "completed"
+  },
+  {
+   "status": "received",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": false,
+   "phase": "completed"
+  },
+  {
+   "status": "received",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": true,
+   "phase": "completed"
+  },
+  {
+   "status": "received",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "phase": "completed"
+  },
+  {
+   "status": "received",
+   "paymentMethod": "gcash",
+   "failedOpen": true,
+   "phase": "completed"
+  },
+  {
+   "status": "received",
+   "paymentMethod": "maya",
+   "failedOpen": false,
+   "phase": "completed"
+  },
+  {
+   "status": "received",
+   "paymentMethod": "maya",
+   "failedOpen": true,
+   "phase": "completed"
+  },
+  {
+   "status": "received",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": false,
+   "phase": "completed"
+  },
+  {
+   "status": "received",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": true,
+   "phase": "completed"
+  },
+  {
+   "status": "cancelled",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": false,
+   "phase": "cancelled"
+  },
+  {
+   "status": "cancelled",
+   "paymentMethod": "cash-on-delivery",
+   "failedOpen": true,
+   "phase": "cancelled"
+  },
+  {
+   "status": "cancelled",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "phase": "cancelled"
+  },
+  {
+   "status": "cancelled",
+   "paymentMethod": "gcash",
+   "failedOpen": true,
+   "phase": "cancelled"
+  },
+  {
+   "status": "cancelled",
+   "paymentMethod": "maya",
+   "failedOpen": false,
+   "phase": "cancelled"
+  },
+  {
+   "status": "cancelled",
+   "paymentMethod": "maya",
+   "failedOpen": true,
+   "phase": "cancelled"
+  },
+  {
+   "status": "cancelled",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": false,
+   "phase": "cancelled"
+  },
+  {
+   "status": "cancelled",
+   "paymentMethod": "bank-transfer",
+   "failedOpen": true,
+   "phase": "cancelled"
+  }
+ ]
+}

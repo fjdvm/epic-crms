@@ -683,7 +683,12 @@ export async function decideCancelRequest(id: number, input: CancelRequestDecisi
     const body = await response.json();
     if (!response.ok) return { ok: false, reason: typeof body.error === "string" ? body.error : uncertain };
     if (body.id !== id || body.requestId !== input.requestId || body.status !== input.decision) return { ok: false, reason: uncertain };
-    return { ok: true, order: { id, status: input.decision === "approved" ? "cancelled" : "unchanged", deliveryFeeInCentavos: null } };
+    // Approving a paid Order refunds it through Xendit, named after the Manager; a refund that could not start comes back as refundError.
+    const refund = parseRefund(body.refund);
+    return {
+      ok: true, order: { id, status: input.decision === "approved" ? "cancelled" : "unchanged", deliveryFeeInCentavos: null },
+      ...(refund ? { refund } : {}), ...(typeof body.refundError === "string" ? { refundError: body.refundError } : {}),
+    };
   } catch { return { ok: false, reason: uncertain }; }
 }
 

@@ -221,6 +221,8 @@ export type SendAppEmail = (email: {
   title: string;
   body: string;
   button: { label: string; link: string };
+  /** The gateway sends one email per key, so a retried delivery never emails twice. */
+  idempotencyKey?: string;
 }) => Promise<void>;
 
 /**

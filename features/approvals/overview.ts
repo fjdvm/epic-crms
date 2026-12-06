@@ -26,6 +26,10 @@ export async function loadApprovalRows(): Promise<{ staff: Awaited<ReturnType<ty
         const { syncCancellationRequests } = await import("@/features/orders/cancellation-sync");
         await syncCancellationRequests();
       }
+      if (module === ORDERS_MODULE) {
+        const { syncCancelRequests } = await import("@/features/orders/cancel-request-sync");
+        await syncCancelRequests();
+      }
       const found = await approvals().list(staff, module);
       rows.push(...found.map((row) => toView(row as unknown as Record<string, unknown>)));
     } catch (error) {
