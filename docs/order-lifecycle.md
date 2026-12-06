@@ -59,9 +59,10 @@ flowchart TD
   PR -. "✉ Preparing your Order" .-> C1
   PR -->|"Staff dispatch: Book Lalamove now,<br/>or Lalamove / Grab booked by hand"| DS[Out for delivery<br/>IMS deducts stock]
   DS -. "✉ Out for delivery + Track Your Order" .-> C1
+  DS -->|"Lalamove: no rider (Expired, Rejected,<br/>Cancelled before pickup)<br/>bell + email to Fulfilment"| PR
   DS -->|"failed delivery, with reason"| FD[Failed tab<br/>stays Out for delivery]
   FD -->|"rebook courier"| DS
-  FD -->|"Manager cancels after dispatch"| X4[Cancelled<br/>stock back only after inspection]
+  FD -->|"Manager cancels after dispatch"| X4[Cancelled<br/>stock back only after inspection<br/>Customer's fault: Delivery fee kept]
   DS -->|"Staff mark delivered<br/>COD: record the cash collected"| DL[Delivered<br/>24 h Return window starts]
   DL -. "✉ Delivered (COD: payment collected)" .-> C1
   DL -->|"Customer marks received"| RC[Received<br/>Return window ends]

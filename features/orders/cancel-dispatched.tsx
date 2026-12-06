@@ -66,6 +66,15 @@ function Request({ id, role }: { id: number; role?: ShopRole | null }) {
   );
 }
 
+/** What Xendit sends back, and the delivery fee kept after a failed delivery the Customer caused. */
+function refundLine(state: CancellationState, paymentMethod: string, total: number): string {
+  const kept = state.feeKept;
+  const to = `the Customer's ${orderLabel(paymentMethod)}`;
+  return kept
+    ? `Xendit refunds ${formatPesos(total - kept.amount)} to ${to}. The delivery fee of ${formatPesos(kept.amount)} is kept: ${kept.reason}.`
+    : `Xendit refunds ${formatPesos(total)} to ${to}, the way it was paid. No proof needed.`;
+}
+
 /** The Manager's decision. Money and stock hang on it, so it is never optimistic. */
 function Decide({ id, state, paymentMethod, total }: { id: number; state: CancellationState; paymentMethod: string; total: number }) {
   const [decision, setDecision] = useState<"approve" | "decline">("approve");
@@ -85,7 +94,7 @@ function Decide({ id, state, paymentMethod, total }: { id: number; state: Cancel
     >
       <Steps />
       <p className="rounded-[10px] bg-[#f5f0ff] p-3 text-[13px] text-[#3f3f46]">
-        {prepaid ? `After you approve, Xendit refunds ${formatPesos(total)} to how the Customer paid.` : "Cash on Delivery: nothing was paid, so there is nothing to refund."}
+        {prepaid ? `After you approve: ${refundLine(state, paymentMethod, total)}` : "Cash on Delivery: nothing was paid, so there is nothing to refund."}
       </p>
       <fieldset className="space-y-2">
         <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Your decision</legend>
@@ -119,7 +128,7 @@ function Settle({ id, state, paymentMethod, total }: { id: number; state: Cancel
       confirm="Cancel order" busy="Cancelling…"
       keepLabel="Keep order"
       run={() => settleDispatchedCancellation(id, state.requestId, outcome)}
-      successMessage={prepaid ? `Order #${id} is cancelled. ${formatPesos(total)} is on its way back to the Customer; follow it in Transactions.` : `Order #${id} is cancelled.`}
+      successMessage={prepaid ? `Order #${id} is cancelled. ${formatPesos(total - (state.feeKept?.amount ?? 0))} is on its way back to the Customer; follow it in Transactions.` : `Order #${id} is cancelled.`}
     >
       <fieldset className="space-y-2">
         <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>What happens to the stock?</legend>
@@ -132,7 +141,7 @@ function Settle({ id, state, paymentMethod, total }: { id: number; state: Cancel
       </fieldset>
       {prepaid ? (
         <div className="space-y-2">
-          <p className="text-[13px] text-[#3f3f46]">Xendit refunds {formatPesos(total)} to the Customer&apos;s {orderLabel(paymentMethod)}, the way it was paid. No proof needed.</p>
+          <p className="text-[13px] text-[#3f3f46]">{refundLine(state, paymentMethod, total)}</p>
         </div>
       ) : (
         <p className="text-[13px] text-[#3f3f46]">Cash on Delivery: no refund and no proof needed.</p>

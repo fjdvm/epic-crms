@@ -214,7 +214,11 @@ export interface OrderDetail extends CustomerOrder {
 export interface PaymentAccountOption { id: string; label: string; accountName: string; maskedNumber: string }
 
 export interface OnlinePayment { status: string; amount: number; paidAt: Date | null; channel: string | null; needsManagerReview: boolean }
-export interface LalamoveBookingView { id: string; status: string; price: number; shareLink: string | null; driver: { name: string | null; plate: string | null; phone: string | null } | null; bookedBy: string }
+export interface LalamoveBookingView {
+  id: string; status: string; price: number; shareLink: string | null; driver: { name: string | null; plate: string | null; phone: string | null } | null; bookedBy: string;
+  /** When Lalamove ended this booking with no rider and the storefront moved the Order back to preparing (owner's decision, 2026-12-06). */
+  noRiderAt?: string | null;
+}
 
 /** The refund of a cancelled paid Order, as the storefront records it; null when there is none or the table is not granted. */
 export interface CancellationRefund { status: "waiting-destination" | "pending" | "succeeded" | "failed" | "manual-done"; amount: number; failureReason: string | null }
@@ -252,12 +256,13 @@ async function lalamoveBookingOf(sql: postgres.Sql, orderId: number): Promise<La
     // Ask first, so a missing table never raises an error inside a caller's transaction.
     const [{ present }] = await sql<{ present: boolean }[]>`select to_regclass(${'public.order_lalamove_bookings'}) is not null as present`;
     if (!present) return null;
-    const [row] = await sql<{ id: string; status: string; price_in_centavos: number; share_link: string | null; driver_name: string | null; driver_plate: string | null; driver_phone: string | null; booked_by_name: string }[]>`
-      select id, status, price_in_centavos, share_link, driver_name, driver_plate, driver_phone, booked_by_name from public.order_lalamove_bookings
+    const [row] = await sql<{ id: string; status: string; price_in_centavos: number; share_link: string | null; driver_name: string | null; driver_plate: string | null; driver_phone: string | null; booked_by_name: string; no_rider_at: string | null }[]>`
+      select id, status, price_in_centavos, share_link, driver_name, driver_plate, driver_phone, booked_by_name, to_jsonb(b)->>'no_rider_at' as no_rider_at
+      from public.order_lalamove_bookings b
       where order_id = ${orderId} order by created_at desc limit 1`;
     if (!row) return null;
     const driver = row.driver_name || row.driver_plate || row.driver_phone ? { name: row.driver_name, plate: row.driver_plate, phone: row.driver_phone } : null;
-    return { id: row.id, status: row.status, price: row.price_in_centavos, shareLink: row.share_link, driver, bookedBy: row.booked_by_name };
+    return { id: row.id, status: row.status, price: row.price_in_centavos, shareLink: row.share_link, driver, bookedBy: row.booked_by_name, noRiderAt: row.no_rider_at ? new Date(row.no_rider_at).toISOString() : null };
   } catch {
     return null;
   }

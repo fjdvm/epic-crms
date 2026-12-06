@@ -178,6 +178,15 @@ const detail = (overrides: Partial<OrderDetail>): OrderDetail => ({
 });
 
 describe("an Order's detail", () => {
+  it("a packed Order that Lalamove found no rider for says why it is back in To ship", () => {
+    const booking = { id: "LL1", status: "EXPIRED", price: 10_500, shareLink: null, driver: null, bookedBy: "Ana", noRiderAt: "2026-12-06T03:00:00.000Z" };
+    render(<OrderDetailView order={detail({ status: "preparing", paidBy: { id: "xendit", name: "Xendit", at: new Date("2026-12-05T03:00:00Z") }, lalamoveBooking: booking })} />);
+    expect(screen.getByRole("note", { name: "No rider" }).textContent).toBe("Lalamove found no rider, so this Order is back in To ship. Book again or use a manual courier.");
+    cleanup();
+    render(<OrderDetailView order={detail({ status: "preparing", paidBy: { id: "xendit", name: "Xendit", at: new Date("2026-12-05T03:00:00Z") }, lalamoveBooking: { ...booking, status: "ON_GOING", noRiderAt: null } })} />);
+    expect(screen.queryByRole("note", { name: "No rider" })).toBeNull();
+  });
+
   it("shows no Senior/PWD customer type, ID review or discount line", () => {
     const { container } = render(<OrderDetailView role="manager" order={detail({ status: "placed", deliveryFee: null })} modules={["Orders"]} returns={[]} reservations={new Map()} />);
     expect(container.textContent).not.toMatch(/Senior|PWD|discount/i);
