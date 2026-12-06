@@ -41,10 +41,11 @@ export async function syncFailedDeliveryEvents(
   { email = emailDeliveryEvents, ticket = openFailedDeliveryTicket(reader) }: FailedDeliveryDeps = {},
   schema: string = DEFAULT_SCHEMA,
 ): Promise<SyncResult> {
-  // Before the storefront's migrations 0081 and 0082 there is nothing to read.
+  // Before the storefront's migrations 0081 and 0082 (and the fee table's grant) there is nothing to read.
   const [{ failures, fees }] = await reader<{ failures: boolean; fees: boolean }[]>`select
     exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'failed_deliveries' and column_name = 'source') as failures,
-    to_regclass('public.order_redelivery_fees') is not null as fees`;
+    case when to_regclass('public.order_redelivery_fees') is null then false
+      else has_table_privilege('public.order_redelivery_fees', 'select') end as fees`;
   if (!failures) return { baselined: false, created: 0 };
 
   const events: DeliveryEvent[] = [
