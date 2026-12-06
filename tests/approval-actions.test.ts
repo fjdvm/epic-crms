@@ -348,7 +348,7 @@ it("audits each failed-delivery change once, with ids only, and its refusals as 
   await db.sql`insert into order_lines (order_id, product_name, price_in_centavos, quantity) values (1,'Cake',1000,1)`;
   const attemptId = randomUUID();
   await signIn("ana");
-  expect(await changeFailedDelivery(1, { action: "record", attemptId, reason: "Gate locked, Maria 0917", nextStep: "rebook", customerMessage: "Staff will rebook." })).toMatchObject({ ok: true });
+  expect(await changeFailedDelivery(1, { action: "record", attemptId, reason: "No rider found", nextStep: "rebook", customerMessage: "Gate locked, Maria 0917. Staff will rebook." })).toMatchObject({ ok: true });
   storefront.refusal = "Courier booking changed. Refresh first.";
   expect((await changeFailedDelivery(1, { action: "rebook", attemptId, courier: { name: "Grab" } })).ok).toBe(false);
   expect((await changeFailedDelivery(1, { action: "rebook", attemptId, courier: { name: "Grab" } })).ok).toBe(false);

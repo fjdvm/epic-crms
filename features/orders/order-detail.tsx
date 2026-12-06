@@ -25,6 +25,8 @@ import type { CancelRequestState } from "./cancel-request-state";
 import { DispatchRecordCard } from "./dispatch-record-card";
 import type { DispatchRecord } from "./dispatch-record";
 import { ZoomableImage } from "@/components/zoomable-image";
+import { FailedDeliveryFlagBadge } from "./failed-delivery-flag-badge";
+import type { FailedDeliveryFlag } from "./failed-delivery";
 
 /** A Delivery Order whose entered Delivery fee is ₱0 ships free, whatever the subtotal. */
 export function hasFreeDelivery(order: OrderDetail): boolean {
@@ -99,7 +101,10 @@ export function OrderDetailView({
   codFlags = [],
   dispatch = null,
   returnSummary = null,
+  failedDeliveryFlag = null,
 }: {
+  /** The Customer's latest failed delivery they caused on another Order, for Staff and Managers (2026-12-07); never blocks. */
+  failedDeliveryFlag?: FailedDeliveryFlag | null;
   /** How this Order's Returns ended and what it replaces, for anyone who can open the Order; null when unread. */
   returnSummary?: OrderReturnSummary | null;
   /** The viewer's role; omitted means Staff, so the buttons that need a Manager read "Request approval". */
@@ -139,6 +144,7 @@ export function OrderDetailView({
               {hasFreeDelivery(order) && (
                 <span className="rounded-full bg-[#e3f4e8] px-2.5 py-0.5 text-xs font-medium text-[#1e6b3a]">Free delivery</span>
               )}
+              <FailedDeliveryFlagBadge flag={failedDeliveryFlag} />
             </div>
             {returnSummary?.replacementFor && (
               <p className="text-sm font-medium text-[#5b2a86]" data-testid="replacement-for">

@@ -18,7 +18,8 @@ import { rankThenOldest, type ColumnDef } from "@/lib/table/sort-filter";
 import { cn } from "@/lib/utils";
 
 import { CELL, COLUMNS, HEAD, ROW } from "./order-layout";
-import type { ListCodFlags } from "./order-list";
+import type { ListCodFlags, ListFailedDeliveryFlags } from "./order-list";
+import { flagText } from "./failed-delivery";
 import type { OrderRow } from "./orders";
 import { ABOVE_ROW_LINK } from "@/components/shared/row-link";
 
@@ -73,11 +74,14 @@ function columns(statusOrder: readonly OrderPhase[]): ColumnDef<OrderRow>[] {
 export function OrderTable({
   rows,
   codFlags,
+  failedDeliveryFlags = {},
   statusOrder,
   canMove = false,
 }: {
   rows: OrderRow[];
   codFlags: ListCodFlags;
+  /** A failed delivery the row's Customer caused on another Order; a badge for Staff and Managers (2026-12-07). */
+  failedDeliveryFlags?: ListFailedDeliveryFlags;
   /** The phases, in the order an Order moves through them. */
   statusOrder: readonly OrderPhase[];
   /** True for people holding the Fulfilment Module: each status is then a button that moves the Order on. */
@@ -140,7 +144,19 @@ export function OrderTable({
                 </div>
                 <div className={cn(CELL, COLUMNS[1].className)}>{formatDate(row.createdAt)}</div>
                 <div className={cn(CELL, COLUMNS[2].className)}>
-                  <span className="truncate pr-3">{row.customerName}</span>
+                  <div className="flex min-w-0 flex-col items-start gap-1 pr-3">
+                    <span className="max-w-full truncate">{row.customerName}</span>
+                    {failedDeliveryFlags[row.id] && (
+                      <span
+                        data-testid={`failed-delivery-flag-${row.id}`}
+                        title={flagText(failedDeliveryFlags[row.id])}
+                        className="flex max-w-full items-start gap-1 text-[11px] leading-tight text-[#8a5a00]"
+                      >
+                        <AlertTriangle aria-hidden className="mt-px size-3 shrink-0" />
+                        <span className="truncate">{flagText(failedDeliveryFlags[row.id])}</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className={cn(CELL, COLUMNS[3].className)}>
                   <span className="truncate pr-3">{itemsText(row)}</span>

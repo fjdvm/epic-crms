@@ -11,6 +11,9 @@ import { LIST_FILTERS, loadOrders } from "@/features/orders/orders";
 import { ticketsDatabase } from "@/lib/tickets-db";
 import { FULFILMENT_MODULE, ORDERS_MODULE, PRODUCTS_STOCKS_MODULE } from "@/lib/portal/config";
 import { loadCodFlagsForOrders } from "@/features/orders/cod-actions";
+import { flagFor } from "@/features/orders/failed-delivery";
+import { loadFailedDeliveryFlags } from "@/features/orders/failed-delivery-flag";
+import type { ListFailedDeliveryFlags } from "@/features/orders/order-list";
 import { shopRole } from "@/lib/portal/roles";
 import { heldModules, requireModule } from "@/lib/portal/staff";
 import { resolveView, VIEW_COOKIES } from "@/features/orders/view-preference";
@@ -70,6 +73,12 @@ async function OrdersData({ params }: { params: OrderListParams }) {
   // Flags are for Staff and Managers; Admin see none. A failure to work them out leaves the list as it was.
   const role = shopRole(staff.role);
   const flagged = role === "staff" || role === "manager" ? await loadCodFlagsForOrders(list.rows.map((r) => r.id)) : null;
+  // A failed delivery the Customer caused on another Order (owner's decision, 2026-12-07), keyed by Order for each row.
+  const customerFlags = role === "staff" || role === "manager" ? await loadFailedDeliveryFlags(ticketsDatabase, list.rows.map((r) => r.customerId)) : null;
+  const failedDeliveryFlags: ListFailedDeliveryFlags = Object.fromEntries(list.rows.flatMap((r) => {
+    const flag = flagFor(customerFlags?.get(r.customerId), r.id);
+    return flag ? [[r.id, flag]] : [];
+  }));
 
   return (
     <>
@@ -78,6 +87,7 @@ async function OrdersData({ params }: { params: OrderListParams }) {
         list={list}
         params={{ tab: params.tab, page: list.page }}
         codFlags={flagged?.ok ? flagged.flags : {}}
+        failedDeliveryFlags={failedDeliveryFlags}
         canMove={held.includes(FULFILMENT_MODULE)}
       />
     </>

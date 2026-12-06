@@ -22,6 +22,8 @@ import { OrdersTab } from "./orders-tab";
 import { ReturnsTab } from "./returns-tab";
 import type { CustomerProfile } from "./profile";
 import { StageBadge } from "./stage-badge";
+import { FailedDeliveryFlagBadge } from "@/features/orders/failed-delivery-flag-badge";
+import type { FailedDeliveryFlag } from "@/features/orders/failed-delivery";
 import { TabCard } from "./tab-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { TabCount } from "@/components/shared/status-tabs";
@@ -58,8 +60,11 @@ export function CustomerProfileView({
   canViewReturns = false,
   noteAuthor,
   taskViewer,
+  failedDeliveryFlag = null,
 }: {
   profile: CustomerProfile;
+  /** The latest failed delivery this Customer caused, for Staff and Managers (owner's decision, 2026-12-07). */
+  failedDeliveryFlag?: FailedDeliveryFlag | null;
   now?: Date;
   canOpenOrder?: boolean;
   /** Staff with the Returns Module get the Returns tab. */
@@ -118,6 +123,7 @@ export function CustomerProfileView({
             {p.name}
           </h1>
           <StageBadge stage={p.stage} />
+          <FailedDeliveryFlagBadge flag={failedDeliveryFlag} />
         </div>
         <p className="text-sm text-muted-foreground">
           Customer since {formatMonthYear(p.customerSince)} · {p.email} ·{" "}

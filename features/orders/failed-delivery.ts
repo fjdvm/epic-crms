@@ -1,19 +1,57 @@
 import { COD_ENABLED } from "./payment-methods";
 
-/** The reasons Staff pick from, as designed in the Figma "Fulfilment · Failed delivery" frame. */
+/**
+ * The reasons Staff pick from, as designed in the Figma "Fulfilment · Failed delivery" frame, plus "Recipient unreachable"
+ * and "No rider found" (owner's decision, 2026-12-07).
+ */
 export const FAILED_REASONS = [
+  "Recipient unreachable",
   "Customer not home",
   "Wrong or incomplete address",
   "Refused to pay COD",
   "Refused the item",
   "Damaged in transit",
+  "No rider found",
 ] as const;
+
+/** "No rider found": the goods are booked again instead of cancelled; the only failure that offers Rebook (2026-12-07). */
+export const NO_RIDER_REASON = "No rider found";
+
+/**
+ * Failed deliveries the Customer caused (owner's decision, 2026-12-07). One set for two rules: cancelling after one keeps the
+ * delivery fee (`keptDeliveryFee`), and it flags the Customer for Staff and Managers (`failedDeliveryFlag`). Damaged in transit
+ * and No rider found are the shop's or the courier's, so they refund in full and flag no one. "Refused to pay COD" stays out,
+ * as before. The storefront keeps the same list (`CUSTOMER_FAULT_REASONS`) for the refund it issues.
+ */
+export const CUSTOMER_CAUSED: ReadonlySet<string> = new Set(["Recipient unreachable", "Customer not home", "Wrong or incomplete address", "Refused the item"]);
+
+/** The Customer-caused failure shown on the Customer Profile, the Order page and the Orders list (badge only, never blocks). */
+export interface FailedDeliveryFlag { orderId: number; reason: string; at: string }
+
+/** "Earlier failed delivery: <reason> on Order #N". */
+export function flagText(flag: FailedDeliveryFlag): string {
+  return `Earlier failed delivery: ${flag.reason} on Order #${flag.orderId}`;
+}
+
+/** The latest Customer-caused failure on another of the Customer's Orders; `flags` are newest first. */
+export function flagFor(flags: readonly FailedDeliveryFlag[] | undefined, orderId?: number): FailedDeliveryFlag | null {
+  return flags?.find((flag) => flag.orderId !== orderId) ?? null;
+}
 
 /** The reasons Staff are offered; Cash on Delivery's is hidden while COD is (2026-12-06), but older records keep it. */
 export const REASON_CHOICES: readonly string[] = COD_ENABLED ? FAILED_REASONS : FAILED_REASONS.filter((reason) => reason !== "Refused to pay COD");
 
-/** `await-customer`: Lalamove could not deliver, and the Customer chooses a refund or a paid redelivery (owner's decision, 2026-12-06). */
+/**
+ * `request-cancellation`: the cancellation with refund waits for a Manager in Approvals, opened when the failure was recorded
+ * (owner's decision, 2026-12-07). `rebook`: No rider found. `await-customer` is kept only for failures recorded on
+ * 2026-12-06, when the Customer chose between a refund and a paid redelivery.
+ */
 export type NextStep = "rebook" | "request-cancellation" | "await-customer";
+
+/** The next step follows the reason; the storefront decides it the same way when it records the failure. */
+export function nextStepFor(reason: string): Exclude<NextStep, "await-customer"> {
+  return reason === NO_RIDER_REASON ? "rebook" : "request-cancellation";
+}
 
 /** Lalamove's reason when the rider could not reach the recipient after pickup; the storefront saves it. */
 export const LALAMOVE_FAILED_REASON = "Recipient unreachable";
@@ -55,11 +93,11 @@ export function openAttempt(attempts: readonly FailedAttempt[], orderId: number)
   return [...attempts].reverse().find((a) => a.orderId === orderId && !a.rebookedAt) ?? null;
 }
 
-/** The message Staff start from; they can edit it before it is sent. */
+/** The message Staff start from; they can edit it before it is sent. There is no redelivery, so it says "order again". */
 export function defaultMessage(firstName: string, orderId: number, step: NextStep): string {
   const plan = step === "rebook"
-    ? "We will arrange another delivery. Can you confirm your address and someone who will be home? Salamat!"
-    : "We will not be re-sending it, so please reply if you would like to talk it through. Salamat!";
+    ? "We will book another rider and email you their details. Salamat!"
+    : "We will cancel it and refund your payment once a manager approves, and email you when it's done. You're welcome to order again anytime. Salamat!";
   return `Hi ${firstName}! Our courier tried to deliver Order #${orderId} but could not complete it. ${plan}`;
 }
 

@@ -10,6 +10,7 @@ import { ORDER_PHASES, PHASE_LABELS } from "./order-phase";
 import { ORDER_TABS, type OrderList, type OrderTab } from "./orders";
 import { OrderTable } from "./order-table";
 import { href, ViewToggle, type OrderListParams } from "./order-view-toggle";
+import type { FailedDeliveryFlag } from "./failed-delivery";
 
 export type { OrderListParams, OrderView } from "./order-view-toggle";
 
@@ -59,7 +60,10 @@ export function TabNav({ params, count }: { params: OrderListParams; count: (tab
 /** Which Cash on Delivery rules fired, by Order number. Only Staff and Managers are given it; rules only, never a score. */
 export type ListCodFlags = Readonly<Record<number, readonly { rule: string; label: string }[]>>;
 
-export function OrderListView({ list, params, codFlags = {}, canMove = false }: { list: OrderList; params: OrderListParams; codFlags?: ListCodFlags; canMove?: boolean }) {
+/** Each row's flag for a failed delivery its Customer caused on another Order, by Order id (2026-12-07). */
+export type ListFailedDeliveryFlags = Readonly<Record<number, FailedDeliveryFlag>>;
+
+export function OrderListView({ list, params, codFlags = {}, failedDeliveryFlags = {}, canMove = false }: { list: OrderList; params: OrderListParams; codFlags?: ListCodFlags; failedDeliveryFlags?: ListFailedDeliveryFlags; canMove?: boolean }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
       <TabNav params={params} count={(tab) => list.counts[tab]} />
@@ -68,7 +72,7 @@ export function OrderListView({ list, params, codFlags = {}, canMove = false }: 
         {list.rows.length === 0 ? (
           <EmptyState bare title="No Orders here." description="Nothing in this tab right now. Try another tab." />
         ) : (
-          <OrderTable rows={list.rows} codFlags={codFlags} statusOrder={PHASE_ORDER} canMove={canMove} />
+          <OrderTable rows={list.rows} codFlags={codFlags} failedDeliveryFlags={failedDeliveryFlags} statusOrder={PHASE_ORDER} canMove={canMove} />
         )}
         {list.totalPages > 1 && (
           <div className="flex shrink-0 items-center justify-between text-sm text-muted-foreground">

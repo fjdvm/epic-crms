@@ -4,6 +4,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { OrderDetailView } from "@/features/orders/order-detail";
 import { loadCodFlags } from "@/features/orders/cod-actions";
+import { flagFor } from "@/features/orders/failed-delivery";
+import { loadFailedDeliveryFlags } from "@/features/orders/failed-delivery-flag";
 import { loadDispatchRecord } from "@/features/orders/dispatch-record-read";
 import { loadOrder } from "@/features/orders/orders";
 import { matchingPaymentAccounts } from "@/features/orders/payment-account-options";
@@ -78,6 +80,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     ? await loadDispatchRecord(ticketsDatabase(), order.id, role === "staff" || role === "manager").catch(() => null)
     : null;
   const codFlags = codResult?.ok ? codResult.flags[order.id] ?? [] : [];
+  // Staff and Managers (Admin act as Managers) see a failed delivery this Customer caused on another Order (2026-12-07).
+  const flags = role === "staff" || role === "manager" ? await loadFailedDeliveryFlags(ticketsDatabase, [order.customer.id]) : null;
 
   return (
     <>
@@ -89,6 +93,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         order={order}
         dispatch={dispatch}
         codFlags={codFlags}
+        failedDeliveryFlag={flagFor(flags?.get(order.customer.id), order.id)}
         modules={modules}
         deliveryPhotoUrl={deliveryPhotoUrl}
         returns={returns}
