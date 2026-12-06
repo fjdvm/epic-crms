@@ -12,6 +12,7 @@ import { canWork, READ_ONLY_REASON } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
 import { refundStorefrontReturn, type RefundResult } from "@/lib/storefront";
 
+import { writeOffInIms } from "./ims-write-off";
 import { refundFacts } from "./refund-facts";
 import { checkRefund } from "./refund-rules";
 import { auditReturnsDenied, auditReturnsDurable } from "./returns-audit";
@@ -62,6 +63,13 @@ export async function refundReturnThroughXendit(id: number, deliveryFeeReason?: 
         await auditReturnsDurable({ type: "return", id }, staff, "return.refund_started",
           `${staff.name} refunded Return RMA-${id} (Order #${current.order_id}) through Xendit: ${formatPesos(amount)}${feeReason ? `, Delivery fee included (${feeReason})` : ""}, approved by ${approvedBy}.`,
           { amountInCentavos: amount, refundId: sent.refund.id, rail: sent.refund.rail, approvedBy, deliveryFeeIncluded: Boolean(feeReason) }, `return:${id}:refund_started`);
+        // A refunded product that does not come back is a company loss: IMS gets a Stock Write-Off for its lot (owner's
+        // decision, 2026-12-06). Goods that came back are written off at inspection instead. A failure here never undoes
+        // the refund; the Return shows it with Retry write-off.
+        if (current.goods_required !== true) {
+          await writeOffInIms(id, { id: staff.username, name: approvedBy }, staff)
+            .catch(error => console.error("The IMS write-off could not be sent", error));
+        }
       }
       return sent;
     });

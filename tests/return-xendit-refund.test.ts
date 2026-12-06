@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { refundReturnThroughXendit } from "@/features/returns/xendit-refund-actions";
+import { changeLotCode, retryReturnWriteOff } from "@/features/returns/lot-actions";
 import { declineAsCourierDamage } from "@/features/returns/courier-damage-actions";
 import { COURIER_DAMAGE_REASON } from "@/features/returns/courier-damage";
 import { requestReturnDecision } from "@/features/returns/actions";
@@ -165,4 +166,57 @@ it("courier damage: a Manager declines with the policy reason and a Ticket opens
   expect(actor).toEqual({ id: "mario", name: "mario Person" });
   expect(input).toMatchObject({ customerId: "c1", orderId: 1, priority: "normal", subject: expect.stringContaining(`RMA-${id}`) });
   expect(input.description).toContain(COURIER_DAMAGE_REASON);
+});
+
+it("an approved refund of goods that do not come back opens the IMS Stock Write-Off, named after the approving Manager", async () => {
+  const id = await readyForRefund();
+  await signIn("mario");
+  expect(await refundReturnThroughXendit(id)).toMatchObject({ ok: true });
+  expect(storefront.imsWriteOffs).toEqual([{ id, staffName: "mario Person" }]);
+  const [item] = await db.sql`select ims_write_off_state, ims_write_off_number from order_return_items where return_id = ${id}`;
+  expect(item).toMatchObject({ ims_write_off_state: "sent", ims_write_off_number: "SWO-2026-0010" });
+  expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "writeoff.requested", outcome: "success" }));
+});
+
+it("a write-off IMS refuses never undoes the refund; a Manager retries it after the lot code is fixed", async () => {
+  const id = await readyForRefund();
+  storefront.imsRefusal = "Lot UBE-999 is not in the shop Warehouse.";
+  await signIn("mario");
+  expect(await refundReturnThroughXendit(id)).toMatchObject({ ok: true });
+  expect(storefront.returnRefunds).toHaveLength(1);
+  const [failed] = await db.sql`select ims_write_off_state, ims_write_off_error from order_return_items where return_id = ${id}`;
+  expect(failed).toEqual({ ims_write_off_state: "failed", ims_write_off_error: "Lot UBE-999 is not in the shop Warehouse." });
+  expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "writeoff.requested", outcome: "failure" }));
+
+  const [line] = await db.sql`select order_line_id from order_return_items where return_id = ${id}`;
+  await signIn("ana");
+  expect(await changeLotCode(id, line.order_line_id, "ube-261205-02")).toEqual({ ok: true, lotCode: "UBE-261205-02" });
+  expect(await retryReturnWriteOff(id)).toEqual({ ok: false, reason: "Only a Manager can send the write-off to IMS." });
+  storefront.imsRefusal = null;
+  await signIn("mario");
+  expect(await retryReturnWriteOff(id)).toMatchObject({ ok: true, items: [{ state: "sent", number: "SWO-2026-0010" }] });
+  expect(storefront.returnRefunds).toHaveLength(1);
+});
+
+it("Staff correct a lot code; a refused change is reported and audited", async () => {
+  const id = await requested();
+  const [line] = await db.sql`select order_line_id from order_return_items where return_id = ${id}`;
+  await signIn("ana");
+  expect(await changeLotCode(id, line.order_line_id, "<b>")).toMatchObject({ ok: false, reason: expect.stringContaining("as printed on the label") });
+  expect(await changeLotCode(id, line.order_line_id, "UBE-261205-02")).toEqual({ ok: true, lotCode: "UBE-261205-02" });
+  expect(storefront.lotCodeChanges).toEqual([{ id, items: [{ orderLineId: line.order_line_id, lotCode: "UBE-261205-02" }], staffName: "ana Person" }]);
+  expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "return.lot_code_changed", outcome: "success" }));
+  storefront.refusal = "A declined Return's lot codes can no longer change.";
+  expect(await changeLotCode(id, line.order_line_id, "UBE-1")).toEqual({ ok: false, reason: "A declined Return's lot codes can no longer change." });
+  storefront.refusal = null;
+  await signIn("ada");
+  expect(await changeLotCode(id, line.order_line_id, "UBE-2")).toMatchObject({ ok: false });
+});
+
+it("a declined Return never reaches IMS", async () => {
+  const id = await requested();
+  await db.sql`update order_returns set status = 'declined' where id = ${id}`;
+  await signIn("mario");
+  expect(await refundReturnThroughXendit(id)).toMatchObject({ ok: false });
+  expect(storefront.imsWriteOffs).toEqual([]);
 });

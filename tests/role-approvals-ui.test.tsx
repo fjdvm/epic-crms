@@ -44,7 +44,7 @@ describe("Staff Request approval", () => {
     const dialog = screen.getByRole("alertdialog");
     expect(within(dialog).getByText("Requested within the Refund window")).toBeTruthy();
     fireEvent.click(within(dialog).getByLabelText("Yes, the photo shows it"));
-    fireEvent.click(within(dialog).getByLabelText(/Batch code visible and matches/));
+    fireEvent.click(within(dialog).getByLabelText(/Lot code visible and matches/));
     fireEvent.click(within(dialog).getByLabelText(/Product fault/));
     fireEvent.change(within(dialog).getByLabelText(/Note for the Manager/), { target: { value: "Photos match" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Send request" }));

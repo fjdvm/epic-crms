@@ -23,6 +23,12 @@ vi.mock("@/features/returns/actions", () => ({
   inspectReturn: vi.fn(),
   writeOffReturn: vi.fn(),
 }));
+// The IMS lot check streams in from the server; here the lot codes render as they do before it answers.
+vi.mock("@/features/returns/return-lots-section", async () => {
+  const { ReturnLots } = await import("@/features/returns/return-lots");
+  return { ReturnLotsSection: (props: Parameters<typeof ReturnLots>[0]) => <ReturnLots {...props} checks={undefined} /> };
+});
+vi.mock("@/features/returns/lot-actions", () => ({ changeLotCode: vi.fn(), retryReturnWriteOff: vi.fn() }));
 vi.mock("@/features/returns/xendit-refund-actions", () => ({ refundReturnThroughXendit: vi.fn() }));
 vi.mock("@/features/orders/actions", () => ({ resendStatusEmail: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
@@ -219,7 +225,7 @@ describe("the Return detail layout", () => {
   it("splits the cards into two columns that each scroll on their own", () => {
     view(detail());
 
-    expect(headings("Return and goods")).toEqual(["Reason", "Items", "Evidence"]);
+    expect(headings("Return and goods")).toEqual(["Reason", "Items", "Lot codes", "Evidence"]);
     expect(headings("Order and history")).toEqual(["Order", "Refund destination", "History"]);
     for (const name of ["Return and goods", "Order and history"]) {
       expect(column(name).className).toContain("overflow-y-auto");
@@ -232,7 +238,7 @@ describe("the Return detail layout", () => {
   it("lists each item once: the inspection is a Condition column in the Items table", () => {
     view(detail({ status: "goods received", goodsRequired: true, finalResolution: "refund" }));
 
-    expect(headings("Return and goods")).toEqual(["Reason", "Items", "Evidence"]);
+    expect(headings("Return and goods")).toEqual(["Reason", "Items", "Lot codes", "Evidence"]);
     expect(screen.getAllByText("Smooth tub")).toHaveLength(1);
     const items = within(screen.getByRole("heading", { name: "Items" }).closest("section")!);
     expect(items.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Product", "Size", "Qty", "Price", "Condition"]);
@@ -249,7 +255,7 @@ describe("the Return detail layout", () => {
   it("puts a refund sent by hand before Xendit, with its proof, under the goods", () => {
     view(detail({ status: "refunded", goodsRequired: true, finalResolution: "refund", refundProofFileId: "proof-1" }), undefined, undefined, { refundProofUrl: "https://files/proof-1" });
 
-    expect(headings("Return and goods")).toEqual(["Reason", "Items", "Evidence", "Refund sent"]);
+    expect(headings("Return and goods")).toEqual(["Reason", "Items", "Lot codes", "Evidence", "Refund sent"]);
   });
 
   it("shows the defect images, video and Delivery photo side by side as Evidence tiles", () => {
@@ -578,7 +584,7 @@ describe("the Return loading skeleton", () => {
     render(<Loading />);
     expect(screen.getByRole("status", { name: "Loading Return" })).toBeTruthy();
     const columns = screen.getAllByTestId("loading-column").map((c) => within(c).queryAllByRole("heading", { level: 2 }).map((h) => h.textContent));
-    expect(columns).toEqual([["Reason", "Items", "Evidence"], ["Order", "Refund destination", "History"]]);
+    expect(columns).toEqual([["Reason", "Items", "Lot codes", "Evidence"], ["Order", "Refund destination", "History"]]);
     for (const column of screen.getAllByTestId("loading-column")) expect(column.className).toContain("[scrollbar-gutter:stable]");
   });
 });

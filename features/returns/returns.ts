@@ -33,6 +33,10 @@ export interface ReturnItem {
   inspectedAt?: Date | null;
   restockedAt?: Date | null;
   writtenOffAt?: Date | null;
+  /** The lot code the Customer read off this item's label; Staff may correct it (owner's decision, 2026-12-06). Null on older Returns. */
+  lotCode?: string | null;
+  /** The IMS Stock Write-Off opened for this item after a refund or a damaged inspection; null until one is tried. */
+  imsWriteOff?: { state: "pending" | "sent" | "failed"; number: string | null; error: string | null } | null;
 }
 export interface ReturnRow {
   id: number;
@@ -84,13 +88,15 @@ async function itemsFor(sql: postgres.Sql, ids: number[]): Promise<Map<number, R
     return_id: number; order_line_id: number; product_name: string; size_label: string;
     quantity: number; price_in_centavos: number; condition?: "sellable" | "damaged" | null; inspection_id?: string | null;
     inspected_by_name?: string | null; inspected_at?: Date | null; restocked_at?: Date | null; written_off_at?: Date | null;
+    lot_code?: string | null; ims_write_off_state?: "pending" | "sent" | "failed" | null; ims_write_off_number?: string | null; ims_write_off_error?: string | null;
   }[]>`select * from public.order_return_items where return_id in ${sql(ids)} order by order_line_id`;
   for (const row of rows) {
     const group = items.get(row.return_id) ?? [];
     group.push({ orderLineId: row.order_line_id, product: row.product_name, size: row.size_label,
       quantity: row.quantity, price: row.price_in_centavos, condition: row.condition ?? null, inspectionId: row.inspection_id ?? null,
       inspectedBy: row.inspected_by_name ?? null, inspectedAt: row.inspected_at ?? null, restockedAt: row.restocked_at ?? null,
-      writtenOffAt: row.written_off_at ?? null });
+      writtenOffAt: row.written_off_at ?? null, lotCode: row.lot_code ?? null,
+      imsWriteOff: row.ims_write_off_state ? { state: row.ims_write_off_state, number: row.ims_write_off_number ?? null, error: row.ims_write_off_error ?? null } : null });
     items.set(row.return_id, group);
   }
   return items;

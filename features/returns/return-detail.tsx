@@ -16,6 +16,7 @@ import { RefundDestinationCard } from "./refund-destination-card";
 import { mayChangeDestination } from "./refund-destination";
 import { ReturnActions } from "./return-actions";
 import { ReturnFlagNotes } from "./return-flag-notes";
+import { ReturnLotsSection } from "./return-lots-section";
 import type { ReturnFlag } from "./return-flags";
 import type { ReturnDetail } from "./returns";
 import { ZoomableImage } from "@/components/zoomable-image";
@@ -137,7 +138,7 @@ export function ReturnDetailView({
             requests={requests}
             inWindow={inWindow}
             reasonLabel={orderLabel(detail.reason)}
-            label={{ batchCode: detail.batchCode ?? null, expiryDate: detail.expiryDate ?? null }}
+            label={{ batchCode: detail.items.map((item) => item.lotCode).filter(Boolean).join(", ") || (detail.batchCode ?? null), expiryDate: detail.expiryDate ?? null }}
             refund={{ customerName: detail.customer.name, amount: detail.amount, paymentMethod: detail.paymentMethod, deliveryFee: detail.deliveryFeeRefundable ? detail.orderDeliveryFee : 0, items: detail.items.map((item) => ({ name: `${item.product} · ${item.size}`, quantity: item.quantity })) }}
           />
         </div>
@@ -164,8 +165,8 @@ export function ReturnDetailView({
               <Row label="Reason"><span className="font-medium">{orderLabel(detail.reason)}</span></Row>
               <Row label="Resolution">{resolutionLine(detail)}</Row>
               {goods && <Row label="Goods">{goods}</Row>}
-              {(detail.batchCode || detail.expiryDate) && (
-                <Row label="Label">Batch code {detail.batchCode ?? "–"} · expires {detail.expiryDate ?? "–"}</Row>
+              {detail.expiryDate && (
+                <Row label="Expiry date">{formatDate(new Date(`${detail.expiryDate}T00:00:00+08:00`))} (as the Customer read it)</Row>
               )}
               <Row label="Refund window">
                 {detail.refundWindowEndsAt
@@ -199,6 +200,11 @@ export function ReturnDetailView({
                 <dd>{formatPesos(detail.amount + detail.deliveryFeeRefunded)}</dd>
               </div>
             </dl>
+          </section>
+
+          <section className={CARD}>
+            <h2 className={CARD_TITLE}>Lot codes</h2>
+            <ReturnLotsSection id={detail.id} status={detail.status} items={detail.items} role={role} />
           </section>
 
           {/* What the Customer sent and what the courier left, side by side as even tiles. */}

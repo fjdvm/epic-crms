@@ -12,6 +12,10 @@ export class FakeStorefront {
   requests = 0;
   /** Each Return refund CREOMS asked the storefront to send through Xendit. */
   returnRefunds: { id: number; staffId: string; staffName: string; deliveryFeeReason?: string }[] = [];
+  /** IMS write-offs the storefront was asked to open, and the refusal IMS gives (an unknown lot). */
+  imsWriteOffs: { id: number; staffName: string }[] = [];
+  imsRefusal: string | null = null;
+  lotCodeChanges: { id: number; items: { orderLineId: number; lotCode: string }[]; staffName: string }[] = [];
   /** Each Order cancellation the storefront received, with who it names. */
   cancellations: { id: number; staffId?: string; staffName?: string; reason?: string }[] = [];
   packedEvents: { action: string; actor: { id: string; name: string }; at: string }[] = [];
@@ -288,7 +292,7 @@ export class FakeStorefront {
     const returnRequest = new URL(request.url).pathname.match(/^\/api\/orders\/(\d+)\/returns$/);
     if (returnRequest && request.method === "POST") return this.requestReturn(request, Number(returnRequest[1]));
     const returnDecision = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/status$/);
-    const resource = returnDecision || /^\/api\/internal\/returns\/\d+\/inspection$/.test(new URL(request.url).pathname) || /^\/api\/internal\/orders\/\d+\/refund-window\/extend$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund-destination$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund$/.test(new URL(request.url).pathname) ? "returns" : "orders";
+    const resource = returnDecision || /^\/api\/internal\/returns\/\d+\/inspection$/.test(new URL(request.url).pathname) || /^\/api\/internal\/orders\/\d+\/refund-window\/extend$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund-destination$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/(refund|ims-write-off|lot-codes|lot-check)$/.test(new URL(request.url).pathname) ? "returns" : "orders";
     const parts = request.headers.get("authorization")?.replace(/^Bearer /, "").split(".");
     if (!parts || parts.length !== 3) return Response.json({ error: "Unauthorized" }, { status: 401 });
     const [header, payload, signature] = parts;
@@ -312,6 +316,28 @@ export class FakeStorefront {
       this.returnRefunds.push({ id, ...input });
       return Response.json({ refund: { id: `ref_return_${id}`, orderId: r.order_id, source: "return", sourceId: String(id), amountInCentavos: r.amount_in_centavos, rail: "xendit-refund",
         status: "pending", xenditId: "rfd_fake", destinationMethod: "gcash", destinationMasked: null, failureReason: null, approvedByName: input.staffName, createdAt: new Date().toISOString(), settledAt: null } });
+    }
+    const imsWriteOff = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/ims-write-off$/);
+    if (imsWriteOff && request.method === "POST") {
+      const id = Number(imsWriteOff[1]), input = await request.json();
+      this.imsWriteOffs.push({ id, staffName: input.staffName });
+      const items = await this.sql<{ order_line_id: number }[]>`select order_line_id from order_return_items where return_id = ${id} order by order_line_id`;
+      const [state, number, error] = this.imsRefusal ? ["failed", null, this.imsRefusal] : ["sent", "SWO-2026-0010", null];
+      await this.sql`update order_return_items set ims_write_off_state = ${state}, ims_write_off_number = ${number}, ims_write_off_error = ${error} where return_id = ${id}`;
+      return Response.json({ items: items.map(item => ({ orderLineId: item.order_line_id, state, number, error })) });
+    }
+    const lotCodes = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/lot-codes$/);
+    if (lotCodes && request.method === "POST") {
+      const id = Number(lotCodes[1]), input = await request.json();
+      if (this.refusal) return Response.json({ error: this.refusal }, { status: 409 });
+      this.lotCodeChanges.push({ id, items: input.items, staffName: input.staffName });
+      const changed = [];
+      for (const item of input.items) {
+        const [before] = await this.sql`select lot_code from order_return_items where return_id = ${id} and order_line_id = ${item.orderLineId}`;
+        await this.sql`update order_return_items set lot_code = ${item.lotCode} where return_id = ${id} and order_line_id = ${item.orderLineId}`;
+        changed.push({ orderLineId: item.orderLineId, from: before?.lot_code ?? null, to: item.lotCode });
+      }
+      return Response.json({ id, changed, changedBy: input.staffName });
     }
     const destination = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/refund-destination$/);
     if (destination && request.method === "POST") return this.changeDestination(request, Number(destination[1]));

@@ -42,6 +42,10 @@ create table order_return_items (
   inspection_id text,
   restocked_at timestamptz,
   written_off_at timestamptz,
+  lot_code text,
+  ims_write_off_state text check (ims_write_off_state in ('pending','sent','failed')),
+  ims_write_off_number text,
+  ims_write_off_error text,
   primary key (return_id, order_line_id)
 );
 create table order_return_images (
