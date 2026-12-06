@@ -4,6 +4,10 @@ import {
   FEEDBACK_MODULE, FULFILMENT_MODULE, ORDERS_MODULE, RETURNS_MODULE, TICKETS_MODULE,
 } from "@/lib/portal/config";
 import { DEFAULT_HISTORY, firstReplyHoursSql, type TargetHistory } from "@/features/tickets/service-level";
+import { COD_ENABLED, shownOrdersSql } from "@/features/orders/payment-methods";
+
+// Cash on Delivery Orders are hidden for now (2026-12-06): no queue counts them.
+const SHOWN = shownOrdersSql("orders");
 
 /** One Needs attention queue: how much work waits, and since when the oldest of it has. */
 export type Queue<Extra = object> = ({ ok: true; count: number; oldest: Date | null } & Extra) | { ok: false };
@@ -35,7 +39,7 @@ const queues: { key: keyof Attention; module: string; managerOnly?: boolean; rea
     key: "deliveryFees", module: ORDERS_MODULE,
     read: async (sql) => one(sql<Row[]>`
       select count(*)::int as count, min(created_at) as oldest from public.orders
-      where status = 'placed' and fulfillment_method = 'delivery'`),
+      where status = 'placed' and fulfillment_method = 'delivery' and ${sql.unsafe(SHOWN)}`),
   },
   {
     key: "cancelRequests", module: ORDERS_MODULE,
@@ -50,14 +54,14 @@ const queues: { key: keyof Attention; module: string; managerOnly?: boolean; rea
 
       return one(sql<Row[]>`
         select count(*)::int as count, min(created_at) as oldest from public.orders
-        where status = 'placed' and created_at <= ${now}::timestamptz - ${hours}::int * interval '1 hour'`);
+        where status = 'placed' and created_at <= ${now}::timestamptz - ${hours}::int * interval '1 hour' and ${sql.unsafe(SHOWN)}`);
     },
   },
   {
     key: "ordersToPack", module: FULFILMENT_MODULE,
     read: async (sql) => one(sql<Row[]>`
       select count(*)::int as count, min(created_at) as oldest from public.orders
-      where status = 'paid' or (status = 'confirmed' and payment_method = 'cash-on-delivery')`),
+      where (status = 'paid' or (status = 'confirmed' and payment_method = 'cash-on-delivery')) and ${sql.unsafe(SHOWN)}`),
   },
   {
     key: "codToCollect", module: FULFILMENT_MODULE,
@@ -106,9 +110,12 @@ const queues: { key: keyof Attention; module: string; managerOnly?: boolean; rea
   },
 ];
 
+/** COD to collect is hidden while Cash on Delivery is (2026-12-06). */
+const shownQueue = (key: keyof Attention) => COD_ENABLED || key !== "codToCollect";
+
 /** Whether any Needs attention row is open to Staff holding these Modules. */
 export function hasAttentionQueue(modules: readonly string[], manager = false): boolean {
-  return queues.some(({ module, managerOnly }) => modules.includes(module) && (manager || !managerOnly));
+  return queues.some(({ key, module, managerOnly }) => shownQueue(key) && modules.includes(module) && (manager || !managerOnly));
 }
 
 async function one(rows: Promise<Row[]>): Promise<Row> {
@@ -128,7 +135,7 @@ export async function loadAttention(
     unconfirmedHours?: number | null;
   },
 ): Promise<Attention> {
-  const held = queues.filter(({ module, managerOnly }) => modules.includes(module) && (manager || !managerOnly));
+  const held = queues.filter(({ key, module, managerOnly }) => shownQueue(key) && modules.includes(module) && (manager || !managerOnly));
 
   const results = await Promise.all(held.map(async ({ key, read }) => {
     try {

@@ -4,6 +4,7 @@ import { customerNameSql } from "@/lib/deleted-customer";
 import { paymentStatusOf } from "@/features/customer-profiles/rules";
 import { ORDER_PHASES, phaseOf, type OrderPhase } from "./order-phase";
 import type { OrderRow } from "./orders";
+import { shownOrdersSql } from "./payment-methods";
 
 export interface FulfilmentOrder extends OrderRow {
   fulfillmentMethod: string;
@@ -132,12 +133,13 @@ export async function loadFulfilmentBoard(
       left join lateral (
         select status, updated_at from public.order_lalamove_bookings where order_id = o.id order by created_at desc limit 1
       ) b on true
-      where o.status in ('placed', 'confirmed', 'awaiting payment', 'paid', 'preparing', 'dispatched')
+      -- Cash on Delivery Orders are hidden for now (2026-12-06).
+      where ${sql.unsafe(shownOrdersSql("o"))} and (o.status in ('placed', 'confirmed', 'awaiting payment', 'paid', 'preparing', 'dispatched')
         or (o.status in ('delivered', 'received')
           and o.delivered_at >= ${completedSince}
           and o.delivered_at <= ${now})
         or (o.status = 'cancelled' and o.created_at >= ${recentSince})
-        or exists (select 1 from public.order_returns r where r.order_id = o.id and r.status <> 'cancelled' and r.requested_at >= ${recentSince})
+        or exists (select 1 from public.order_returns r where r.order_id = o.id and r.status <> 'cancelled' and r.requested_at >= ${recentSince}))
       order by o.created_at, o.id`;
     const lines = rows.length === 0 ? [] : await sql<{ order_id: number; product_name: string; quantity: number }[]>`
       select order_id, product_name, quantity from public.order_lines

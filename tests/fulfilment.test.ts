@@ -1,7 +1,13 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadFulfilmentBoard, ordersOnTab, type FulfilmentTab } from "@/features/orders/fulfilment";
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
+// Cash on Delivery is hidden in CREOMS (2026-12-06); these tests cover its kept code, switched on.
+vi.mock("@/features/orders/payment-methods", async (original) => ({
+  ...(await original<typeof import("@/features/orders/payment-methods")>()),
+  COD_ENABLED: true, isHiddenPayment: () => false, shownOrdersSql: () => "true",
+}));
+
 
 let db: TestDatabase;
 const now = new Date("2026-10-23T04:00:00Z");

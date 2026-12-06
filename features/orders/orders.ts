@@ -7,6 +7,7 @@ import { safeReason } from "./placement-audit";
 import { isOccurrence, isStatusEmailKind, type FailedEmail, type StatusEmailKind } from "./status-emails";
 import { freeDeliveryRule, type FreeDeliveryRule } from "./free-delivery";
 import { ORDER_PHASES, PHASE_SQL, type OrderPhase } from "./order-phase";
+import { isHiddenPayment, shownOrdersSql } from "./payment-methods";
 
 export const ORDERS_PAGE_SIZE = 25;
 
@@ -85,9 +86,11 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
   const tab = query.tab ?? "all";
   const pageSize = query.pageSize ?? ORDERS_PAGE_SIZE;
   const phase = sql.unsafe(PHASE_SQL);
+  // Cash on Delivery Orders are hidden for now (2026-12-06): no tab counts or lists them.
+  const shown = sql.unsafe(shownOrdersSql("o"));
 
   const grouped = await sql<{ phase: OrderPhase; count: number }[]>`
-    select ${phase} as phase, count(*)::int as count from public.orders o group by 1`;
+    select ${phase} as phase, count(*)::int as count from public.orders o where ${shown} group by 1`;
 
   const counts = Object.fromEntries(LIST_FILTERS.map((t) => [t, 0])) as Record<OrderTab, number>;
 
@@ -98,7 +101,9 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
 
   // A cancelled Return no longer counts: the Order is back to its own phase only.
   const [{ returned }] = await sql<{ returned: number }[]>`
-    select count(distinct order_id)::int as returned from public.order_returns where status <> 'cancelled'`;
+    select count(distinct r.order_id)::int as returned from public.order_returns r
+    join public.orders o on o.id = r.order_id
+    where r.status <> 'cancelled' and ${shown}`;
   counts.returns = returned;
 
   // Read on its own: if CREOMS cannot read the requests yet, the Orders list still opens, without the filter.
@@ -106,7 +111,9 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
     console.error("Orders could not read cancellation requests", error);
     return [] as { order_id: number }[];
   });
-  const waitingIds = new Set(waiting.map((w) => w.order_id));
+  const hiddenIds = waiting.length === 0 ? new Set<number>() : new Set((await sql<{ id: number }[]>`
+    select o.id from public.orders o where o.id = any(${waiting.map((w) => w.order_id)}::int[]) and not (${shown})`).map((o) => o.id));
+  const waitingIds = new Set(waiting.map((w) => w.order_id).filter((id) => !hiddenIds.has(id)));
   counts["cancel-requests"] = waitingIds.size;
 
   const totalPages = Math.max(1, Math.ceil(counts[tab] / pageSize));
@@ -120,14 +127,14 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
       coalesce(o.total_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0)) as amount_due
     from public.orders o
     join public.customers c on c.id = o.customer_id
-    ${
+    where ${shown} ${
       tab === "all"
         ? sql``
         : tab === "returns"
-          ? sql`where exists (select 1 from public.order_returns r where r.order_id = o.id and r.status <> 'cancelled')`
+          ? sql`and exists (select 1 from public.order_returns r where r.order_id = o.id and r.status <> 'cancelled')`
           : tab === "cancel-requests"
-            ? sql`where o.id = any(${[...waitingIds]}::int[])`
-            : sql`where ${phase} = ${tab}`
+            ? sql`and o.id = any(${[...waitingIds]}::int[])`
+            : sql`and ${phase} = ${tab}`
     }
     order by o.created_at desc, o.id desc
     limit ${pageSize} offset ${(page - 1) * pageSize}`;
@@ -291,7 +298,8 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
     const sql = connect();
     const order = await getOrderById(sql, orderId);
 
-    if (!order) return { ok: true, order: null };
+    // A Cash on Delivery Order is hidden for now (2026-12-06): it opens as no such Order.
+    if (!order || isHiddenPayment(order.paymentMethod)) return { ok: true, order: null };
 
     const [customer] = await sql<{ id: string; full_name: string; deleted: boolean; paid_by_id: string | null; paid_by_name: string | null; paid_at: Date | null; packed_by_id: string | null; packed_by_name: string | null; packed_at: string | null; delivery_photo_file_id: string | null; delivery_photo_removed_at: string | null; cod_amount: string | null; cod_at: string | null; cod_by_name: string | null; free_delivery: boolean; free_delivery_threshold: number | null; lalamove_quote: number | null; failed_open: boolean }[]>`
       select c.id, ${sql.unsafe(customerNameSql('c'))} as full_name, (to_jsonb(c)->>'deleted_at' is not null) as deleted, o.paid_by_id, o.paid_by_name, o.paid_at,

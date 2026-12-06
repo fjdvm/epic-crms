@@ -11,6 +11,7 @@ import { SettingsCard } from "./settings-card";
 import { changeAutomaticChecks } from "./settings-actions";
 
 import { centavosToPesos, pesosToCentavos, toWhole } from "./settings-format";
+import { COD_ENABLED } from "@/features/orders/payment-methods";
 
 /** Numbers are kept as typed so a half-typed value does not jump; they are checked before saving. */
 type Draft = { checks: AutomaticChecks; amount: string; text: Record<string, string> };
@@ -121,17 +122,20 @@ export function AutomaticChecksForm({ initial, overdueUrl = null }: { initial: A
       }
     >
       <div className="grid grid-cols-2 gap-4">
-        <div className={panel}>
-          <h4 className={panelTitle}>Cash on delivery flags</h4>
-          <p className="pb-1 text-xs text-[#6e6680]">Shown to staff when confirming an order.</p>
-          {rule("First order", cod.firstOrder.enabled, (on) => edit((c) => ({ ...c, cod: { ...c.cod, firstOrder: { enabled: on } } })), "First order")}
-          {rule("First order over an amount", cod.firstOrderOverAmount.enabled,
-            (on) => edit((c) => ({ ...c, cod: { ...c.cod, firstOrderOverAmount: { ...c.cod.firstOrderOverAmount, enabled: on } } })),
-            <span className={inline}>First order over ₱
-              <NumericInput aria-label="First order amount in pesos" className="inline-block h-7 w-20 px-1.5" kind="whole" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} />
-            </span>)}
-          {rule("Past refused deliveries", cod.earlierRefusal.enabled, (on) => edit((c) => ({ ...c, cod: { ...c.cod, earlierRefusal: { enabled: on } } })), "Past refused deliveries")}
-        </div>
+        {/* Cash on Delivery is hidden for now (2026-12-06); its saved flags are kept. */}
+        {COD_ENABLED ? (
+          <div className={panel}>
+            <h4 className={panelTitle}>Cash on delivery flags</h4>
+            <p className="pb-1 text-xs text-[#6e6680]">Shown to staff when confirming an order.</p>
+            {rule("First order", cod.firstOrder.enabled, (on) => edit((c) => ({ ...c, cod: { ...c.cod, firstOrder: { enabled: on } } })), "First order")}
+            {rule("First order over an amount", cod.firstOrderOverAmount.enabled,
+              (on) => edit((c) => ({ ...c, cod: { ...c.cod, firstOrderOverAmount: { ...c.cod.firstOrderOverAmount, enabled: on } } })),
+              <span className={inline}>First order over ₱
+                <NumericInput aria-label="First order amount in pesos" className="inline-block h-7 w-20 px-1.5" kind="whole" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} />
+              </span>)}
+            {rule("Past refused deliveries", cod.earlierRefusal.enabled, (on) => edit((c) => ({ ...c, cod: { ...c.cod, earlierRefusal: { enabled: on } } })), "Past refused deliveries")}
+          </div>
+        ) : null}
         <div className={panel}>
           <h4 className={panelTitle}>Returns</h4>
           {rule("Frequent returns", returns.frequentReturns.enabled,

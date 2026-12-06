@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 
 import { customerNameSql } from "@/lib/deleted-customer";
+import { isHiddenPayment } from "./payment-methods";
 
 /** Where the shop's riders pick up (Marigman St., San Roque, Antipolo): the storefront's own store pin. */
 export const STORE_PICKUP = { lat: 14.5664468, lng: 121.166757 } as const;
@@ -83,7 +84,8 @@ export async function loadDelivery(sql: postgres.Sql, orderId: number, withRider
       select * from public.order_lalamove_bookings where order_id = o.id order by created_at desc limit 1
     ) b on true
     where o.id = ${orderId}`;
-  if (!row) return null;
+  // A Cash on Delivery Order is hidden for now (2026-12-06): it opens as no such delivery.
+  if (!row || isHiddenPayment(row.payment_method)) return null;
   const lat = coordinate(row.latitude, 90);
   const lng = coordinate(row.longitude, 180);
   return {

@@ -18,6 +18,11 @@ import { FakeFileStorage, PNG } from "./fake-file-storage";
 
 const audit = vi.hoisted(() => vi.fn<import("@/lib/audit-trail").AuditTrail>(async () => {}));
 const storage = new FakeFileStorage();
+// Cash on Delivery is hidden in CREOMS (2026-12-06); these tests cover its kept code, switched on.
+vi.mock("@/features/orders/payment-methods", async (original) => ({
+  ...(await original<typeof import("@/features/orders/payment-methods")>()),
+  COD_ENABLED: true, isHiddenPayment: () => false, shownOrdersSql: () => "true",
+}));
 vi.mock("@/lib/gateway", () => ({ gatewayAuditTrail: audit, get gatewayFileStorage() { return storage; } }));
 vi.mock("@/features/files/storage", () => ({
   storageUrl: (url: string) => url,

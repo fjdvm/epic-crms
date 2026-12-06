@@ -1,4 +1,5 @@
 import type { BestSellers, MonthlyBuyers, PaymentAndReceiving } from "./breakdowns";
+import { COD_ENABLED } from "@/features/orders/payment-methods";
 
 /** A trend needs at least this many finished months in a row to be worth a sentence. */
 const MIN_RUN = 3;
@@ -14,7 +15,8 @@ export const METHOD_LABELS: Record<string, string> = {
   gcash: "GCash",
   maya: "Maya",
   "bank-transfer": "Bank transfer",
-  "cash-on-delivery": "Cash on Delivery",
+  // Cash on Delivery is hidden for now (2026-12-06).
+  ...(COD_ENABLED ? { "cash-on-delivery": "Cash on Delivery" } : {}),
 };
 
 export function bestSellersHeadline(products: BestSellers["products"]): string {

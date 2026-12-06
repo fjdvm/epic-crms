@@ -5,6 +5,7 @@ import { useState } from "react";
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { formatPesos, formatWholePesos } from "@/features/customer-profiles/format";
 
+import { COD_ENABLED } from "./payment-methods";
 import { STEPS } from "./payments-layout";
 import {
   DEFAULT_TRANSACTION_PERIOD, LEDGER_TABS, ledgerTab, summarizeLedger, TRANSACTION_PERIOD_LABELS, type LedgerView,
@@ -29,7 +30,7 @@ function Stat({ label, value, note, noteClassName }: { label: string; value: str
  * or still to collect, and every refund, in tabs All · Payment · Payout · Refund · Others. Read-only: online Orders
  * are paid through Xendit and manual payment proofs are retired (#826); a Manager's refund actions are the only buttons.
  */
-export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRead = true, canOpenReturns = false, canManage = false, initialTab = "all" }: {
+export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRead = true, canOpenReturns = false, canManage = false, initialTab = "all", codEnabled = COD_ENABLED }: {
   /** Xendit's transactions, COD collected and still to collect, and every refund, for the chosen period. */
   ledger?: LedgerView;
   /** Centavos of Cash on Delivery still out with couriers. */
@@ -40,6 +41,8 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
   /** A Manager may retry, check or record a refund by hand. */
   canManage?: boolean;
   initialTab?: TransactionsTab;
+  /** Cash on Delivery is shown; hidden for now (owner's decision, 2026-12-06). */
+  codEnabled?: boolean;
 }) {
   const [tab, setTab] = useState<TransactionsTab>(initialTab);
   const money = summarizeLedger(ledger.entries);
@@ -63,12 +66,14 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
           </div>
         ))}
       </section>
-      <section className="flex flex-col gap-3.5 rounded-xl border border-[#e6e1ee] bg-white p-5 leading-[normal]">
-        <h2 className="text-[15px] font-semibold text-[#18181b]">Cash on delivery</h2>
-        <p className="text-[13px] text-[#71717a]">
-          The Order ships as COD to collect and shows as Pending under Payment until it is delivered, then counts as collected.
-        </p>
-      </section>
+      {codEnabled ? (
+        <section className="flex flex-col gap-3.5 rounded-xl border border-[#e6e1ee] bg-white p-5 leading-[normal]">
+          <h2 className="text-[15px] font-semibold text-[#18181b]">Cash on delivery</h2>
+          <p className="text-[13px] text-[#71717a]">
+            The Order ships as COD to collect and shows as Pending under Payment until it is delivered, then counts as collected.
+          </p>
+        </section>
+      ) : null}
     </div>
   );
 
@@ -81,12 +86,14 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
           note={ledger.xendit ? plural(money.topUp.count, "top-up") : xenditDown}
           noteClassName="text-[#71717a]"
         />
-        <Stat
-          label={`COD payments · ${period}`}
-          value={ledger.codRead ? formatWholePesos(money.cod.centavos) : "—"}
-          note={`${ledger.codRead ? `${plural(money.cod.count, "order")} collected · ` : ""}${formatWholePesos(toCollect)} to collect`}
-          noteClassName="text-[#1d4f91]"
-        />
+        {codEnabled ? (
+          <Stat
+            label={`COD payments · ${period}`}
+            value={ledger.codRead ? formatWholePesos(money.cod.centavos) : "—"}
+            note={`${ledger.codRead ? `${plural(money.cod.count, "order")} collected · ` : ""}${formatWholePesos(toCollect)} to collect`}
+            noteClassName="text-[#1d4f91]"
+          />
+        ) : null}
         <Stat
           label={`Online payments · ${period}`}
           value={ledger.xendit ? formatWholePesos(money.online.centavos) : "—"}

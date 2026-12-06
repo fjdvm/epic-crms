@@ -3,6 +3,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { loadDashboardFigures } from "@/features/dashboard/figures";
 import { resolvePeriod } from "@/features/dashboard/period";
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
+// Cash on Delivery is hidden in CREOMS (2026-12-06); these tests cover its kept code, switched on.
+vi.mock("@/features/orders/payment-methods", async (original) => ({
+  ...(await original<typeof import("@/features/orders/payment-methods")>()),
+  COD_ENABLED: true, isHiddenPayment: () => false, shownOrdersSql: () => "true",
+}));
+
 
 let db: TestDatabase;
 const now = new Date("2026-10-25T07:00:00Z");

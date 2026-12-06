@@ -1,6 +1,7 @@
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { COD_ENABLED } from "@/features/orders/payment-methods";
 import { MONEY_CARDS, PAYMENTS_SUBTITLE, STEPS } from "@/features/orders/payments-layout";
 import { LEDGER_TABS } from "@/features/orders/transactions-ledger";
 
@@ -72,12 +73,14 @@ export default function Loading() {
                 </div>
               ))}
             </section>
-            <section className="flex flex-col gap-3.5 rounded-xl border border-[#e6e1ee] bg-white p-5 leading-[normal]">
-              <h2 className="text-[15px] font-semibold text-[#18181b]">Cash on delivery</h2>
-              <p className="text-[13px] text-[#71717a]">
-                The Order ships as COD to collect and shows as Pending under Payment until it is delivered, then counts as collected.
-              </p>
-            </section>
+            {COD_ENABLED ? (
+              <section className="flex flex-col gap-3.5 rounded-xl border border-[#e6e1ee] bg-white p-5 leading-[normal]">
+                <h2 className="text-[15px] font-semibold text-[#18181b]">Cash on delivery</h2>
+                <p className="text-[13px] text-[#71717a]">
+                  The Order ships as COD to collect and shows as Pending under Payment until it is delivered, then counts as collected.
+                </p>
+              </section>
+            ) : null}
           </div>
         </div>
       </div>
