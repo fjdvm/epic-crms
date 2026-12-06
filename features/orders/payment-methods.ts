@@ -14,3 +14,17 @@ const REFUND_LABELS: Record<PrepaidMethod, string> = { gcash: "GCash", maya: "Ma
 export function refundDestination(method: string): string | null {
   return isPrepaid(method) ? REFUND_LABELS[method] : null;
 }
+
+/**
+ * Cash on Delivery is hidden, not retired (owner's decision, 2026-12-06): the storefront no longer offers it, and CREOMS
+ * shows no COD Order, payment, flag or setting anywhere. Its code and saved rows stay, switched off here, so it can come
+ * back by turning this on.
+ */
+export const COD_ENABLED = false;
+
+/** An Order CREOMS keeps out of sight: one paid by Cash on Delivery while COD is hidden. */
+export const isHiddenPayment = (method: string): boolean => !COD_ENABLED && method === "cash-on-delivery";
+
+/** SQL condition for the Orders CREOMS shows, on the orders table under `alias`. */
+export const shownOrdersSql = (alias = "o"): string =>
+  COD_ENABLED ? "true" : `${alias}.payment_method <> 'cash-on-delivery'`;

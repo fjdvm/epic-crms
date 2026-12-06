@@ -1,3 +1,5 @@
+import { COD_ENABLED } from "./payment-methods";
+
 /** The reasons Staff pick from, as designed in the Figma "Fulfilment · Failed delivery" frame. */
 export const FAILED_REASONS = [
   "Customer not home",
@@ -6,6 +8,9 @@ export const FAILED_REASONS = [
   "Refused the item",
   "Damaged in transit",
 ] as const;
+
+/** The reasons Staff are offered; Cash on Delivery's is hidden while COD is (2026-12-06), but older records keep it. */
+export const REASON_CHOICES: readonly string[] = COD_ENABLED ? FAILED_REASONS : FAILED_REASONS.filter((reason) => reason !== "Refused to pay COD");
 
 export type NextStep = "rebook" | "request-cancellation";
 

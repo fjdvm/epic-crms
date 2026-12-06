@@ -15,8 +15,9 @@ import { requiredMark } from "@/lib/required";
 import { cn } from "@/lib/utils";
 
 import { OrderActionDialog } from "./action-dialog";
-import { defaultMessage, FAILED_REASONS, historySummary, openAttempt, type FailedAttempt, type NextStep } from "./failed-delivery";
+import { defaultMessage, historySummary, REASON_CHOICES, openAttempt, type FailedAttempt, type NextStep } from "./failed-delivery";
 import { changeFailedDelivery } from "./failed-delivery-actions";
+import { COD_ENABLED } from "./payment-methods";
 
 export interface FailedDeliveryOrder {
   id: number; status: string; customerName: string; paymentMethod: string; total: number;
@@ -31,7 +32,7 @@ const STEPS: { value: NextStep; title: string; text: string }[] = [
 /** Reason and next step are local choices, so they react at once. Saving sends the Customer a message, so it waits for the server. */
 function RecordForm({ order }: { order: FailedDeliveryOrder }) {
   const first = order.customerName.split(" ")[0] || "there";
-  const [reason, setReason] = useState<string>(FAILED_REASONS[0]);
+  const [reason, setReason] = useState<string>(REASON_CHOICES[0]);
   const [step, setStep] = useState<NextStep>("rebook");
   const [message, setMessage] = useState(() => defaultMessage(first, order.id, "rebook"));
   const [edited, setEdited] = useState(false);
@@ -50,7 +51,7 @@ function RecordForm({ order }: { order: FailedDeliveryOrder }) {
         <legend id="failed-reason" className={cn("text-[13px] font-medium text-[#18181b]", requiredMark)}>Reason</legend>
         <ToggleGroup type="single" variant="chip" aria-labelledby="failed-reason" aria-required value={reason}
           onValueChange={(v) => v && setReason(v)} className="flex-wrap justify-start gap-2">
-          {FAILED_REASONS.map((value) => (
+          {REASON_CHOICES.map((value) => (
             <ToggleGroupItem key={value} value={value} className="text-[13px]">{value}</ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -221,7 +222,7 @@ export function FailedDeliveryView({ order, attempts, role, writeOff }: { order:
           <h2 className={CARD_TITLE}>{order.customerName.split(" ")[0]}&apos;s delivery history</h2>
           <dl className="grid grid-cols-2 gap-3 text-sm text-[#18181b]">
             <div><dt className="text-xs text-[#71717a]">Failed before</dt><dd className="font-medium">{history.failedBefore === 0 ? "None" : `${history.failedBefore} (${history.reasons.join(", ")})`}</dd></div>
-            <div><dt className="text-xs text-[#71717a]">Refused COD</dt><dd className="font-medium">{history.refusedCod}</dd></div>
+            {COD_ENABLED && <div><dt className="text-xs text-[#71717a]">Refused COD</dt><dd className="font-medium">{history.refusedCod}</dd></div>}
           </dl>
           {attempts.length > 0 && (
             <ul className="space-y-1.5 text-xs text-[#71717a]">

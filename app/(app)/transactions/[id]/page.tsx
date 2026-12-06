@@ -5,6 +5,7 @@ import { BackButton } from "@/components/shared/back-button";
 import { transactionOrder } from "@/features/orders/transaction-detail";
 import { CodTransactionView, XenditTransactionView } from "@/features/orders/transaction-detail-view";
 import { parseTransactionKey } from "@/features/orders/transaction-key";
+import { COD_ENABLED } from "@/features/orders/payment-methods";
 import { orderIdFromReference } from "@/features/orders/transactions-ledger";
 import { database } from "@/lib/db";
 import { PAYMENTS_MODULE } from "@/lib/portal/config";
@@ -35,6 +36,8 @@ export default async function TransactionPage({ params }: PageProps<"/transactio
   if (!key) notFound();
 
   if (key.kind === "cod") {
+    // Cash on Delivery is hidden for now (2026-12-06).
+    if (!COD_ENABLED) notFound();
     const order = await transactionOrder(database(), key.orderId);
     if (!order?.cod) notFound();
     return <Frame><CodTransactionView order={{ ...order, cod: order.cod }} /></Frame>;

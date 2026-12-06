@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 
-import { isPrepaid } from "@/features/orders/payment-methods";
+import { isPrepaid, shownOrdersSql } from "@/features/orders/payment-methods";
 import type { Sentiment } from "@/features/feedback/analysis";
 
 export interface OrderLine {
@@ -52,7 +52,8 @@ export const orderAnchor = (orderId: number) => `order-${orderId}`;
 
 /** A Customer's Orders, newest first. */
 export async function getCustomerOrders(sql: postgres.Sql, customerId: string): Promise<CustomerOrder[]> {
-  return fetchOrders(sql, sql`o.customer_id = ${customerId}`);
+  // Cash on Delivery Orders are hidden for now (2026-12-06).
+  return fetchOrders(sql, sql`o.customer_id = ${customerId} and ${sql.unsafe(shownOrdersSql("o"))}`);
 }
 
 /** One Order with its lines, address, Feedback and Payment proof, or null if there is no such Order. */

@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { PAID_OR_FULFILLED } from "@/features/customer-profiles/rules";
 import type { Span } from "./period";
 import { notReplacement } from "@/lib/replacement-order";
+import { shownOrdersSql } from "@/features/orders/payment-methods";
 
 export type Breakdown<T> = ({ ok: true } & T) | { ok: false };
 
@@ -58,6 +59,7 @@ export async function paymentAndReceivingIn(sql: postgres.Sql, span: Span): Prom
             where r.order_id = o.id and r.status = 'refunded'), 0))::bigint as sales
     from public.orders o
     where o.status = any(${PAID_OR_FULFILLED}) and ${notReplacement(sql, "o")} and o.created_at >= ${span.start} and o.created_at < ${span.end}
+      and ${sql.unsafe(shownOrdersSql("o"))}
     group by o.payment_method`;
   const group = (field: "payment_method") => {
     const grouped = new Map<string, { method: string; orders: number; sales: number }>();

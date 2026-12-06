@@ -4,6 +4,12 @@ import { phaseOf } from "@/features/orders/order-phase";
 import { loadOrder, loadOrders, ORDER_TABS } from "@/features/orders/orders";
 
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
+// Cash on Delivery is hidden in CREOMS (2026-12-06); these tests cover its kept code, switched on.
+vi.mock("@/features/orders/payment-methods", async (original) => ({
+  ...(await original<typeof import("@/features/orders/payment-methods")>()),
+  COD_ENABLED: true, isHiddenPayment: () => false, shownOrdersSql: () => "true",
+}));
+
 
 let db: TestDatabase;
 

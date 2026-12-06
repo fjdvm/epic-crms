@@ -1,3 +1,5 @@
+import { COD_ENABLED } from "./payment-methods";
+
 /** The Orders page's All board, left to right; each is also a tab. Failed and Cancelled Orders have their own tabs. */
 export const ORDER_BOARD_COLUMNS = [
   { key: "to-pay", label: "To pay" },
@@ -23,7 +25,7 @@ export const COLUMN_FRAME = "flex min-h-0 min-w-0 flex-col rounded-xl bg-[#efebf
 
 /** The Figma "What each move triggers" card, saying only what the storefront really does. */
 export const RULES: { move: string; effect: string }[] = [
-  { move: "To pay → To ship", effect: "Paid online through Xendit, or a Cash on Delivery Order confirmed by Staff on the Order" },
+  { move: "To pay → To ship", effect: COD_ENABLED ? "Paid online through Xendit, or a Cash on Delivery Order confirmed by Staff on the Order" : "Paid online through Xendit" },
   { move: "To ship: To pack → Packed → To receive", effect: "Staff with the Orders Module can cancel it until it is dispatched; dispatch needs the courier and its share link" },
   { move: "To receive → Completed", effect: "The Customer is emailed; Feedback request 2 days later" },
 ];

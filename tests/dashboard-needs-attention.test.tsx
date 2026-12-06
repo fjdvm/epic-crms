@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { hasAttentionQueue, type Attention } from "@/features/dashboard/attention";
 import { NeedsAttention, NeedsAttentionSkeleton, oldestAge } from "@/features/dashboard/needs-attention";
+// Cash on Delivery is hidden in CREOMS (2026-12-06); these tests cover its kept code, switched on.
+vi.mock("@/features/orders/payment-methods", async (original) => ({
+  ...(await original<typeof import("@/features/orders/payment-methods")>()),
+  COD_ENABLED: true, isHiddenPayment: () => false, shownOrdersSql: () => "true",
+}));
+
 
 afterEach(cleanup);
 

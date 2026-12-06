@@ -10,6 +10,7 @@ import { shopRole } from "@/lib/portal/roles";
 import { heldModules, requireModule } from "@/lib/portal/staff";
 import { readXenditLedger } from "@/lib/storefront";
 import { codCollections } from "@/features/orders/cod-collections";
+import { COD_ENABLED } from "@/features/orders/payment-methods";
 import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navigation";
 import { PAYMENTS_SUBTITLE } from "@/features/orders/payments-layout";
 import {
@@ -33,13 +34,14 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
     heldModules([RETURNS_MODULE]),
     // Read-only, through the storefront (which holds the Xendit key); null leaves the work tabs working.
     readXenditLedger(range),
-    codCollections(database(), range).catch((error) => {
+    // Cash on Delivery is hidden for now (2026-12-06): none of it is read or listed.
+    COD_ENABLED ? codCollections(database(), range).catch((error) => {
       console.error("COD collections could not be read", error);
       return null;
-    }),
+    }) : [],
   ]);
   // Cash on Delivery still out with couriers shows under Payment as Pending, whatever the period.
-  const toCollect = result.ok ? result.rows.filter(codToCollect).map((r) => ({ orderId: r.id, createdAt: r.createdAt, amount: r.total })) : [];
+  const toCollect = result.ok && COD_ENABLED ? result.rows.filter(codToCollect).map((r) => ({ orderId: r.id, createdAt: r.createdAt, amount: r.total })) : [];
   const ledger: LedgerView = {
     entries: buildLedger(xendit, cod, refunds, toCollect),
     period,
