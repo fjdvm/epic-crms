@@ -19,7 +19,7 @@ const exempt: Record<string, string> = {
   "features/orders/actions.ts#getFulfilmentBoard": "read-only",
   "features/orders/cod-actions.ts#loadCodFlagsForOrders": "read-only",
   "features/orders/failed-delivery-actions.ts#loadFailedDeliveryHistory": "read-only",
-  "features/orders/failed-delivery-actions.ts#loadRedelivery": "read-only; the storefront only reads a waiting fee back from Xendit",
+  "features/orders/failed-delivery-actions.ts#loadFailedDeliveryExtras": "read-only; the Ticket and the old redelivery fees",
   "features/orders/live-actions.ts#staffOrdersLiveUrl": "read-only: returns a socket URL",
   "features/orders/stock-live-actions.ts#staffStockLiveUrl": "read-only: returns a socket URL",
   "features/orders/stock-live-actions.ts#refetchStock": "read-only",

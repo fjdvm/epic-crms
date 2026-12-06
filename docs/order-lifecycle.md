@@ -60,9 +60,9 @@ flowchart TD
   PR -->|"Staff dispatch: Book Lalamove now,<br/>or Lalamove / Grab booked by hand"| DS[Out for delivery<br/>IMS deducts stock]
   DS -. "✉ Out for delivery + Track Your Order" .-> C1
   DS -->|"Lalamove: no rider (Expired, Rejected,<br/>Cancelled before pickup)<br/>bell + email to Fulfilment"| PR
-  DS -->|"failed delivery, with reason"| FD[Failed tab<br/>stays Out for delivery]
-  FD -->|"rebook courier"| DS
-  FD -->|"Manager cancels after dispatch"| X4[Cancelled<br/>stock back only after inspection<br/>Customer's fault: Delivery fee kept]
+  DS -->|"failed delivery, with reason<br/>(Lalamove or Staff)"| FD[Failed tab<br/>stays Out for delivery<br/>cancellation waits for a Manager]
+  FD -. "✉ We couldn't deliver: cancelled and refunded once approved, order again" .-> C1
+  FD -->|"Manager approves the cancellation<br/>(no redelivery)"| X4[Cancelled and refunded<br/>stock back only after inspection<br/>Customer's fault: Delivery fee kept]
   DS -->|"Staff mark delivered<br/>COD: record the cash collected"| DL[Delivered<br/>24 h Return window starts]
   DL -. "✉ Delivered (COD: payment collected)" .-> C1
   DL -->|"Customer marks received"| RC[Received<br/>Return window ends]
@@ -102,6 +102,7 @@ flowchart TD
 | Proof verified / rejected / 3rd rejection | Payment verified / Proof rejected with reason and new deadline / Manager review started | `payment-verified`, `payment-rejected`, `manager-review-started` |
 | Payment window expired | Your Order was cancelled because the payment window expired | `payment-expired` |
 | Preparing, dispatched, delivered | Preparing / Out for delivery / Delivered | `preparing`, `dispatched`, `completed` |
+| Failed delivery (Lalamove or Staff) | We couldn't deliver your Order: it will be cancelled and refunded once a Manager approves, and you can order again (no redelivery, owner's decision, 2026-12-07) | `delivery-failed` (Lalamove), Staff's message (Staff) |
 
 The Pay your Order email reads the active accounts when it is sent, so a retry or Resend shows the accounts as they
 are then. QR codes travel inside the email, because their signed links expire. With no active account the email

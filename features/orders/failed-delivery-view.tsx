@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -16,9 +15,9 @@ import { requiredMark } from "@/lib/required";
 import { cn } from "@/lib/utils";
 
 import { OrderActionDialog } from "./action-dialog";
-import { defaultMessage, historySummary, REASON_CHOICES, openAttempt, type FailedAttempt, type NextStep } from "./failed-delivery";
-import { changeFailedDelivery, rebookLalamove, sendRedeliveryFee } from "./failed-delivery-actions";
-import type { RedeliveryFee } from "@/lib/storefront";
+import { CUSTOMER_CAUSED, defaultMessage, historySummary, REASON_CHOICES, openAttempt, type FailedAttempt } from "./failed-delivery";
+import { changeFailedDelivery, rebookLalamove, type OldRedeliveryFee } from "./failed-delivery-actions";
+import type { CancellationState } from "./cancellation-state";
 import { COD_ENABLED } from "./payment-methods";
 
 export interface FailedDeliveryOrder {
@@ -26,30 +25,21 @@ export interface FailedDeliveryOrder {
   lines: { product: string; quantity: number }[];
 }
 
-type StaffStep = Exclude<NextStep, "await-customer">;
+/** The Ticket CREOMS opened for a Lalamove-reported failure, and any redelivery fees sent before 2026-12-07 (history). */
+export interface FailedDeliveryExtras { ticketId: number | null; oldFees: OldRedeliveryFee[] }
 
-/** The redelivery fee and the Ticket CREOMS opened, for a failure Lalamove reported. */
-export interface Redelivery { fee: RedeliveryFee | null; feeError: string | null; ticketId: number | null }
-
-const STEPS: { value: StaffStep; title: string; text: string }[] = [
-  { value: "rebook", title: "Re-deliver", text: "Book a courier again once the stock is checked." },
-  { value: "request-cancellation", title: "Cancel the order", text: "Records that the Customer's Order should be cancelled; a Manager approves that separately." },
-];
-
-/** Reason and next step are local choices, so they react at once. Saving sends the Customer a message, so it waits for the server. */
+/**
+ * The reason is a local choice, so it reacts at once. There is no redelivery (owner's decision, 2026-12-07): saving opens the
+ * Order's cancellation with refund for a Manager. Saving sends the Customer a
+ * message and opens an Approval, so it waits for the server.
+ */
 function RecordForm({ order }: { order: FailedDeliveryOrder }) {
   const first = order.customerName.split(" ")[0] || "there";
   const [reason, setReason] = useState<string>(REASON_CHOICES[0]);
-  const [step, setStep] = useState<StaffStep>("rebook");
-  const [message, setMessage] = useState(() => defaultMessage(first, order.id, "rebook"));
-  const [edited, setEdited] = useState(false);
+  const [message, setMessage] = useState(() => defaultMessage(first, order.id, "request-cancellation"));
   // One reference per attempt: a retry after a timeout reuses it, so the storefront never records it twice.
   const attemptId = useRef(crypto.randomUUID());
-
-  function chooseStep(next: StaffStep) {
-    setStep(next);
-    if (!edited) setMessage(defaultMessage(first, order.id, next));
-  }
+  const refund = CUSTOMER_CAUSED.has(reason) ? "The refund keeps the delivery fee, because the Customer caused it." : "The refund is in full.";
 
   return (
     <section className={CARD} aria-label="Record the failed delivery">
@@ -63,28 +53,22 @@ function RecordForm({ order }: { order: FailedDeliveryOrder }) {
           ))}
         </ToggleGroup>
       </fieldset>
-      <fieldset className="space-y-2">
-        <legend className={cn("text-[13px] font-medium text-[#18181b]", requiredMark)}>What do we do now?</legend>
-        {STEPS.map((s) => (
-          <label key={s.value} className={`flex items-start gap-2.5 rounded-[10px] border px-3 py-2.5 ${step === s.value ? "border-[#8b5cf6] bg-[#f5f0ff]" : "border-[#e4e4e7] bg-white"}`}>
-            <input type="radio" name="next-step" checked={step === s.value} onChange={() => chooseStep(s.value)} className="mt-1" />
-            <span><span className="block text-sm font-medium text-[#18181b]">{s.title}</span><span className="block text-xs text-[#71717a]">{s.text}</span></span>
-          </label>
-        ))}
-      </fieldset>
+      <p className="rounded-[10px] bg-[#fafafa] p-3 text-xs text-[#52525b]" data-testid="failed-next-step">
+        Next step: the Order&apos;s cancellation with refund waits for a Manager in Approvals. {refund}
+      </p>
       <div className="space-y-1.5">
         <Label required htmlFor="failed-message" className="text-[13px] font-medium text-[#18181b]">Message to {first}</Label>
-        <Textarea id="failed-message" aria-required value={message} onChange={(e) => { setMessage(e.target.value); setEdited(true); }} />
+        <Textarea id="failed-message" aria-required value={message} onChange={(e) => setMessage(e.target.value)} />
       </div>
       <OrderActionDialog
         trigger="Save and send message"
         triggerClassName="w-full"
         title={`Save the failed delivery of Order #${order.id}?`}
-        description={`${first} is emailed this message. The Order stays dispatched.`}
+        description={`${first} is emailed this message, and the cancellation with refund goes to a Manager. Nothing is refunded until a Manager approves.`}
         confirm="Save and send" busy="Saving…"
         disabled={!message.trim()}
-        run={() => changeFailedDelivery(order.id, { action: "record", attemptId: attemptId.current, reason, nextStep: step, customerMessage: message.trim() })}
-        successMessage={`Failed delivery saved. ${first} was sent the message.`}
+        run={() => changeFailedDelivery(order.id, { action: "record", attemptId: attemptId.current, reason, nextStep: "request-cancellation", customerMessage: message.trim() })}
+        successMessage={`Failed delivery saved. The cancellation is waiting for a Manager, and ${first} was sent the message.`}
       >
         <p className="text-[#3f3f46]">Reason: <span className="font-medium">{reason}</span></p>
         <p className="whitespace-pre-wrap rounded-[10px] bg-[#fafafa] p-3 text-[13px] text-[#18181b]">{message}</p>
@@ -99,10 +83,10 @@ function Rebook({ order, attempt }: { order: FailedDeliveryOrder; attempt: Faile
   const valid = /^https:\/\/\S+$/.test(url.trim());
   return (
     <OrderActionDialog
-      trigger="Re-deliver…"
+      trigger="Book another courier…"
       title={`Book a new courier for Order #${order.id}?`}
       description="The Customer is told the new booking. Do this before any stock is written off."
-      confirm="Re-deliver" busy="Booking…"
+      confirm="Book courier" busy="Booking…"
       disabled={!valid}
       run={() => changeFailedDelivery(order.id, { action: "rebook", attemptId: attempt.id, courier: { name: courier, trackingUrl: url.trim() } })}
       successMessage={`Order #${order.id} is out for delivery again.`}
@@ -170,53 +154,40 @@ function WriteOff({ order, attempt, role, writeOff }: { order: FailedDeliveryOrd
   );
 }
 
-const FEE_STATUS: Record<RedeliveryFee["status"], { label: string; className: string }> = {
-  waiting: { label: "Waiting for payment", className: "bg-[#fdf1d8] text-[#8a5a00]" },
+const FEE_STATUS: Record<OldRedeliveryFee["status"], { label: string; className: string }> = {
+  waiting: { label: "Link not paid", className: "bg-[#f4f4f5] text-[#52525b]" },
   paid: { label: "Paid", className: "bg-[#e1f5ee] text-[#0f6e56]" },
   expired: { label: "Expired unpaid", className: "bg-[#f4f4f5] text-[#52525b]" },
 };
 
-/**
- * A Manager sends the Customer a Xendit pay link for a fresh Lalamove quote; Staff see "Request approval" (owner's decision,
- * 2026-12-06). Moves money, so it waits for the server with a spinner. The goods check is required first.
- */
-function SendFee({ order, role, approval }: { order: FailedDeliveryOrder; role: ShopRole | null; approval: { approvalId?: string; waiting: boolean } }) {
-  const [checked, setChecked] = useState(false);
-  const [reason, setReason] = useState("");
-  const staff = role === "staff";
-  if (staff && approval.waiting && !approval.approvalId) {
-    return <span className="rounded-full bg-[#fdf1d8] px-3 py-1 text-xs font-medium text-[#8a5a00]">Waiting for approval</span>;
-  }
-  const request = staff && !approval.approvalId;
-  const first = order.customerName.split(" ")[0] || "the Customer";
+/** Redelivery fees sent on 2026-12-06, before redelivery was retired: read-only history, with any late payment flagged. */
+function OldFees({ fees }: { fees: OldRedeliveryFee[] }) {
+  if (fees.length === 0) return null;
   return (
-    <OrderActionDialog
-      trigger={request ? "Request approval…" : "Send redelivery fee…"}
-      title={request ? `Ask a Manager to send ${first} the redelivery fee` : `Send ${first} the redelivery fee for Order #${order.id}?`}
-      description={`Lalamove quotes the same pin again, and ${first} is emailed a Xendit pay link for that fee, valid for 24 hours. A new rider is booked once it is paid.`}
-      confirm={request ? "Send request" : "Send pay link"} busy={request ? "Sending…" : "Sending pay link…"}
-      disabled={!checked || (request && !reason.trim())}
-      run={async () => {
-        const result = await sendRedeliveryFee(order.id, { goodsChecked: checked }, { reason, approvalId: approval.approvalId });
-        return request && !result.ok && result.reason === "Waiting for approval" ? { ok: true as const } : result;
-      }}
-      successMessage={request ? "Sent to a Manager. The Order shows Waiting for approval." : `Pay link sent to ${first}.`}
-    >
-      <label className="flex items-start gap-2.5 text-sm text-[#18181b]">
-        <Checkbox checked={checked} onCheckedChange={(v) => setChecked(v === true)} aria-required className="mt-0.5" />
-        <span>The products are back with us and still good to send (not spoiled, damaged or near expiry).</span>
-      </label>
-      {request && (
-        <div className="space-y-1.5">
-          <Label htmlFor="fee-reason" required className="text-[13px] font-medium text-foreground">Reason</Label>
-          <Textarea id="fee-reason" aria-required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: the Customer asked us to deliver it again" />
-        </div>
-      )}
-    </OrderActionDialog>
+    <section className={CARD} aria-label="Earlier redelivery fees">
+      <h2 className={CARD_TITLE}>Earlier redelivery fees</h2>
+      <p className="text-xs text-[#71717a]">Sent before redelivery ended on 7 December 2026. No new fee is sent.</p>
+      <ul className="space-y-2 text-sm text-[#18181b]">
+        {fees.map((fee) => (
+          <li key={fee.id} className="space-y-1.5 rounded-[10px] bg-[#fafafa] p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{formatPesos(fee.amountInCentavos)}</span>
+              <span className={cn("rounded-full px-2.5 py-[3px] text-xs font-medium", FEE_STATUS[fee.status].className)}>{FEE_STATUS[fee.status].label}</span>
+              <span className="text-xs text-[#71717a]">Sent by {fee.requestedByName}{fee.paidAt ? ` · paid ${formatDate(new Date(fee.paidAt))}` : ""}</span>
+            </div>
+            {fee.needsManagerReview && (
+              <p data-testid="old-fee-review" className="rounded-lg bg-[#fdf1d8] p-2 text-xs font-medium text-[#8a5a00]">
+                Paid after redelivery ended, so no rider was booked. A Manager must review it and refund it in the Xendit dashboard.
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
-/** Books Lalamove again for the Customer's pin once the redelivery fee is paid. An outside effect: waits for Lalamove. */
+/** Books Lalamove again for an older attempt set to rebook (before 2026-12-07). An outside effect: waits for Lalamove. */
 function RebookLalamove({ order }: { order: FailedDeliveryOrder }) {
   return (
     <OrderActionDialog
@@ -230,39 +201,48 @@ function RebookLalamove({ order }: { order: FailedDeliveryOrder }) {
   );
 }
 
-/** What Lalamove reported and where the Customer's choice stands: the Ticket, a refund request, or the redelivery fee. */
-function LalamoveReport({ order, attempt, role, redelivery, approval }: {
-  order: FailedDeliveryOrder; attempt: FailedAttempt; role: ShopRole | null; redelivery: Redelivery; approval: { approvalId?: string; waiting: boolean };
-}) {
-  const can = role === "staff" || role === "manager";
-  const { fee } = redelivery;
-  const live = fee && fee.status !== "expired" ? fee : null;
+/** What Lalamove reported, and the Ticket CREOMS opened for the team to help the Customer. */
+function LalamoveReport({ order, attempt, ticketId }: { order: FailedDeliveryOrder; attempt: FailedAttempt; ticketId: number | null }) {
   const first = order.customerName.split(" ")[0] || "The Customer";
   return (
     <section className={CARD} aria-label="Lalamove's report">
       <h2 className={CARD_TITLE}>Lalamove could not deliver it</h2>
       <p className="text-sm text-[#3f3f46]">
         {attempt.reason} · reported by Lalamove on {formatDate(new Date(attempt.createdAt))}.
-        {redelivery.ticketId !== null && <> The team helps {first} on <Link href={`/tickets/${redelivery.ticketId}`} className="text-[#5b2a86]">TKT-{redelivery.ticketId}</Link>.</>}
+        {ticketId !== null && <> The team helps {first} on <Link href={`/tickets/${ticketId}`} className="text-[#5b2a86]">TKT-{ticketId}</Link>.</>}
+      </p>
+    </section>
+  );
+}
+
+const CANCELLATION_STATUS: Record<CancellationState["status"], string> = {
+  "waiting-manager": "Cancellation waiting for a Manager",
+  "waiting-ceo": "Cancellation waiting for a Manager",
+  approved: "Cancellation approved, waiting for the refund and stock steps",
+  declined: "Cancellation declined",
+  cancelled: "Cancelled and refunded",
+};
+
+/**
+ * The next step of every failure (owner's decision, 2026-12-07): the cancellation with refund, waiting
+ * for a Manager. Managers open it in Approvals; Staff cannot open Approvals, so theirs links to the Order.
+ */
+function NextStep({ order, role, cancellation }: { order: FailedDeliveryOrder; role: ShopRole | null; cancellation: CancellationState | null }) {
+  const status = cancellation?.status ?? "waiting-manager";
+  const href = role === "manager" ? "/approvals?type=cancellation" : `/orders/${order.id}`;
+  return (
+    <section className={CARD} aria-label="Next step">
+      <h2 className={CARD_TITLE}>Next step</h2>
+      <p className="text-sm text-[#3f3f46]">
+        <Link href={href} className="font-medium text-[#5b2a86]" data-testid="cancellation-link">{CANCELLATION_STATUS[status]}</Link>
+        {status === "declined" && cancellation?.declineReason ? `: ${cancellation.declineReason}` : "."}
       </p>
       <p className="text-xs text-[#71717a]">
-        {first} can request a refund from their order page; it waits in Approvals as a cancellation after dispatch, and the delivery fee is kept. Or they ask for a redelivery and pay a new delivery fee first.
+        There is no redelivery. {cancellation?.feeKept
+          ? `The refund keeps the ${formatPesos(cancellation.feeKept.amount)} delivery fee (${cancellation.feeKept.reason}).`
+          : "The refund is in full."}{" "}
+        {role === "manager" ? "Approve it in Approvals." : "A Manager approves it; Staff see Request approval."}
       </p>
-      {fee && (
-        <dl className="grid grid-cols-3 gap-3 rounded-[10px] bg-[#fafafa] p-3 text-sm text-[#18181b]" aria-label="Redelivery fee">
-          <div><dt className="text-xs text-[#71717a]">Redelivery fee</dt><dd className="font-medium">{formatPesos(fee.amountInCentavos)}</dd></div>
-          <div><dt className="text-xs text-[#71717a]">Status</dt><dd><span className={cn("rounded-full px-2.5 py-[3px] text-xs font-medium", FEE_STATUS[fee.status].className)}>{FEE_STATUS[fee.status].label}</span></dd></div>
-          <div><dt className="text-xs text-[#71717a]">{fee.status === "paid" ? "Paid on" : "Link expires"}</dt><dd className="font-medium">{formatDate(new Date(fee.status === "paid" && fee.paidAt ? fee.paidAt : fee.expiresAt))}</dd></div>
-          <p className="col-span-3 text-xs text-[#71717a]">Sent by {fee.requestedByName}. {fee.status === "waiting" && <a href={fee.invoiceUrl} target="_blank" rel="noreferrer" className="text-[#5b2a86]">Open the pay link</a>}</p>
-        </dl>
-      )}
-      {redelivery.feeError && <p className="text-xs text-[#b42318]">The redelivery fee could not be read: {redelivery.feeError}</p>}
-      {!can ? <p className="text-xs text-[#71717a]">View only.</p> : (
-        <div className="flex flex-wrap items-center gap-2">
-          {attempt.nextStep === "rebook" ? <RebookLalamove order={order} />
-            : !live && attempt.nextStep === "await-customer" && <SendFee order={order} role={role} approval={approval} />}
-        </div>
-      )}
     </section>
   );
 }
@@ -274,7 +254,7 @@ function Outcome({ order, attempt, role, writeOff }: { order: FailedDeliveryOrde
       <h2 className={CARD_TITLE}>What happens to the goods?</h2>
       <p className="text-sm text-[#3f3f46]">
         {attempt.reason} · {attempt.source === "lalamove" ? "reported by Lalamove" : `recorded by ${attempt.staffName}`} on {formatDate(new Date(attempt.createdAt))}. Next step:{" "}
-        {attempt.nextStep === "rebook" ? "re-deliver" : attempt.nextStep === "await-customer" ? "wait for the Customer's choice" : "cancel the Order"}.
+        {attempt.nextStep === "rebook" ? "book a courier again" : "cancel and refund the Order"}.
       </p>
       {attempt.disposition ? (
         <p className="rounded-[10px] bg-[#e1f5ee] p-3 text-sm text-[#0f6e56]">
@@ -284,24 +264,25 @@ function Outcome({ order, attempt, role, writeOff }: { order: FailedDeliveryOrde
         <p className="text-xs text-[#71717a]">View only.</p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          {attempt.nextStep === "rebook" && <Rebook order={order} attempt={attempt} />}
+          {/* Only older attempts set to rebook; since 2026-12-07 a failure is cancelled, and no-rider goes back to To ship (#898). */}
+          {attempt.nextStep === "rebook" && <><RebookLalamove order={order} /><Rebook order={order} attempt={attempt} /></>}
           <Restock order={order} attempt={attempt} />
           <WriteOff order={order} attempt={attempt} role={role} writeOff={writeOff} />
         </div>
       )}
-      {attempt.nextStep === "request-cancellation" && (
-        <p className="text-xs text-[#71717a]">
-          Cancellation is requested from <Link href={`/orders/${order.id}`} className="text-[#5b2a86]">the Order</Link>. Nothing is cancelled or refunded here.
-        </p>
+      {attempt.nextStep !== "rebook" && (
+        <p className="text-xs text-[#71717a]">Nothing is cancelled or refunded here: a Manager settles the cancellation, with this choice for the goods.</p>
       )}
     </section>
   );
 }
 
 /** Built from the Figma "Fulfilment · Failed delivery" frame, using only what the storefront and IMS tell CREOMS. */
-export function FailedDeliveryView({ order, attempts, role, writeOff, redelivery = { fee: null, feeError: null, ticketId: null }, feeApproval = { waiting: false } }: {
+export function FailedDeliveryView({ order, attempts, role, writeOff, cancellation = null, extras = { ticketId: null, oldFees: [] } }: {
   order: FailedDeliveryOrder; attempts: FailedAttempt[]; role: ShopRole | null; writeOff: { approvalId?: string; waiting: boolean };
-  redelivery?: Redelivery; feeApproval?: { approvalId?: string; waiting: boolean };
+  /** The Order's cancellation after dispatch, opened when the failure was recorded. */
+  cancellation?: CancellationState | null;
+  extras?: FailedDeliveryExtras;
 }) {
   const open = openAttempt(attempts, order.id);
   const history = historySummary(attempts, order.id);
@@ -320,11 +301,13 @@ export function FailedDeliveryView({ order, attempts, role, writeOff, redelivery
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="space-y-4">
-          {open?.source === "lalamove" && <LalamoveReport order={order} attempt={open} role={role} redelivery={redelivery} approval={feeApproval} />}
+          {open?.source === "lalamove" && <LalamoveReport order={order} attempt={open} ticketId={extras.ticketId} />}
+          {open && open.nextStep !== "rebook" && <NextStep order={order} role={role} cancellation={cancellation} />}
           {open ? <Outcome order={order} attempt={open} role={role} writeOff={writeOff} />
             : !dispatched ? <section className={CARD}><p className="text-sm text-[#6e6680]">Only a dispatched Delivery Order can have a failed delivery.</p></section>
             : !can ? <section className={CARD}><p className="text-sm text-[#6e6680]">View only. Staff and Managers record failed deliveries.</p></section>
             : <RecordForm order={order} />}
+          <OldFees fees={extras.oldFees} />
         </div>
         <section className={CARD} aria-label="Delivery history">
           <h2 className={CARD_TITLE}>{order.customerName.split(" ")[0]}&apos;s delivery history</h2>

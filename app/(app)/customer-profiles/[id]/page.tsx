@@ -6,6 +6,8 @@ import { CustomerProfileView } from "@/features/customer-profiles/customer-profi
 import { ProfileViewAudit } from "@/features/customer-profiles/profile-view-audit";
 import { loadCustomerProfile } from "@/features/customer-profiles/profile";
 import { database } from "@/lib/db";
+import { flagFor } from "@/features/orders/failed-delivery";
+import { loadFailedDeliveryFlags } from "@/features/orders/failed-delivery-flag";
 import { CUSTOMER_PROFILES_MODULE, RETURNS_MODULE } from "@/lib/portal/config";
 import { canOpenOrders, heldModules, requireModule } from "@/lib/portal/staff";
 
@@ -31,11 +33,14 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
   }
 
   if (!result.profile) notFound();
+  // Staff and Managers (Admin act as Managers) see the latest failed delivery this Customer caused.
+  const role = shopRole(staff.role);
+  const flags = role === "staff" || role === "manager" ? await loadFailedDeliveryFlags(database, [result.profile.id]) : null;
 
   return (
     <div className="h-[calc(100dvh-4rem)] min-h-0 overflow-hidden px-xl py-7">
       <ProfileViewAudit id={id} />
-      <CustomerProfileView key={id} noteAuthor={canWork(staff) ? { id: staff.id, name: staff.name } : undefined} taskViewer={canWork(staff) ? { id: staff.id, name: staff.name, role: shopRole(staff.role) === "manager" ? "manager" : "staff" } : undefined} profile={result.profile} canOpenOrder={await canOpenOrders()} canViewReturns={canViewReturns} />
+      <CustomerProfileView key={id} noteAuthor={canWork(staff) ? { id: staff.id, name: staff.name } : undefined} taskViewer={canWork(staff) ? { id: staff.id, name: staff.name, role: shopRole(staff.role) === "manager" ? "manager" : "staff" } : undefined} profile={result.profile} failedDeliveryFlag={flagFor(flags?.get(result.profile.id))} canOpenOrder={await canOpenOrders()} canViewReturns={canViewReturns} />
     </div>
   );
 }

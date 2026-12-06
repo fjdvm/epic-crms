@@ -60,7 +60,7 @@ describe("Failed-delivery notifications", () => {
     const feed = await listNotifications(db.sql, "crms", 20, viewer());
     expect(feed.notifications).toMatchObject([{ kind: "delivery-failed", orderId: 1 }]);
     expect(describeNotification(feed.notifications[0])).toEqual({
-      text: "Lalamove could not deliver Order #1 to Jane Doe. A Ticket was opened: refund or deliver again.", href: "/orders/1/failed-delivery",
+      text: "Lalamove could not deliver Order #1 to Jane Doe. Its cancellation with refund is waiting for a Manager.", href: "/orders/1/failed-delivery",
     });
   });
 
@@ -81,16 +81,13 @@ describe("Failed-delivery notifications", () => {
     expect((await listNotifications(db.sql, "crms", 20, viewer())).unread).toBe(1);
   });
 
-  it("a paid redelivery fee alerts once that the Order is ready to book, with no Ticket", async () => {
+  it("a paid old redelivery fee no longer alerts: redelivery is retired (2026-12-07), and the failed-delivery page shows it for review", async () => {
     await lalamoveFailure();
     await sync();
-    await db.sql`insert into order_redelivery_fees (id, order_id, failed_delivery_id, amount_in_centavos, xendit_invoice_id, external_id, invoice_url, expires_at, status, paid_at, requested_by_id, requested_by_name)
-      values ('fee-1', 1, 'fd-1', 14400, 'inv_1', 'redeliver-1-1', 'https://pay', now(), 'paid', now(), 'm1', 'Ana')`;
-    expect(await sync()).toEqual({ baselined: false, created: 1 });
-    expect(ticket).toHaveBeenCalledTimes(1);
-    expect(email.mock.calls[1][0]).toMatchObject([{ id: "fee:fee-1", kind: "fee-paid", orderId: 1 }]);
-    const feed = await listNotifications(db.sql, "crms", 20, viewer());
-    expect(describeNotification(feed.notifications[0]).text).toBe("Jane Doe paid the redelivery fee for Order #1. Book the rider again.");
+    await db.sql`insert into order_redelivery_fees (id, order_id, failed_delivery_id, amount_in_centavos, xendit_invoice_id, external_id, invoice_url, expires_at, status, paid_at, requested_by_id, requested_by_name, needs_manager_review)
+      values ('fee-1', 1, 'fd-1', 14400, 'inv_1', 'redeliver-1-1', 'https://pay', now(), 'paid', now(), 'm1', 'Ana', true)`;
+    expect(await sync()).toEqual({ baselined: false, created: 0 });
+    expect(email).toHaveBeenCalledTimes(1);
   });
 
   it("Fulfilment holders and Managers with Orders see it; Orders Staff do not", async () => {

@@ -6,7 +6,8 @@ import { approvals } from "@/features/approvals/server";
 import { toView, WAITING } from "@/features/approvals/view";
 import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { openAttempt, toAttempts } from "@/features/orders/failed-delivery";
-import { loadFailedDeliveryHistory, loadRedelivery } from "@/features/orders/failed-delivery-actions";
+import { loadCancellationState } from "@/features/orders/cancellation-state";
+import { loadFailedDeliveryExtras, loadFailedDeliveryHistory } from "@/features/orders/failed-delivery-actions";
 import { FailedDeliveryView } from "@/features/orders/failed-delivery-view";
 import { loadOrder } from "@/features/orders/orders";
 import { FULFILMENT_MODULE } from "@/lib/portal/config";
@@ -35,14 +36,15 @@ export default async function FailedDeliveryPage({ params }: { params: Promise<{
   }
 
   const attempts = toAttempts(history.history as unknown as Record<string, unknown>[]);
-  const reported = openAttempt(attempts, Number(id))?.source === "lalamove";
-  const [all, redelivery] = await Promise.all([
+  const open = openAttempt(attempts, Number(id));
+  const [all, extras, cancellation] = await Promise.all([
     approvals().list(staff, FULFILMENT_MODULE).catch(() => []),
-    reported ? loadRedelivery(Number(id)) : undefined,
+    loadFailedDeliveryExtras(Number(id)),
+    // Every failure recorded since 2026-12-07 opened the Order's cancellation with refund (owner's decision, 2026-12-07).
+    open && open.nextStep !== "rebook" ? loadCancellationState(Number(id)) : null,
   ]);
   const views = all.map((row) => toView(row as unknown as Record<string, unknown>)).filter((r) => r.targetId === id);
   const requests = views.filter((r) => r.action === "write-off");
-  const feeRequests = views.filter((r) => r.action === "order.redelivery-fee");
 
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
@@ -56,8 +58,8 @@ export default async function FailedDeliveryPage({ params }: { params: Promise<{
         attempts={attempts}
         role={shopRole(staff.role)}
         writeOff={{ approvalId: requests.find((r) => r.status === "approved")?.id, waiting: requests.some((r) => WAITING.includes(r.status)) }}
-        redelivery={redelivery}
-        feeApproval={{ approvalId: feeRequests.find((r) => r.status === "approved")?.id, waiting: feeRequests.some((r) => WAITING.includes(r.status)) }}
+        cancellation={cancellation}
+        extras={extras}
       />
     </div>
   );

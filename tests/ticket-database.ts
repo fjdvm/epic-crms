@@ -260,7 +260,8 @@ export async function startTestDatabase(): Promise<TestDatabase> {
     id text primary key, order_id integer not null references orders(id), failed_delivery_id text not null references failed_deliveries(id),
     amount_in_centavos integer not null, xendit_invoice_id text not null unique, external_id text not null, invoice_url text not null,
     expires_at timestamptz not null, status text not null default 'waiting', paid_at timestamptz,
-    requested_by_id text not null, requested_by_name text not null, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+    requested_by_id text not null, requested_by_name text not null, needs_manager_review boolean not null default false,
+    created_at timestamptz not null default now(), updated_at timestamptz not null default now()
   )`);
 
   const port = await freePort();

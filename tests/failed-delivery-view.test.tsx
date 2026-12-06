@@ -3,12 +3,14 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { toAttempts, type FailedAttempt } from "@/features/orders/failed-delivery";
-import { changeFailedDelivery, rebookLalamove, sendRedeliveryFee } from "@/features/orders/failed-delivery-actions";
+import { changeFailedDelivery, rebookLalamove } from "@/features/orders/failed-delivery-actions";
+import { FailedDeliveryFlagBadge } from "@/features/orders/failed-delivery-flag-badge";
+import type { CancellationState } from "@/features/orders/cancellation-state";
 import { FailedDeliveryView } from "@/features/orders/failed-delivery-view";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, back: vi.fn() }), useParams: () => ({ id: "1042" }) }));
-vi.mock("@/features/orders/failed-delivery-actions", () => ({ changeFailedDelivery: vi.fn(), sendRedeliveryFee: vi.fn(), rebookLalamove: vi.fn() }));
+vi.mock("@/features/orders/failed-delivery-actions", () => ({ changeFailedDelivery: vi.fn(), rebookLalamove: vi.fn() }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -21,17 +23,34 @@ const attempt = (o: Partial<FailedAttempt> = {}): FailedAttempt => ({
 const none = { waiting: false };
 
 describe("the Failed delivery screen", () => {
-  it("changes the reason at once and records it only after Staff confirm, waiting for the server", async () => {
+  it("changes the reason at once and records it only after Staff confirm, waiting for the server; the cancellation goes to a Manager", async () => {
     vi.mocked(changeFailedDelivery).mockResolvedValue({ ok: true, attemptId: "x" });
     render(<FailedDeliveryView order={order} attempts={[]} role="staff" writeOff={none} />);
+    // No redelivery (owner's decision, 2026-12-07): there is no "What do we do now?" choice.
+    expect(screen.queryByText("What do we do now?")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Refused the item" }));
     expect(screen.getByRole("radio", { name: "Refused the item" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTestId("failed-next-step").textContent).toContain("waits for a Manager in Approvals. The refund keeps the delivery fee");
+    expect((screen.getByLabelText(/Message to Ana/) as HTMLTextAreaElement).value).toContain("order again");
     expect(changeFailedDelivery).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Save and send message" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save and send" }));
     expect(await screen.findByText("Saving…")).toBeTruthy();
-    await waitFor(() => expect(changeFailedDelivery).toHaveBeenCalledWith(7, expect.objectContaining({ action: "record", reason: "Refused the item", nextStep: "rebook" })));
-    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    await waitFor(() => expect(changeFailedDelivery).toHaveBeenCalledWith(7, expect.objectContaining({ action: "record", reason: "Refused the item", nextStep: "request-cancellation" })));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Failed delivery saved. The cancellation is waiting for a Manager, and Ana was sent the message."));
+  });
+
+  it("offers Recipient unreachable, refunds damage in full, and always sends the cancellation (no rebook choice)", async () => {
+    vi.mocked(changeFailedDelivery).mockResolvedValue({ ok: true, attemptId: "x" });
+    render(<FailedDeliveryView order={order} attempts={[]} role="staff" writeOff={none} />);
+    expect(screen.getByRole("radio", { name: "Recipient unreachable" })).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "Refused to pay COD" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "No rider found" })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Damaged in transit" }));
+    expect(screen.getByTestId("failed-next-step").textContent).toContain("The refund is in full.");
+    fireEvent.click(screen.getByRole("button", { name: "Save and send message" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save and send" }));
+    await waitFor(() => expect(changeFailedDelivery).toHaveBeenCalledWith(7, expect.objectContaining({ reason: "Damaged in transit", nextStep: "request-cancellation" })));
   });
 
   it("says why when the server refuses", async () => {
@@ -88,81 +107,67 @@ describe("the Failed delivery loading state", () => {
   });
 });
 
-describe("a failed delivery Lalamove reported (owner's decision, 2026-12-06)", () => {
-  const reported = (o: Partial<FailedAttempt> = {}) => attempt({ source: "lalamove", reason: "Recipient unreachable", nextStep: "await-customer", staffName: "Lalamove", ...o });
-  const fee = { id: "fee-1", orderId: 7, amountInCentavos: 14400, invoiceUrl: "https://checkout-staging.xendit.co/web/inv_1", status: "waiting" as const,
-    expiresAt: "2026-12-07T13:00:00.000Z", paidAt: null, requestedByName: "Mario Cruz", createdAt: "2026-12-06T13:00:00.000Z" };
+describe("the next step: cancellation waiting for a Manager (owner's decision, 2026-12-07)", () => {
+  const reported = (o: Partial<FailedAttempt> = {}) => attempt({ source: "lalamove", reason: "Recipient unreachable", nextStep: "request-cancellation", staffName: "Lalamove", ...o });
+  const waiting: CancellationState = {
+    requestId: "33333333-3333-4333-8333-333333333333", status: "waiting-manager", reason: "The delivery failed: Recipient unreachable.", declineReason: null,
+    stockOutcome: null, refundMethod: null, requestedBy: "Lalamove", feeKept: { reason: "Recipient unreachable", amount: 12_000 }, refundAmount: 67_800,
+  };
   const report = () => screen.getByRole("region", { name: "Lalamove's report" });
 
   it("says Lalamove reported it and links the Ticket CREOMS opened", () => {
-    render(<FailedDeliveryView order={order} attempts={[reported()]} role="staff" writeOff={none} redelivery={{ fee: null, feeError: null, ticketId: 41 }} />);
+    render(<FailedDeliveryView order={order} attempts={[reported()]} role="staff" writeOff={none} extras={{ ticketId: 41, oldFees: [] }} />);
     expect(within(report()).getByText(/reported by Lalamove/)).toBeTruthy();
     expect(within(report()).getByRole("link", { name: "TKT-41" }).getAttribute("href")).toBe("/tickets/41");
   });
 
-  it("lets a Manager send the fee only after the goods check, waiting for the server with a spinner", async () => {
-    let settle!: (value: { ok: true; fee: typeof fee; replayed: boolean }) => void;
-    vi.mocked(sendRedeliveryFee).mockReturnValue(new Promise((resolve) => { settle = resolve; }));
-    render(<FailedDeliveryView order={order} attempts={[reported()]} role="manager" writeOff={none} />);
-    fireEvent.click(within(report()).getByRole("button", { name: "Send redelivery fee…" }));
-    const send = await screen.findByRole("button", { name: "Send pay link" }) as HTMLButtonElement;
-    expect(send.disabled).toBe(true);
-    fireEvent.click(screen.getByRole("checkbox"));
-    expect(send.disabled).toBe(false);
-    fireEvent.click(send);
-    expect(await screen.findByText("Sending pay link…")).toBeTruthy();
-    expect(sendRedeliveryFee).toHaveBeenCalledWith(7, { goodsChecked: true }, { reason: "", approvalId: undefined });
-    settle({ ok: true, fee, replayed: false });
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Pay link sent to Ana."));
+  it("links a Manager to the Approval, with the kept fee, and offers no redelivery fee or rebook", () => {
+    render(<FailedDeliveryView order={order} attempts={[reported()]} role="manager" writeOff={none} cancellation={waiting} />);
+    const link = screen.getByTestId("cancellation-link");
+    expect(link.textContent).toBe("Cancellation waiting for a Manager");
+    expect(link.getAttribute("href")).toBe("/approvals?type=cancellation");
+    expect(screen.getByText(/keeps the ₱120.00 delivery fee \(Recipient unreachable\)/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /redelivery fee/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Book Lalamove now" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Book another courier…" })).toBeNull();
   });
 
-  it("shows Staff 'Request approval' with a reason, then Waiting for approval", async () => {
-    vi.mocked(sendRedeliveryFee).mockResolvedValue({ ok: false, reason: "Waiting for approval" });
-    const { unmount } = render(<FailedDeliveryView order={order} attempts={[reported()]} role="staff" writeOff={none} />);
-    expect(within(report()).queryByRole("button", { name: "Send redelivery fee…" })).toBeNull();
-    fireEvent.click(within(report()).getByRole("button", { name: "Request approval…" }));
-    fireEvent.click(screen.getByRole("checkbox"));
-    const send = await screen.findByRole("button", { name: "Send request" }) as HTMLButtonElement;
-    expect(send.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "She asked us to deliver it again" } });
-    fireEvent.click(send);
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Sent to a Manager. The Order shows Waiting for approval."));
-    unmount();
-    render(<FailedDeliveryView order={order} attempts={[reported()]} role="staff" writeOff={none} feeApproval={{ waiting: true }} />);
-    expect(within(report()).getByText("Waiting for approval")).toBeTruthy();
+  it("links Staff to the Order, since Staff never open Approvals", () => {
+    render(<FailedDeliveryView order={order} attempts={[reported({ source: "staff", reason: "Damaged in transit", staffName: "Sam" })]} role="staff" writeOff={none} cancellation={{ ...waiting, feeKept: null }} />);
+    expect(screen.getByTestId("cancellation-link").getAttribute("href")).toBe("/orders/7");
+    expect(screen.getByText(/The refund is in full\./)).toBeTruthy();
   });
 
-  it("says why when the fee is refused", async () => {
-    vi.mocked(sendRedeliveryFee).mockResolvedValue({ ok: false, reason: "A cancellation was already asked for. Decide it in Approvals first." });
-    render(<FailedDeliveryView order={order} attempts={[reported()]} role="manager" writeOff={none} />);
-    fireEvent.click(within(report()).getByRole("button", { name: "Send redelivery fee…" }));
-    fireEvent.click(await screen.findByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Send pay link" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Decide it in Approvals first")));
-  });
-
-  it("shows a waiting fee with its pay link and no second Send button", () => {
-    render(<FailedDeliveryView order={order} attempts={[reported()]} role="manager" writeOff={none} redelivery={{ fee, feeError: null, ticketId: null }} />);
-    expect(within(report()).getByText("Waiting for payment")).toBeTruthy();
-    expect(within(report()).getByRole("link", { name: "Open the pay link" }).getAttribute("href")).toBe(fee.invoiceUrl);
-    expect(within(report()).queryByRole("button", { name: "Send redelivery fee…" })).toBeNull();
-  });
-
-  it("offers Book Lalamove now once paid, waiting for Lalamove", async () => {
+  it("offers Book Lalamove now only for an older attempt set to rebook, waiting for Lalamove", async () => {
     vi.mocked(rebookLalamove).mockResolvedValue({ ok: true, shareLink: "https://share.lalamove.com/2", priceInCentavos: 15000 });
-    render(<FailedDeliveryView order={order} attempts={[reported({ nextStep: "rebook" })]} role="staff" writeOff={none}
-      redelivery={{ fee: { ...fee, status: "paid", paidAt: "2026-12-06T14:00:00.000Z" }, feeError: null, ticketId: null }} />);
-    expect(within(report()).getByText("Paid")).toBeTruthy();
-    fireEvent.click(within(report()).getByRole("button", { name: "Book Lalamove now" }));
+    render(<FailedDeliveryView order={order} attempts={[attempt({ nextStep: "rebook" })]} role="staff" writeOff={none} />);
+    expect(screen.queryByTestId("cancellation-link")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Book Lalamove now" }));
     fireEvent.click(await screen.findByRole("button", { name: "Book Lalamove" }));
     expect(await screen.findByText("Booking Lalamove…")).toBeTruthy();
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Lalamove booked. Order #7 is out for delivery again."));
     expect(rebookLalamove).toHaveBeenCalledWith(7);
   });
 
-  it("maps the storefront's source and await-customer step", () => {
+  it("keeps old redelivery fees readable, and flags one paid after redelivery ended for a Manager", () => {
+    const oldFee = { id: "fee-1", amountInCentavos: 14400, status: "paid" as const, paidAt: "2026-12-08T02:00:00.000Z", expiresAt: "2026-12-07T13:00:00.000Z", requestedByName: "Mario Cruz", needsManagerReview: true };
+    render(<FailedDeliveryView order={order} attempts={[reported({ nextStep: "await-customer" })]} role="manager" writeOff={none} cancellation={waiting} extras={{ ticketId: null, oldFees: [oldFee] }} />);
+    const fees = screen.getByRole("region", { name: "Earlier redelivery fees" });
+    expect(within(fees).getByText("₱144.00")).toBeTruthy();
+    expect(within(fees).getByTestId("old-fee-review").textContent).toContain("A Manager must review it and refund it");
+  });
+
+  it("maps the storefront's source and an old await-customer step", () => {
     const [mapped] = toAttempts([{ id: "a", order_id: 7, reason: "Recipient unreachable", next_step: "await-customer", source: "lalamove", customer_message: "m", staff_name: "Lalamove", created_at: new Date("2026-12-06"), disposition: null, disposed_at: null, rebooked_at: null, courier: null }]);
     expect(mapped).toMatchObject({ nextStep: "await-customer", source: "lalamove" });
   });
 });
 
+describe("the failed-delivery flag badge", () => {
+  it("names the reason and the Order, and shows nothing without a flag", () => {
+    const { container, rerender } = render(<FailedDeliveryFlagBadge flag={{ orderId: 12, reason: "Customer not home", at: "2026-12-07T02:00:00.000Z" }} />);
+    expect(screen.getByTestId("failed-delivery-flag").textContent).toBe("Earlier failed delivery: Customer not home on Order #12");
+    rerender(<FailedDeliveryFlagBadge flag={null} />);
+    expect(container.textContent).toBe("");
+  });
+});
