@@ -8,6 +8,7 @@ import { decideApproval } from "@/features/approvals/actions";
 import { orderLabel } from "@/features/customer-profiles/rules";
 import { formatPesos } from "@/features/customer-profiles/format";
 import type { ShopRole } from "@/lib/portal/roles";
+import type { LossReason } from "@/lib/storefront";
 import { requiredMark } from "@/lib/required";
 
 import { OrderActionDialog } from "./action-dialog";
@@ -123,9 +124,22 @@ function Decide({ id, state, paymentMethod, total }: { id: number; state: Cancel
   );
 }
 
-/** After approval the Manager picks the stock outcome; a prepaid Order is refunded through Xendit when it is cancelled. */
+const OUTCOMES = [
+  ["restock", "Back to stock", "The box came back and is safe to sell."],
+  ["write-off", "Write off", "The box came back spoiled or damaged and cannot be sold."],
+  ["never", "Never came back", "Lost by the courier, kept by the rider, or perishable goods past saving."],
+] as const;
+const LOSS_REASONS: readonly (readonly [LossReason, string])[] = [
+  ["lost-by-courier", "Lost by the courier"], ["kept-by-rider", "Kept by the rider"], ["perishable", "Perishable goods past saving"],
+];
+
+/**
+ * After approval the Manager picks the stock outcome; a prepaid Order is refunded through Xendit when it is cancelled.
+ * Written-off goods, and goods that never came back, are recorded in IMS as a company loss (epic-crms#913).
+ */
 function Settle({ id, state, paymentMethod, total }: { id: number; state: CancellationState; paymentMethod: string; total: number }) {
-  const [outcome, setOutcome] = useState<"restock" | "write-off">("restock");
+  const [outcome, setOutcome] = useState<"restock" | "write-off" | "never">("restock");
+  const [lossReason, setLossReason] = useState<LossReason | null>(null);
   const prepaid = isPrepaid(paymentMethod);
   return (
     <OrderActionDialog
@@ -135,18 +149,35 @@ function Settle({ id, state, paymentMethod, total }: { id: number; state: Cancel
       description="The Order is cancelled, the stock system is updated and the Customer is emailed. This waits for the server."
       confirm="Cancel order" busy="Cancelling…"
       keepLabel="Keep order"
-      run={() => settleDispatchedCancellation(id, state.requestId, outcome)}
+      disabled={outcome === "never" && !lossReason}
+      run={() => outcome === "never"
+        ? settleDispatchedCancellation(id, state.requestId, "write-off", undefined, {}, lossReason)
+        : settleDispatchedCancellation(id, state.requestId, outcome)}
       successMessage={prepaid ? `Order #${id} is cancelled. ${formatPesos(refundOf(state, total))} is on its way back to the Customer; follow it in Transactions.` : `Order #${id} is cancelled.`}
     >
       <fieldset className="space-y-2">
         <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>What happens to the stock?</legend>
-        {([["restock", "Back to stock", "The box came back and is safe to sell."], ["write-off", "Write off", "The goods cannot be sold."]] as const).map(([value, title, text]) => (
+        {OUTCOMES.map(([value, title, text]) => (
           <label key={value} className={`flex items-start gap-2.5 rounded-[10px] border px-3 py-2.5 ${outcome === value ? "border-[#8b5cf6] bg-[#f5f0ff]" : "border-[#e4e4e7]"}`}>
             <input type="radio" name={`outcome-${id}`} checked={outcome === value} onChange={() => setOutcome(value)} className="mt-1" />
             <span><span className="block text-sm font-medium">{title}</span><span className="block text-xs text-[#71717a]">{text}</span></span>
           </label>
         ))}
       </fieldset>
+      {outcome === "never" && (
+        <fieldset className="space-y-2">
+          <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Why didn&apos;t it come back?</legend>
+          {LOSS_REASONS.map(([value, label]) => (
+            <label key={value} className="flex items-center gap-2 text-sm">
+              <input type="radio" name={`loss-${id}`} checked={lossReason === value} onChange={() => setLossReason(value)} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {outcome !== "restock" && (
+        <p className="text-xs text-[#71717a]">IMS records the goods as a company loss: a Stock Write-Off waits there for approval. If IMS is down, the refund still goes ahead and a Manager retries the write-off from this Order.</p>
+      )}
       {prepaid ? (
         <div className="space-y-2">
           <p className="text-[13px] text-[#3f3f46]">{refundLine(state, paymentMethod, total)}</p>

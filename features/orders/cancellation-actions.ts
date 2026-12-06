@@ -10,7 +10,8 @@ import { approvals } from "@/features/approvals/server";
 import type { ApprovalOptions, ApprovalResult } from "@/features/approvals/workflow";
 import { auditFulfilment, auditFulfilmentDenied } from "./fulfilment-audit";
 import { syncCancellationRequests } from "./cancellation-sync";
-import { changeDispatchedCancellation, type CancellationResult } from "@/lib/storefront";
+import { changeDispatchedCancellation, type CancellationResult, type LossReason } from "@/lib/storefront";
+import { auditLossWriteOffs } from "./loss-write-offs";
 import { gatewayFileStorage } from "@/lib/gateway";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,8 +50,13 @@ export async function loadDispatchedCancellations() {
   } catch { return { ok: false as const, reason: "Cancellation requests are temporarily unavailable." }; }
 }
 
-/** A Manager settles only a separately approved cancellation. Manager authority applies to the money/stock step. */
-export async function settleDispatchedCancellation(id: number, requestId: string, stockOutcome: "restock" | "write-off", form?: FormData, options: ApprovalOptions = {}): Promise<CancellationResult | ApprovalResult> {
+const LOSS_REASONS: readonly LossReason[] = ["lost-by-courier", "kept-by-rider", "perishable"];
+
+/**
+ * A Manager settles only a separately approved cancellation. Manager authority applies to the money/stock step. Goods that
+ * never came back (lossReason) are written off; written-off goods open a company-loss write-off in IMS (epic-crms#913).
+ */
+export async function settleDispatchedCancellation(id: number, requestId: string, stockOutcome: "restock" | "write-off", form?: FormData, options: ApprovalOptions = {}, lossReason: LossReason | null = null): Promise<CancellationResult | ApprovalResult> {
   const staff = await requireModule(FULFILMENT_MODULE);
   const refused = async <T extends { ok: false; reason: string }>(refusal: T): Promise<T> => {
     // A request waiting for a Manager is the approval workflow's own event, not a refusal.
@@ -61,6 +67,7 @@ export async function settleDispatchedCancellation(id: number, requestId: string
   };
   if (shopRole(staff.role) !== "manager") return refused({ ok: false, reason: "Only a CREOMS Manager can settle a dispatched cancellation." });
   if (!Number.isSafeInteger(id) || id < 1 || !uuid.test(requestId) || !["restock", "write-off"].includes(stockOutcome)) return refused({ ok: false, reason: "Choose a valid cancellation request and stock outcome." });
+  if (lossReason !== null && (!LOSS_REASONS.includes(lossReason) || stockOutcome !== "write-off")) return refused({ ok: false, reason: "Choose why the goods never came back, and write them off." });
   try {
     const [approved] = await crmsDatabase()`select id from crms.approval_requests where id = ${requestId} and module = 'Fulfilment'
       and action = 'order.cancel-after-dispatch' and target_id = ${String(id)} and status = 'approved'`;
@@ -72,13 +79,13 @@ export async function settleDispatchedCancellation(id: number, requestId: string
     if (!prepaid && form && form.getAll("proof").length) return refused({ ok: false, reason: "Cash on Delivery has no refund." });
     const [amount] = await database()`select coalesce(sum(quantity::bigint * price_in_centavos),0)::text as selling from public.order_lines where order_id = ${id}`;
     const result = await approvals().run(staff, { module: FULFILMENT_MODULE, action: "order.cancel-settle", targetId: String(id),
-      payload: { requestId, stockOutcome, refundMethod: prepaid ? order.payment_method : null, moneyDecision: prepaid || stockOutcome === "write-off" },
+      payload: { requestId, stockOutcome, ...(lossReason ? { lossReason } : {}), refundMethod: prepaid ? order.payment_method : null, moneyDecision: prepaid || stockOutcome === "write-off" },
       amountInCentavos: Number(amount.selling) }, { ...options, reason: options.reason ?? "Settle approved dispatched cancellation" }, async (): Promise<CancellationResult> => {
       let proofId: string | null = null;
       try {
-        const [intent] = await database()`select status, stock_outcome, refund_method, refund_proof_file_id from public.order_cancellations where id = ${requestId} and order_id = ${id}`;
+        const [intent] = await database()`select status, stock_outcome, refund_method, refund_proof_file_id, loss_reason from public.order_cancellations where id = ${requestId} and order_id = ${id}`;
         if (intent?.status === "settling") {
-          if (intent.stock_outcome !== stockOutcome || intent.refund_method !== (prepaid ? order.payment_method : null)) return { ok: false, reason: "Resume the recorded stock outcome and refund method." };
+          if (intent.stock_outcome !== stockOutcome || intent.refund_method !== (prepaid ? order.payment_method : null) || (intent.loss_reason ?? null) !== lossReason) return { ok: false, reason: "Resume the recorded stock outcome and refund method." };
           // An older settlement may carry a proof of a refund sent by hand; a new one is refunded through Xendit.
           proofId = intent.refund_proof_file_id;
         }
@@ -87,12 +94,14 @@ export async function settleDispatchedCancellation(id: number, requestId: string
         if (proofId) await gatewayFileStorage.promote(proofId);
       } catch { return { ok: false, reason: "Refund proof could not be prepared. No cancellation was sent; retry with the same approval." }; }
       const changed = await changeDispatchedCancellation(id, { action: "settle", requestId, stockOutcome,
-        refundMethod: prepaid ? order.payment_method : null, refundProofFileId: proofId }, staff);
+        refundMethod: prepaid ? order.payment_method : null, refundProofFileId: proofId, ...(lossReason ? { lossReason } : {}) }, staff);
       if (!changed.ok) return changed;
       await crmsDatabase()`update crms.approval_requests set status = 'completed', completed_at = now() where id = ${requestId} and status = 'approved'`;
       // Money and stock: the event is a pending audit record, and the request id makes a replay one event.
       await auditFulfilment(id, staff, "order.cancelled_after_dispatch", `${staff.name} settled the cancellation of dispatched Order #${id}.`,
-        { request_id: requestId, stock_outcome: stockOutcome, refund_method: prepaid ? order.payment_method : null }, requestId, true);
+        { request_id: requestId, stock_outcome: stockOutcome, refund_method: prepaid ? order.payment_method : null, ...(lossReason ? { loss_reason: lossReason } : {}) }, requestId, true);
+      // The company loss in IMS never undoes the cancellation or the refund; a failure shows on the Order with Retry write-off.
+      if (changed.writeOffs?.length) await auditLossWriteOffs(id, staff, changed.writeOffs).catch(() => undefined);
       return changed;
     });
     if (result.ok) { revalidatePath(`/orders/${id}`); revalidatePath("/orders"); revalidatePath("/delivery"); revalidatePath("/approvals"); return result; }

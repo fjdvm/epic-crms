@@ -15,6 +15,8 @@ export class FakeStorefront {
   /** IMS write-offs the storefront was asked to open, and the refusal IMS gives (an unknown lot). */
   imsWriteOffs: { id: number; staffName: string }[] = [];
   imsRefusal: string | null = null;
+  /** IMS down for a cancellation's company-loss write-offs (epic-crms#913): the lines are saved as failed, the refund stands. */
+  imsDown = false;
   lotCodeChanges: { id: number; items: { orderLineId: number; lotCode: string }[]; staffName: string }[] = [];
   /** Each Order cancellation the storefront received, with who it names. */
   cancellations: { id: number; staffId?: string; staffName?: string; reason?: string }[] = [];
@@ -36,6 +38,16 @@ export class FakeStorefront {
   /** Server secret that keys the ID-number hash. */
 
   constructor(private sql: postgres.Sql, private now: () => Date = () => new Date(), private files?: FakeFileStorage) {}
+
+  private async sendLossWriteOffs(sql: postgres.Sql | postgres.TransactionSql, orderId: number) {
+    if (this.imsDown) await sql`update order_loss_write_offs set state = 'failed', error = 'IMS could not be reached. Retry the write-off.' where order_id = ${orderId} and state <> 'sent'`;
+    else await sql`update order_loss_write_offs set state = 'sent', error = null, ims_number = 'SWO-2026-' || lpad(order_line_id::text, 4, '0') where order_id = ${orderId} and state <> 'sent'`;
+  }
+
+  private async lossWriteOffs(sql: postgres.Sql | postgres.TransactionSql, orderId: number) {
+    const rows = await sql`select * from order_loss_write_offs where order_id = ${orderId} order by line_id`;
+    return rows.map(row => ({ orderLineId: row.order_line_id, productName: row.product_name, quantity: row.quantity, state: row.state, number: row.ims_number, error: row.error }));
+  }
 
   /** The storefront keeps the courier booking on the Order, the rider details with it. */
   private async saveCourier(id: number, courier: { name: string; trackingUrl?: string; riderName?: string; riderPlate?: string; riderPhone?: string }) {
@@ -383,14 +395,30 @@ export class FakeStorefront {
           await tx`update order_cancellations set status = 'settling', stock_outcome = ${input.stockOutcome}, refund_method = ${input.refundMethod}, refund_proof_file_id = ${input.refundProofFileId} where id = ${r.id}`;
           return Response.json({ error: "IMS did not confirm the restock. Resume the same cancellation." }, { status: 503 });
         }
+        if (input.lossReason && input.stockOutcome !== "write-off") return Response.json({ error: "Only written-off goods can be recorded as never coming back." }, { status: 400 });
         await tx`update orders set status = 'cancelled' where id = ${id}`;
-        await tx`update order_cancellations set status = 'cancelled', stock_outcome = ${input.stockOutcome}, refund_method = ${input.refundMethod}, refund_proof_file_id = ${input.refundProofFileId} where id = ${r.id}`;
+        await tx`update order_cancellations set status = 'cancelled', stock_outcome = ${input.stockOutcome}, refund_method = ${input.refundMethod}, refund_proof_file_id = ${input.refundProofFileId}, loss_reason = ${input.lossReason ?? null} where id = ${r.id}`;
+        // Like the storefront: each written-off line opens one company-loss write-off in IMS, exactly once.
+        if (input.stockOutcome === "write-off") {
+          await tx`insert into order_loss_write_offs (cancellation_id, order_id, line_id, order_line_id, product_id, product_name, quantity, source, reason)
+            select ${r.id}, ${id}, 'line-' || l.id, l.id, l.id, l.product_name, l.quantity, 'cancellation-after-dispatch', 'lost' from order_lines l where l.order_id = ${id}
+            on conflict do nothing`;
+          await this.sendLossWriteOffs(tx, id);
+        }
         const refund = order.payment_method !== "cash-on-delivery" && !input.refundProofFileId
           ? { id: `ref_cancel_${r.id}`, orderId: id, source: "dispatched-cancellation", sourceId: r.id, amountInCentavos: 1, rail: "xendit-refund", status: "pending",
             xenditId: "rfd_fake", destinationMethod: input.refundMethod, destinationMasked: null, failureReason: null, approvedByName: input.staffName, createdAt: new Date().toISOString(), settledAt: null }
           : undefined;
-        return Response.json({ id, status: "cancelled", ...input, ...(refund ? { refund } : {}) });
+        const writeOffs = input.stockOutcome === "write-off" ? await this.lossWriteOffs(tx, id) : undefined;
+        return Response.json({ id, status: "cancelled", ...input, lossReason: input.lossReason ?? null, ...(refund ? { refund } : {}), ...(writeOffs ? { writeOffs } : {}) });
       });
+    }
+    const lossWriteOff = new URL(request.url).pathname.match(/^\/api\/internal\/orders\/(\d+)\/ims-write-off$/);
+    if (lossWriteOff && request.method === "POST") {
+      const id = Number(lossWriteOff[1]);
+      if (!(await this.lossWriteOffs(this.sql, id)).length) return Response.json({ error: "This Order has no write-off to send." }, { status: 404 });
+      await this.sendLossWriteOffs(this.sql, id);
+      return Response.json({ items: await this.lossWriteOffs(this.sql, id) });
     }
     const inspection = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/inspection$/);
     if (inspection && request.method === "POST") return this.inspectReturn(request, Number(inspection[1]));
