@@ -42,6 +42,7 @@ export interface ComboboxProps {
   selectedLabel?: string
   "aria-required"?: boolean | "true" | "false"
   "aria-invalid"?: boolean | "true" | "false"
+  "aria-describedby"?: string
   "aria-label"?: string
 }
 

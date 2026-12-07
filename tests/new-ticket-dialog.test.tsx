@@ -175,7 +175,11 @@ describe("creating the Ticket", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
 
     expect(actions.openNewTicket).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith("Choose a Customer from the search results.");
+    // Shown under the Customer field, tied to it for screen readers, not as a toast.
+    const message = screen.getByText("Choose a Customer from the search results.");
+    expect(message.getAttribute("role")).toBe("alert");
+    expect(document.querySelector(`[aria-describedby="${message.id}"]`)?.getAttribute("aria-invalid")).toBe("true");
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("will not send without a description, which is marked required", async () => {
@@ -185,8 +189,12 @@ describe("creating the Ticket", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
 
     expect(actions.openNewTicket).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith("Write a description, so the Customer has something to read.");
     const description = screen.getByLabelText("Description");
+    expect(description.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(description.getAttribute("aria-describedby")!)?.textContent).toBe("Write a description, so the Customer has something to read.");
+    // Typing in the field clears its message.
+    fireEvent.change(description, { target: { value: "It leaked" } });
+    expect(screen.queryByText("Write a description, so the Customer has something to read.")).toBeNull();
     expect(description.getAttribute("aria-required")).toBe("true");
     expect(screen.getByText("Description").className).toContain("after:content-['*']");
   });
@@ -201,6 +209,28 @@ describe("creating the Ticket", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("That Order does not belong to this Customer."));
     expect(push).not.toHaveBeenCalled();
     expect(screen.getByRole("heading", { name: "New ticket" })).toBeTruthy();
+  });
+
+  it("shows a server refusal about one field under that field and stays open", async () => {
+    setup({ openNewTicket: vi.fn(async () => ({ ok: false as const, reason: "subject-too-long" as const })) });
+    type(/Subject/, "Something");
+    type(/Description/, "Customer called.");
+    await chooseMark();
+    fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
+
+    const subject = screen.getByLabelText(/Subject/);
+    await waitFor(() => expect(subject.getAttribute("aria-invalid")).toBe("true"));
+    expect(document.getElementById(subject.getAttribute("aria-describedby")!)?.textContent).toBe("Keep the subject to 200 characters or fewer.");
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("refuses an overlong subject before it travels", () => {
+    const actions = setup();
+    type(/Subject/, "s".repeat(201));
+    fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
+    expect(actions.openNewTicket).not.toHaveBeenCalled();
+    expect(screen.getByText("Keep the subject to 200 characters or fewer.")).toBeTruthy();
   });
 
   it("refuses a file that is not a JPG or PNG before it travels", () => {

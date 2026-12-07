@@ -19,6 +19,8 @@ import { CUSTOMER_CAUSED, defaultMessage, isUnreachable, historySummary, REASON_
 import { changeFailedDelivery, rebookLalamove, type OldRedeliveryFee } from "./failed-delivery-actions";
 import type { CancellationState } from "./cancellation-state";
 import { COD_ENABLED } from "./payment-methods";
+import { FieldError, invalidProps } from "@/components/ui/field-error";
+import { CUSTOMER_MESSAGE_MAX } from "./failed-delivery-limits";
 
 export interface FailedDeliveryOrder {
   id: number; status: string; customerName: string; paymentMethod: string; total: number;
@@ -47,6 +49,9 @@ function RecordForm({ order }: { order: FailedDeliveryOrder }) {
   const attemptId = useRef(crypto.randomUUID());
   const refund = CUSTOMER_CAUSED.has(reason) ? "The refund keeps the delivery fee, because the Customer caused it." : "The refund is in full.";
   const unreachable = isUnreachable(reason);
+  // Said under the field as Staff type, the same limit the server holds, so a long message never travels to be refused.
+  const messageError = message.trim().length > CUSTOMER_MESSAGE_MAX
+    ? `Keep the message to the Customer to ${CUSTOMER_MESSAGE_MAX.toLocaleString("en-PH")} characters or fewer.` : null;
 
   return (
     <section className={CARD} aria-label="Record the failed delivery">
@@ -67,7 +72,9 @@ function RecordForm({ order }: { order: FailedDeliveryOrder }) {
       </p>
       <div className="space-y-1.5">
         <Label required htmlFor="failed-message" className="text-[13px] font-medium text-[#18181b]">Message to {first}</Label>
-        <Textarea id="failed-message" aria-required value={message} onChange={(e) => { setEdited(true); setMessage(e.target.value); }} />
+        <Textarea id="failed-message" aria-required value={message} onChange={(e) => { setEdited(true); setMessage(e.target.value); }}
+          {...invalidProps("failed-message-error", messageError)} />
+        <FieldError id="failed-message-error" message={messageError} />
       </div>
       <OrderActionDialog
         trigger="Save and send message"
@@ -77,7 +84,7 @@ function RecordForm({ order }: { order: FailedDeliveryOrder }) {
           ? `${first} is emailed this message. Nothing is cancelled or refunded: it waits for ${first}'s refund request or Ticket.`
           : `${first} is emailed this message, and the cancellation with refund goes to a Manager. Nothing is refunded until a Manager approves.`}
         confirm="Save and send" busy="Saving…"
-        disabled={!message.trim()}
+        disabled={!message.trim() || messageError !== null}
         run={() => changeFailedDelivery(order.id, { action: "record", attemptId: attemptId.current, reason, nextStep: "request-cancellation", customerMessage: message.trim() })}
         successMessage={unreachable
           ? `Failed delivery saved. ${first} was sent the message; nothing is cancelled until they ask for a refund.`

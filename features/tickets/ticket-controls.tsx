@@ -20,6 +20,10 @@ import { HoldDialog } from "./hold-dialog";
 import { EscalateDialog, EscalationManagerButtons } from "./escalate-ui";
 import { ReassignTicketDialog } from "./reassign-dialog";
 import { useHold } from "./hold";
+import { FieldError, invalidProps } from "@/components/ui/field-error";
+import { MESSAGE_MAX } from "./tickets";
+
+const REPLY_TOO_LONG = refusalMessage({ ok: false, reason: "message-too-long" });
 
 const OUTLINE =
   "rounded-lg border border-[#e6e1ee] bg-white px-[14px] py-[9px] text-sm font-medium leading-[normal] whitespace-nowrap text-[#1f1a2e] disabled:opacity-50";
@@ -162,6 +166,8 @@ export function Composer({
   const picker = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const { pending, run } = useTicketAction();
+  // The same limit the server holds, said under the box as Staff type, so a long reply never travels to be refused.
+  const tooLong = text.trim().length > MESSAGE_MAX ? REPLY_TOO_LONG : null;
 
   // The box grows with what is typed (up to its max height, then scrolls) and shrinks back when text is removed or sent.
   useLayoutEffect(() => {
@@ -213,7 +219,7 @@ export function Composer({
   const uploaded = useRef<{ file: File; reference: string } | null>(null);
 
   const send = () => {
-    if (sending.current || pending || (!text.trim() && !file)) return;
+    if (sending.current || pending || tooLong || (!text.trim() && !file)) return;
     sending.current = true;
 
     // The text clears as soon as the reply is on its way; a refused reply puts it back. The picked file stays,
@@ -335,12 +341,13 @@ export function Composer({
           placeholder="Write a reply…"
           value={text}
           readOnly={pending}
+          {...invalidProps("reply-error", tooLong)}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             // Enter sends; Shift+Enter starts a new line. A key that ends an IME composition is left alone.
             if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
             e.preventDefault();
-            if (!pending && (text.trim() || file)) send();
+            if (!pending && !tooLong && (text.trim() || file)) send();
           }}
           className="my-1.5 max-h-40 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent text-sm leading-[1.6] text-[#1f1a2e] outline-none placeholder:text-[#9a93a8]"
         />
@@ -349,13 +356,14 @@ export function Composer({
           aria-label={pending ? "Sending…" : "Send"}
           title="Send"
           className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#5b2a86] text-white transition-colors hover:bg-[#4a2270] disabled:cursor-not-allowed disabled:opacity-60"
-          disabled={pending || (!text.trim() && !file)}
+          disabled={pending || tooLong !== null || (!text.trim() && !file)}
           aria-busy={pending}
           onClick={send}
         >
           {pending ? <Loader2 aria-hidden className="size-[18px] animate-spin" /> : <SendHorizontal aria-hidden className="size-[18px]" />}
         </button>
       </div>
+      <FieldError id="reply-error" message={tooLong} />
     </div>
   );
 }

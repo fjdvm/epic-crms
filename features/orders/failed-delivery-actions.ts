@@ -19,6 +19,7 @@ import { z } from "zod";
 import { plainText } from "@/lib/validation/fields";
 import { cleanMessage } from "@/lib/validation/normalize";
 import { parseInput } from "@/lib/validation/result";
+import { CUSTOMER_MESSAGE_MAX } from "./failed-delivery-limits";
 
 /** What Staff typed when recording a failed delivery; the Customer reads the message. */
 const RECORD = z.object({
@@ -27,7 +28,7 @@ const RECORD = z.object({
   reason: plainText({ label: "reason", max: 500, min: 1, emptyMessage: "Choose why the delivery failed." }),
   nextStep: z.enum(["rebook", "request-cancellation"], { error: "Choose what happens next." }),
   customerMessage: z.string({ error: "Write the message to the Customer as text." }).transform(cleanMessage)
-    .pipe(z.string().max(1000, "Keep the message to the Customer to 1,000 characters or fewer.")),
+    .pipe(z.string().max(CUSTOMER_MESSAGE_MAX, "Keep the message to the Customer to 1,000 characters or fewer.")),
 });
 
 const FAILED_DELIVERY_DONE = { record: "recorded a failed delivery on", rebook: "rebooked a failed delivery on", restock: "restocked the goods of a failed delivery on", "write-off": "wrote off the goods of a failed delivery on" } as const;

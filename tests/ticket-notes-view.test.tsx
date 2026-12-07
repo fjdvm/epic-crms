@@ -107,6 +107,23 @@ describe("Internal notes on the Ticket page", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  it("rolls a note back when the Ticket is gone or the note is too long, with the reason", async () => {
+    for (const [reason, message] of [["not-found", "This Ticket no longer exists."], ["internal-note-too-long", "That note is too long. Keep it to 2,000 characters or fewer."]] as const) {
+      vi.mocked(addNote).mockResolvedValue({ ok: false, reason });
+      const user = userEvent.setup();
+      render(<TicketDetailView ticket={ticket} viewerId="bernice" viewerName="Bernice" canNote />);
+
+      await write(user, "Called the courier");
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+      await waitFor(() => expect((screen.getByLabelText(/Internal note/) as HTMLTextAreaElement).value).toBe("Called the courier"));
+      expect(screen.getAllByText("Called the courier")).toHaveLength(1);
+      cleanup();
+      vi.clearAllMocks();
+    }
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   it("keeps the note and refreshes when the server saves it", async () => {
     vi.mocked(addNote).mockResolvedValue({ ok: true, messageId: 9 });
     const user = userEvent.setup();

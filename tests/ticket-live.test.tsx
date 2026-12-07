@@ -273,6 +273,32 @@ describe("live Conversation", () => {
     expect(screen.queryByText("Uploading…")).toBeNull();
   });
 
+  it("rolls a refused reply back with the reason and gives the words back", async () => {
+    vi.mocked(reply).mockReset();
+    vi.mocked(reply).mockResolvedValue({ ok: false, reason: "not-found" });
+    renderConversation(fakeRelay().connect);
+    await userEvent.type(screen.getByLabelText("Write a reply"), "Sorry for the wait");
+    await send();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("This Ticket no longer exists."));
+    await waitFor(() => expect((screen.getByLabelText("Write a reply") as HTMLTextAreaElement).value).toBe("Sorry for the wait"));
+    expect(screen.getAllByText("Sorry for the wait")).toHaveLength(1);
+  });
+
+  it("says under the box when a reply is too long and does not send it", async () => {
+    vi.mocked(reply).mockReset();
+    renderConversation(fakeRelay().connect);
+    const box = screen.getByLabelText("Write a reply") as HTMLTextAreaElement;
+    await userEvent.click(box);
+    await userEvent.paste("x".repeat(5001));
+
+    expect(box.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(box.getAttribute("aria-describedby")!)?.textContent).toBe("That reply is too long. Keep it to 5,000 characters or fewer.");
+    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    expect(reply).not.toHaveBeenCalled();
+  });
+
   it("sends on Enter and starts a new line on Shift+Enter", async () => {
     vi.mocked(reply).mockReset();
     vi.mocked(reply).mockResolvedValue({ ok: true, messageId: 31 });
