@@ -1,6 +1,7 @@
 /**
- * SQL, true when the Order's latest Lalamove booking (made in the app) is still out and not failed, so Lalamove marks it
- * delivered itself and Staff cannot (owner's decision, 2026-12-06). Mirrors the storefront's refusal. `o` is the orders alias.
+ * SQL, true when the Order's latest Lalamove booking (made in the app) is still out and not failed: Lalamove marks it
+ * delivered itself (owner's decision, 2026-12-06), and Staff may also mark it by hand, its share link offered as the
+ * proof (owner's decision, 2026-12-08). `o` is the orders alias.
  * Kept apart from the Order modules, which also reach the browser, so the board and the Order queries share it.
  */
 export function lalamoveLiveSql(o: string): string {

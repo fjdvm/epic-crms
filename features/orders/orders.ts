@@ -68,8 +68,10 @@ export interface OrderRow {
   failedOpen?: boolean;
   /** The open failed delivery's reason; "Recipient unreachable" shows the Customer unreachable badge. */
   failedReason?: string | null;
-  /** Lalamove's own booking is still out: Lalamove marks it delivered, so Staff do not. */
+  /** Lalamove's own booking is still out: Lalamove marks it delivered, or Staff mark it by hand (owner's decision, 2026-12-08). */
   lalamoveLive?: boolean;
+  /** The courier's tracking page; Mark as delivered starts with it as the proof link while Lalamove's booking is out. */
+  trackingUrl?: string | null;
   /** How the Customer pays; the status button needs it to know a Cash on Delivery Order is ready to pack. */
   paymentMethod?: string;
   /** When it was delivered or collected; with `windowExtended` it tells Delivered from Completed. */
@@ -132,7 +134,7 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
     select o.id, o.created_at, o.status, o.customer_id, ${sql.unsafe(customerNameSql('c'))} as full_name,
       exists (select 1 from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null) as failed_open,
       (select f.reason from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null order by f.created_at desc limit 1) as failed_reason,
-      ${sql.unsafe(lalamoveLiveSql("o"))} as lalamove_live,
+      ${sql.unsafe(lalamoveLiveSql("o"))} as lalamove_live, o.courier_tracking_url,
       o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0) as total,
       o.payment_method, coalesce(o.delivered_at, o.collected_at) as completed_at, o.refund_window_extended_at is not null as window_extended,
       coalesce(o.total_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0)) as amount_due
@@ -172,6 +174,7 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
       failedOpen: o.failed_open as boolean,
       failedReason: (o.failed_reason as string | null) ?? null,
       lalamoveLive: o.lalamove_live as boolean,
+      trackingUrl: (o.courier_tracking_url as string | null) ?? null,
       paymentLabel: paymentStatusOf(o.status as string),
       cancelRequested: waitingIds.has(o.id as number),
       paymentMethod: o.payment_method as string | undefined,

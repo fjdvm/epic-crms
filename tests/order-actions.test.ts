@@ -561,7 +561,7 @@ describe("Fulfilment Order actions", () => {
 
   it("says the Order was not changed when the storefront refuses", async () => {
     const id = await order("delivery", "dispatched", "gcash");
-    storefront.refusal = "Lalamove marks this Order delivered itself when the rider completes it.";
+    storefront.refusal = "Handle the failed delivery before marking this Order delivered.";
     expect(await deliverOrder(id, PROOF_LINK)).toEqual({ ok: false, reason: storefront.refusal });
     expect(await loadOrder(() => db.sql, id)).toMatchObject({ ok: true, order: { status: "dispatched" } });
     expect(revalidatePath).not.toHaveBeenCalled();

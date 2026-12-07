@@ -234,10 +234,12 @@ describe("the Orders board", () => {
     expect(within(cardFor(1042)).getAllByText("To pack").length).toBeGreaterThan(0);
   });
 
-  it("shows Lalamove's stage under To receive, with no Mark as delivered, while Lalamove's own booking is out", () => {
-    board([card({ status: "dispatched", lalamoveLive: true, lalamove: { status: "PICKED_UP", updatedAt: new Date() } })]);
+  it("shows Lalamove's stage under To receive's button while Lalamove's own booking is out, and still marks it delivered", () => {
+    board([card({ status: "dispatched", lalamoveLive: true, courier: { name: "Lalamove", trackingUrl: "https://share.lalamove.com/ll1", rider: null }, lalamove: { status: "PICKED_UP", updatedAt: new Date() } })]);
     const stages = within(cardFor(1042)).getByRole("list", { name: "Lalamove delivery stage" });
-    expect(within(cardFor(1042)).queryByRole("button")).toBeNull();
+    fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "To receive" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Mark Order #1042 as delivered?" });
+    expect((within(dialog).getByLabelText(/Courier's delivery link/) as HTMLInputElement).value).toBe("https://share.lalamove.com/ll1");
     expect(within(stages).getByText("Picked up").closest("li")?.getAttribute("aria-current")).toBe("step");
   });
 
@@ -286,8 +288,9 @@ describe("nextMove", () => {
     expect(nextMove({ status: "confirmed", paymentMethod: "gcash" })).toBeNull();
     expect(nextMove({ status: "preparing" })).toBe("dispatched");
     expect(nextMove({ status: "dispatched" })).toBe("delivered");
-    // Lalamove marks its own booking delivered (owner's decision, 2026-12-06): no move from CREOMS while it is out.
-    expect(nextMove({ status: "dispatched", lalamoveLive: true })).toBeNull();
+    // Staff may mark a live Lalamove booking delivered by hand (owner's decision, 2026-12-08); an open failed delivery may not.
+    expect(nextMove({ status: "dispatched", lalamoveLive: true })).toBe("delivered");
+    expect(nextMove({ status: "dispatched", lalamoveLive: true, failedOpen: true })).toBeNull();
     expect(nextMove({ status: "delivered" })).toBeNull();
   });
 });
