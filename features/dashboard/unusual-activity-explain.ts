@@ -1,5 +1,6 @@
 import type postgres from "postgres";
 import { z } from "zod";
+import type { AiGate } from "@/lib/rate-limit/ai-gate";
 import { maskText } from "@/features/tickets/ai-text";
 import { configuredStructuredModels, structuredOutput, type StructuredModel } from "@/lib/ai/structured";
 import { shopRole } from "@/lib/portal/roles";
@@ -7,7 +8,7 @@ import { loadUnusualActivity, type UnusualActivityCard } from "./unusual-activit
 
 export interface UnusualActivityExplanation { why: string | null; whatToDo: string | null }
 type Numbers = Record<string, number>;
-type Deps = { source: postgres.Sql; crms: postgres.Sql };
+type Deps = { source: postgres.Sql; crms: postgres.Sql; aiGate?: AiGate };
 type Staff = Parameters<typeof loadUnusualActivity>[1];
 
 const SYSTEM = "You help shop Managers read an Unusual activity alert. Using only the rule and numbers given, write " +
@@ -83,6 +84,8 @@ export async function explainUnusualActivity(
       const [kept] = await tx<{ numbers: Numbers; why: string | null; what_to_do: string | null }[]>`
         select numbers, why, what_to_do from crms.unusual_activity_explanations where alert_key = ${key}`;
       if (kept && !worse(card.numbers, kept.numbers)) return view(kept);
+      // Over the person's AI limit: the card shows without it, as on any failure. It opened by itself, so no banner.
+      if (deps.aiGate && !(await deps.aiGate()).allowed) return null;
       const sentText = alertText(card);
       const result = await structuredOutput({ schema, system: SYSTEM, prompt: sentText, models: models(), maxOutputTokens: 300 });
       if (!result.ok) return null;

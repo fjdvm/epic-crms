@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type postgres from "postgres";
+import type { AiGate } from "@/lib/rate-limit/ai-gate";
 
 import type { Completer } from "@/features/feedback/sentiment-clients";
 import { recordAudit, staffAuditActor, type AuditTrail } from "@/lib/audit-trail";
@@ -36,6 +37,8 @@ export interface SuggestDeps {
   audit: AuditTrail;
   /** The Staff member as the Portal knows them: their id is the Audit Event's actor. */
   staff: { id: string; name: string };
+  /** Counts the AI call against the person's limit. */
+  aiGate?: AiGate;
 }
 
 type Row = Record<string, unknown>;
@@ -84,6 +87,7 @@ export async function suggestForTicket(
   if (replay) return { ok: true, suggestion: toSuggestion(replay) };
 
   if (!models.length) return { ok: false, reason: "no-keys" };
+  if (deps.aiGate && !(await deps.aiGate()).allowed) return { ok: false, reason: "rate-limited" };
 
   const messages = await deps.tickets<Row[]>`
     select sender, body from ticket_messages where ticket_id = ${ticketId} and internal is not true order by created_at, id`;

@@ -1,3 +1,4 @@
+import { aiGateFor } from "@/lib/rate-limit/ai-gate";
 import { crmsDatabase } from "@/lib/crms-db";
 import { FEEDBACK_MODULE } from "@/lib/portal/config";
 import { requireModule } from "@/lib/portal/staff";
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
   if (!body || typeof body !== "object" || !day(body.from) || !day(body.to) || (body.refresh !== undefined && typeof body.refresh !== "boolean"))
     return Response.json({ error: "invalid-period" }, { status: 400, headers });
   try {
-    const result = await openComplaintThemes({ tickets: ticketsDatabase(), crms: crmsDatabase() }, staff,
+    const result = await openComplaintThemes({ tickets: ticketsDatabase(), crms: crmsDatabase(), aiGate: aiGateFor(staff.id) }, staff,
       { from: body.from ?? undefined, to: body.to ?? undefined }, { refresh: body.refresh === true });
     return Response.json(result, { status: result.refused ? 403 : 200, headers });
   } catch {

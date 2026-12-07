@@ -1,3 +1,4 @@
+import { aiGateFor } from "@/lib/rate-limit/ai-gate";
 import { crmsDatabase } from "@/lib/crms-db";
 import { TICKETS_MODULE } from "@/lib/portal/config";
 import { requireModule } from "@/lib/portal/staff";
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
   if (!Number.isSafeInteger(ticketId) || ticketId < 1 || ticketId > 999_999_999)
     return Response.json({ error: "invalid-ticket" }, { status: 400, headers });
   try {
-    const result = await openTicketSummary({ tickets: ticketsDatabase(), crms: crmsDatabase() }, staff, ticketId);
+    const result = await openTicketSummary({ tickets: ticketsDatabase(), crms: crmsDatabase(), aiGate: aiGateFor(staff.id) }, staff, ticketId);
     return Response.json(result, { headers });
   } catch {
     return Response.json({ summary: null, unavailable: true }, { headers });

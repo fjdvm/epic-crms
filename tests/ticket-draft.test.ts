@@ -208,3 +208,13 @@ it('allows contextual English and Taglish prose while rejecting raw factual clai
       .toMatchObject({ ok: false, reason: expect.stringContaining('could not be checked') });
   }
 });
+
+it("over the AI limit, says so with the notice for the banner, and sends and saves nothing", async () => {
+  const id = await ticket();
+  const model = fake();
+  const blocked = async () => ({ allowed: false as const, notice: { scope: "ai_minute" as const, retryAfter: 25 } });
+  const result = await draftReply({ ...deps(), aiGate: blocked }, actor, id, { language: "English" }, () => [{ name: "fake", model }]);
+  expect(result).toEqual({ ok: false, reason: "Too many AI requests at once. Wait 25s, or write your reply by hand.", rateLimited: { scope: "ai_minute", retryAfter: 25 } });
+  expect(model.doGenerateCalls).toHaveLength(0);
+  expect(await db.sql`select 1 from crms.ticket_drafts where ticket_id = ${id}`).toHaveLength(0);
+});

@@ -1,5 +1,6 @@
 import type postgres from "postgres";
 import { z } from "zod";
+import type { AiGate } from "@/lib/rate-limit/ai-gate";
 import { configuredStructuredModels, structuredOutput, type StructuredModel } from "@/lib/ai/structured";
 import { shopRole } from "@/lib/portal/roles";
 import { maskText } from "@/features/tickets/ai-text";
@@ -132,7 +133,7 @@ function made(row: Row): ComplaintThemes {
  * Staff, Admin and the CEO do as Managers do (Staff since 2026-11-30); unknown Roles get nothing.
  */
 export async function openComplaintThemes(
-  deps: { tickets: postgres.Sql; crms: postgres.Sql },
+  deps: { tickets: postgres.Sql; crms: postgres.Sql; aiGate?: AiGate },
   viewer: { role: string },
   period: ThemePeriod,
   options: { refresh?: boolean; models?: () => StructuredModel[] } = {},
@@ -159,6 +160,8 @@ export async function openComplaintThemes(
       let model: string | null = null;
       // Fewer items than one theme needs can never make a theme, so nothing is sent.
       if (read.length >= THEME_MIN_ITEMS) {
+        // Over the person's AI limit: quietly unavailable, keeping any older result.
+        if (deps.aiGate && !(await deps.aiGate()).allowed) return { themes: kept ? made(kept) : null, unavailable: true };
         const result = await structuredOutput({ schema, system: SYSTEM, prompt: sentText, models: models(), maxOutputTokens: 2000 });
         if (!result.ok) return { themes: kept ? made(kept) : null, unavailable: true };
         themes = validateThemes(result.output, read);

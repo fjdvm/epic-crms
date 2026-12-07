@@ -1,5 +1,6 @@
 import type postgres from "postgres";
 import { z } from "zod";
+import type { AiGate } from "@/lib/rate-limit/ai-gate";
 import { configuredStructuredModels, structuredOutput, type StructuredModel } from "@/lib/ai/structured";
 import { shopRole } from "@/lib/portal/roles";
 import { ticketText } from "./ai-text";
@@ -18,7 +19,7 @@ function summary(row: Row): TicketSummary {
 
 /** On a real Ticket open, only Staff/Manager may generate; read-only Roles never even configure a provider. */
 export async function openTicketSummary(
-  deps: { tickets: postgres.Sql; crms: postgres.Sql },
+  deps: { tickets: postgres.Sql; crms: postgres.Sql; aiGate?: AiGate },
   viewer: { role: string },
   ticketId: number,
   models: () => StructuredModel[] = configuredStructuredModels,
@@ -52,6 +53,8 @@ export async function openTicketSummary(
       if (!lock.acquired) return { summary: null, unavailable: true };
       const [kept] = await tx<Row[]>`select * from crms.ticket_summaries where ticket_id = ${ticketId}`;
       if (kept && Number(kept.last_message_id) >= lastMessageId) return { summary: summary(kept), unavailable: false };
+      // Over the person's AI limit: quietly unavailable (the kept summary if any); it opened by itself, so no banner.
+      if (deps.aiGate && !(await deps.aiGate()).allowed) return { summary: kept ? summary(kept) : null, unavailable: true };
       const result = await structuredOutput({ schema, system: SYSTEM, prompt: sentText, models: models() });
       if (!result.ok) return { summary: kept ? summary(kept) : null, unavailable: true };
       const [row] = await tx<Row[]>`

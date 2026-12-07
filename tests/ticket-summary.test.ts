@@ -101,3 +101,25 @@ describe("Ticket summary on open", () => {
   });
 
 });
+
+describe("Ticket summary and the AI limit", () => {
+  const blocked = async () => ({ allowed: false as const, notice: { scope: "ai_minute" as const, retryAfter: 30 } });
+
+  it("over the limit, quietly shows unavailable and calls no model", async () => {
+    const id = await ticket();
+    const model = fake();
+    const result = await openTicketSummary({ ...deps(), aiGate: blocked }, staff, id, () => [{ name: "fake", model }]);
+    expect(result).toEqual({ summary: null, unavailable: true });
+    expect(model.doGenerateCalls).toHaveLength(0);
+  });
+
+  it("a kept summary never counts against the limit", async () => {
+    const id = await ticket();
+    const models = () => [{ name: "fake", model: fake() }];
+    await openTicketSummary(deps(), staff, id, models);
+    let asked = 0;
+    const gate = async () => { asked++; return { allowed: true as const }; };
+    expect((await openTicketSummary({ ...deps(), aiGate: gate }, staff, id, models)).unavailable).toBe(false);
+    expect(asked).toBe(0);
+  });
+});

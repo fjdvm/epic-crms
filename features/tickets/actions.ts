@@ -8,6 +8,7 @@ import { sendWithDraft, type DraftSendResult } from "./draft-send";
 import { ticketUpload } from "@/features/files/server";
 import { configuredCompleters } from "@/features/feedback/sentiment-clients";
 import { crmsDatabase } from "@/lib/crms-db";
+import { aiGateFor } from "@/lib/rate-limit/ai-gate";
 import { applyField, suggestForTicket, type SuggestDeps } from "./suggest";
 import { serializeSuggestion, type SerializedSuggestion, type SuggestFailure, type SuggestField } from "./suggest-view";
 
@@ -331,7 +332,7 @@ export type SuggestOutcome =
 export type ApplyOutcome = { ok: true } | { ok: false; reason: SuggestFailure | "read-only" };
 
 function suggestDeps(staff: { id: string; name: string }): SuggestDeps {
-  return { tickets: ticketsWriterDatabase(), crms: crmsDatabase(), audit: gatewayAuditTrail, staff: { id: staff.id, name: staff.name } };
+  return { tickets: ticketsWriterDatabase(), crms: crmsDatabase(), audit: gatewayAuditTrail, staff: { id: staff.id, name: staff.name }, aiGate: aiGateFor(staff.id) };
 }
 
 /** On demand only: asks the AI for a Category and Priority from the Ticket text. Nothing on the Ticket changes. */
@@ -404,7 +405,7 @@ export async function requestDraftedReply(id: number, request: DraftRequest): Pr
     return { ok: false, reason: "Your Role can only view shop work." };
   }
   try {
-    const result = await draftReply({ tickets: ticketsDatabase(), crms: crmsDatabase() },
+    const result = await draftReply({ tickets: ticketsDatabase(), crms: crmsDatabase(), aiGate: aiGateFor(staff.id) },
       { id: staff.username, name: staff.name, role: staff.role }, id, request);
     // Nothing is sent: the event records that a draft was asked for (ids only, never its text), until the Claimer sends it.
     if (result.ok) await auditTicketSuccess(staff, { type: "ticket", id }, "ticket.drafted_reply_requested", "asked for a Drafted reply on", { ...meta, draftId: result.draft.id }, JSON.stringify(["drafted-reply-requested", id, result.draft.id]));

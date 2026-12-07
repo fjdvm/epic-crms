@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { requestDraftedReply } from "./actions";
+import { announceRateLimit } from "@/lib/rate-limit/notice";
 import type { DraftedReply, DraftRequest } from "./draft";
 
 const OUTLINE =
@@ -70,7 +71,10 @@ export function DraftPanel({
       });
       // A refusal keeps what was there before (rollback) and says why.
       if (result.ok) setDraft(result.draft);
-      else setProblem(result.reason);
+      else {
+        setProblem(result.reason);
+        if (result.rateLimited) announceRateLimit(result.rateLimited);
+      }
     } catch {
       setProblem("Draft unavailable. You can still write your reply by hand.");
     } finally {

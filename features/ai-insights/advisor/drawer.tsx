@@ -122,9 +122,11 @@ export function CopilotDrawer({ permittedPages, initialLeft }: { permittedPages:
         body: JSON.stringify({ messages: conversation }),
       });
       if (!res.ok || !res.body) {
-        const body = (await res.json().catch(() => null)) as { reason?: string } | null;
-        if (res.status === 429) setLeft(0);
-        setStatus({ kind: "failed", reason: body?.reason ?? UNAVAILABLE, retry: res.status !== 429 && res.status !== 403 });
+        const body = (await res.json().catch(() => null)) as { reason?: string; scope?: string } | null;
+        // A per-minute or burst limit passes; only the day's cap leaves no questions. The banner shows either way.
+        const waitAMinute = res.status === 429 && (body?.scope === "ai_minute" || body?.scope === "burst");
+        if (res.status === 429 && !waitAMinute) setLeft(0);
+        setStatus({ kind: "failed", reason: body?.reason ?? UNAVAILABLE, retry: waitAMinute || (res.status !== 429 && res.status !== 403) });
         return;
       }
       const remaining = Number(res.headers.get("x-advisor-left"));

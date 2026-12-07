@@ -13,7 +13,8 @@ export type SuggestFailure =
   | "no-keys"
   | "invalid-value"
   | "unchanged"
-  | "no-suggestion";
+  | "no-suggestion"
+  | "rate-limited";
 
 export const SUGGEST_REFUSALS: Record<SuggestFailure | "read-only", string> = {
   "not-found": "This Ticket no longer exists.",
@@ -24,6 +25,7 @@ export const SUGGEST_REFUSALS: Record<SuggestFailure | "read-only", string> = {
   "invalid-value": "Choose a valid value.",
   unchanged: "This Ticket already has that value.",
   "no-suggestion": "That suggestion is no longer there. Ask for a new one.",
+  "rate-limited": "Too many AI requests right now. Wait a minute, or set Category and Priority yourself.",
   "read-only": "Your Role can only view shop work.",
 };
 
