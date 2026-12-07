@@ -64,7 +64,7 @@ function OrderCard({ order, canMove, onMove }: { order: FulfilmentOrder; canMove
         <p className="mt-1 rounded-lg bg-[#fdf1d8] px-2 py-1.5 text-center text-[13px] font-medium text-[#8a5a00]">Waiting for the Customer to pay</p>
       ) : !["delivered", "completed", "cancelled"].includes(phaseOf(order)) && (
         <div className={`${ABOVE_ROW_LINK} mt-1`}>
-          <StatusMoveButton order={order} canMove={canMove} size="card" onMove={(status) => onMove(order.id, status)} />
+          <StatusMoveButton order={{ ...order, trackingUrl: order.courier?.trackingUrl }} canMove={canMove} size="card" onMove={(status) => onMove(order.id, status)} />
         </div>
       )}
     </li>

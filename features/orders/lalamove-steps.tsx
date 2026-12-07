@@ -4,7 +4,8 @@ import { LALAMOVE_STEPS, lalamoveStatusLabel } from "./fulfilment";
 
 /**
  * Where a Lalamove delivery is, as Lalamove's own stages: Assigning, On going, Picked up, Delivered. Shown on a card
- * while Lalamove's booking is out, in place of Mark as delivered, because Lalamove marks it delivered itself. The stage
+ * while Lalamove's booking is out, beside Mark as delivered: Lalamove marks it delivered itself, and Staff may also mark
+ * it by hand (owner's decision, 2026-12-08). The stage
  * follows the booking's saved status, which Lalamove's webhook (or the missed-webhook check) keeps up to date.
  * A status outside the four (or none yet) shows Assigning as current, since a live booking starts there.
  */

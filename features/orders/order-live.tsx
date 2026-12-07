@@ -155,7 +155,8 @@ export function LiveProgress({ order, hasReturn = false }: { order: OrderDetail;
 export function LiveActions({ order, modules, role, codFlags }: { codFlags?: readonly { rule: string; label: string; reason: string }[]; order: OrderDetail; modules: readonly string[]; role?: ShopRole | null }) {
   const { status, move } = useLiveStatus();
   // The Order page shows Lalamove's stage from its latest booking while Lalamove carries it.
-  const live = { ...order, status, lalamove: order.lalamoveBooking };
+  // Mark as delivered starts with the booking's share link as its proof (owner's decision, 2026-12-08).
+  const live = { ...order, status, lalamove: order.lalamoveBooking, trackingUrl: order.lalamoveBooking?.shareLink };
 
   if (!modules.includes(ORDERS_MODULE) && !modules.includes(FULFILMENT_MODULE)) {
     return null;

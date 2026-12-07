@@ -282,13 +282,35 @@ describe("moving an Order on the board", () => {
     expect(vi.mocked(deliverOrder).mock.calls[0]).toEqual([1042, PROOF, undefined]);
   });
 
-  it("is not offered while Lalamove's own booking is out: the card shows Lalamove's stage instead", () => {
+  it("is offered beside Lalamove's stage while Lalamove's own booking is out (owner's decision, 2026-12-08)", () => {
     board({ dispatched: [card({ status: "dispatched", lalamoveLive: true, lalamove: { status: "ASSIGNING_DRIVER", updatedAt: new Date() } })] });
     const stages = within(cardFor(1042)).getByRole("list", { name: "Lalamove delivery stage" });
-    expect(within(cardFor(1042)).queryByRole("button", { name: "Mark as delivered" })).toBeNull();
-    expect(within(cardFor(1042)).queryByText("Lalamove marks it delivered")).toBeNull();
+    expect(within(cardFor(1042)).getByRole("button", { name: "Mark as delivered" })).toBeTruthy();
     expect(within(stages).getAllByRole("listitem").map((step) => step.textContent)).toEqual(["Assigning", "On going", "Picked up", "Delivered"]);
     expect(within(stages).getByText("Assigning").closest("li")?.getAttribute("aria-current")).toBe("step");
+  });
+
+  it("starts the link with Lalamove's share link, and rolls the card back with the reason when the store refuses", async () => {
+    const pending = deferred<Awaited<ReturnType<typeof deliverOrder>>>();
+    vi.mocked(deliverOrder).mockReturnValue(pending.promise);
+    const share = "https://share.lalamove.com/ll1";
+    board({ dispatched: [card({ status: "dispatched", lalamoveLive: true, courier: { name: "Lalamove", trackingUrl: share, rider: null }, lalamove: { status: "PICKED_UP", updatedAt: new Date() } })] });
+    fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "Mark as delivered" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Mark Order #1042 as delivered?" });
+    expect((within(dialog).getByLabelText(/Courier's delivery link/) as HTMLInputElement).value).toBe(share);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Mark as delivered" }));
+    expect(within(column("Completed")).getByRole("link", { name: "#1042" })).toBeTruthy();
+
+    await act(async () => pending.settle({ ok: false, reason: "Lalamove already reported this Order. Refresh it." }));
+    expect(toast.error).toHaveBeenCalledWith("Lalamove already reported this Order. Refresh it.");
+    await waitFor(() => expect(within(column("To receive")).getByRole("link", { name: "#1042" })).toBeTruthy());
+    expect(vi.mocked(deliverOrder).mock.calls[0]).toEqual([1042, share, undefined]);
+  });
+
+  it("starts the link empty on a manual booking", () => {
+    board({ dispatched: [card({ status: "dispatched", courier: { name: "Grab", trackingUrl: "https://grab.test/1", rider: null } })] });
+    fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "Mark as delivered" }));
+    expect((within(screen.getByRole("alertdialog")).getByLabelText(/Courier's delivery link/) as HTMLInputElement).value).toBe("");
   });
 
   it.each([

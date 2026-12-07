@@ -13,9 +13,9 @@ import { StatusPill } from "./status-pill";
 export function nextMove(order: { status: string; paymentMethod?: string; failedOpen?: boolean; lalamoveLive?: boolean }): MoveStatus | null {
   if (order.paymentMethod !== undefined && readyToPrepare({ status: order.status, paymentMethod: order.paymentMethod })) return "preparing";
   if (order.status === "preparing") return "dispatched";
-  // An open failed delivery is resolved on the Order (rebook it), never marked delivered from here; nor is a delivery
-  // Lalamove's own booking still carries, which Lalamove marks delivered itself.
-  if (order.status === "dispatched") return order.failedOpen || order.lalamoveLive ? null : "delivered";
+  // An open failed delivery is resolved on the Order (rebook it), never marked delivered from here. A delivery Lalamove's
+  // own booking still carries can be marked delivered by hand too (owner's decision, 2026-12-08).
+  if (order.status === "dispatched") return order.failedOpen ? null : "delivered";
   return null;
 }
 
@@ -48,7 +48,7 @@ export function StatusMoveButton({
   size,
   onMove,
 }: {
-  order: { id: number; status: string; paymentMethod?: string; total: number; failedOpen?: boolean; lalamoveLive?: boolean; lalamove?: { status: string } | null };
+  order: { id: number; status: string; paymentMethod?: string; total: number; failedOpen?: boolean; lalamoveLive?: boolean; lalamove?: { status: string } | null; trackingUrl?: string | null };
   canMove: boolean;
   size: "pill" | "card";
   onMove?: (status: MoveStatus) => void;
@@ -74,11 +74,12 @@ export function StatusMoveButton({
   // The ghost button's hover would grey it out; it keeps the pill's own colours and only darkens a little.
   const colours = cn(pill, HOVER[pill]);
 
-  return (
+  const button = (
     <span title={`${NEXT_WORDS[next]} (Order #${order.id})`} className={size === "card" ? "block w-full" : "inline-flex"}>
       <FulfilmentMove
         order={{ ...order, paymentMethod: order.paymentMethod }}
         onMove={onMove}
+        steps={false}
         triggerLabel={
           <>
             {label}
@@ -95,5 +96,14 @@ export function StatusMoveButton({
         )}
       />
     </span>
+  );
+  // A card keeps Lalamove's stage under the button while its booking is out (owner's decision, 2026-12-08); a table row
+  // shows it in its own line.
+  if (size !== "card" || next !== "delivered" || !order.lalamoveLive) return button;
+  return (
+    <>
+      {button}
+      <LalamoveSteps status={order.lalamove?.status} className="mt-1.5" />
+    </>
   );
 }

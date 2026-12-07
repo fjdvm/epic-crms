@@ -68,7 +68,7 @@ function FulfilmentCard({ order, moves, ref, ...drag }: { order: FulfilmentOrder
       {order.packedBy && <p className="truncate text-xs text-[#6e6680]">Packed by {order.packedBy.name}</p>}
       <div className={`${ABOVE_ROW_LINK} mt-1 empty:hidden`}>
         <FulfilmentMove
-          order={order}
+          order={{ ...order, trackingUrl: order.courier?.trackingUrl }}
           triggerClassName="w-full px-2 py-1.5 text-[13px]"
           open={moves.asking === order.id}
           onOpenChange={(open) => moves.ask(open ? order.id : null)}

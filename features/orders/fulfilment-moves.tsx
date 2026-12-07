@@ -61,11 +61,12 @@ const totalText = (total: number) => (total / 100).toFixed(2);
 const DELIVERY_LINK_REASON = "Paste the courier's delivery page as a web address starting with https://.";
 
 /**
- * Marking a manually booked Order delivered needs the courier's delivery page as its proof (owner's decision, 2026-12-06):
- * the Lalamove or Grab link that shows the completed delivery. No photo is uploaded.
+ * Marking an Order delivered by hand needs the courier's delivery page as its proof (owner's decision, 2026-12-06):
+ * the Lalamove or Grab link that shows the completed delivery. No photo is uploaded. `defaultLink` starts the field with
+ * the Lalamove booking's share link when the app booked it (owner's decision, 2026-12-08); Staff can change it.
  */
-function MarkDelivered({ id, cod, total, triggerClassName, triggerLabel, triggerVariant, onMove, ...control }: DialogControl & Trigger & { id: number; cod: boolean; total: number; onMove?: (status: MoveStatus) => void }) {
-  const [link, setLink] = useState("");
+function MarkDelivered({ id, cod, total, defaultLink, triggerClassName, triggerLabel, triggerVariant, onMove, ...control }: DialogControl & Trigger & { id: number; cod: boolean; total: number; defaultLink?: string | null; onMove?: (status: MoveStatus) => void }) {
+  const [link, setLink] = useState(defaultLink ?? "");
   const [collected, setCollected] = useState(totalText(total));
   const linkError = link.trim() && linkProblem(link) ? DELIVERY_LINK_REASON : null;
   const proofReady = link.trim() !== "" && !linkError;
@@ -154,16 +155,20 @@ export function FulfilmentMove({
   triggerLabel,
   triggerVariant,
   onMove,
+  steps = true,
   ...control
 }: DialogControl & Trigger & {
   /**
    * `failedOpen`: an open failed delivery, which is resolved on the Order first, so it cannot be marked delivered.
-   * `lalamoveLive`: Lalamove's own booking is out, and Lalamove marks it delivered with its proof; the card shows
-   * Lalamove's stage (`lalamove.status`) instead of Mark as delivered.
+   * `lalamoveLive`: Lalamove's own booking is out. Lalamove marks it delivered with its proof when the rider completes
+   * it, and Staff may also mark it by hand (owner's decision, 2026-12-08): Lalamove's stage (`lalamove.status`) shows
+   * above Mark as delivered, whose link starts as the booking's share link (`trackingUrl`).
    */
-  order: { id: number; status: string; paymentMethod: string; total: number; failedOpen?: boolean; lalamoveLive?: boolean; lalamove?: { status: string } | null };
+  order: { id: number; status: string; paymentMethod: string; total: number; failedOpen?: boolean; lalamoveLive?: boolean; lalamove?: { status: string } | null; trackingUrl?: string | null };
   /** Shows the Order in its next status at once; every move calls it, and a refusal rolls it back. */
   onMove?: (status: MoveStatus) => void;
+  /** Shows Lalamove's stage above Mark as delivered while its booking is out; off where the caller shows it itself. */
+  steps?: boolean;
 }) {
   const { id } = order;
 
@@ -187,11 +192,19 @@ export function FulfilmentMove({
   if (order.status === "preparing") {
     return <DispatchDelivery {...control} id={id} triggerClassName={triggerClassName} triggerLabel={triggerLabel} triggerVariant={triggerVariant} onMove={onMove} />;
   }
-  if (order.status === "dispatched" && !order.failedOpen && order.lalamoveLive) {
-    return <LalamoveSteps status={order.lalamove?.status} />;
-  }
   if (order.status === "dispatched" && !order.failedOpen) {
-    return <MarkDelivered {...control} id={id} cod={order.paymentMethod === "cash-on-delivery"} total={order.total} triggerClassName={triggerClassName} triggerLabel={triggerLabel} triggerVariant={triggerVariant} onMove={onMove} />;
+    const deliver = (
+      <MarkDelivered {...control} id={id} cod={order.paymentMethod === "cash-on-delivery"} total={order.total}
+        defaultLink={order.lalamoveLive ? order.trackingUrl : null}
+        triggerClassName={triggerClassName} triggerLabel={triggerLabel} triggerVariant={triggerVariant} onMove={onMove} />
+    );
+    if (!order.lalamoveLive || !steps) return deliver;
+    return (
+      <div className="flex flex-col gap-1.5">
+        <LalamoveSteps status={order.lalamove?.status} />
+        {deliver}
+      </div>
+    );
   }
   return null;
 }
