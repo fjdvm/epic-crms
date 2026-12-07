@@ -12,6 +12,7 @@ interface Rule { label: string; fields: Record<string, Field> }
 const MAX = 9_007_199_254_740_991;
 const count = (def: number, label: string): Field => ({ min: 1, max: 1000, default: def, label });
 const days = (def: number, label: string): Field => ({ min: 1, max: 3650, default: def, label });
+const minutes = (def: number, label: string): Field => ({ min: 5, max: 1440, default: def, label });
 
 export const AUTOMATIC_CHECK_GROUPS: Record<string, { label: string; rules: Record<string, Rule> }> = {
   cod: {
@@ -54,6 +55,14 @@ export const AUTOMATIC_CHECK_GROUPS: Record<string, { label: string; rules: Reco
       },
     },
   },
+  delivery: {
+    label: "Lalamove deliveries",
+    rules: {
+      // #920: the storefront's late check reads both. Late emails the Customer once (Delayed) and alerts the team.
+      noPickup: { label: "No rider or pickup", fields: { minutes: minutes(30, "Minutes after booking") } },
+      pastEta: { label: "Past the estimated arrival", fields: { minutes: minutes(30, "Minutes past the estimated arrival") } },
+    },
+  },
 };
 
 type Switch = { enabled: boolean };
@@ -71,6 +80,7 @@ export interface AutomaticChecks {
     unconfirmedOrders: Switch & { hours: number };
   };
   approvals: { waitingReminder: Switch & { hours: number } };
+  delivery: { noPickup: Switch & { minutes: number }; pastEta: Switch & { minutes: number } };
 }
 
 type Plain = Record<string, Record<string, Record<string, number | boolean>>>;

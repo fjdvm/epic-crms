@@ -17,7 +17,7 @@ import { deliverPendingAudits } from "@/lib/pending-audit";
 import { fetchReturnPhoto } from "@/features/returns/photo-bytes";
 import { fingerprintReturnPhotos } from "@/features/returns/return-flags";
 import { syncReturnEvents } from "./return-events";
-import { syncNoRiderEvents } from "./no-rider-events";
+import { syncDeliveryEvents } from "./delivery-events";
 import { syncFailedDeliveryEvents } from "./failed-delivery-events";
 
 type Connection = () => postgres.Sql;
@@ -27,7 +27,7 @@ export async function fingerprintNewReturnPhotos(writer: postgres.Sql, reader: p
   await fingerprintReturnPhotos(reader, writer, fetchReturnPhoto, undefined, 10)
     .catch((error) => console.error("Return photo fingerprinting failed", error));
 }
-export type SyncBatch = Record<"customers" | "tickets" | "feedback" | "orders" | "returns" | "cancellations" | "cancelRequests" | "orderAudit" | "noRider" | "failedDeliveries" | "slaMissed", SyncResult | { error: string }>;
+export type SyncBatch = Record<"customers" | "tickets" | "feedback" | "orders" | "returns" | "cancellations" | "cancelRequests" | "orderAudit" | "deliveries" | "failedDeliveries" | "slaMissed", SyncResult | { error: string }>;
 
 /** The poll, scheduler and signal use the same truth and ledgers. Each feed fails independently. */
 export async function syncNotifications({ writer = crmsDatabase, reader = database, tickets = ticketsDatabase, copies = true }: {
@@ -45,7 +45,7 @@ export async function syncNotifications({ writer = crmsDatabase, reader = databa
     slaMissed: await attempt("Service level", () => syncSlaMissedEvents(writer(), tickets())),
     feedback: await attempt("Feedback", () => syncFeedbackEvents(writer(), tickets())),
     orders: await attempt("Order", () => syncOrderEvents(writer(), tickets())),
-    noRider: await attempt("No rider", () => syncNoRiderEvents(writer(), reader())),
+    deliveries: await attempt("Lalamove delivery", () => syncDeliveryEvents(writer(), reader())),
     failedDeliveries: await attempt("Failed delivery", () => syncFailedDeliveryEvents(writer(), reader())),
     orderAudit: await attempt("Order audit", async () => {
       await syncOrderAudit({

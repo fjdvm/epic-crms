@@ -124,6 +124,8 @@ const SCHEMA = `
     pod_image_url text,
     completed_at timestamptz,
     no_rider_at timestamptz,
+    late_at timestamptz,
+    late_reason text,
     booked_by_id text not null,
     booked_by_name text not null,
     created_at timestamptz not null default now(),
