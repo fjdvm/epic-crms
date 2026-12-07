@@ -134,3 +134,15 @@ describe("route helpers", () => {
     expect(upstream("a".repeat(400), "x")).toHaveLength(300);
   });
 });
+
+describe("storefront refunds", () => {
+  it("keeps a good refund, cleans its failure reason and refuses a broken one", async () => {
+    const { parseRefund } = await import("@/lib/storefront");
+    const refund = { id: "r1", orderId: 7, source: "return", sourceId: "3", amountInCentavos: 15_000, rail: "xendit-refund", status: "failed",
+      approvedByName: "Mario", createdAt: "2026-12-01T00:00:00Z", failureReason: "<b>Account\u0000 closed</b>" };
+    expect(parseRefund(refund)).toMatchObject({ id: "r1", orderId: 7, failureReason: "bAccount closed/b", xenditId: null });
+    expect(parseRefund({ ...refund, status: "teleported" })).toBeNull();
+    expect(parseRefund({ ...refund, orderId: "7" })).toBeNull();
+    expect(parseRefund(null)).toBeNull();
+  });
+});

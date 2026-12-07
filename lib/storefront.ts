@@ -1,5 +1,6 @@
 import type { ReturnResolution } from "@/features/returns/returns";
 import { createHmac } from "node:crypto";
+import { z } from "zod";
 import { upstream } from "@/lib/validation/route";
 
 export interface CourierBooking {
@@ -32,13 +33,29 @@ export interface StorefrontRefund {
   xenditId: string | null; destinationMethod: "gcash" | "maya" | "bank-transfer" | null; destinationMasked: string | null; failureReason: string | null;
   approvedByName: string; createdAt: string; settledAt: string | null;
 }
-const REFUND_STATUSES = ["waiting-destination", "pending", "succeeded", "failed", "manual-done"];
+const REFUND_STATUSES = ["waiting-destination", "pending", "succeeded", "failed", "manual-done"] as const;
+/** Text the storefront may leave out: kept when it is text, otherwise null. */
+const optionalText = z.string().nullable().catch(null);
+/**
+ * A refund as the storefront sends it. The fields CREOMS acts on must be right or the whole refund is refused; the
+ * descriptive ones fall back to null, and a failure reason is cleaned before Staff read it.
+ */
+const REFUND = z.looseObject({
+  id: z.string().min(1).max(200),
+  orderId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+  amountInCentavos: z.number().int().max(Number.MAX_SAFE_INTEGER),
+  status: z.enum(REFUND_STATUSES),
+  rail: z.string(),
+  approvedByName: z.string(),
+  xenditId: optionalText,
+  destinationMasked: optionalText,
+  settledAt: optionalText,
+  failureReason: optionalText.transform((text) => (text === null ? null : upstream(text, "Xendit refused the refund."))),
+});
 /** A refund the storefront sent back, checked field by field; null when it is not one. */
 export function parseRefund(value: unknown): StorefrontRefund | null {
-  const r = value as Record<string, unknown> | null;
-  if (!r || typeof r !== "object" || typeof r.id !== "string" || !Number.isSafeInteger(r.orderId) || !Number.isSafeInteger(r.amountInCentavos) ||
-    typeof r.status !== "string" || !REFUND_STATUSES.includes(r.status) || typeof r.rail !== "string" || typeof r.approvedByName !== "string") return null;
-  return r as unknown as StorefrontRefund;
+  const parsed = REFUND.safeParse(value);
+  return parsed.success ? (parsed.data as unknown as StorefrontRefund) : null;
 }
 
 export type OrderChangeResult =
