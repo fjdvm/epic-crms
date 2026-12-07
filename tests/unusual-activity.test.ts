@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadUnusualActivity, dismissUnusualActivity } from "@/features/dashboard/unusual-activity";
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
 
@@ -143,4 +143,43 @@ it("keeps each dismissed metric's high-water value when another metric worsens",
   expect((await open()).cards).toEqual([]);
   await returned("Ube");
   expect((await open()).cards[0].numbers).toEqual({ count: 6, days: 7 });
+});
+
+describe("epic-crms#914: cancel requests and refunds left waiting", () => {
+  const hoursAgo = (h: number) => new Date(+now - h * 3600000);
+  const worker = { ...staff, id: "s2", role: "Staff" };
+  async function paidOrder() {
+    const [row] = await db.sql<{ id: number }[]>`insert into orders (customer_id, status, payment_method) values ('c1', 'paid', 'gcash') returning id`;
+    return row.id;
+  }
+
+  it("shows Managers holding Orders the cancel requests waiting more than 4 hours, To ship and after dispatch, and not to Staff", async () => {
+    const old = await paidOrder(), fresh = await paidOrder(), dispatched = await paidOrder(), decided = await paidOrder();
+    await db.sql`insert into order_cancel_requests (id, order_id, reason, created_at) values
+      (gen_random_uuid(), ${old}, 'Changed my mind', ${hoursAgo(5)}), (gen_random_uuid(), ${fresh}, 'Changed my mind', ${hoursAgo(3)})`;
+    await db.sql`insert into order_cancellations (id, order_id, reason, actor_type, actor_id, actor_name, created_at) values
+      (gen_random_uuid(), ${dispatched}, 'The delivery failed: Recipient unreachable.', 'courier', 'lalamove', 'Lalamove', ${hoursAgo(6)})`;
+    await db.sql`insert into order_cancellations (id, order_id, reason, actor_type, actor_id, actor_name, approval_status, created_at) values
+      (gen_random_uuid(), ${decided}, 'Changed my mind', 'staff', 's1', 'Mark', 'approved', ${hoursAgo(9)})`;
+    const { cards } = await open(staff, ["Orders"]);
+    expect(cards).toEqual([expect.objectContaining({ key: "cancel-requests-waiting", module: "Orders", numbers: { count: 2 },
+      links: [{ label: `Order #${old}`, href: `/orders/${old}` }, { label: `Order #${dispatched}`, href: `/orders/${dispatched}` }] })]);
+    expect((await open(worker, ["Orders"])).cards).toEqual([]);
+    expect((await open(staff, ["Returns"])).cards).toEqual([]);
+  });
+
+  it("shows Managers holding Payments the refunds On its way for more than 24 hours, linking to Check with Xendit", async () => {
+    await db.sql`create table if not exists order_refunds (id text primary key, order_id integer not null, amount_in_centavos integer not null,
+      status text not null, updated_at timestamptz not null default now())`;
+    await db.sql`truncate order_refunds`;
+    const stuck = await paidOrder(), recent = await paidOrder(), failed = await paidOrder();
+    await db.sql`insert into order_refunds (id, order_id, amount_in_centavos, status, updated_at) values
+      ('ref_1', ${stuck}, 100, 'pending', ${hoursAgo(25)}), ('ref_2', ${recent}, 100, 'pending', ${hoursAgo(23)}),
+      ('ref_3', ${failed}, 100, 'failed', ${hoursAgo(48)})`;
+    const { cards } = await open(staff, ["Payments"]);
+    expect(cards).toEqual([expect.objectContaining({ key: "refunds-on-their-way", module: "Payments", numbers: { count: 1 },
+      links: [{ label: `Check Order #${stuck}'s refund with Xendit`, href: "/transactions?tab=refund&period=all" }] })]);
+    expect((await open(worker, ["Payments"])).cards).toEqual([]);
+    await db.sql`drop table order_refunds`;
+  });
 });

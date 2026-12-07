@@ -23,7 +23,7 @@ import { accountFitsMethod } from "./payment-account-options";
 import { CANCELLABLE_STATUSES, failedEmails, loadOrder } from "./orders";
 import { feeRefusal, freeDeliveryRule, type FreeDeliveryRule } from "./free-delivery";
 import { paymentRows, type PaymentsResult } from "./payments";
-import { loadFulfilmentBoard, type FulfilmentBoardResult, readyToPrepare } from "./fulfilment";
+import { CUSTOMER_ASKED_TO_CANCEL, loadFulfilmentBoard, type FulfilmentBoardResult, readyToPrepare } from "./fulfilment";
 
 interface CurrentOrder {
   status: string;
@@ -392,13 +392,21 @@ export async function loadPayments(): Promise<PaymentsResult> {
   }
 }
 
-/** Preparation uses the same readiness rule as the board; the storefront still owns the write. */
+/**
+ * Preparation uses the same readiness rule as the board; the storefront still owns the write. The packing race
+ * (epic-crms#914): a Customer's cancel request that is waiting stops packing here, and the storefront checks again inside
+ * its locked transaction, so a request that lands between the two is still caught. Either way the move rolls back with
+ * "The Customer asked to cancel."
+ */
 export async function startPreparing(id: number): Promise<OrderChangeResult> {
   return act(id, async (order, staff) => {
     if (!readyToPrepare({ status: order.status, paymentMethod: order.payment_method })) {
       return { ok: false, reason: "Order is not ready to prepare or has already changed. Refresh it before trying again." };
     }
-    return changeOrderStatus(id, { status: "preparing", staffId: staff.username, staffName: staff.name });
+    const [waiting] = await database()`select 1 from public.order_cancel_requests where order_id = ${id} and status = 'waiting'`;
+    if (waiting) return { ok: false, reason: CUSTOMER_ASKED_TO_CANCEL };
+    const packed = await changeOrderStatus(id, { status: "preparing", staffId: staff.username, staffName: staff.name });
+    return !packed.ok && /cancellation request is waiting/i.test(packed.reason) ? { ok: false, reason: CUSTOMER_ASKED_TO_CANCEL } : packed;
   }, FULFILMENT_MODULE, {
     action: "order.preparing", attempt: "start preparing", description: staff => `${staff.name} started preparing Order #${id}.`,
   });

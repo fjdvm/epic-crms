@@ -136,6 +136,24 @@ describe("Order actions", () => {
     expect(events("success")).toEqual([expect.objectContaining({ action: "order.preparing" }), expect.objectContaining({ action: "order.packing_slip_downloaded" })]);
   });
 
+  // epic-crms#914: the packing race. A waiting request stops packing here; one that lands between this check and the
+  // storefront's locked transaction is refused there. Both roll the move back with the same reason.
+  it("does not pack while the Customer's cancel request waits, and says why", async () => {
+    const id = await order("delivery", "paid", "gcash");
+    await db.sql`insert into order_cancel_requests (id, order_id, reason) values ('11111111-1111-4111-8111-111111111111', ${id}, 'Changed my mind')`;
+    expect(await startPreparing(id)).toEqual({ ok: false, reason: "The Customer asked to cancel." });
+    expect(storefront.requests).toBe(0);
+    expect(events("success")).toEqual([]);
+    expect(events("failure")).toEqual([expect.objectContaining({ action: "order.preparing", description: expect.stringContaining("The Customer asked to cancel.") })]);
+  });
+
+  it("a request that lands just before the storefront packs rolls packing back with the same reason", async () => {
+    const id = await order("delivery", "paid", "gcash");
+    storefront.refusal = "A cancellation request is waiting for a decision on this Order. Approve or decline it first.";
+    expect(await startPreparing(id)).toEqual({ ok: false, reason: "The Customer asked to cancel." });
+    expect(events("success")).toEqual([]);
+  });
+
   it("accepts a ₱0 Delivery fee on any subtotal and audits it as free delivery", async () => {
     const id = await order();
     await db.sql`update orders set subtotal_in_centavos = 250001 where id = ${id}`;

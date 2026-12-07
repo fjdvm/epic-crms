@@ -14,14 +14,16 @@ import { COD_ENABLED } from "@/features/orders/payment-methods";
 import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navigation";
 import { PAYMENTS_SUBTITLE } from "@/features/orders/payments-layout";
 import {
-  buildLedger, parseTransactionPeriod, transactionRange, TRANSACTION_PERIOD_LABELS, TRANSACTION_PERIODS, type LedgerView,
+  buildLedger, parseTransactionPeriod, parseTransactionTab, transactionRange, TRANSACTION_PERIOD_LABELS, TRANSACTION_PERIODS, type LedgerView,
 } from "@/features/orders/transactions-ledger";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function PaymentsPage({ searchParams }: { searchParams: SearchParams }) {
   const staff = await requireModule(PAYMENTS_MODULE);
-  const period = parseTransactionPeriod((await searchParams).period);
+  const params = await searchParams;
+  const period = parseTransactionPeriod(params.period);
+  const initialTab = parseTransactionTab(params.tab);
   const range = transactionRange(period, new Date());
 
   const [result, refunds, held, xendit, cod] = await Promise.all([
@@ -78,7 +80,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
         </PeriodNavigation>
       </div>
       <TransactionsView ledger={ledger} toCollect={summarize(result.rows, result.now).toCollect.centavos} refundsRead={refunds !== null}
-        canOpenReturns={held.includes(RETURNS_MODULE)} canManage={shopRole(staff.role) === "manager"} />
+        canOpenReturns={held.includes(RETURNS_MODULE)} canManage={shopRole(staff.role) === "manager"} initialTab={initialTab} />
     </div>
   );
 }

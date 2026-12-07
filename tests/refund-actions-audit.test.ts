@@ -6,7 +6,7 @@ const durable = vi.hoisted(() => vi.fn(async (_event: AuditEvent) => {}));
 const bestEffort = vi.hoisted(() => vi.fn(async (_event: AuditEvent) => {}));
 const staff = vi.hoisted(() => ({ current: { id: "u-mia", name: "Mia", username: "mia", email: "", role: "CRMS Manager" } }));
 const storefront = vi.hoisted(() => ({
-  retryStorefrontRefund: vi.fn(), checkStorefrontRefund: vi.fn(), recordStorefrontManualRefund: vi.fn(), restartOrderRefund: vi.fn(),
+  retryStorefrontRefund: vi.fn(), checkStorefrontRefund: vi.fn(), recordStorefrontManualRefund: vi.fn(), restartOrderRefund: vi.fn(), payStorefrontRefundToAccount: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -16,7 +16,7 @@ vi.mock("@/lib/portal/staff", () => ({ requireModule: vi.fn(async () => staff.cu
 vi.mock("@/lib/storefront", () => storefront);
 vi.mock("@/features/files/server", () => ({ recordUpload: vi.fn(async () => ({ fileId: "file-1" })) }));
 
-const { checkRefundWithXendit, recordRefundByHand, restartCancelledOrderRefund, retryRefund } = await import("@/features/orders/refund-actions");
+const { checkRefundWithXendit, payRefundToAccount, recordRefundByHand, restartCancelledOrderRefund, retryRefund } = await import("@/features/orders/refund-actions");
 
 const refund = { status: "succeeded", orderId: 42, amountInCentavos: 15000 };
 
@@ -43,6 +43,12 @@ describe("refund actions are audited (#841)", () => {
     expect(new Set(durable.mock.calls.map(([e]) => e.operationId)).size).toBe(2);
   });
 
+  it("records a switch to a payout under the Manager's name (epic-crms#914)", async () => {
+    await payRefundToAccount("ref_abc");
+    expect(storefront.payStorefrontRefundToAccount).toHaveBeenCalledWith("ref_abc");
+    expect(durable.mock.calls[0][0]).toMatchObject({ action: "refund.retried", outcome: "success", metadata: { switchedToPayout: true, rail: "xendit-payout" } });
+  });
+
   it("never writes the transfer reference into the log", async () => {
     await recordRefundByHand("ref_abc", "proof-ref", "BPI-REF-998877");
     expect(storefront.recordStorefrontManualRefund).toHaveBeenCalledWith("ref_abc", expect.objectContaining({ reference: "BPI-REF-998877" }));
@@ -53,6 +59,7 @@ describe("refund actions are audited (#841)", () => {
     ["retry", () => retryRefund("ref_abc")],
     ["record by hand", () => recordRefundByHand("ref_abc", "proof-ref", "BPI-REF-998877")],
     ["restart", () => restartCancelledOrderRefund(42)],
+    ["pay to an account", () => payRefundToAccount("ref_abc")],
   ])("records Staff's refused %s as a failure and moves no money", async (_name, run) => {
     staff.current = { ...staff.current, role: "Staff/Employee" };
     expect(await run()).toEqual({ ok: false, reason: "Only a Manager decides refunds." });

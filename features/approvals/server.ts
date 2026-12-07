@@ -77,6 +77,11 @@ export function approvals() {
         decision: request.status as "approved" | "declined", reason: row?.decline_reason ?? "Manager approved cancellation" },
         { id: request.manager_id!, name: request.manager_name! });
       if (!result.ok) throw new Error(result.reason);
+      // The booking could not be cancelled before pickup (epic-crms#914): the approving Manager is told why, once.
+      if (result.courierCancel?.outcome === "refused" && result.courierCancel.reason) {
+        await portalGateway().send({ key: `${key}:courier-cancel:${request.manager_id}`, userId: request.manager_id!,
+          text: `Order #${request.target_id}: ${result.courierCancel.reason}`, link: `${appUrl()}/orders/${request.target_id}` });
+      }
     }
     if (audience === "requester" && request.action === "product.price" && request.status === "approved") await settleProductPrice(request);
     if (audience === "requester" && request.action === "order.cancel-request" && ["approved", "declined"].includes(request.status)) await settleCancelRequest(request);

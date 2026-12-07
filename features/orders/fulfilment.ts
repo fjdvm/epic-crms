@@ -163,3 +163,6 @@ export async function loadFulfilmentBoard(
     return { ok: false };
   }
 }
+
+/** Why packing rolls back when the Customer's cancel request is waiting (epic-crms#914). */
+export const CUSTOMER_ASKED_TO_CANCEL = "The Customer asked to cancel.";

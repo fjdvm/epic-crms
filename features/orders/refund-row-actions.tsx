@@ -8,15 +8,16 @@ import { uploadFile } from "@/features/files/client";
 
 import { OrderActionDialog } from "./action-dialog";
 import { DeliveryPhotoPicker } from "./delivery-photo-picker";
-import { checkRefundWithXendit, recordRefundByHand, retryRefund } from "./refund-actions";
-import type { RefundState } from "./refunds";
+import { checkRefundWithXendit, payRefundToAccount, recordRefundByHand, retryRefund } from "./refund-actions";
+import type { RefundRow, RefundState } from "./refunds";
 
 /**
  * A Manager's actions on one refund. Money moves, so each waits for the server (spinner, no optimistic change):
  * Check asks Xendit about a refund it has not confirmed; Retry sends a refused one again; Record sent by hand is the
- * fallback when Xendit cannot send it at all.
+ * fallback when Xendit cannot send it at all. Pay to an account instead turns a refused GCash or Maya refund into a payout
+ * to an account the Customer gives (epic-crms#914).
  */
-export function RefundRowActions({ refundId, status }: { refundId: string; status: RefundState }) {
+export function RefundRowActions({ refundId, status, rail }: { refundId: string; status: RefundState; rail?: RefundRow["rail"] }) {
   const [proof, setProof] = useState<File | null>(null);
   const [reference, setReference] = useState("");
   if (status === "pending") {
@@ -35,6 +36,12 @@ export function RefundRowActions({ refundId, status }: { refundId: string; statu
         <OrderActionDialog trigger="Retry" triggerVariant="ghost" title="Send this refund again through Xendit?"
           description="Xendit refused it before, so nothing was sent. This sends it again." confirm="Send again" busy="Sending…"
           run={() => retryRefund(refundId)} successMessage="Sent again through Xendit." />
+      )}
+      {status === "failed" && rail === "xendit-refund" && (
+        <OrderActionDialog trigger="Pay to an account instead" triggerVariant="ghost" title="Pay this refund to an account instead?"
+          description="Xendit could not refund the GCash or Maya payment. We'll email the Customer a link to give a GCash, Maya or bank account, and Xendit sends the money there once they save it."
+          confirm="Email the Customer" busy="Switching…"
+          run={() => payRefundToAccount(refundId)} successMessage="Switched to a payout. The Customer was emailed the account link." />
       )}
       <OrderActionDialog trigger="Record sent by hand" triggerVariant="ghost" title="Record this refund as sent by hand?"
         description="Only when you sent the money yourself, outside Xendit. Attach the transfer screenshot and its reference."

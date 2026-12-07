@@ -2,7 +2,7 @@ import type postgres from "postgres";
 import { DEFAULT_AUTOMATIC_CHECKS, loadAutomaticChecks, type AutomaticChecks } from "@/features/settings/automatic-checks";
 import type { Staff } from "@/lib/portal/client";
 import { shopRole } from "@/lib/portal/roles";
-import { RETURNS_MODULE, FULFILMENT_MODULE } from "@/lib/portal/config";
+import { RETURNS_MODULE, FULFILMENT_MODULE, ORDERS_MODULE, PAYMENTS_MODULE } from "@/lib/portal/config";
 
 /** The thresholds are Admin settings (Automatic checks); these are the defaults, which are today's behaviour. */
 export const RETURN_SPIKE_COUNT = DEFAULT_AUTOMATIC_CHECKS.dashboard.returnSpike.count;
@@ -10,9 +10,16 @@ export const RETURN_SPIKE_DAYS = DEFAULT_AUTOMATIC_CHECKS.dashboard.returnSpike.
 export const FAILED_DELIVERY_COUNT = DEFAULT_AUTOMATIC_CHECKS.dashboard.unresolvedFailedDeliveries.count;
 export const UNUSUAL_ACTIVITY_CARD_LIMIT = 5;
 const HOUR = 3_600_000;
+/** Fixed in code (epic-crms#914): a cancel request a Manager has not decided after 4 hours, a refund "On its way" after 24. */
+export const CANCEL_REQUEST_WAIT_HOURS = 4;
+export const REFUND_ON_ITS_WAY_HOURS = 24;
 
-/** Payments has no card since manual payment proofs were retired (#826). */
-export const UNUSUAL_ACTIVITY_MODULES = [RETURNS_MODULE, FULFILMENT_MODULE];
+/**
+ * Payments has no proof card since manual payment proofs were retired (#826); its one card is the stale refund. Orders and
+ * Payments cards are Manager-only: only a Manager decides a cancel request or checks a refund with Xendit.
+ */
+export const UNUSUAL_ACTIVITY_MODULES = [RETURNS_MODULE, FULFILMENT_MODULE, ORDERS_MODULE, PAYMENTS_MODULE];
+const MANAGER_MODULES = [ORDERS_MODULE, PAYMENTS_MODULE];
 type Numbers = Record<string, number>;
 export interface UnusualActivityCard {
   key: string;
@@ -28,9 +35,14 @@ export interface UnusualActivityCard {
 type Dependencies = { source: postgres.Sql; crms: postgres.Sql };
 export interface UnusualActivity { cards: UnusualActivityCard[]; unavailable: string[] }
 
-/** Staff and Manager-level Roles see the same cards, by Module (Staff since 2026-11-30); unknown Roles see none. */
+/**
+ * Staff and Manager-level Roles see the same Returns and Fulfilment cards, by Module (Staff since 2026-11-30); the Orders
+ * and Payments cards only Manager-level Roles (epic-crms#914); unknown Roles see none.
+ */
 function visibleModules(staff: Staff, modules: readonly string[]) {
-  return shopRole(staff.role) !== null ? UNUSUAL_ACTIVITY_MODULES.filter(m => modules.includes(m)) : [];
+  const role = shopRole(staff.role);
+  if (role === null) return [];
+  return UNUSUAL_ACTIVITY_MODULES.filter(m => modules.includes(m) && (role === "manager" || !MANAGER_MODULES.includes(m)));
 }
 
 type Dashboard = AutomaticChecks["dashboard"];
@@ -69,6 +81,43 @@ async function deliveryCards(sql: postgres.Sql, rules: Dashboard): Promise<Unusu
   }];
 }
 
+/**
+ * Customer cancel requests no Manager has decided for more than 4 hours (epic-crms#914): a To ship request, or a
+ * cancellation of a dispatched Order (a failed delivery's included) still waiting for its approval.
+ */
+async function cancelRequestCards(sql: postgres.Sql, now: Date): Promise<UnusualActivityCard[]> {
+  const before = new Date(+now - CANCEL_REQUEST_WAIT_HOURS * HOUR);
+  const rows = await sql<{ order_id: number }[]>`
+    select order_id from public.order_cancel_requests where status = 'waiting' and created_at <= ${before}
+    union
+    select order_id from public.order_cancellations where approval_status = 'waiting-manager' and status <> 'cancelled' and created_at <= ${before}
+    order by order_id`;
+  return rows.length === 0 ? [] : [{
+    key: "cancel-requests-waiting", module: ORDERS_MODULE,
+    rule: `Cancel requests waiting more than ${CANCEL_REQUEST_WAIT_HOURS} hours for a Manager`,
+    numbers: { count: rows.length }, urgency: rows.length,
+    links: rows.map(r => ({ label: `Order #${r.order_id}`, href: `/orders/${r.order_id}` })),
+  }];
+}
+
+/**
+ * Refunds "On its way" (pending with Xendit) for more than 24 hours since they last moved (epic-crms#914). Each links to
+ * the Refund tab of Transactions, where a Manager presses Check with Xendit. The storefront owns the table.
+ */
+async function staleRefundCards(sql: postgres.Sql, now: Date): Promise<UnusualActivityCard[]> {
+  const [{ present }] = await sql<{ present: boolean }[]>`select to_regclass(${"public.order_refunds"}) is not null as present`;
+  if (!present) return [];
+  const rows = await sql<{ order_id: number }[]>`
+    select distinct order_id from public.order_refunds
+    where status = 'pending' and updated_at <= ${new Date(+now - REFUND_ON_ITS_WAY_HOURS * HOUR)} order by order_id`;
+  return rows.length === 0 ? [] : [{
+    key: "refunds-on-their-way", module: PAYMENTS_MODULE,
+    rule: `Refunds On its way for more than ${REFUND_ON_ITS_WAY_HOURS} hours: check them with Xendit`,
+    numbers: { count: rows.length }, urgency: rows.length,
+    links: rows.map(r => ({ label: `Check Order #${r.order_id}'s refund with Xendit`, href: "/transactions?tab=refund&period=all" })),
+  }];
+}
+
 /** A larger observed number is worse. Recovery or identical numbers never clears a dismissal. */
 function worsened(current: Numbers, dismissed: Numbers) {
   return Object.entries(current).some(([key, value]) => value > (dismissed[key] ?? value));
@@ -80,6 +129,8 @@ async function compute({ source, crms }: Dependencies, staff: Staff, modules: re
   const readers = [
     { module: RETURNS_MODULE, read: () => returnCards(source, now, rules) },
     { module: FULFILMENT_MODULE, read: () => deliveryCards(source, rules) },
+    { module: ORDERS_MODULE, read: () => cancelRequestCards(source, now) },
+    { module: PAYMENTS_MODULE, read: () => staleRefundCards(source, now) },
   ].filter(r => held.includes(r.module));
   const results = await Promise.all(readers.map(async r => {
     try { return { cards: await r.read(), unavailable: [] as string[] }; }
