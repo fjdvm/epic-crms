@@ -220,12 +220,35 @@ describe("the Orders board", () => {
     fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "To pack" }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Pack order" }));
 
-    expect(within(cardFor(1042)).getByRole("button", { name: "Packed" })).toBeTruthy();
+    // Until the server answers, the button spins and cannot be pressed again.
+    const saving = within(cardFor(1042)).getByRole("button", { name: "Packed" }) as HTMLButtonElement;
+    expect(saving.disabled).toBe(true);
+    expect(saving.getAttribute("aria-busy")).toBe("true");
+    expect(within(saving).getByTestId("status-saving")).toBeTruthy();
 
     await act(async () => pending.settle({ ok: false, reason: "IMS deduction could not be confirmed. Refresh before retrying." }));
     expect(toast.error).toHaveBeenCalledWith("IMS deduction could not be confirmed. Refresh before retrying.");
     await waitFor(() => expect(within(cardFor(1042)).getByRole("button", { name: "To pack" })).toBeTruthy());
+    const back = within(cardFor(1042)).getByRole("button", { name: "To pack" }) as HTMLButtonElement;
+    expect(back.disabled).toBe(false);
+    expect(within(cardFor(1042)).queryByTestId("status-saving")).toBeNull();
     expect(startPreparing).toHaveBeenCalledWith(1042);
+  });
+
+  it("stops spinning once the server confirms the move", async () => {
+    const pending = deferred<Awaited<ReturnType<typeof startPreparing>>>();
+    vi.mocked(startPreparing).mockReturnValue(pending.promise);
+    const { rerender } = board([card({})]);
+    fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "To pack" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Pack order" }));
+    expect(within(cardFor(1042)).getByTestId("status-saving")).toBeTruthy();
+
+    // The server confirms, and the refreshed board carries the Order as Packed.
+    rerender(<OrderBoardView board={{ orders: [card({ status: "preparing" })] }} params={CARDS} canMove />);
+    await act(async () => pending.settle({ ok: true, order: { id: 1042, status: "preparing", deliveryFeeInCentavos: null } }));
+    const packed = within(cardFor(1042)).getByRole("button", { name: "Packed" }) as HTMLButtonElement;
+    expect(packed.disabled).toBe(false);
+    expect(within(cardFor(1042)).queryByTestId("status-saving")).toBeNull();
   });
 
   it("shows a read-only status, with no button, to people without the Fulfilment Module", () => {
@@ -273,7 +296,8 @@ describe("the status button in the list", () => {
     list([row({ id: 9 })]);
     fireEvent.click(screen.getByRole("button", { name: "To pack" }));
     fireEvent.click(within(screen.getByRole("alertdialog", { name: "Pack Order #9?" })).getByRole("button", { name: "Pack order" }));
-    expect(screen.getByRole("button", { name: "Packed" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Packed" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(screen.getByRole("button", { name: "Packed" })).getByTestId("status-saving")).toBeTruthy();
 
     await act(async () => pending.settle({ ok: false, reason: "The stock could not be deducted." }));
     expect(toast.error).toHaveBeenCalledWith("The stock could not be deducted.");

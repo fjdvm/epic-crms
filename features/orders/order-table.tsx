@@ -91,7 +91,7 @@ export function OrderTable({
   const defs = useMemo(() => columns(statusOrder), [statusOrder]);
   // A confirmed move shows at once; React rolls it back if the server refuses, and the dialog says why.
   const [shown, move] = useOptimistic(rows, (current, { id, status }: { id: number; status: MoveStatus }) =>
-    current.map((r) => (r.id === id ? { ...r, status } : r)),
+    current.map((r) => (r.id === id ? { ...r, status, saving: true } : r)),
   );
   const sorts = useMemo<ColumnDef<OrderRow>[]>(() => [{
     key: PRIORITY,
@@ -186,7 +186,7 @@ export function OrderTable({
                 <div className={cn(CELL, COLUMNS[6].className)}>
                   <span className={ABOVE_ROW_LINK}>
                     <StatusMoveButton
-                      order={{ id: row.id, status: row.status, paymentMethod: row.paymentMethod, total: row.amountDue ?? row.total, failedOpen: row.failedOpen, lalamoveLive: row.lalamoveLive, trackingUrl: row.trackingUrl }}
+                      order={{ id: row.id, status: row.status, paymentMethod: row.paymentMethod, total: row.amountDue ?? row.total, failedOpen: row.failedOpen, lalamoveLive: row.lalamoveLive, trackingUrl: row.trackingUrl, saving: row.saving }}
                       canMove={canMove}
                       size="pill"
                       onMove={(status) => move({ id: row.id, status })}

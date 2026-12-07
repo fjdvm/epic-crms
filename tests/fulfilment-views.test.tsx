@@ -345,11 +345,18 @@ describe("moving an Order on the board", () => {
     fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "Pack order" }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Pack order" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(within(cardFor(1042)).getByRole("button", { name: "Mark as dispatched" })).toBeTruthy();
+    // Until the server answers, the next button spins inside and cannot be pressed.
+    const next = within(cardFor(1042)).getByRole("button", { name: "Mark as dispatched" }) as HTMLButtonElement;
+    expect(next.disabled).toBe(true);
+    expect(next.getAttribute("aria-busy")).toBe("true");
+    expect(next.querySelector(".animate-spin")).toBeTruthy();
     expect(toast.success).not.toHaveBeenCalled();
     await act(async () => pending.settle({ ok: false, reason: "IMS deduction could not be confirmed. Refresh before retrying." }));
     expect(toast.error).toHaveBeenCalledWith("IMS deduction could not be confirmed. Refresh before retrying.");
     await waitFor(() => expect(within(cardFor(1042)).getByRole("button", { name: "Pack order" })).toBeTruthy());
+    const back = within(cardFor(1042)).getByRole("button", { name: "Pack order" }) as HTMLButtonElement;
+    expect(back.disabled).toBe(false);
+    expect(back.querySelector(".animate-spin")).toBeNull();
   });
 
   it("shows who packed an Order on its board card", () => {

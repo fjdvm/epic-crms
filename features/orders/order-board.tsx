@@ -127,7 +127,7 @@ function Grid({ tab, orders, canMove, onMove }: { tab: FulfilmentTab; orders: Fu
 
 /** The board with one Order moved to a status, as it will be once the server confirms. */
 function moved(board: FulfilmentBoard, { id, status }: { id: number; status: MoveStatus }): FulfilmentBoard {
-  return { orders: board.orders.map((o) => (o.id === id ? { ...o, status, ...(status === "delivered" ? { deliveredAt: new Date(), completedAt: new Date() } : {}) } : o)) };
+  return { orders: board.orders.map((o) => (o.id === id ? { ...o, status, saving: true, ...(status === "delivered" ? { deliveredAt: new Date(), completedAt: new Date() } : {}) } : o)) };
 }
 
 /** `canMove` is true for people holding the Fulfilment Module, which the moves need; others see the board read-only. */

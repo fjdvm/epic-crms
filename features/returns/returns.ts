@@ -226,7 +226,8 @@ export interface ReturnDetail extends ReturnRow {
   /** The Refunded email, when it failed after retries. A failed email never reverses the refund (#617). */
   emailFailures?: FailedEmail[];
   images: { fileId: string; position: number }[];
-  history: { status: ReturnStatus; actor: { type: "staff" | "customer"; id: string; name: string }; at: Date; note: string | null }[];
+  /** `system` is the storefront's automatic Lot check, which rejects a Return whose lot code IMS does not have (owner's decision, 2026-12-08). */
+  history: { status: ReturnStatus; actor: { type: "staff" | "customer" | "system"; id: string; name: string }; at: Date; note: string | null }[];
 }
 export type ReturnDetailResult = { ok: true; detail: ReturnDetail | null } | { ok: false };
 
@@ -263,7 +264,7 @@ export async function loadReturnDetail(connect: () => postgres.Sql, id: number):
     const images = await sql<{ file_id: string; position: number }[]>`
       select file_id, position from public.order_return_images where return_id = ${id} order by position`;
     const history = await sql<{
-      status: ReturnStatus; actor_type: "staff" | "customer"; actor_id: string; actor_name: string; occurred_at: Date; note: string | null;
+      status: ReturnStatus; actor_type: "staff" | "customer" | "system"; actor_id: string; actor_name: string; occurred_at: Date; note: string | null;
     }[]>`select * from public.order_return_history where return_id = ${id} order by occurred_at, id`;
     const emailFailures = row.status === "refunded"
       ? (await failedEmails(sql, row.order_id)).filter((email) => email.kind === RETURN_REFUNDED_EMAIL && email.occurrence === String(id)) : [];

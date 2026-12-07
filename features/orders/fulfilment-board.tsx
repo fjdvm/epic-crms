@@ -73,6 +73,7 @@ function FulfilmentCard({ order, moves, ref, ...drag }: { order: FulfilmentOrder
           open={moves.asking === order.id}
           onOpenChange={(open) => moves.ask(open ? order.id : null)}
           onMove={(status) => moves.onMove(order.id, status)}
+          triggerBusy={order.saving}
         />
       </div>
     </li>
@@ -169,7 +170,7 @@ function Grid({ tab, orders, moves }: { tab: FulfilmentTab; orders: FulfilmentOr
 
 /** The board with one Order moved to a status, as it will be once the server confirms. */
 function moved(board: FulfilmentBoard, { id, status }: { id: number; status: MoveStatus }): FulfilmentBoard {
-  return { orders: board.orders.map((o) => (o.id === id ? { ...o, status, ...(status === "delivered" ? { deliveredAt: new Date(), completedAt: new Date() } : {}) } : o)) };
+  return { orders: board.orders.map((o) => (o.id === id ? { ...o, status, saving: true, ...(status === "delivered" ? { deliveredAt: new Date(), completedAt: new Date() } : {}) } : o)) };
 }
 
 /** Tabs filter the same Orders; none of them is a status. */

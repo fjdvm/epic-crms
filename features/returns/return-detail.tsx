@@ -176,7 +176,12 @@ export function ReturnDetailView({
             </dl>
             <p className="whitespace-pre-wrap rounded-lg bg-[#faf9fc] px-3 py-2.5 text-sm text-[#1f1a2e]">{detail.note || "No note."}</p>
             {detail.declineReason && (
-              <p className="text-sm text-[#9a3412]">Declined: {detail.declineReason}</p>
+              <p className="text-sm text-[#9a3412]">
+                {detail.history.some((step) => step.status === "declined" && step.actor.type === "system")
+                  ? "Rejected automatically by the Lot check: "
+                  : "Declined: "}
+                {detail.declineReason}
+              </p>
             )}
           </section>
 
@@ -308,7 +313,7 @@ export function ReturnDetailView({
                   <p className="font-medium">{returnLabel(step.status)}</p>
                   <p className="text-xs text-[#6e6680]">
                     {step.actor.name}
-                    {step.actor.type === "customer" ? " (Customer)" : ""} · {dateTime(step.at)}
+                    {step.actor.type === "customer" ? " (Customer)" : step.actor.type === "system" ? " (automatic)" : ""} · {dateTime(step.at)}
                   </p>
                   {step.note && <p className="text-xs text-[#6e6680]">{step.note}</p>}
                 </li>

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { refundReturnThroughXendit } from "@/features/returns/xendit-refund-actions";
-import { changeLotCode, retryReturnWriteOff } from "@/features/returns/lot-actions";
+import { retryReturnWriteOff } from "@/features/returns/lot-actions";
 import { declineAsCourierDamage } from "@/features/returns/courier-damage-actions";
 import { COURIER_DAMAGE_REASON } from "@/features/returns/courier-damage";
 import { requestReturnDecision } from "@/features/returns/actions";
@@ -178,7 +178,7 @@ it("an approved refund of goods that do not come back opens the IMS Stock Write-
   expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "writeoff.requested", outcome: "success" }));
 });
 
-it("a write-off IMS refuses never undoes the refund; a Manager retries it after the lot code is fixed", async () => {
+it("a write-off IMS refuses never undoes the refund; only a Manager retries it", async () => {
   const id = await readyForRefund();
   storefront.imsRefusal = "Lot UBE-999 is not in the shop Warehouse.";
   await signIn("mario");
@@ -188,9 +188,7 @@ it("a write-off IMS refuses never undoes the refund; a Manager retries it after 
   expect(failed).toEqual({ ims_write_off_state: "failed", ims_write_off_error: "Lot UBE-999 is not in the shop Warehouse." });
   expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "writeoff.requested", outcome: "failure" }));
 
-  const [line] = await db.sql`select order_line_id from order_return_items where return_id = ${id}`;
   await signIn("ana");
-  expect(await changeLotCode(id, line.order_line_id, "ube-261205-02")).toEqual({ ok: true, lotCode: "UBE-261205-02" });
   expect(await retryReturnWriteOff(id)).toEqual({ ok: false, reason: "Only a Manager can send the write-off to IMS." });
   storefront.imsRefusal = null;
   await signIn("mario");
@@ -198,19 +196,9 @@ it("a write-off IMS refuses never undoes the refund; a Manager retries it after 
   expect(storefront.returnRefunds).toHaveLength(1);
 });
 
-it("Staff correct a lot code; a refused change is reported and audited", async () => {
-  const id = await requested();
-  const [line] = await db.sql`select order_line_id from order_return_items where return_id = ${id}`;
-  await signIn("ana");
-  expect(await changeLotCode(id, line.order_line_id, "<b>")).toMatchObject({ ok: false, reason: expect.stringContaining("as printed on the label") });
-  expect(await changeLotCode(id, line.order_line_id, "UBE-261205-02")).toEqual({ ok: true, lotCode: "UBE-261205-02" });
-  expect(storefront.lotCodeChanges).toEqual([{ id, items: [{ orderLineId: line.order_line_id, lotCode: "UBE-261205-02" }], staffName: "ana Person" }]);
-  expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "return.lot_code_changed", outcome: "success" }));
-  storefront.refusal = "A declined Return's lot codes can no longer change.";
-  expect(await changeLotCode(id, line.order_line_id, "UBE-1")).toEqual({ ok: false, reason: "A declined Return's lot codes can no longer change." });
-  storefront.refusal = null;
-  await signIn("ada");
-  expect(await changeLotCode(id, line.order_line_id, "UBE-2")).toMatchObject({ ok: false });
+it("nobody in CREOMS changes a Customer's lot code (owner's decision, 2026-12-08)", async () => {
+  const actions = await import("@/features/returns/lot-actions");
+  expect("changeLotCode" in actions).toBe(false);
 });
 
 it("a declined Return never reaches IMS", async () => {

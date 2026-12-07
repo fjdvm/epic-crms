@@ -17,7 +17,7 @@ vi.mock("@/features/returns/return-lots-section", async () => {
   const { ReturnLots } = await import("@/features/returns/return-lots");
   return { ReturnLotsSection: (props: Parameters<typeof ReturnLots>[0]) => <ReturnLots {...props} checks={undefined} /> };
 });
-vi.mock("@/features/returns/lot-actions", () => ({ changeLotCode: vi.fn(), retryReturnWriteOff: vi.fn() }));
+vi.mock("@/features/returns/lot-actions", () => ({ retryReturnWriteOff: vi.fn() }));
 vi.mock("@/features/returns/xendit-refund-actions", () => ({ refundReturnThroughXendit: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 

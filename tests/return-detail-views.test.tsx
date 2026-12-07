@@ -28,7 +28,7 @@ vi.mock("@/features/returns/return-lots-section", async () => {
   const { ReturnLots } = await import("@/features/returns/return-lots");
   return { ReturnLotsSection: (props: Parameters<typeof ReturnLots>[0]) => <ReturnLots {...props} checks={undefined} /> };
 });
-vi.mock("@/features/returns/lot-actions", () => ({ changeLotCode: vi.fn(), retryReturnWriteOff: vi.fn() }));
+vi.mock("@/features/returns/lot-actions", () => ({ retryReturnWriteOff: vi.fn() }));
 vi.mock("@/features/returns/xendit-refund-actions", () => ({ refundReturnThroughXendit: vi.fn() }));
 vi.mock("@/features/orders/actions", () => ({ resendStatusEmail: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
@@ -215,6 +215,17 @@ describe("the Return detail", () => {
     view(detail({ status: "declined", declineReason: "Photos show normal wear" }));
 
     expect(screen.getByText("Declined: Photos show normal wear")).toBeTruthy();
+  });
+
+  it("says a Return the Lot check rejected was rejected automatically, by the Lot check (owner's decision, 2026-12-08)", () => {
+    const reason = "We could not match the lot code you entered to the product you received. Halaya: lot code NOPE-1 is not in our records.";
+    view(detail({ status: "declined", declineReason: reason, history: [
+      { status: "requested", actor: { type: "customer", id: "c1", name: "Maria Santos" }, at: new Date("2026-12-08T01:00:00Z"), note: null },
+      { status: "declined", actor: { type: "system", id: "lot-check", name: "Lot check" }, at: new Date("2026-12-08T01:00:05Z"), note: reason },
+    ] }));
+
+    expect(screen.getByText(`Rejected automatically by the Lot check: ${reason}`)).toBeTruthy();
+    expect(screen.getByText(/Lot check \(automatic\)/)).toBeTruthy();
   });
 });
 
