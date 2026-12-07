@@ -46,6 +46,7 @@ import {
   type TicketActionResult,
 } from "./ticket-actions";
 import { returnDueHoldsBeforeRead } from "./due-holds";
+import { markTicketSeenQuietly } from "@/features/notifications/ticket-seen";
 
 export type TicketActionOutcome = TicketActionResult | { ok: false; reason: "unavailable" | "read-only" };
 export type ReplyOutcome = DraftSendResult | { ok: false; reason: "unavailable" | "read-only" };
@@ -115,6 +116,8 @@ export async function reply(id: number, form: FormData) {
         storage: gatewayFileStorage,
       } : undefined);
     const result = draftId === null ? await send() : await sendWithDraft({ tickets: ticketsDatabase(), crms: crmsDatabase() }, actor, id, body, draftId, send, audit);
+    // A reply ends this person's unread burst: the next Customer Message emails them again (#917).
+    if (result.ok) await markTicketSeenQuietly(crmsDatabase, id, audit.staff.id);
     // The Message stays in the Conversation; the event holds ids only, never its text.
     // A Drafted reply is audited as `ticket.drafted_reply_sent` by the send boundary, so it is not recorded twice.
     if (result.ok && draftId === null) {
