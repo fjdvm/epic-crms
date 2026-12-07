@@ -38,6 +38,6 @@ export async function refetchStock(): Promise<StockResult> {
 /** One Size again from CREOMS's stock count, after the IMS pushed and announced a change to it. */
 export async function refetchStockSize(sizeId: number): Promise<StockSizeResult> {
   await requireModule(PRODUCTS_STOCKS_MODULE);
-  if (!Number.isSafeInteger(sizeId)) return { ok: false };
+  if (!Number.isSafeInteger(sizeId) || sizeId < 1) return { ok: false };
   return loadStockSizeCopy(ticketsDatabase, sizeId, readPublishedContent, stockMirror);
 }

@@ -1,5 +1,6 @@
 import type { ReturnResolution } from "@/features/returns/returns";
 import { createHmac } from "node:crypto";
+import { upstream } from "@/lib/validation/route";
 
 export interface CourierBooking {
   name: "Lalamove" | "Grab" | "J&T Express";
@@ -82,7 +83,7 @@ export async function resendOrderEmail(id: number, email: { kind: string; occurr
       body: JSON.stringify({ kind: email.kind, occurrence: email.occurrence, staffId: staff.id, staffName: staff.name }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     });
     const body = await response.json();
-    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : "Storefront refused the resend." };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, "Storefront refused the resend.") };
     if (body?.id !== id || body.kind !== email.kind || (body.occurrence ?? null) !== email.occurrence) return { ok: false, reason: uncertain };
     if (body.status !== "sent" && body.status !== "reconciled") return { ok: false, reason: "The email could not be sent again. Try again later." };
     return { ok: true, reconciled: body.status === "reconciled" };
@@ -116,7 +117,7 @@ async function orderRequest(id: number, update: OrderStatusUpdate | { lineIds: n
       body: JSON.stringify(wireBody(update)), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     });
     const body = await response.json();
-    if (!response.ok) return { ok: false, reason: typeof body.error === "string" ? body.error : "Storefront refused the change." };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, "Storefront refused the change.") };
     if (("status" in update && update.status === "preparing" && (
       body.packedBy?.id !== update.staffId || body.packedBy?.name !== update.staffName ||
       typeof body.packedBy?.at !== "string" || !Number.isFinite(Date.parse(body.packedBy.at)))) ||
@@ -160,7 +161,7 @@ export async function changeOrderCourier(id: number, change: { courier: CourierB
       body: JSON.stringify(change), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     });
     const body = await response.json();
-    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : "Storefront refused the change." };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, "Storefront refused the change.") };
     if (body?.id !== id || body.status !== "dispatched" || body.courier?.name !== change.courier.name ||
       (body.courier?.trackingUrl ?? undefined) !== change.courier.trackingUrl) return { ok: false, reason: uncertain };
     return { ok: true, order: { id, status: "dispatched", deliveryFeeInCentavos: Number.isSafeInteger(body.deliveryFeeInCentavos) ? body.deliveryFeeInCentavos : null } };
@@ -187,7 +188,7 @@ export async function bookStorefrontLalamove(id: number, staff: { staffId: strin
       body: JSON.stringify(staff), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000),
     });
     const body = await response.json();
-    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : "Lalamove booking was refused." };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, "Lalamove booking was refused.") };
     if (typeof body?.lalamoveOrderId !== "string" || !Number.isSafeInteger(body.priceInCentavos)) return { ok: false, reason: "Storefront could not confirm the booking. Check the Order before trying again." };
     const shareLink = typeof body.shareLink === "string" && body.shareLink.startsWith("https://") ? body.shareLink : null;
     return { ok: true, booking: {
@@ -273,7 +274,7 @@ export async function readLalamoveDetails(id: number): Promise<LalamoveLiveRead>
     });
     if (response.status === 404) return { ok: true, details: null };
     const body = await response.json();
-    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : "Lalamove details could not be read." };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, "Lalamove details could not be read.") };
     if (typeof body?.lalamoveOrderId !== "string" || !Number.isSafeInteger(body.priceInCentavos)) return { ok: false, reason: "Lalamove details could not be read." };
     const stops = Array.isArray(body.stops) ? body.stops : [];
     const rider = body.rider && typeof body.rider === "object" ? body.rider : null;
@@ -340,7 +341,7 @@ export async function recordStorefrontCodCash(id: number, cash: CodCollection): 
       body: JSON.stringify(cash), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     });
     const body = await response.json();
-    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : "The store refused the cash record." };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, "The store refused the cash record.") };
     return { ok: true, replayed: body?.replayed === true };
   } catch {
     return { ok: false, reason: "The store could not confirm the cash record. Refresh the Order before trying again." };
@@ -372,7 +373,7 @@ export async function changeReturnStatus(id: number, update: ReturnStatusUpdate)
       body: JSON.stringify(update), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     });
     const body = await response.json();
-    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : "Storefront refused the change." };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, "Storefront refused the change.") };
     if (body?.id !== id || body.status !== update.status ||
       (update.status === "approved" && (body.goodsRequired !== update.goodsRequired || body.finalResolution !== update.finalResolution)) ||
       (update.status === "refunded" && (body.refundProofFileId !== update.refundProofFileId ||
@@ -663,7 +664,7 @@ export async function changeFailedDelivery(id: number, update: FailedDeliveryUpd
       body: JSON.stringify({ ...update, staffId: staff.id, staffName: staff.name }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     });
     const body = await response.json();
-    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : uncertain };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, uncertain) };
     if (body?.id !== id || body.status !== "dispatched" || body.attemptId !== update.attemptId || body.action !== update.action) return { ok: false, reason: uncertain };
     return { ok: true, attemptId: body.attemptId };
   } catch { return { ok: false, reason: uncertain }; }
@@ -690,7 +691,7 @@ export async function changeDispatchedCancellation(id: number, input: { action: 
       body: JSON.stringify({ ...input, staffId: staff.id, staffName: staff.name }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(input.action === "settle" ? 30_000 : 10_000),
     });
     const body = await response.json();
-    if (!response.ok) return { ok: false, reason: typeof body.error === "string" ? body.error : uncertain };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, uncertain) };
     if (body.id !== id || typeof body.requestId !== "string" || (input.action === "request" ? !["waiting-manager", "approved", "declined"].includes(body.status) : body.status !== (input.action === "decide" ? input.decision : "cancelled")) ||
       input.action === "settle" && (body.requestId !== input.requestId || body.stockOutcome !== input.stockOutcome || body.refundMethod !== input.refundMethod || body.refundProofFileId !== input.refundProofFileId || (body.lossReason ?? null) !== (input.lossReason ?? null))) return { ok: false, reason: uncertain };
     const courier = body.courierCancel;
@@ -715,7 +716,7 @@ export async function decideCancelRequest(id: number, input: CancelRequestDecisi
       body: JSON.stringify({ ...input, staffId: staff.id, staffName: staff.name }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     });
     const body = await response.json();
-    if (!response.ok) return { ok: false, reason: typeof body.error === "string" ? body.error : uncertain };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, uncertain) };
     if (body.id !== id || body.requestId !== input.requestId || body.status !== input.decision) return { ok: false, reason: uncertain };
     // Approving a paid Order refunds it through Xendit, named after the Manager; a refund that could not start comes back as refundError.
     const refund = parseRefund(body.refund);
@@ -747,7 +748,7 @@ export async function inspectStorefrontReturn(id: number, update: ReturnInspecti
       body: JSON.stringify({ ...update, staffId: staff.id, staffName: staff.name }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     });
     const body = await response.json();
-    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : uncertain };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, uncertain) };
     if (body?.id !== id || body.inspectionId !== update.inspectionId || body.action !== update.action) return { ok: false, reason: uncertain };
     return { ok: true, inspectionId: body.inspectionId };
   } catch { return { ok: false, reason: uncertain }; }
@@ -773,7 +774,7 @@ async function returnLotRequest<T>(path: string, init: { method: "GET" } | { met
       ...(init.method === "POST" ? { body: JSON.stringify(init.body) } : {}),
     });
     const body = await response.json().catch(() => null);
-    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : failure };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, failure) };
     const value = read(body);
     return value === null ? { ok: false, reason: failure } : { ok: true, value };
   } catch { return { ok: false, reason: failure }; }
@@ -812,7 +813,7 @@ export async function sendOrderLossWriteOff(orderId: number, staff: { id: string
       body: JSON.stringify({ staffId: staff.id, staffName: staff.name }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000),
     });
     const body = await response.json().catch(() => null);
-    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : failure };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, failure) };
     return Array.isArray(body?.items) ? { ok: true, value: body.items as LossWriteOffItem[] } : { ok: false, reason: failure };
   } catch { return { ok: false, reason: failure }; }
 }
@@ -831,7 +832,7 @@ export async function extendStorefrontRefundWindow(orderId: number, reason: stri
       body: JSON.stringify({ reason, staffId: staff.id, staffName: staff.name }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     });
     const body = await response.json();
-    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : "Storefront refused the extension." };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, "Storefront refused the extension.") };
     if (body?.orderId !== orderId || typeof body.endsAt !== "string" || !Number.isFinite(Date.parse(body.endsAt))) return { ok: false, reason: uncertain };
     return { ok: true, endsAt: new Date(body.endsAt) };
   } catch { return { ok: false, reason: uncertain }; }
@@ -857,7 +858,7 @@ export async function changeStorefrontRefundDestination(returnId: number, change
       body: JSON.stringify({ ...change, staffId: staff.id, staffName: staff.name }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     });
     const body = await response.json();
-    if (!response.ok) return { ok: false, reason: typeof body?.error === "string" ? body.error : "Storefront refused the change." };
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, "Storefront refused the change.") };
     if (body?.returnId !== returnId || typeof body.changedAt !== "string" || !Number.isFinite(Date.parse(body.changedAt))) return { ok: false, reason: uncertain };
     return { ok: true, changedAt: new Date(body.changedAt) };
   } catch { return { ok: false, reason: uncertain }; }

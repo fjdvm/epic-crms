@@ -15,6 +15,20 @@ import { approvals } from "@/features/approvals/server";
 import { syncCancellationRequests } from "./cancellation-sync";
 import { auditFulfilment, auditFulfilmentDenied } from "./fulfilment-audit";
 import type { ApprovalOptions, ApprovalResult } from "@/features/approvals/workflow";
+import { z } from "zod";
+import { plainText } from "@/lib/validation/fields";
+import { cleanMessage } from "@/lib/validation/normalize";
+import { parseInput } from "@/lib/validation/result";
+
+/** What Staff typed when recording a failed delivery; the Customer reads the message. */
+const RECORD = z.object({
+  action: z.literal("record"),
+  attemptId: z.string(),
+  reason: plainText({ label: "reason", max: 500, min: 1, emptyMessage: "Choose why the delivery failed." }),
+  nextStep: z.enum(["rebook", "request-cancellation"], { error: "Choose what happens next." }),
+  customerMessage: z.string({ error: "Write the message to the Customer as text." }).transform(cleanMessage)
+    .pipe(z.string().max(1000, "Keep the message to the Customer to 1,000 characters or fewer.")),
+});
 
 const FAILED_DELIVERY_DONE = { record: "recorded a failed delivery on", rebook: "rebooked a failed delivery on", restock: "restocked the goods of a failed delivery on", "write-off": "wrote off the goods of a failed delivery on" } as const;
 
@@ -37,6 +51,11 @@ export async function changeFailedDelivery(id: number, update: FailedDeliveryUpd
   };
   if (!canWork(staff)) return refused({ ok: false, reason: READ_ONLY_REASON });
   if (!Number.isSafeInteger(id) || id < 1 || !kind || !attemptId) return { ok: false, reason: "Invalid failed delivery." };
+  if (update.action === "record") {
+    const checked = parseInput(RECORD, update);
+    if (!checked.ok) return refused({ ok: false, reason: checked.reason });
+    update = { ...checked.data, attemptId };
+  }
   try {
     const [order] = await database()`select status, fulfillment_method from public.orders where id = ${id}`;
     if (!order || order.status !== "dispatched" || order.fulfillment_method !== "delivery") return refused({ ok: false, reason: "Only a dispatched Delivery Order can have a failed delivery." });

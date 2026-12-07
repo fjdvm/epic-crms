@@ -177,7 +177,7 @@ export async function quoteDeliveryFee(id: number, deliveryFeeInCentavos: number
       return { ok: false, reason: "Only a placed Delivery Order can be quoted." };
     }
     if (!CANCELLABLE_STATUSES.includes(order.status) || order.delivery_fee_in_centavos !== null) return { ok: false, reason: ALREADY_CHANGED };
-    if (paymentAccountId !== undefined && !(await accountFitsMethod(paymentAccountId, order.payment_method))) {
+    if (paymentAccountId !== undefined && (typeof paymentAccountId !== "string" || paymentAccountId.length > 100 || !(await accountFitsMethod(paymentAccountId, order.payment_method)))) {
       return { ok: false, reason: "That Payment account does not match how the Customer chose to pay. Pick another." };
     }
     const rule = await freeDeliveryRule(database(), { freeDelivery: order.free_delivery, thresholdInCentavos: order.free_delivery_threshold_in_centavos },
