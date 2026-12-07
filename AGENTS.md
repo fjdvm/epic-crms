@@ -94,6 +94,8 @@ Its limits are the Order assistant's, enforced by the storefront, which writes t
 
 The 15-minute and 72-hour numbers are fixed in code; it never answers a Message older than 72 hours, or one on a Completed or On hold Ticket. A sweep runs on the storefront's signal when a Customer writes, when Auto is switched on, and from the `auto-reply` schedule as a backstop. Staff activity is written from Staff's own requests, never on a timer.
 
+**AI chats stay on topic (2026-12-07).** Copilot answers only about the shop's business data and processes, and the storefront's Order assistant only about the Customer's orders, deliveries, payments, returns, shop rules and products. The Topic guard (`lib/ai/guardrails/topic.ts`) refuses anything else, and any attempt to change the AI's instructions, with a fixed reply in the person's language (English or Taglish).
+
 **AI features have fixed defaults.** Their numbers, caps and lists are fixed in code. There are no Admin AI settings and no kill switch. Admin uses AI features as a Manager does.
 
 ## Checks and PR completion

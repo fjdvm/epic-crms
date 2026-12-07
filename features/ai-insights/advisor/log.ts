@@ -16,7 +16,11 @@ function manilaMidnight(now: Date): Date {
   return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - MANILA_OFFSET_MS);
 }
 
-export interface AskEntry { tools: { name: string; input: unknown }[]; answer: string; model: string }
+export interface AskEntry {
+  tools: { name: string; input: unknown }[]; answer: string; model: string;
+  /** The Topic guard's verdict on the question: `off_topic` and `injection` were refused without asking a model. */
+  guard?: string;
+}
 /** A question's place in the day's cap, held while it is answered. */
 export interface Reservation { id: number; question: string; operationId: string; /** Questions left today after this one. */ left: number }
 
@@ -61,7 +65,7 @@ export async function finishAsk(
     module: DASHBOARD_MODULE, action: "ai_advisor.asked", outcome: "success",
     actor: staffAuditActor(staff), target: { type: "ai_advisor", id: reservation.operationId, display_name: reservation.question.slice(0, 120) },
     description: `${staff.name} asked the AI Advisor: ${reservation.question.slice(0, 200)}`,
-    occurred_at: now.toISOString(), operationId: reservation.operationId, metadata: { tools: entry.tools.map((t) => t.name), model: entry.model },
+    occurred_at: now.toISOString(), operationId: reservation.operationId, metadata: { tools: entry.tools.map((t) => t.name), model: entry.model, ...(entry.guard ? { guard: entry.guard } : {}) },
   });
 }
 
