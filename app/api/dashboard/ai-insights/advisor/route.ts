@@ -1,7 +1,10 @@
 import { ADVISOR_DAILY_CAP, finishAsk, questionsLeftToday, releaseAsk, reserveAsk } from "@/features/ai-insights/advisor/log";
 import { loadSnapshot } from "@/features/ai-insights/advisor/snapshot";
 import { advisorTools, databaseData } from "@/features/ai-insights/advisor/tools";
+import { z } from "zod";
+
 import { advisorStream, maskedTurnText, systemFor, trimTurns, type AdvisorTurn } from "@/lib/ai/advisor";
+import { GUARD_HISTORY_TURNS, guardModels, judgeTopic, memoize, refuses, topicGuardMiddleware } from "@/lib/ai/guardrails/topic";
 import { configuredStructuredModels } from "@/lib/ai/structured";
 import { crmsDatabase } from "@/lib/crms-db";
 import { database } from "@/lib/db";
@@ -14,13 +17,19 @@ const ADVISOR_MODULES = [...DASHBOARD_DATA_MODULES, PRODUCTS_STOCKS_MODULE];
 const MAX_BODY_TURNS = 60;
 const UNAVAILABLE = "The AI couldn't answer just now. Try again.";
 
+/** The conversation the drawer sends: at most MAX_BODY_TURNS turns, ending in a question that is not blank. */
+const requestSchema = z.object({
+  messages: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(20_000) }))
+    .min(1)
+    .max(MAX_BODY_TURNS)
+    // zod still runs this on a list that failed min(1), so the last turn may be missing.
+    .refine((messages) => messages.at(-1)?.role === "user" && messages.at(-1)?.text.trim() !== ""),
+});
+
 function turns(body: unknown): AdvisorTurn[] | null {
-  const messages = (body as { messages?: unknown } | null)?.messages;
-  if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_BODY_TURNS) return null;
-  const valid = messages.every((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.text === "string" && m.text.length <= 20_000);
-  if (!valid) return null;
-  const last = messages.at(-1) as AdvisorTurn;
-  return last.role === "user" && last.text.trim() ? (messages as AdvisorTurn[]) : null;
+  const parsed = requestSchema.safeParse(body);
+  return parsed.success ? parsed.data.messages : null;
 }
 
 type Staff = Awaited<ReturnType<typeof requireModule>>;
@@ -65,13 +74,21 @@ export async function POST(request: Request): Promise<Response> {
     const [modules, shell] = await Promise.all([heldModules(ADVISOR_MODULES), getShell().catch(() => null)]);
     const snapshot = await loadSnapshot(sources, modules).catch(() => "The shop snapshot could not be read just now.");
     const used: { name: string; input: unknown }[] = [];
+    const models = configuredStructuredModels();
+    // The Topic guard decides once per question, before any model answers; an off-topic question gets the fixed refusal.
+    const recent = conversation.slice(0, -1).slice(-GUARD_HISTORY_TURNS).map((turn) => ({ role: turn.role, text: maskedTurnText(turn.text) }));
+    const verdict = memoize(() => judgeTopic({ question, recent, models }));
     const answer = await advisorStream({
-      models: configuredStructuredModels(),
+      models: guardModels(models, topicGuardMiddleware(verdict)),
       system: `${systemFor(staff.role, shell?.permittedPages ?? [])}\n\n## Shop snapshot\n${snapshot}`,
       messages: trimTurns(conversation),
       tools: advisorTools(databaseData(sources), modules, used),
       beforeAttempt: () => { used.length = 0; },
-      onDone: ({ text, model }) => finishAsk(crms, gatewayAuditTrail, staff, reservation, { tools: [...used], answer: text, model }),
+      onDone: async ({ text, model }) => {
+        const decided = await verdict();
+        const refused = refuses(decided);
+        await finishAsk(crms, gatewayAuditTrail, staff, reservation, { tools: [...used], answer: text, model: refused ? "topic guard" : model, guard: decided.verdict });
+      },
       onFailed: release,
     });
     if (!answer) {

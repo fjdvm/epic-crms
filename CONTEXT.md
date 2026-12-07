@@ -111,6 +111,10 @@ _Avoid_: Refund account, payout
 The OCR the owner authorized to run by itself in the background once a refund proof (from Staff) is saved; it read Customer payment proofs too until those were retired (#826). It reads the image and compares it with the approved refund amount and the Customer's Refund destination ( a masked or unreadable detail is Missing or Needs Review, never an assumed Match), and flags mismatches, missing details, duplicate references and reused images. It never approves or rejects anything, changes any status, or reaches a Customer; only Staff and Managers see its findings, and Staff must verify the real transfer with the payment provider before marking Refunded. If it fails the proof is kept and shows Needs Review. One result per saved proof; a replacement proof gets its own. It is the second place AI runs without a Staff press, an exception the owner agreed, after the Order assistant.
 _Avoid_: AI verification, automatic payment approval, OCR approval
 
+**Topic guard**:
+What keeps Copilot (and, in the storefront, the Order assistant) to its subject: Copilot talks only about Bren Raphael's business data and processes. Rules first (an attempt to change the AI's instructions is refused; a question naming the shop's business goes straight through), then a short AI topic check whose answer is checked against a fixed schema; an off-topic question gets a fixed refusal in English or Taglish, is logged and counts against the daily questions. If the check fails the question goes on, and the instructions still hold it to the shop (`lib/ai/guardrails/topic.ts`).
+_Avoid_: content filter, moderation
+
 **Stage**:
 A label derived from a Customer's Orders (old Replacement Orders do not count), never set by hand: New (no Orders), First order (one Order), Repeat (two or more), At risk (no Order in 60 days), Lost (no Order in 120 days). At risk and Lost take precedence over First order and Repeat.
 _Avoid_: Lifecycle, status, segment
