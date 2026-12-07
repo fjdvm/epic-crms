@@ -64,7 +64,9 @@ describe("the Email notifications page", () => {
 
 describe("email categories", () => {
   it("are shown by Module, and the Manager-only ones only to Manager-level Roles", () => {
-    expect(shownCategories(emailHolder("Staff / Employee", ["/tickets", "/refund-requests", "/dashboard"]))).toEqual(["tickets", "returns"]);
+    expect(shownCategories(emailHolder("Staff / Employee", ["/tickets", "/refund-requests", "/dashboard"]))).toEqual(["tickets", "returns", "unusual-activity"]);
+    // Unusual activity follows the card's Module (#921): Dashboard alone gives none.
+    expect(shownCategories(emailHolder("Staff / Employee", ["/tickets", "/dashboard"]))).toEqual(["tickets"]);
     expect(shownCategories(emailHolder("CEO", ["/orders", "/transactions", "/dashboard", "/approvals"])))
       .toEqual(["orders", "delivery", "approvals", "unusual-activity", "conflicts"]);
   });

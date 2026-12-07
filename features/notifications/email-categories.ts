@@ -30,8 +30,8 @@ export const EMAIL_CATEGORIES: readonly {
     shownTo: (h) => h.modules.includes(FULFILMENT_MODULE) || (h.manager && h.modules.includes(ORDERS_MODULE)) },
   { id: "approvals", label: "Approvals", description: "Requests waiting for a Manager, payment reviews and low Feedback.",
     shownTo: (h) => h.manager && [MANAGEMENT_MODULE, PAYMENTS_MODULE, DASHBOARD_MODULE].some((m) => h.modules.includes(m)) },
-  { id: "unusual-activity", label: "Unusual activity", description: "Figures that moved far from the usual, found by the nightly check.",
-    shownTo: (h) => h.manager && h.modules.includes(DASHBOARD_MODULE) },
+  { id: "unusual-activity", label: "Unusual activity", description: "A Returns spike on one product, Failed deliveries piling up, and cancel requests or refunds waiting too long, checked every 15 minutes.",
+    shownTo: (h) => [RETURNS_MODULE, FULFILMENT_MODULE].some((m) => h.modules.includes(m)) || (h.manager && [ORDERS_MODULE, PAYMENTS_MODULE].some((m) => h.modules.includes(m))) },
   { id: "conflicts", label: "Conflicts & money", description: "Payments, refunds or courier states that disagree with CREOMS.",
     shownTo: (h) => h.manager && [PAYMENTS_MODULE, FULFILMENT_MODULE, ORDERS_MODULE].some((m) => h.modules.includes(m)) },
 ];
@@ -64,10 +64,14 @@ export const EMAIL_CATEGORY_OF: Readonly<Record<NotificationKind, EmailCategory 
   "payment-conflict": "conflicts",
   "refund-failed": "conflicts",
   "courier-conflict": "conflicts",
+  "unusual-activity": "unusual-activity",
 };
 
-/** Manager alert emails (#918): these categories go only to Manager-level Roles, even when Staff see the alert in the bell. */
-export const MANAGER_EMAIL_CATEGORIES: readonly EmailCategory[] = ["approvals", "unusual-activity", "conflicts"];
+/**
+ * Manager alert emails (#918): these categories go only to Manager-level Roles, even when Staff see the alert in the bell.
+ * Unusual activity (#921) follows its card's Module instead: Staff holding Returns or Fulfilment get those cards too.
+ */
+export const MANAGER_EMAIL_CATEGORIES: readonly EmailCategory[] = ["approvals", "conflicts"];
 
 export const EMAILED_KINDS = (Object.keys(EMAIL_CATEGORY_OF) as NotificationKind[]).filter((kind) => EMAIL_CATEGORY_OF[kind] !== null);
 

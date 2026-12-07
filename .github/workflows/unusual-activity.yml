@@ -1,0 +1,21 @@
+name: Unusual activity
+
+# Unusual activity (#921): runs the Dashboard's fixed rules (no AI) and emails Staff holding each card's Module when a
+# card is new or its numbers get worse. A server schedule, not UI polling; GitHub throttles this schedule.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the unusual activity route
+        env:
+          CREOMS_APP_URL: ${{ secrets.CREOMS_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$CREOMS_APP_URL/api/cron/unusual-activity"

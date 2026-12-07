@@ -120,7 +120,7 @@ An alert shown to staff the first time CREOMS sees a person has become a Custome
 _Avoid_: Sign-up alert
 
 **Ticket notification**:
-An alert shown to Staff when a Ticket needs them: a new Ticket (to every Staff member with the Tickets Module), or a new Customer Message (to the Claimer, or to every Staff member with the Tickets Module while the Ticket is Unclaimed). A Customer marking a Ticket Resolved raises none. A Customer reopening a Resolved or Closed Ticket, by whatever path, alerts its Claimer, or every Manager with the Tickets Module while it is Unclaimed. An Assign or Reassign alerts the new Claimer.
+An alert shown to Staff when a Ticket needs them: a new Ticket (to every Staff member with the Tickets Module), or a new Customer Message (to the Claimer, or to every Staff member with the Tickets Module while the Ticket is Unclaimed). A Customer marking a Ticket Resolved raises none. A Customer reopening a Resolved or Closed Ticket, by whatever path, alerts its Claimer, or every Manager with the Tickets Module while it is Unclaimed. An Assign or Reassign alerts the new Claimer. Each is also a Staff email, only to Roles that can be assigned Tickets (Staff, CREOMS Manager, General Manager; never CEO, VP or Admin): a new Ticket, the first new Customer Message of an unread burst, a reopened Ticket and a Ticket moved to you (the previous Claimer keeps the in-app alert only). Escalation, Ticket sent back and missed Service levels email as their own alerts do.
 _Avoid_: Ticket alert, support alert
 
 **Ticket email**:
@@ -128,12 +128,40 @@ One of four emails a Customer gets about a Ticket, each in the shop's email desi
 _Avoid_: Ticket reminder, auto-reply
 
 **Order notification**:
-An alert shown to every Staff member with the Orders Module when any new Order is placed, including Pickup and Cash on Delivery. A Delivery Order waiting for a quote says a Delivery fee is needed. A GCash Order whose Payment proof was just submitted separately alerts every Staff member with the Payments Module. Nothing alerts Fulfilment Staff.
+An alert shown to every Staff member with the Orders Module when any new Order is placed, including Pickup and Cash on Delivery. A Delivery Order waiting for a quote says a Delivery fee is needed. A GCash Order whose Payment proof was just submitted separately alerts every Staff member with the Payments Module. Nothing alerts Fulfilment Staff. A new Order is never emailed. An Order left unconfirmed past the limit (Overdue) is also a Staff email to the Manager-level Roles holding Orders, and a Customer Cancellation request to Staff holding Orders.
 _Avoid_: New order alert, payment alert
 
 **Feedback notification**:
-An alert shown to every Manager-level Role holding Overview when a Customer gives Feedback of 1 to 3 stars. Feedback of 4 or 5 stars raises none.
+An alert shown to every Manager-level Role holding Overview when a Customer gives Feedback of 1 to 3 stars. Feedback of 4 or 5 stars raises none. Each is also a Staff email to those same Manager-level Roles (CEO, VP and Admin included), under Approvals.
 _Avoid_: Review alert, low-rating alert
+
+**Staff email**:
+An email copy of an in-app alert, sent by CREOMS to Staff and Manager-level Roles; CREOMS never emails a Customer (the storefront sends every Customer email). Every Staff email mirrors an alert, and no event is email-only. It goes to the same audience as the alert, by Module and Role, with two limits: Ticket emails go only to Roles that can be assigned Tickets, and Manager alerts (Approvals, Conflicts & money) only to Manager-level Roles, CEO, VP and Admin included. Sent at once, with no quiet hours. It carries only the Order, Ticket or RMA number, the Customer's display name, a short reason and an "Open in CREOMS" button: no address, phone, Message text or amount. Each person is checked again just before sending (still active, still holding the Module, not muted). One stable id per alert and person, so a retry never emails twice; an alert older than an hour when first seen is never emailed. Every outcome, sent or failed, is audited, with no email address. AI insights and New Order or New Customer alerts are never emailed.
+_Avoid_: Email alert, digest
+
+**Email notifications**:
+The page in the user menu where each person turns Staff emails off or on per category: Tickets, Orders & cancellations, Returns, Delivery, Approvals, Unusual activity, and Conflicts & money. Everything is on by default; a person sees only the categories their Modules and Role can receive. Muting stops the email only, never the in-app alert.
+_Avoid_: Notification settings, preferences
+
+**Rider assigned email**:
+The storefront's email to the Customer when Lalamove reports a rider: the rider's name, vehicle type, plate and Lalamove's tracking link, never the rider's phone (the Customer calls through Lalamove's tracking page). Sent once per delivery. There is no email for "searching for rider".
+_Avoid_: Driver email
+
+**Delayed email**:
+The storefront's email to the Customer when a Lalamove delivery is late (no pickup in time, or past the estimated arrival, by the Automatic checks limits). Sent once per delivery, never again even if it gets later still.
+_Avoid_: Late notice
+
+**Failed delivery email**:
+The storefront's email to the Customer when a delivery fails, with the reason and the next step (rebook or contact the shop). A rider cancelling, a rejected booking or no rider found emails the Customer only if it becomes a Failed delivery or a Delayed email. The team gets the Failed delivery alert and Staff email (Fulfilment and Managers with Orders).
+_Avoid_: Delivery failure notice
+
+**Approval reminder**:
+One reminder, in-app and by Staff email, to every Manager-level Role (CEO, VP and Admin included) about a request nobody has decided within the Automatic checks hours (4 by default). Sent once per request, never again. A new request also emails the Managers and its decision emails the requester; a Manager's direct approval sends nothing.
+_Avoid_: Nudge, escalation
+
+**Automatic checks**:
+The time limits and rule thresholds in Commerce Settings (Management) that make the system flag something for a person; a Manager-level Role edits them. Among them: the Approval reminder (4 hours), Cash on Delivery cash not recorded after delivery (2 hours, alerting Fulfilment), a Lalamove booking with no rider or pickup (30 minutes) and a Lalamove delivery past its estimated arrival (30 minutes), the last two making the delivery late for the team and the Delayed email. Nothing is ever changed automatically; a person decides.
+_Avoid_: Admin settings, AI settings
 
 **Ticket**:
 A support request raised by a Customer, or opened by Staff on a Customer's behalf. A separate module from Customer Profiles. A Ticket has no Channel: where a request came from is not recorded.
@@ -265,7 +293,7 @@ The short account of the Order assistant's chat that the Customer sees and sends
 _Avoid_: Chat summary
 
 **Unusual activity**:
-Up to five cards on the Dashboard, each shown to Staff who hold the Module of its data: a spike of Returns on one product, or Failed deliveries piling up (the proof cards went with manual payment proofs, #826). Two more are for Manager-level Roles only (epic-crms#914): cancel requests waiting more than 4 hours (holding Orders), and refunds On its way for more than 24 hours (holding Payments), linking to the Refund tab of Transactions to Check with Xendit. Fixed rules in the system decide that something is unusual and give its numbers and links; an AI only writes the "why" and "what to do", made the first time a Staff member opens the Dashboard while it exists and kept, and made again only if the numbers get worse. Staff can dismiss one for themselves, and it comes back only if it gets worse. It is never sent to a Customer and changes nothing.
+Up to five cards on the Dashboard, each shown to Staff who hold the Module of its data: a spike of Returns on one product, or Failed deliveries piling up (the proof cards went with manual payment proofs, #826). Two more are for Manager-level Roles only (epic-crms#914): cancel requests waiting more than 4 hours (holding Orders), and refunds On its way for more than 24 hours (holding Payments), linking to the Refund tab of Transactions to Check with Xendit. Fixed rules in the system decide that something is unusual and give its numbers and links; an AI only writes the "why" and "what to do", made the first time a Staff member opens the Dashboard while it exists and kept, and made again only if the numbers get worse. Staff can dismiss one for themselves, and it comes back only if it gets worse. It is never sent to a Customer and changes nothing. A server check every 15 minutes runs the same fixed rules, with no AI, and sends an in-app alert and a Staff email (category Unusual activity) to everyone who holds the card's Module (Manager-level Roles only for the Orders and Payments cards): once per card, and again only if its numbers get worse than the worst already sent, the same rule that brings a dismissed card back; a card that stops showing and returns counts as new. The email gives only the rule's numbers and the Returns or Orders it names; the AI "why" and "what to do" stay on the Dashboard.
 _Avoid_: Anomaly, alert (a Notification word)
 
 **Feedback request**:

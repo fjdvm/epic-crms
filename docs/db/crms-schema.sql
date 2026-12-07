@@ -35,12 +35,12 @@ CREATE TABLE crms.sync_state (
 -- Bell notifications. kind says what happened: a New Customer (at most one per Customer) or a
 -- Ticket event, Order event, Return request or low-rating Feedback. recipient_id is the Claimer's Portal id; NULL means every
 -- Staff member who may see that kind (Customer Profiles for new-customer, Tickets for the Ticket
--- kinds, Feedback for feedback-low, Orders for order-delivery-fee and order-placed, Payments for order-payment-proof, Managers with Orders for order-overdue, Managers with Payments for payment-review and payment-review-overdue, Returns for return-requested, Fulfilment for delivery-no-rider, Fulfilment or Managers with Orders for delivery-failed, delivery-late and delivery-fee-paid, Managers with Tickets for ticket-sla-missed, Managers with Payments for payment-conflict and refund-failed, Managers with Fulfilment for courier-conflict).
+-- kinds, Feedback for feedback-low, Orders for order-delivery-fee and order-placed, Payments for order-payment-proof, Managers with Orders for order-overdue, Managers with Payments for payment-review and payment-review-overdue, Returns for return-requested, Fulfilment for delivery-no-rider, Fulfilment or Managers with Orders for delivery-failed, delivery-late and delivery-fee-paid, Managers with Tickets for ticket-sla-missed, Managers with Payments for payment-conflict and refund-failed, Managers with Fulfilment for courier-conflict, the card's Module for unusual-activity (Managers only for Orders and Payments cards)).
 -- read_at is shared.
 CREATE TABLE crms.notifications (
   id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   kind          text NOT NULL DEFAULT 'new-customer'
-                CHECK (kind IN ('new-customer', 'ticket-new', 'ticket-message', 'ticket-not-fixed', 'ticket-reassigned', 'ticket-escalated', 'ticket-sent-back', 'feedback-low', 'order-delivery-fee', 'order-placed', 'order-free-delivery', 'order-payment-proof', 'order-overdue', 'payment-review', 'payment-review-overdue', 'return-requested', 'delivery-no-rider', 'delivery-failed', 'delivery-late', 'delivery-fee-paid', 'ticket-sla-missed', 'payment-conflict', 'refund-failed', 'courier-conflict')),
+                CHECK (kind IN ('new-customer', 'ticket-new', 'ticket-message', 'ticket-not-fixed', 'ticket-reassigned', 'ticket-escalated', 'ticket-sent-back', 'feedback-low', 'order-delivery-fee', 'order-placed', 'order-free-delivery', 'order-payment-proof', 'order-overdue', 'payment-review', 'payment-review-overdue', 'return-requested', 'delivery-no-rider', 'delivery-failed', 'delivery-late', 'delivery-fee-paid', 'ticket-sla-missed', 'payment-conflict', 'refund-failed', 'courier-conflict', 'unusual-activity')),
   customer_id   text NOT NULL,
   customer_name text NOT NULL,
   ticket_id     integer,
@@ -101,6 +101,15 @@ CREATE TABLE crms.seen_conflict_events (
 CREATE TABLE crms.conflict_sync_state (
   singleton    boolean PRIMARY KEY DEFAULT true CHECK (singleton),
   baselined_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- #921: the worst numbers alerted per Unusual activity card; a card alerts again only when its numbers get worse, and is
+-- forgotten once it stops showing.
+CREATE TABLE crms.unusual_activity_alerts (
+  alert_key  text PRIMARY KEY,
+  module     text NOT NULL,
+  numbers    jsonb NOT NULL CHECK (jsonb_typeof(numbers) = 'object'),
+  alerted_at timestamptz NOT NULL DEFAULT now()
 );
 
 -- Orders whose Feedback CREOMS has already seen, so each low-rating Feedback alerts once. The first

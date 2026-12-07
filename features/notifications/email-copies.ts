@@ -8,7 +8,7 @@ import type { SendAppEmail } from "@/features/tickets/ticket-actions";
 
 import { describeNotification } from "./describe";
 import { EMAIL_CATEGORY_OF, EMAILED_KINDS, emailCategoryLabel, MANAGER_EMAIL_CATEGORIES, type EmailCategory } from "./email-categories";
-import { DEFAULT_SCHEMA, schemaIdent, visibleTo, type EscalationDetail, type Notification, type NotificationKind, type ReassignDetail, type SentBackDetail, type Viewer } from "./notifications";
+import { DEFAULT_SCHEMA, schemaIdent, visibleTo, type EscalationDetail, type Notification, type NotificationKind, type ReassignDetail, type SentBackDetail, type UnusualActivityDetail, type Viewer } from "./notifications";
 import { staffViewer, type PortalCopies } from "./portal-copies";
 
 type Recipient = Awaited<ReturnType<PortalCopies["recipients"]>>[number];
@@ -181,6 +181,10 @@ export function emailContent(n: Notification, category: EmailCategory): { title:
     body = `${d.by} escalated ${ref} for ${n.customerName}: ${escalationReasonLabel(d.reason)}.`;
   } else if (n.kind === "ticket-sent-back" && n.detail) {
     body = `${(n.detail as SentBackDetail).by} sent ${ref} for ${n.customerName} back to you.`;
+  } else if (n.kind === "unusual-activity" && n.detail) {
+    // The fixed rule's numbers and what it names; the AI "why" is made only when a person opens the Dashboard.
+    const items = (n.detail as UnusualActivityDetail).items ?? [];
+    body = `${(n.detail as UnusualActivityDetail).summary}.${items.length ? ` ${items.join(", ")}.` : ""}`;
   }
   return { title: `${emailCategoryLabel(category)}: ${ref}`, body, href };
 }
