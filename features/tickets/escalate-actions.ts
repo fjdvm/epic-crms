@@ -16,6 +16,8 @@ import { canWork, READ_ONLY_REFUSAL, shopRole } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
 import { ticketsDatabase, ticketsWriterDatabase } from "@/lib/tickets-db";
 
+import { id as idField } from "@/lib/validation/fields";
+
 import { auditTicketDenied } from "./tickets-audit";
 import { escalateTicket, sendBackEscalation, takeEscalation, type ManagerRecipient } from "./escalate";
 import type { EscalateFailure, EscalationReason } from "./escalate-reasons";
@@ -50,6 +52,10 @@ async function act(
   if (!canWork(staff)) {
     await denied(READ_ONLY_REFUSAL.reason);
     return READ_ONLY_REFUSAL as EscalateOutcome;
+  }
+  if (!idField().safeParse(ticketId).success) {
+    await denied("not-found");
+    return { ok: false, reason: "not-found" };
   }
 
   try {

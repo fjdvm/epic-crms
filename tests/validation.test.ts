@@ -8,17 +8,17 @@ import { readJson, readQuery, upstream } from "@/lib/validation/route";
 
 describe("normalisers", () => {
   it("cleans text to NFC, trims it and makes line breaks plain", () => {
-    expect(cleanText("  café\r\nok 　")).toBe("café\nok");
+    expect(cleanText("  cafe\u0301\r\nok \u3000")).toBe("caf\u00e9\nok");
   });
 
   it("refuses angle brackets, control and invisible characters, but not emoji joiners", () => {
     expect(hasRefusedCharacter("<script>")).toBe(true);
     expect(hasRefusedCharacter("bad\u0000")).toBe(true);
-    expect(hasRefusedCharacter("flip‮")).toBe(true);
-    expect(hasRefusedCharacter("blankㅤ")).toBe(true);
+    expect(hasRefusedCharacter("flip\u202e")).toBe(true);
+    expect(hasRefusedCharacter("blank\u3164")).toBe(true);
     expect(hasRefusedCharacter("two\nlines")).toBe(true);
     expect(hasRefusedCharacter("two\nlines\tok", true)).toBe(false);
-    expect(hasRefusedCharacter("family \u{1F468}‍\u{1F469}")).toBe(false);
+    expect(hasRefusedCharacter("family \u{1F468}\u200d\u{1F469}")).toBe(false);
     expect(hasRefusedCharacter("Salamat po! ₱150")).toBe(false);
   });
 

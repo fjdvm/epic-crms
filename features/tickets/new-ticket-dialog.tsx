@@ -23,6 +23,8 @@ import { TICKET_CATEGORIES, TICKET_PRIORITIES, type TicketCategory, type TicketP
 
 const REASONS: Record<Exclude<OpenTicketOutcome, { ok: true }>["reason"], string> = {
   "empty-subject": "Give the Ticket a subject.",
+  "subject-too-long": "Keep the subject to 200 characters or fewer.",
+  "message-too-long": "Keep the description to 5,000 characters or fewer.",
   "invalid-priority": "Choose a Priority.",
   "invalid-category": "Choose a Category.",
   "empty-message": "Write a description, so the Customer has something to read.",

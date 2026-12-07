@@ -8,6 +8,8 @@ export async function GET(request: Request) {
   await requireModule(TICKETS_MODULE);
   const params = new URL(request.url).searchParams;
   const customerId = params.get("customerId");
+  // An id longer than any Customer's cannot match one: nothing to read.
+  if (customerId && customerId.length > 100) return Response.json([], { headers: { "Cache-Control": "private, no-store" } });
   try {
     const choices = customerId
       ? await customerOrders(ticketsDatabase(), customerId)

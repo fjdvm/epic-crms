@@ -50,3 +50,12 @@ export function isoDay(raw: string): string | null {
   const date = new Date(`${text}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text ? text : null;
 }
+
+/**
+ * A free-form message (a reply, a note) made safe to keep and send without refusing it: cleaned like `cleanText`,
+ * with control characters other than newlines and tabs, and direction overrides that could disguise the text, removed.
+ * Angle brackets stay, because people write "<3" and "->"; nothing renders messages as HTML.
+ */
+export function cleanMessage(raw: string): string {
+  return cleanText(raw).replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "").trim();
+}
