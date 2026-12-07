@@ -87,12 +87,13 @@ function Progress({ order, hasReturn }: { order: OrderDetail; hasReturn: boolean
     <div className="space-y-3">
       {phase === "failed" && <Banner tone="red">Failed: a delivery attempt failed and has not been rebooked.</Banner>}
       {returnNote}
-      <Steps current={current} done={done} subStep={step} />
+      <Steps current={current} done={done} delivered={phase === "delivered"} subStep={step} />
     </div>
   );
 }
 
-function Steps({ current: at, done, subStep }: { current: number; done: boolean; subStep: string | null }) {
+/** `delivered`: the last step reads Delivered, not Completed, while the Return window is open and the Customer has not marked it received. */
+function Steps({ current: at, done, delivered, subStep }: { current: number; done: boolean; delivered: boolean; subStep: string | null }) {
   const steps = STEPS;
   // Once completed, every step is done.
   const current = done ? steps.length : at;
@@ -127,7 +128,7 @@ function Steps({ current: at, done, subStep }: { current: number; done: boolean;
                 i <= current ? "font-medium text-[#1f1a2e]" : "text-[#9a93a8]",
               )}
             >
-              {PHASE_LABELS[step]}
+              {PHASE_LABELS[delivered && step === "completed" ? "delivered" : step]}
               {i === current && step === "to-ship" && subStep && <span className="block text-[11px] font-normal text-[#6e6680]">{subStep}</span>}
             </span>
           </div>
