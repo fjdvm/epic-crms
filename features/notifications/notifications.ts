@@ -7,7 +7,7 @@ export interface NewCustomer {
   name: string;
 }
 
-export type NotificationKind = "new-customer" | "ticket-new" | "ticket-message" | "ticket-not-fixed" | "ticket-reassigned" | "ticket-escalated" | "ticket-sent-back" | "feedback-low" | "order-delivery-fee" | "order-placed" | "order-free-delivery" | "order-payment-proof" | "order-overdue" | "payment-review" | "payment-review-overdue" | "return-requested" | "delivery-no-rider" | "delivery-failed" | "delivery-late" | "ticket-sla-missed";
+export type NotificationKind = "new-customer" | "ticket-new" | "ticket-message" | "ticket-not-fixed" | "ticket-reassigned" | "ticket-escalated" | "ticket-sent-back" | "feedback-low" | "order-delivery-fee" | "order-placed" | "order-free-delivery" | "order-payment-proof" | "order-overdue" | "payment-review" | "payment-review-overdue" | "return-requested" | "delivery-no-rider" | "delivery-failed" | "delivery-late" | "ticket-sla-missed" | "payment-conflict" | "refund-failed" | "courier-conflict";
 
 /** What a Reassign alert says. `side` is whether the reader was the previous or the new Claimer. */
 export interface ReassignDetail {
@@ -51,7 +51,15 @@ export interface DeliveryLateDetail {
   late: "no-pickup" | "past-eta";
 }
 
-export type NotificationDetail = ReassignDetail | EscalationDetail | SentBackDetail | SlaMissedDetail | DeliveryFailedDetail | DeliveryLateDetail;
+/**
+ * What a conflict alert (#922) is about, never an amount: money paid after the Order was cancelled or for a different
+ * amount; which refund failed (a cancellation, one after dispatch, or a Return); or Lalamove Completed or cancelled.
+ */
+export interface ConflictDetail {
+  reason: "cancelled" | "amount" | "cancellation" | "dispatched-cancellation" | "return" | "completed";
+}
+
+export type NotificationDetail = ReassignDetail | EscalationDetail | SentBackDetail | SlaMissedDetail | DeliveryFailedDetail | DeliveryLateDetail | ConflictDetail;
 
 export interface Notification {
   id: string;
@@ -105,6 +113,8 @@ export function visibleTo(sql: postgres.Sql | postgres.TransactionSql, viewer: V
     or (kind = 'return-requested' and ${viewer.returns})
     or (kind = 'delivery-no-rider' and ${viewer.fulfilment === true})
     or (kind in ('delivery-failed', 'delivery-late') and ${viewer.fulfilment === true || (viewer.orders && viewer.manager === true)})
+    or (kind in ('payment-conflict', 'refund-failed') and ${viewer.payments && viewer.manager === true})
+    or (kind = 'courier-conflict' and ${viewer.fulfilment === true && viewer.manager === true})
     or (kind = 'ticket-sla-missed' and ${viewer.ticketsStaffId !== null && viewer.manager === true})
     or (kind in ('ticket-new', 'ticket-message', 'ticket-not-fixed', 'ticket-reassigned', 'ticket-escalated', 'ticket-sent-back') and ${viewer.ticketsStaffId !== null}
       and (recipient_id is null or recipient_id = ${viewer.ticketsStaffId}))

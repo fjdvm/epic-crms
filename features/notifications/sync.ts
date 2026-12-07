@@ -19,6 +19,7 @@ import { fingerprintReturnPhotos } from "@/features/returns/return-flags";
 import { syncReturnEvents } from "./return-events";
 import { syncDeliveryEvents } from "./delivery-events";
 import { syncFailedDeliveryEvents } from "./failed-delivery-events";
+import { syncConflictEvents } from "./conflict-events";
 
 type Connection = () => postgres.Sql;
 
@@ -27,7 +28,7 @@ export async function fingerprintNewReturnPhotos(writer: postgres.Sql, reader: p
   await fingerprintReturnPhotos(reader, writer, fetchReturnPhoto, undefined, 10)
     .catch((error) => console.error("Return photo fingerprinting failed", error));
 }
-export type SyncBatch = Record<"customers" | "tickets" | "feedback" | "orders" | "returns" | "cancellations" | "cancelRequests" | "orderAudit" | "deliveries" | "failedDeliveries" | "slaMissed", SyncResult | { error: string }>;
+export type SyncBatch = Record<"customers" | "tickets" | "feedback" | "orders" | "returns" | "cancellations" | "cancelRequests" | "orderAudit" | "deliveries" | "failedDeliveries" | "slaMissed" | "conflicts", SyncResult | { error: string }>;
 
 /** The poll, scheduler and signal use the same truth and ledgers. Each feed fails independently. */
 export async function syncNotifications({ writer = crmsDatabase, reader = database, tickets = ticketsDatabase, copies = true }: {
@@ -47,6 +48,7 @@ export async function syncNotifications({ writer = crmsDatabase, reader = databa
     orders: await attempt("Order", () => syncOrderEvents(writer(), tickets())),
     deliveries: await attempt("Lalamove delivery", () => syncDeliveryEvents(writer(), reader())),
     failedDeliveries: await attempt("Failed delivery", () => syncFailedDeliveryEvents(writer(), reader())),
+    conflicts: await attempt("Conflict", () => syncConflictEvents(writer(), reader())),
     orderAudit: await attempt("Order audit", async () => {
       await syncOrderAudit({
         orders: () => reader()`select id, created_at from public.orders`,

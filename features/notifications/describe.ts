@@ -3,7 +3,7 @@ import { returnAnchor } from "@/features/returns/anchor";
 
 import { escalationReasonLabel } from "@/features/tickets/escalate-reasons";
 
-import type { DeliveryFailedDetail, DeliveryLateDetail, EscalationDetail, Notification, ReassignDetail, SentBackDetail, SlaMissedDetail } from "./notifications";
+import type { ConflictDetail, DeliveryFailedDetail, DeliveryLateDetail, EscalationDetail, Notification, ReassignDetail, SentBackDetail, SlaMissedDetail } from "./notifications";
 
 /** What a Lalamove booking that ended before pickup means for the team (#920). */
 const ENDED_BEFORE_PICKUP: Record<DeliveryFailedDetail["status"], string> = {
@@ -86,6 +86,19 @@ export function describeNotification(n: Notification): { text: string; href: str
       const target = (n.detail as SlaMissedDetail | null | undefined)?.target === "resolve" ? "resolve" : "first reply";
       return { text: `${ticket} for ${n.customerName} missed its ${target} Service level`, href };
     }
+    case "payment-conflict":
+      return (n.detail as ConflictDetail | null | undefined)?.reason === "cancelled"
+        ? { text: `A Xendit payment for Order #${n.orderId} arrived after it was cancelled. A Manager must refund it`, href: "/transactions?tab=payment" }
+        : { text: `A Xendit payment for Order #${n.orderId} does not match the Order. A Manager must refund or settle it`, href: "/transactions?tab=payment" };
+    case "refund-failed": {
+      const reason = (n.detail as ConflictDetail | null | undefined)?.reason;
+      const what = reason === "return" ? "Return refund" : "cancellation refund";
+      return { text: `Xendit could not send the ${what} for Order #${n.orderId} to ${n.customerName}. Retry it or record it sent by hand`, href: "/transactions?tab=refund" };
+    }
+    case "courier-conflict":
+      return (n.detail as ConflictDetail | null | undefined)?.reason === "completed"
+        ? { text: `Lalamove says Order #${n.orderId} was delivered, but it is not marked delivered`, href: `/delivery/${n.orderId}` }
+        : { text: `Lalamove cancelled the booking for Order #${n.orderId}, but it still shows dispatched with no failed delivery`, href: `/delivery/${n.orderId}` };
     case "ticket-not-fixed":
       return { text: `${n.customerName} says ${ticket} is not fixed`, href };
   }

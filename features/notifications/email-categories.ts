@@ -61,6 +61,9 @@ export const EMAIL_CATEGORY_OF: Readonly<Record<NotificationKind, EmailCategory 
   "delivery-no-rider": "delivery",
   "delivery-failed": "delivery",
   "delivery-late": "delivery",
+  "payment-conflict": "conflicts",
+  "refund-failed": "conflicts",
+  "courier-conflict": "conflicts",
 };
 
 /** Manager alert emails (#918): these categories go only to Manager-level Roles, even when Staff see the alert in the bell. */
