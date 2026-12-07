@@ -16,6 +16,7 @@ export async function GET(_request: Request, context: RouteContext<"/api/payment
   if (!canManage(staff)) return notFound();
 
   const { id } = await context.params;
+  if (!id || id.length > 100) return notFound();
   try {
     const fileId = await qrFileId(crmsDatabase(), id);
     if (!fileId) return notFound();

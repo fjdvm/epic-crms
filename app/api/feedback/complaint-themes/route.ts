@@ -4,9 +4,11 @@ import { FEEDBACK_MODULE } from "@/lib/portal/config";
 import { requireModule } from "@/lib/portal/staff";
 import { ticketsDatabase } from "@/lib/tickets-db";
 import { openComplaintThemes } from "@/features/feedback/complaint-themes";
+import { isoDay } from "@/lib/validation/normalize";
 
 const headers = { "Cache-Control": "private, no-store" };
-const day = (value: unknown) => value === undefined || value === null || (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value));
+/** No day, or a YYYY-MM-DD day that exists on the calendar (no 30 February). */
+const day = (value: unknown) => value === undefined || value === null || (typeof value === "string" && isoDay(value) === value);
 
 /**
  * Called when a Manager opens the Feedback page for a period, and by Refresh (`refresh: true`). Never on a timer, focus or

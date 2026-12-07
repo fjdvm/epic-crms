@@ -18,7 +18,7 @@ export function GET(request: NextRequest) {
 
   const back = new URL("/", request.url);
   const from = request.headers.get("referer");
-  if (from && new URL(from).origin === back.origin) back.href = from;
+  if (from && URL.canParse(from) && new URL(from).origin === back.origin) back.href = from;
 
   const response = NextResponse.redirect(back, 303);
   response.cookies.set(DEV_ROLE_COOKIE, role, { path: "/", sameSite: "lax" });

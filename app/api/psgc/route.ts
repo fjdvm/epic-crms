@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { listBarangays, listCities, listProvinces, listRegions, type PsgcOption } from "@/lib/psgc";
+import { listBarangays, listCities, listProvinces, listRegions, NO_PROVINCE, type PsgcOption } from "@/lib/psgc";
 
 /**
  * Options for the cascading address picker, from the bundled PSGC list (no outside call). `level` is the list wanted;
@@ -10,6 +10,9 @@ export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams;
   const level = q.get("level");
   const region = q.get("region") ?? "";
+  // PSGC codes are digits (a Province may be NO_PROVINCE); anything else names no place, so there is nothing to list.
+  const codes = [region, q.get("province") ?? "", q.get("city") ?? ""];
+  if (codes.some((code) => code !== NO_PROVINCE && !/^\d{0,12}$/.test(code))) return NextResponse.json({ options: [] }, { headers: { "Cache-Control": "private, no-store" } });
   let options: PsgcOption[];
   if (level === "region") options = listRegions();
   else if (level === "province") options = listProvinces(region);
