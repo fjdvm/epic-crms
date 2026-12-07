@@ -265,6 +265,29 @@ it("a Staff cancellation request waits for a Manager without cancelling or handl
   expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "approval.requested" }));
 });
 
+it("a declined cancellation is reopened when Staff or a Manager ask again, and a Manager can then approve it", async () => {
+  await db.sql`update orders set status = 'dispatched', payment_method = 'cash-on-delivery' where id = 1`;
+  await signIn("ana");
+  const first = await requestDispatchedCancellation(1, "Customer asked to stop delivery");
+  if (!("approvalId" in first) || !first.approvalId) throw new Error("Expected Manager approval");
+  await signIn("mario");
+  expect(await decideApproval("Fulfilment", first.approvalId, "decline", "Rider is almost there")).toMatchObject({ ok: true });
+  const [declined] = await db.sql`select approval_status from order_cancellations where order_id = 1`;
+  expect(declined.approval_status).toBe("declined");
+  notices.length = 0;
+  await signIn("ana");
+  const again = await requestDispatchedCancellation(1, "Customer called back: cannot receive it");
+  expect(again).toMatchObject({ ok: false, reason: "Waiting for approval", status: "waiting-manager", approvalId: first.approvalId });
+  const [request] = await db.sql`select status, reason, decline_reason, manager_id from crms.approval_requests where id = ${first.approvalId}`;
+  expect(request).toEqual({ status: "waiting-manager", reason: "Customer called back: cannot receive it", decline_reason: null, manager_id: null });
+  expect(notices).toContainEqual(expect.objectContaining({ userIds: ["mario"] }));
+  expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "order.cancellation_requested", description: expect.stringContaining("again, after a decline") }));
+  await signIn("mario");
+  expect(await decideApproval("Fulfilment", first.approvalId, "approve")).toMatchObject({ ok: true });
+  const [approved] = await db.sql`select approval_status from order_cancellations where order_id = 1`;
+  expect(approved.approval_status).toBe("approved");
+});
+
 async function cancellation(amount = 10000, method = "cash-on-delivery") {
   await db.sql`update orders set status = 'dispatched', payment_method = ${method} where id = 1`;
   await db.sql`insert into order_lines (order_id, product_name, price_in_centavos, quantity) values (1,'Cake',${amount},1)`;

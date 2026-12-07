@@ -379,6 +379,11 @@ export class FakeStorefront {
         const [order] = await tx`select * from orders where id = ${id} for update`;
         if (!order || order.status !== "dispatched") return Response.json({ error: "Order already changed." }, { status: 409 });
         if (input.action === "request") {
+          // Like the storefront: a Staff or Manager request reopens a declined one for a Manager, keeping its id.
+          const [reopened] = await tx`update order_cancellations set approval_status = 'waiting-manager', decline_reason = null, reason = ${input.reason},
+            actor_type = 'staff', actor_id = ${input.staffId}, actor_name = ${input.staffName}
+            where order_id = ${id} and status = 'waiting-manager' and approval_status = 'declined' returning *`;
+          if (reopened) return Response.json({ id, requestId: reopened.id, status: "waiting-manager", reopened: true });
           const [r] = await tx`insert into order_cancellations (id,order_id,reason,actor_type,actor_id,actor_name)
             values (${randomUUID()},${id},${input.reason},'staff',${input.staffId},${input.staffName}) on conflict (order_id) do update set order_id = excluded.order_id returning *`;
           return Response.json({ id, requestId: r.id, status: r.status === "waiting-manager" ? r.approval_status : r.status });

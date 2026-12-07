@@ -676,7 +676,7 @@ export type CancellationDecision = { requestId: string; stockOutcome: "restock" 
 export type LossWriteOffItem = { orderLineId: number | null; productName: string; quantity: number; state: "pending" | "sent" | "failed"; number: string | null; error: string | null };
 /** What happened to the Lalamove booking when a Manager approved cancelling a dispatched Order (epic-crms#914). */
 export type CourierCancel = { outcome: "cancelled" | "refused" | "none"; reason: string | null; bookingId: string | null };
-export type CancellationResult = { ok: true; requestId: string; status: string; writeOffs?: LossWriteOffItem[]; courierCancel?: CourierCancel } | { ok: false; reason: string };
+export type CancellationResult = { ok: true; requestId: string; status: string; writeOffs?: LossWriteOffItem[]; courierCancel?: CourierCancel; reopened?: boolean } | { ok: false; reason: string };
 
 /** Stable request IDs make explicit recovery safe; never automatically retry a cancellation. */
 export async function changeDispatchedCancellation(id: number, input: { action: "request"; reason: string } | { action: "decide"; requestId: string; decision: "approved" | "declined"; reason: string } | ({ action: "settle" } & CancellationDecision), staff: { id: string; name: string }): Promise<CancellationResult> {
@@ -697,7 +697,7 @@ export async function changeDispatchedCancellation(id: number, input: { action: 
     const courierCancel = courier && ["cancelled", "refused", "none"].includes(courier.outcome)
       ? { outcome: courier.outcome, reason: typeof courier.reason === "string" ? courier.reason : null, bookingId: typeof courier.bookingId === "string" ? courier.bookingId : null } as CourierCancel
       : undefined;
-    return { ok: true, requestId: body.requestId, status: body.status, ...(Array.isArray(body.writeOffs) ? { writeOffs: body.writeOffs as LossWriteOffItem[] } : {}), ...(courierCancel ? { courierCancel } : {}) };
+    return { ok: true, requestId: body.requestId, status: body.status, ...(body.reopened === true ? { reopened: true } : {}), ...(Array.isArray(body.writeOffs) ? { writeOffs: body.writeOffs as LossWriteOffItem[] } : {}), ...(courierCancel ? { courierCancel } : {}) };
   } catch { return { ok: false, reason: uncertain }; }
 }
 

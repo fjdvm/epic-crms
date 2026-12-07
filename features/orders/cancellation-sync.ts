@@ -17,7 +17,23 @@ export async function syncCancellationRequests(reader: postgres.Sql = database()
         values (${r.id}, 'Fulfilment', 'order.cancel-after-dispatch', ${String(r.order_id)}, ${tx.json({ requestId: r.id })}, 0,
         (select limit_in_centavos from crms.approval_settings where singleton), ${r.reason}, ${r.actor_type === "customer" ? `customer:${r.actor_id}` : r.actor_id}, ${r.actor_name})
         on conflict do nothing returning id`;
-      if (!inserted.length) return;
+      if (!inserted.length) {
+        // The storefront reopened a declined request (a Staff or Manager asked again, keeping its id): reopen its Approval for
+        // the Managers under the new requester and reason. Its old notices are cleared so the next decision is delivered.
+        if (r.approval_status !== "waiting-manager") return;
+        const requester = r.actor_type === "customer" ? `customer:${r.actor_id}` : r.actor_id;
+        const reopened = await tx`update crms.approval_requests set status = 'waiting-manager', reason = ${r.reason}, requester_id = ${requester},
+          requester_name = ${r.actor_name}, manager_id = null, manager_name = null, manager_at = null, decline_reason = null
+          where id = ${r.id} and action = 'order.cancel-after-dispatch' and status = 'declined' returning id`;
+        if (!reopened.length) return;
+        created++;
+        await tx`delete from crms.approval_notices where request_id = ${r.id} and delivered_at is not null`;
+        await tx`insert into crms.approval_events (id, request_id, action, actor_id, actor_name, details)
+          values (${randomUUID()}, ${r.id}, 'approval.requested', ${r.actor_id}, ${r.actor_name}, ${tx.json({ orderId: r.order_id, reopened: true })})`;
+        await tx`insert into crms.approval_notices (key, request_id, audience, text)
+          values (${`approval:${r.id}:waiting-manager:manager`}, ${r.id}, 'manager', ${`${r.actor_name} asked again to cancel Order #${r.order_id}: ${r.reason}`}) on conflict do nothing`;
+        return;
+      }
       created++;
       await tx`insert into crms.approval_events (id, request_id, action, actor_id, actor_name, details)
         values (${randomUUID()}, ${r.id}, 'approval.requested', ${r.actor_id}, ${r.actor_name}, ${tx.json({ orderId: r.order_id })})`;
