@@ -1,5 +1,6 @@
 import { LayoutGrid, List } from "lucide-react";
 
+import { HeaderActions } from "@/components/layout/header-slot";
 import { cn } from "@/lib/utils";
 
 import type { OrderTab } from "./orders";
@@ -33,7 +34,7 @@ export function href(params: OrderListParams, change: Partial<OrderListParams>):
 }
 
 /**
- * List or Cards. Both stay on the Orders page: Cards is `/orders?view=cards`, and List goes back to the table on the
+ * List or Cards, shown in the header beside the bell. Both stay on the Orders page: Cards is `/orders?view=cards`, and List goes back to the table on the
  * tab that was open. The choice is remembered, so the Orders page opens in it next time. Links prefetch, so the
  * other view is usually already there when clicked.
  */
@@ -44,7 +45,8 @@ export function ViewToggle({ params }: { params: OrderListParams }) {
   const off = "text-[#52525b] hover:bg-[#f3f0f7] hover:text-[#18181b]";
 
   return (
-    <nav aria-label="Orders view" className="flex shrink-0 gap-1 rounded-lg border border-[#e6e1ee] bg-white p-1">
+    <HeaderActions>
+    <nav aria-label="Orders view" className="flex shrink-0 gap-1 rounded-lg bg-white p-1">
       <ViewToggleLink page="orders" view="list" href={href(params, { view: "list", page: 1 })} prefetch aria-label="List view" title="List view"
         aria-current={cards ? undefined : "page"} className={cn(option, cards ? off : on)}>
         <List aria-hidden className="size-4" />
@@ -54,5 +56,6 @@ export function ViewToggle({ params }: { params: OrderListParams }) {
         <LayoutGrid aria-hidden className="size-4" />
       </ViewToggleLink>
     </nav>
+    </HeaderActions>
   );
 }

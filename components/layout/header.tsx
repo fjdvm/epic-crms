@@ -3,6 +3,7 @@
 import { HeaderNotifications } from "./header-notifications";
 import { useFeedActions, useLiveFeed } from "@/features/notifications/live-updates";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { HeaderSlotTarget } from "./header-slot";
 
 export function Header() {
   const notifications = useLiveFeed();
@@ -13,8 +14,9 @@ export function Header() {
       <SidebarTrigger className="h-8 w-8 shrink-0 rounded-md hover:bg-sidebar-accent text-foreground transition-all cursor-pointer" />
       <div className="flex-1" />
 
-      {/* Right: Notifications */}
-      <div className="flex items-center gap-xs shrink-0">
+      {/* Right: the page's own controls (the view toggle), then Notifications */}
+      <div className="flex items-center gap-2 shrink-0">
+        <HeaderSlotTarget className="flex items-center empty:hidden" />
         <HeaderNotifications feed={notifications} onMarkRead={markRead} onMarkAllRead={markAllRead} />
       </div>
     </header>

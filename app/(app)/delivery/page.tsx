@@ -1,10 +1,8 @@
 import { cookies } from "next/headers";
 import { after } from "next/server";
-import Link from "next/link";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { BackgroundRefresh } from "@/features/orders/background-refresh";
-import { mayReadFulfilmentReport } from "@/features/reports/fulfilment-report";
 import { deliveryBoard, loadFulfilmentBoard } from "@/features/orders/fulfilment";
 import { FulfilmentBoardView } from "@/features/orders/fulfilment-board";
 import { DeliveryListView } from "@/features/orders/delivery-list";
@@ -19,7 +17,7 @@ import { ticketsDatabase } from "@/lib/tickets-db";
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function DeliveryPage({ searchParams }: { searchParams: SearchParams }) {
-  const staff = await requireModule(FULFILMENT_MODULE);
+  await requireModule(FULFILMENT_MODULE);
   // No view in the URL (the sidebar, a back link, a reload of `/delivery`): the one the user last chose.
   const view = parseDeliveryView((await searchParams).view, (await cookies()).get(VIEW_COOKIES.delivery)?.value);
 
@@ -38,11 +36,6 @@ export default async function DeliveryPage({ searchParams }: { searchParams: Sea
         </p>
        </div>
        <DeliveryViewToggle view={view} />
-       {mayReadFulfilmentReport(staff.role) && (
-        <Link href="/delivery/reports" prefetch className="rounded-lg border border-[#e4e4e7] bg-white px-3.5 py-2 text-sm font-medium text-[#18181b]">
-          Reports
-        </Link>
-       )}
       </div>
       {result.ok ? (
         view === "cards" ? <FulfilmentBoardView board={deliveryBoard(result.board)} /> : <DeliveryListView board={deliveryBoard(result.board)} />
