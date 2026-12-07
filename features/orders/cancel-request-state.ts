@@ -13,6 +13,13 @@ export interface CancelRequestState {
   paid: boolean;
 }
 
+/**
+ * The statuses a Customer's cancel request can be on: To pay (an old request from before 2026-12-06) and To ship before packing,
+ * which is `paid`, or Cash on Delivery `confirmed`. A paid Order is the usual one (found live in epic-crms#927: it was missing,
+ * so Staff saw Pack order and no notice while a request waited).
+ */
+export const CANCEL_REQUEST_STATUSES: readonly string[] = ["placed", "confirmed", "awaiting payment", "paid"];
+
 /** The latest request on this Order, or null when there is none or CREOMS cannot read it (the Order then shows no request). */
 export async function loadCancelRequest(orderId: number): Promise<CancelRequestState | null> {
   try {

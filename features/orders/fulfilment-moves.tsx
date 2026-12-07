@@ -119,7 +119,7 @@ function DispatchDelivery({ id, triggerClassName, triggerLabel, triggerVariant, 
       triggerVariant={triggerVariant}
       triggerClassName={cn(triggerLabel === undefined && DISPATCH_COLOUR, triggerClassName)}
       title={`Mark Order #${id} as dispatched?`}
-      description="Book Lalamove here, or record a booking you made yourself. The Customer is emailed once, with the tracking link. A dispatched Order can no longer be cancelled."
+      description="Book Lalamove here, or record a booking you made yourself. The Customer is emailed once, with the tracking link. After dispatch, only a Manager can cancel it."
       confirm={booking ? "Book Lalamove and dispatch" : "Mark as dispatched"}
       busy={booking ? "Booking Lalamove…" : "Dispatching…"}
       disabled={!booking && !form.valid}
