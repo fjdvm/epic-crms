@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
 import { crmsDatabase } from "@/lib/crms-db";
@@ -26,8 +27,9 @@ export async function requestDispatchedCancellation(id: number, reason: string, 
   try {
     const result = await changeDispatchedCancellation(id, { action: "request", reason: reason.trim() }, staff);
     if (!result.ok) return refused(result);
-    // A request starts a Manager approval, so its event is a pending audit record (#743). The request id makes a replay one event.
-    await auditFulfilment(id, staff, "order.cancellation_requested", `${staff.name} asked to cancel dispatched Order #${id}.`, { request_id: result.requestId, status: result.status, ...(aiDrafted === true ? { ai_drafted_reason: true } : {}) }, result.requestId, true);
+    // A request starts a Manager approval, so its event is a pending audit record (#743). The request id makes a replay one event;
+    // a request that reopened a declined one (same id) is its own event.
+    await auditFulfilment(id, staff, "order.cancellation_requested", `${staff.name} asked to cancel dispatched Order #${id}${result.reopened ? " again, after a decline" : ""}.`, { request_id: result.requestId, status: result.status, ...(result.reopened ? { reopened: true } : {}), ...(aiDrafted === true ? { ai_drafted_reason: true } : {}) }, result.reopened ? `${result.requestId}:reopened:${randomUUID()}` : result.requestId, true);
     if (aiDrafted === true) {
       // A submitted ✨ reason is an accepted AI suggestion, logged under the person's name.
       await approvals().acceptAI(staff, FULFILMENT_MODULE, "cancel-reason:dispatched", `order:${id}`).catch(() => undefined);

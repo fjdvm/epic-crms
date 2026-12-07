@@ -36,7 +36,7 @@ export function updatedAt(order: FulfilmentOrder): Date {
   return new Date(Math.max(...times.map((t) => new Date(t).getTime())));
 }
 
-const PHASE_RANK: Record<OrderPhase, number> = { "to-pay": 2, "to-ship": 3, "to-receive": 5, failed: 5, completed: 6, cancelled: 7 };
+const PHASE_RANK: Record<OrderPhase, number> = { "to-pay": 2, "to-ship": 3, "to-receive": 5, failed: 5, delivered: 6, completed: 6, cancelled: 7 };
 
 /** Needs attention first: an open failed delivery, then cash to record, then each phase in turn; oldest first within. */
 export function deliveryPriority(order: FulfilmentOrder): number {

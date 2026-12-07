@@ -12,11 +12,12 @@ import { formatDate } from "@/features/customer-profiles/format";
 import { orderLabel } from "@/features/customer-profiles/rules";
 
 import { useDeliveryFilter } from "./delivery-filters";
-import { DELIVERY_TABS, ordersOnTab, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
+import { DELIVERY_TABS, ordersInColumn, ordersOnTab, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
 import { boardNote, COLUMN_FRAME, COLUMNS_FRAME_3, DELIVERY_BOARD_COLUMNS } from "./fulfilment-layout";
 import { PhaseChips } from "./phase-chips";
 import { FulfilmentMove, type MoveStatus } from "./fulfilment-moves";
 import { MoveRules } from "./move-rules";
+import { UnreachableBadge } from "./unreachable-badge";
 
 /** The columns a card may be dragged to from each column. A drop only opens the card's own next move (pack, dispatch or deliver) to confirm. */
 const DROPS: Record<string, string> = {
@@ -58,6 +59,7 @@ function FulfilmentCard({ order, moves, ref, ...drag }: { order: FulfilmentOrder
           ? `Delivered ${formatDate(order.deliveredAt)}`
           : `${orderLabel(order.fulfillmentMethod)} · ${orderLabel(order.paymentMethod)}`}
       </p>
+      <UnreachableBadge order={order} />
       {order.failedOpen && (
         <Link href={`/orders/${order.id}/failed-delivery`} className={`${ABOVE_ROW_LINK} text-xs font-medium text-[#b42318]`}>
           Failed delivery · resolve
@@ -133,7 +135,7 @@ function Columns({ board, moves, sorted }: { board: FulfilmentBoard; moves: Move
     <DragDropContext onDragStart={({ source }) => setDragFrom(source.droppableId)} onDragEnd={dropped}>
       <div className={COLUMNS_FRAME_3}>
         {DELIVERY_BOARD_COLUMNS.map(({ key, label }) => (
-          <Column key={key} id={key} label={label} orders={sorted(ordersOnTab(board, key))} dragFrom={dragFrom} moves={moves} />
+          <Column key={key} id={key} label={label} orders={sorted(ordersInColumn(board, key))} dragFrom={dragFrom} moves={moves} />
         ))}
       </div>
     </DragDropContext>
@@ -167,7 +169,7 @@ function Grid({ tab, orders, moves }: { tab: FulfilmentTab; orders: FulfilmentOr
 
 /** The board with one Order moved to a status, as it will be once the server confirms. */
 function moved(board: FulfilmentBoard, { id, status }: { id: number; status: MoveStatus }): FulfilmentBoard {
-  return { orders: board.orders.map((o) => (o.id === id ? { ...o, status, ...(status === "delivered" ? { deliveredAt: new Date() } : {}) } : o)) };
+  return { orders: board.orders.map((o) => (o.id === id ? { ...o, status, ...(status === "delivered" ? { deliveredAt: new Date(), completedAt: new Date() } : {}) } : o)) };
 }
 
 /** Tabs filter the same Orders; none of them is a status. */

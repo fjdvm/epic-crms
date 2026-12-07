@@ -49,6 +49,14 @@ export type NextStep = "rebook" | "request-cancellation" | "await-customer";
 /** Lalamove's reason when the rider could not reach the recipient after pickup; the storefront saves it. */
 export const LALAMOVE_FAILED_REASON = "Recipient unreachable";
 
+/** The badge on an Order whose open failed delivery was the rider not reaching the Customer (owner's decision, 2026-12-07). */
+export const UNREACHABLE_BADGE = "Customer unreachable";
+
+/** Recipient unreachable opens no cancellation: the Customer chooses a refund request or a Ticket. */
+export function isUnreachable(reason: string | null | undefined): boolean {
+  return reason === LALAMOVE_FAILED_REASON;
+}
+
 /** One failed attempt as the screen shows it; the storefront keeps these after rebooking. */
 export interface FailedAttempt {
   id: string;
@@ -87,7 +95,10 @@ export function openAttempt(attempts: readonly FailedAttempt[], orderId: number)
 }
 
 /** The message Staff start from; they can edit it before it is sent. There is no redelivery, so it says "order again". */
-export function defaultMessage(firstName: string, orderId: number, step: NextStep): string {
+export function defaultMessage(firstName: string, orderId: number, step: NextStep, reason?: string): string {
+  if (isUnreachable(reason)) {
+    return `Hi ${firstName}! Our rider couldn't reach you at the delivery address for Order #${orderId}, so it is coming back to us. Your payment is safe and nothing has been refunded yet. Open your order to request a refund or raise a ticket. Salamat!`;
+  }
   const plan = step === "rebook"
     ? "We will book another rider and email you their details. Salamat!"
     : "We will cancel it and refund your payment once a manager approves, and email you when it's done. You're welcome to order again anytime. Salamat!";

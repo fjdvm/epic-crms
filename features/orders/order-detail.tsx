@@ -16,6 +16,7 @@ import { CARD, CARD_TITLE } from "@/features/tickets/ticket-detail";
 import type { OrderDetail } from "./orders";
 import type { LineReservation } from "./stock";
 import { LiveActions, LiveProgress, LiveStatus, LiveWhen, OrderLiveProvider } from "./order-live";
+import { UnreachableBadge } from "./unreachable-badge";
 import { PaymentPill } from "./status-pill";
 import { EmailNotSent } from "./email-not-sent";
 import { CancelDispatched, CancellationNote } from "./cancel-dispatched";
@@ -149,6 +150,7 @@ export function OrderDetailView({
               {hasFreeDelivery(order) && (
                 <span className="rounded-full bg-[#e3f4e8] px-2.5 py-0.5 text-xs font-medium text-[#1e6b3a]">Free delivery</span>
               )}
+              <UnreachableBadge order={order} />
               <FailedDeliveryFlagBadge flag={failedDeliveryFlag} />
             </div>
             {returnSummary?.replacementFor && (

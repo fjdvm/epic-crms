@@ -54,6 +54,7 @@ export const DELIVERY_TABS = [
   { key: "to-ship", label: "To ship" },
   { key: "to-receive", label: "To receive" },
   { key: "failed", label: "Failed" },
+  { key: "delivered", label: "Delivered" },
   { key: "completed", label: "Completed" },
   { key: "cancelled", label: "Cancelled" },
   { key: "returns", label: "Returns" },
@@ -74,7 +75,7 @@ export const RECENT_LIST_DAYS = 30;
 /** The Order's phase on the boards. */
 export const boardPhaseOf = (order: FulfilmentOrder): OrderPhase => phaseOf(order);
 
-const PHASE_ORDER: OrderPhase[] = ["to-pay", "to-ship", "to-receive", "failed", "completed", "cancelled"];
+const PHASE_ORDER: OrderPhase[] = ["to-pay", "to-ship", "to-receive", "failed", "delivered", "completed", "cancelled"];
 
 /**
  * Orders under a tab or column: open phases oldest first, Completed newest first by completion. Failed Orders are
@@ -84,12 +85,22 @@ export function ordersOnTab(board: FulfilmentBoard, tab: FulfilmentTab): Fulfilm
   const completedFirst = (a: FulfilmentOrder, b: FulfilmentOrder) => (b.deliveredAt?.getTime() ?? 0) - (a.deliveredAt?.getTime() ?? 0);
   const byPhase = (phase: OrderPhase) => {
     const orders = board.orders.filter((o) => boardPhaseOf(o) === phase);
-    return phase === "completed" ? orders.sort(completedFirst) : orders;
+    return phase === "completed" || phase === "delivered" ? orders.sort(completedFirst) : orders;
   };
   if (tab === "all") return PHASE_ORDER.flatMap(byPhase);
   if (tab === "all-active") return (["to-ship", "to-receive"] as const).flatMap(byPhase);
   if (tab === "returns") return board.orders.filter((o) => o.returnOpen);
   return byPhase(tab);
+}
+
+/**
+ * Orders in a board column. The last column, Completed, also holds Delivered Orders (still inside their Return window),
+ * newest delivery first, so a card marked delivered lands there instead of leaving the board for a day or two.
+ */
+export function ordersInColumn(board: FulfilmentBoard, key: "to-pay" | "to-ship" | "to-receive" | "completed"): FulfilmentOrder[] {
+  if (key !== "completed") return ordersOnTab(board, key);
+  return [...ordersOnTab(board, "delivered"), ...ordersOnTab(board, "completed")]
+    .sort((a, b) => (b.deliveredAt?.getTime() ?? 0) - (a.deliveredAt?.getTime() ?? 0));
 }
 
 /** The Delivery page's board: every Order but those still To pay, which are not ready to ship. */
@@ -117,14 +128,15 @@ export async function loadFulfilmentBoard(
     const sql = connect();
     const rows = await sql<{
       id: number; status: string; fulfillment_method: string; payment_method: string;
-      completed_at: Date | null; packed_by_name: string | null; failed_open: boolean; created_at: Date; customer_id: string; full_name: string; total: number;
+      completed_at: Date | null; window_extended: boolean; packed_by_name: string | null; failed_open: boolean; failed_reason: string | null; created_at: Date; customer_id: string; full_name: string; total: number;
       courier: string | null; courier_tracking_url: string | null; rider_name: string | null; cod_collected: boolean;
       lalamove_status: string | null; lalamove_updated_at: Date | null; return_open: boolean; lalamove_live: boolean;
     }[]>`
       select o.id, o.status, o.fulfillment_method, o.payment_method,
-        o.delivered_at as completed_at,
+        o.delivered_at as completed_at, o.refund_window_extended_at is not null as window_extended,
         to_jsonb(o)->>'packed_by_name' as packed_by_name,
         exists (select 1 from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null) as failed_open,
+        (select f.reason from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null order by f.created_at desc limit 1) as failed_reason,
         o.created_at, o.customer_id, ${sql.unsafe(customerNameSql('c'))} as full_name,
         coalesce(o.total_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0)) as total,
         o.courier, o.courier_tracking_url, o.rider_name, o.cod_collected_at is not null as cod_collected,
@@ -147,7 +159,7 @@ export async function loadFulfilmentBoard(
       where order_id in ${sql(rows.map(row => row.id))} order by id`;
     const orders: FulfilmentOrder[] = rows.map(row => ({
       id: row.id, status: row.status, fulfillmentMethod: row.fulfillment_method,
-      paymentMethod: row.payment_method, deliveredAt: row.completed_at, failedOpen: row.failed_open,
+      paymentMethod: row.payment_method, deliveredAt: row.completed_at, completedAt: row.completed_at, windowExtended: row.window_extended, failedOpen: row.failed_open, failedReason: row.failed_reason,
       packedBy: row.packed_by_name ? { name: row.packed_by_name } : null, createdAt: row.created_at,
       customerId: row.customer_id, customerName: row.full_name, total: row.total,
       paymentLabel: paymentStatusOf(row.status),

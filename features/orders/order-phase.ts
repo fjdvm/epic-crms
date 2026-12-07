@@ -2,13 +2,15 @@ import { PILL } from "@/features/tickets/pill";
 
 /**
  * Where an Order is, as the storefront and CREOMS both name it (owner's decision, 2026-12-06). Worked out from the
- * stored status, the payment method and an open failed delivery; never stored. The storefront's
+ * stored status, the payment method, an open failed delivery and, once delivered, `completedAt` and `windowExtended`
+ * (the Return window); never stored. The storefront's
  * `lib/orders/order-view.ts` (`orderPhaseOf`) holds the same rules for the Customer.
  */
 export const ORDER_PHASES = [
   { key: "to-pay", label: "To pay" },
   { key: "to-ship", label: "To ship" },
   { key: "to-receive", label: "To receive" },
+  { key: "delivered", label: "Delivered" },
   { key: "completed", label: "Completed" },
   { key: "failed", label: "Failed" },
   { key: "cancelled", label: "Cancelled" },
@@ -22,6 +24,7 @@ export const PHASE_PILLS: Record<OrderPhase, string> = {
   "to-pay": PILL.amber,
   "to-ship": PILL.purple,
   "to-receive": PILL.blue,
+  delivered: PILL.blue,
   completed: PILL.green,
   failed: PILL.red,
   cancelled: PILL.grey,
@@ -29,15 +32,21 @@ export const PHASE_PILLS: Record<OrderPhase, string> = {
 
 const COMPLETED = ["delivered", "collected", "received"];
 
-export type PhaseInput = { status: string; paymentMethod?: string; failedOpen?: boolean };
+/** `completedAt` is when it was delivered or collected; `windowExtended` is a Manager's 48-hour Return window. */
+export type PhaseInput = { status: string; paymentMethod?: string; failedOpen?: boolean; completedAt?: string | Date | null; windowExtended?: boolean };
 
 /**
  * To pay: not yet cleared to ship. A GCash, Maya or bank Order until it is paid; a Cash on Delivery Order while
  * `placed`, until Staff confirm it. To ship: `paid`, `preparing`, or Cash on Delivery `confirmed`. To receive:
- * `dispatched` or `ready for pickup`. Failed: `dispatched` with a failed delivery not yet rebooked.
+ * `dispatched` or `ready for pickup`. Delivered: `delivered` or `collected` while the Return window (24 h, 48 h once
+ * extended) is open; `received`, a closed window and no recorded time read as Completed. Failed: `dispatched` with a failed delivery not yet rebooked.
  */
-export function phaseOf({ status, paymentMethod, failedOpen = false }: PhaseInput): OrderPhase {
+export function phaseOf({ status, paymentMethod, failedOpen = false, completedAt, windowExtended = false }: PhaseInput, now = Date.now()): OrderPhase {
   if (status === "cancelled") return "cancelled";
+  if ((status === "delivered" || status === "collected") && completedAt) {
+    const closes = new Date(completedAt).getTime() + (windowExtended ? 48 : 24) * 3600e3;
+    if (closes > now) return "delivered";
+  }
   if (COMPLETED.includes(status)) return "completed";
   if (status === "dispatched") return failedOpen ? "failed" : "to-receive";
   if (status === "ready for pickup") return "to-receive";
@@ -68,6 +77,9 @@ export function awaitsConfirmation(order: PhaseInput): boolean {
  */
 export const PHASE_SQL = `case
   when o.status = 'cancelled' then 'cancelled'
+  when o.status in ('delivered', 'collected')
+    and coalesce(o.delivered_at, o.collected_at) + (case when o.refund_window_extended_at is not null then interval '48 hours' else interval '24 hours' end) > now()
+    then 'delivered'
   when o.status in ('delivered', 'collected', 'received') then 'completed'
   when o.status = 'dispatched' and exists (
     select 1 from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null

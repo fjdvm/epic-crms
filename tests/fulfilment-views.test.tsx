@@ -106,7 +106,7 @@ describe("the Fulfilment board", () => {
     });
 
     const names = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(names).toEqual(["All active 3", "To ship 3", "To receive 0", "Failed 0", "Completed 0", "Cancelled 0", "Returns 0", "All 3"]);
+    expect(names).toEqual(["All active 3", "To ship 3", "To receive 0", "Failed 0", "Delivered 0", "Completed 0", "Cancelled 0", "Returns 0", "All 3"]);
     for (const old of ["To pay", "To pack", "Preparing", "Out for delivery"]) {
       expect(screen.queryByRole("tab", { name: new RegExp(`^${old}`) })).toBeNull();
     }
@@ -119,6 +119,16 @@ describe("the Fulfilment board", () => {
     expect(c.className).toContain("relative");
     expect(within(c).getByRole("link", { name: "#5" }).className).toContain("after:inset-0");
     expect(within(c).getByRole("link", { name: /Failed delivery/ }).className).toContain("z-10");
+  });
+
+  it("badges an open unreachable failure on the board card, and not damage in transit", () => {
+    board({ dispatched: [
+      card({ id: 5, status: "dispatched", failedOpen: true, failedReason: "Recipient unreachable" }),
+      card({ id: 6, status: "dispatched", failedOpen: true, failedReason: "Damaged in transit" }),
+    ] });
+    tab("All");
+    expect(within(cardFor(5)).getByText("Customer unreachable")).toBeTruthy();
+    expect(within(cardFor(6)).queryByText("Customer unreachable")).toBeNull();
   });
 
   it("filters the same Orders by tab: Failed only on Failed, Completed apart from the rest", () => {
@@ -360,6 +370,39 @@ describe("the All active board", () => {
     expect(screen.queryByRole("link", { name: "#5" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Failed" })).toBeNull();
     expect(numbers(column("Completed"))).toEqual(["#4"]);
+  });
+
+  it("puts a card marked delivered in the Completed column at once, beside the Delivered ones", async () => {
+    const pending = deferred<Awaited<ReturnType<typeof deliverOrder>>>();
+    vi.mocked(deliverOrder).mockReturnValue(pending.promise);
+    const now = Date.now();
+    board({
+      dispatched: [card({ id: 3, status: "dispatched" })],
+      delivered: [card({ id: 4, status: "delivered", deliveredAt: new Date(now - 3600e3), completedAt: new Date(now - 3600e3) })],
+    });
+    expect(numbers(column("Completed"))).toEqual(["#4"]);
+    dropOn(3, "to-receive", "completed");
+    const dialog = screen.getByRole("alertdialog");
+    giveLink(dialog);
+    fireEvent.click(within(dialog).getByRole("button", { name: /Mark as delivered/ }));
+    expect(numbers(column("Completed"))).toEqual(["#3", "#4"]);
+    expect(numbers(column("To receive"))).toEqual([]);
+    await act(async () => pending.settle(moved(3, "delivered")));
+  });
+
+  it("lists Delivered Orders on the Delivered tab, newest delivery first, apart from Completed", () => {
+    const now = Date.now();
+    board({
+      delivered: [
+        card({ id: 6, status: "delivered", deliveredAt: new Date(now - 3600e3), completedAt: new Date(now - 3600e3) }),
+        card({ id: 8, status: "delivered", deliveredAt: new Date(now - 60e3), completedAt: new Date(now - 60e3) }),
+        card({ id: 7, status: "received", deliveredAt: new Date(now - 72 * 3600e3), completedAt: new Date(now - 72 * 3600e3) }),
+      ],
+    });
+    tab("Delivered");
+    expect(screen.getAllByRole("link").map((l) => l.textContent).filter((t) => t?.startsWith("#"))).toEqual(["#8", "#6"]);
+    tab("Completed");
+    expect(screen.getAllByRole("link").map((l) => l.textContent).filter((t) => t?.startsWith("#"))).toEqual(["#7"]);
   });
 
   it("keeps the other tabs as one grid", () => {

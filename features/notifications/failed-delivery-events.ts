@@ -9,10 +9,12 @@ import type { SendAppEmail } from "@/features/tickets/ticket-actions";
 
 import { DEFAULT_SCHEMA, schemaIdent, type SyncResult } from "./notifications";
 import { portalGateway } from "./portal-gateway";
+import { isUnreachable } from "@/features/orders/failed-delivery";
 
 /**
  * A Lalamove-reported failed delivery (the storefront saved a `failed_deliveries` row with source lalamove), which the team
- * hears about once (owner's decision, 2026-12-06). Its cancellation with refund already waits for a Manager (2026-12-07).
+ * hears about once (owner's decision, 2026-12-06). Lalamove's failures are always Recipient unreachable, which opens no
+ * cancellation: the Customer chooses a refund request or a Ticket (2026-12-07).
  * The paid redelivery fee event was retired with redelivery; a late payment for an old link shows on the failed-delivery page.
  */
 export type DeliveryEvent = { id: string; kind: "failed"; orderId: number; customerId: string; customerName: string; reason: string };
@@ -34,7 +36,7 @@ export const oldFailedTicketSubject = (orderId: number) => `Delivery failed on O
 /**
  * Lalamove-reported failures, each alerting once: an in-app notification for Fulfilment holders and Managers with Orders,
  * an email to Fulfilment holders and every Manager-level person, and one unclaimed high-priority Ticket so the team helps
- * the Customer while the cancellation with refund waits for a Manager. The migration starts
+ * the Customer, who chooses a refund request or a Ticket (nothing is cancelled or refunded yet). The migration starts
  * the ledger, so nothing saved before CREOMS deploys is skipped. Runs on the storefront's signal, a reconnect or a
  * person's action, never on a timer. Only CREOMS tables are written here; the Ticket goes through the Tickets role.
  */
@@ -122,7 +124,9 @@ export function openFailedDeliveryTicket(
     if (existing) return existing.id;
     const opened = await openTicket(writer, reader, null, {
       subject, customerId: event.customerId, orderId: event.orderId, priority: "high", category: "Delivery Issue",
-      description: `Our rider couldn't deliver Order #${event.orderId} (${event.reason.toLowerCase()}). We'll cancel it and refund your payment once a manager approves, and email you when it's done. You're welcome to order again anytime. Reply here if you have any questions.`,
+      description: `Our rider couldn't deliver Order #${event.orderId} (${event.reason.toLowerCase()}). ${isUnreachable(event.reason)
+        ? "Your payment is safe and nothing has been refunded yet. Open your order to request a refund, or reply here."
+        : "We'll cancel it and refund your payment once a manager approves, and email you when it's done. You're welcome to order again anytime. Reply here if you have any questions."}`,
     }, deps.open ?? { storefrontTicketUrl, sendEmail: sendAppEmail });
     if (!opened.ok) {
       console.error(`The failed-delivery Ticket for Order #${event.orderId} was refused: ${opened.reason}`);
@@ -165,7 +169,9 @@ export async function emailDeliveryEvents(
     const { orderId } = event;
     const message = {
       title: `Order #${orderId}: Lalamove could not deliver it`,
-      body: `Lalamove reported that the rider could not deliver Order #${orderId} to ${event.customerName} (${event.reason}). There is no redelivery: the Order's cancellation with refund is waiting for a Manager in Approvals, and a Ticket was opened for the Customer.`,
+      body: `Lalamove reported that the rider could not deliver Order #${orderId} to ${event.customerName} (${event.reason}). ${isUnreachable(event.reason)
+        ? "Waiting for the Customer: refund request or Ticket. Nothing is cancelled or refunded, and a Ticket was opened for the Customer."
+        : "There is no redelivery: the Order's cancellation with refund is waiting for a Manager in Approvals, and a Ticket was opened for the Customer."}`,
       button: { label: "Open the failed delivery", link: `${appUrl}/orders/${orderId}/failed-delivery` },
     };
     let all = true;

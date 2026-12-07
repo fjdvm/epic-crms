@@ -58,6 +58,7 @@ function list(rows: OrderRow[]) {
       "to-ship": 4,
       "to-receive": 2,
       failed: 1,
+      delivered: 0,
       completed: 1,
       cancelled: 1,
       returns: 2,
@@ -75,7 +76,7 @@ describe("the Orders list", () => {
     list([row({})]);
 
     const tabs = within(screen.getByRole("navigation", { name: "Order tabs" })).getAllByRole("link").map((l) => l.textContent);
-    expect(tabs).toEqual(["To pay 3", "To ship 4", "To receive 2", "Completed 1", "Failed 1", "Cancelled 1", "Returns 2", "All 12"]);
+    expect(tabs).toEqual(["To pay 3", "To ship 4", "To receive 2", "Delivered 0", "Completed 1", "Failed 1", "Cancelled 1", "Returns 2", "All 12"]);
     for (const old of ["Placed", "Awaiting payment", "Dispatched", "Returned"]) {
       expect(screen.queryByRole("link", { name: new RegExp(`^${old}`) })).toBeNull();
     }
@@ -109,6 +110,16 @@ describe("the Orders list", () => {
     expect(within(rowEl).getByText("₱1,150.00")).toBeTruthy();
     expect(within(rowEl).getByText("Unpaid")).toBeTruthy();
     expect(within(rowEl).getByText("To pay")).toBeTruthy();
+  });
+
+  it("badges an open unreachable failure on the row, and not damage in transit", () => {
+    list([
+      row({ id: 4, status: "dispatched", paymentLabel: "Paid", failedOpen: true, failedReason: "Recipient unreachable" }),
+      row({ id: 3, status: "dispatched", paymentLabel: "Paid", failedOpen: true, failedReason: "Damaged in transit" }),
+    ]);
+    const rowFor = (id: number) => screen.getByRole("link", { name: `#${id}` }).closest("[data-order-row]") as HTMLElement;
+    expect(within(rowFor(4)).getByText("Customer unreachable")).toBeTruthy();
+    expect(within(rowFor(3)).queryByText("Customer unreachable")).toBeNull();
   });
 
   it("labels each Order with its phase, and To ship with its step", () => {
@@ -258,6 +269,14 @@ describe("an Order's detail", () => {
     expect(screen.getByText("Payment collected").nextElementSibling?.textContent).toContain("₱1,150.00");
   });
 
+  it("marks every progress step done for a Delivered Order inside its Return window", () => {
+    render(<OrderDetailView order={detail({ status: "delivered", completedAt: new Date(Date.now() - 2 * 3600e3), windowExtended: false })} />);
+
+    const steps = within(screen.getByRole("list", { name: "Order progress" })).getAllByRole("listitem");
+    expect(steps.map((li) => li.getAttribute("data-done"))).toEqual(["true", "true", "true", "true"]);
+    expect(steps.some((li) => li.getAttribute("aria-current"))).toBe(false);
+  });
+
   it("shows no Payment collected row before the cash is recorded", () => {
     render(<OrderDetailView order={detail({ status: "dispatched", paymentMethod: "cash-on-delivery" })} />);
     expect(screen.queryByText("Payment collected")).toBeNull();
@@ -306,6 +325,14 @@ describe("an Order's detail", () => {
     expect(current()).toBe("To receive");
     expect(screen.getByRole("note").textContent).toMatch(/^Failed: a delivery attempt failed/);
     expect(screen.getAllByText("Failed").length).toBeGreaterThan(0);
+  });
+
+  it("badges an open unreachable failure in the header, and not damage in transit", () => {
+    const first = render(<OrderDetailView order={detail({ status: "dispatched", paymentLabel: "Paid", failedOpen: true, failedReason: "Recipient unreachable" })} />);
+    expect(screen.getByText("Customer unreachable")).toBeTruthy();
+    first.unmount();
+    render(<OrderDetailView order={detail({ status: "dispatched", paymentLabel: "Paid", failedOpen: true, failedReason: "Damaged in transit" })} />);
+    expect(screen.queryByText("Customer unreachable")).toBeNull();
   });
 
   it("shows a cancelled Order as cancelled instead of a progress", () => {

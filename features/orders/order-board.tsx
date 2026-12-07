@@ -11,7 +11,7 @@ import { formatDate } from "@/features/customer-profiles/format";
 import { orderLabel } from "@/features/customer-profiles/rules";
 
 import { useDeliveryFilter } from "./delivery-filters";
-import { ORDER_BOARD_TABS, ordersOnTab, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
+import { ORDER_BOARD_TABS, ordersInColumn, ordersOnTab, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
 import { boardNote, COLUMN_FRAME, COLUMNS_FRAME, ORDER_BOARD_COLUMNS } from "./fulfilment-layout";
 import { awaitsConfirmation, phaseOf } from "./order-phase";
 import { PhaseChips } from "./phase-chips";
@@ -62,7 +62,7 @@ function OrderCard({ order, canMove, onMove }: { order: FulfilmentOrder; canMove
         </Link>
       ) : phaseOf(order) === "to-pay" ? (
         <p className="mt-1 rounded-lg bg-[#fdf1d8] px-2 py-1.5 text-center text-[13px] font-medium text-[#8a5a00]">Waiting for the Customer to pay</p>
-      ) : !["completed", "cancelled"].includes(phaseOf(order)) && (
+      ) : !["delivered", "completed", "cancelled"].includes(phaseOf(order)) && (
         <div className={`${ABOVE_ROW_LINK} mt-1`}>
           <StatusMoveButton order={order} canMove={canMove} size="card" onMove={(status) => onMove(order.id, status)} />
         </div>
@@ -127,7 +127,7 @@ function Grid({ tab, orders, canMove, onMove }: { tab: FulfilmentTab; orders: Fu
 
 /** The board with one Order moved to a status, as it will be once the server confirms. */
 function moved(board: FulfilmentBoard, { id, status }: { id: number; status: MoveStatus }): FulfilmentBoard {
-  return { orders: board.orders.map((o) => (o.id === id ? { ...o, status, ...(status === "delivered" ? { deliveredAt: new Date() } : {}) } : o)) };
+  return { orders: board.orders.map((o) => (o.id === id ? { ...o, status, ...(status === "delivered" ? { deliveredAt: new Date(), completedAt: new Date() } : {}) } : o)) };
 }
 
 /** `canMove` is true for people holding the Fulfilment Module, which the moves need; others see the board read-only. */
@@ -156,7 +156,7 @@ export function OrderBoardView({ board: served, params, canMove }: { board: Fulf
           <div className="flex min-h-0 flex-1 flex-col gap-2">
             <div className={COLUMNS_FRAME}>
               {ORDER_BOARD_COLUMNS.map(({ key, label }) => (
-                <Column key={key} id={key} label={label} orders={sorted(ordersOnTab(board, key))} canMove={canMove} onMove={onMove} />
+                <Column key={key} id={key} label={label} orders={sorted(ordersInColumn(board, key))} canMove={canMove} onMove={onMove} />
               ))}
             </div>
             <p className="shrink-0 text-xs text-[#6e6680]">Failed and Cancelled Orders are on their own tabs.</p>
