@@ -48,9 +48,13 @@ export function PeriodNavigation({
 }
 
 /** Defaults to the Dashboard's periods; a page with its own set passes `presets` and `labels`. */
+/**
+ * `prefetch={false}` leaves the chips on Next's default: only the loading skeleton is prefetched, so a page whose
+ * data comes from a rate-limited service (Transactions reads Xendit) is read once per visit, not once per chip.
+ */
 export function PeriodPicker({
-  exportable = true, presets = PERIOD_PRESETS, labels = PERIOD_LABELS,
-}: { exportable?: boolean; presets?: readonly string[]; labels?: Record<string, string> } = {}) {
+  exportable = true, presets = PERIOD_PRESETS, labels = PERIOD_LABELS, prefetch = true,
+}: { exportable?: boolean; presets?: readonly string[]; labels?: Record<string, string>; prefetch?: boolean } = {}) {
   const { preset, select, basePath } = usePeriod();
 
   return (
@@ -60,7 +64,7 @@ export function PeriodPicker({
           <Link
             key={p}
             href={`${basePath}?period=${p}`}
-            prefetch
+            prefetch={prefetch || undefined}
             aria-current={p === preset ? "true" : undefined}
             data-state={p === preset ? "on" : "off"}
             onClick={(event) => {

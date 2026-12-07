@@ -10,6 +10,7 @@ import { shopRole } from "@/lib/portal/roles";
 import { heldModules, requireModule } from "@/lib/portal/staff";
 import { readXenditLedger } from "@/lib/storefront";
 import { codCollections } from "@/features/orders/cod-collections";
+import { loadPaidInvoices } from "@/features/orders/online-payments";
 import { COD_ENABLED } from "@/features/orders/payment-methods";
 import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navigation";
 import { PAYMENTS_SUBTITLE } from "@/features/orders/payments-layout";
@@ -26,7 +27,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const initialTab = parseTransactionTab(params.tab);
   const range = transactionRange(period, new Date());
 
-  const [result, refunds, held, xendit, cod] = await Promise.all([
+  const [result, refunds, held, xendit, cod, invoices] = await Promise.all([
     loadPayments(),
     // Every refund (Returns and cancelled paid Orders), from the storefront. A read failure leaves the other tabs working.
     loadRefundRows(database(), range).catch((error) => {
@@ -41,11 +42,16 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
       console.error("COD collections could not be read", error);
       return null;
     }) : [],
+    // Online payments the storefront recorded, so a paid Order shows even when Xendit's list fails or lags.
+    loadPaidInvoices(database(), range).catch((error) => {
+      console.error("Paid Xendit invoices could not be read", error);
+      return null;
+    }),
   ]);
   // Cash on Delivery still out with couriers shows under Payment as Pending, whatever the period.
   const toCollect = result.ok && COD_ENABLED ? result.rows.filter(codToCollect).map((r) => ({ orderId: r.id, createdAt: r.createdAt, amount: r.total })) : [];
   const ledger: LedgerView = {
-    entries: buildLedger(xendit, cod, refunds, toCollect),
+    entries: buildLedger(xendit, cod, refunds, toCollect, invoices),
     period,
     xendit: xendit && { balanceInCentavos: xendit.balanceInCentavos, testMode: xendit.testMode, truncated: xendit.truncated },
     codRead: cod !== null,
@@ -76,7 +82,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
           <p className="text-sm leading-[normal] text-[#6e6680]">{PAYMENTS_SUBTITLE}</p>
         </div>
         <PeriodNavigation preset={period} basePath="/transactions">
-          <PeriodPicker exportable={false} presets={TRANSACTION_PERIODS} labels={TRANSACTION_PERIOD_LABELS} />
+          <PeriodPicker exportable={false} prefetch={false} presets={TRANSACTION_PERIODS} labels={TRANSACTION_PERIOD_LABELS} />
         </PeriodNavigation>
       </div>
       <TransactionsView ledger={ledger} toCollect={summarize(result.rows, result.now).toCollect.centavos} refundsRead={refunds !== null}

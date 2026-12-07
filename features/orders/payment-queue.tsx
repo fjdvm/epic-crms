@@ -96,8 +96,8 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
         ) : null}
         <Stat
           label={`Online payments · ${period}`}
-          value={ledger.xendit ? formatWholePesos(money.online.centavos) : "—"}
-          note={ledger.xendit ? `${plural(money.online.count, "payment")} through Xendit` : xenditDown}
+          value={formatWholePesos(money.online.centavos)}
+          note={`${plural(money.online.count, "payment")} ${ledger.xendit ? "through Xendit" : "from the shop's records"}`}
           noteClassName="text-[#15803d]"
         />
         <Stat

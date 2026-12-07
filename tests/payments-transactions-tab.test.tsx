@@ -99,13 +99,20 @@ it("filters payments by method and by Pending, with COD still to collect as Pend
   expect(dropdownButton("Status", "Pending")).toBeTruthy();
 });
 
-it("says Xendit could not be reached and still lists COD when the storefront read fails", () => {
-  render(<TransactionsView ledger={view({ entries: buildLedger(null, cod), xendit: null })} />);
-  expect(screen.getByRole("alert").textContent).toContain("Xendit could not be reached");
+it("says Xendit's list could not be read and still lists COD and the shop's recorded payments", () => {
+  const invoices = [{ invoiceId: "inv_5646", orderId: 5646, paidAt: new Date("2026-11-30T08:28:00Z"), amount: 35_300, channel: "GCASH" }];
+  render(<TransactionsView ledger={view({ entries: buildLedger(null, cod, null, [], invoices), xendit: null })} />);
+  expect(screen.getByRole("alert").textContent).toContain("Xendit's transaction list could not be read just now");
+  expect(screen.getByRole("alert").textContent).toContain("shop's own records");
   expect(within(card(/^Balance$/)).getByText("—")).toBeTruthy();
-  expect(within(card(/^Online payments/)).getByText("Xendit could not be reached")).toBeTruthy();
+  expect(within(card(/^Online payments/)).getByText("₱353")).toBeTruthy();
+  expect(within(card(/^Online payments/)).getByText("1 payment from the shop's records")).toBeTruthy();
   expect(within(card(/^COD payments/)).getByText("₱520")).toBeTruthy();
-  expect(document.querySelectorAll("[data-ledger-row]")).toHaveLength(1);
+  const rows = [...document.querySelectorAll("[data-ledger-row]")];
+  expect(rows).toHaveLength(2);
+  expect(rows[0].textContent).toMatch(/Successful.*₱353\.00.*Online payment.*GCash.*order-5646/);
+  // A recorded payment has no Xendit transaction to open, so it opens its Order.
+  expect(within(rows[0] as HTMLElement).getByRole("link", { name: "order-5646" }).getAttribute("href")).toBe("/orders/5646");
 });
 
 it("shows the money cards and the All transactions tab at once while the page loads", () => {
