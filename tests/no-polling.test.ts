@@ -7,7 +7,10 @@ import { describe, expect, it } from "vitest";
 // Allowed: timers that never touch the network (clocks, countdowns) and the WebSocket heartbeat, listed with the reason.
 const root = path.resolve(import.meta.dirname, "..");
 const roots = ["app","components","features","hooks","lib"];
-const allowed: Record<string, string> = { "features/notifications/live-updates.tsx": "WebSocket heartbeat only; no data request" };
+const allowed: Record<string, string> = {
+  "features/notifications/live-updates.tsx": "WebSocket heartbeat only; no data request",
+  "components/rate-limit/rate-limit-banner.tsx": "1s countdown to when a rate limit lifts; no request",
+};
 const forbidden = /setInterval|refetchInterval|refetchOnWindowFocus|revalidateOnFocus|visibilitychange/;
 
 function sources(dir: string): string[] {

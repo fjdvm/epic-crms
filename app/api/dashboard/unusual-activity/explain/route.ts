@@ -1,3 +1,4 @@
+import { aiGateFor } from "@/lib/rate-limit/ai-gate";
 import { explainUnusualActivity } from "@/features/dashboard/unusual-activity-explain";
 import { UNUSUAL_ACTIVITY_MODULES } from "@/features/dashboard/unusual-activity";
 import { database } from "@/lib/db";
@@ -16,6 +17,6 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body.key !== "string" || body.key.length > 1000)
     return Response.json({ explanation: null }, { status: 400, headers });
-  const explanation = await explainUnusualActivity({ source: database(), crms: crmsDatabase() }, staff, modules, body.key);
+  const explanation = await explainUnusualActivity({ source: database(), crms: crmsDatabase(), aiGate: aiGateFor(staff.id) }, staff, modules, body.key);
   return Response.json({ explanation }, { headers });
 }

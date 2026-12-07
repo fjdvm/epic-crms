@@ -73,7 +73,7 @@ class Browser {
 
 /** Opens a page without a session and follows the redirects up to the Portal's authorize step. */
 async function startHandoff(browser: Browser, page: string) {
-  const gated = proxy(browser.request(`${APP}${page}`));
+  const gated = await proxy(browser.request(`${APP}${page}`));
   const signingIn = browser.location(gated);
   // The signing-in page sends the browser straight on to the login route.
   const loginUrl = new URL(`/api/portal/login${signingIn.search}`, APP);
@@ -154,7 +154,7 @@ describe("completing the handoff", () => {
     expect(sessionCookie).toMatch(/SameSite=lax/i);
 
     // The page request now passes the gate.
-    const page = proxy(browser.request(`${APP}/customer-profiles?page=2`));
+    const page = await proxy(browser.request(`${APP}/customer-profiles?page=2`));
     expect(page.headers.get("location")).toBeNull();
   });
 

@@ -7,6 +7,7 @@ import { useTrackInAppHistory } from "@/lib/navigation/in-app-history";
 import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
+import { RateLimitBanner } from "@/components/rate-limit/rate-limit-banner";
 import { HeaderSlotProvider } from "./header-slot";
 import { StaffProvider } from "./staff-context";
 import type { Staff } from "@/lib/portal/client";
@@ -36,6 +37,7 @@ function MainContent({ children }: { children: React.ReactNode }) {
       className={`flex-1 flex flex-col min-w-0 transition-[margin] duration-300 ${marginClass}`}
     >
       <Header />
+      <RateLimitBanner />
 
       <main
         key={pathname}

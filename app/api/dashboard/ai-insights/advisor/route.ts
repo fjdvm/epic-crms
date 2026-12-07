@@ -7,6 +7,8 @@ import { advisorStream, maskedTurnText, systemFor, trimTurns, type AdvisorTurn }
 import { GUARD_HISTORY_TURNS, guardModels, judgeTopic, memoize, refuses, topicGuardMiddleware } from "@/lib/ai/guardrails/topic";
 import { configuredStructuredModels } from "@/lib/ai/structured";
 import { crmsDatabase } from "@/lib/crms-db";
+import { advisorMinute } from "@/lib/rate-limit/ai-gate";
+import { rateLimitedResponse } from "@/lib/rate-limit/burst";
 import { database } from "@/lib/db";
 import { gatewayAuditTrail } from "@/lib/gateway";
 import { DASHBOARD_DATA_MODULES, DASHBOARD_MODULE, PRODUCTS_STOCKS_MODULE } from "@/lib/portal/config";
@@ -61,12 +63,20 @@ export async function POST(request: Request): Promise<Response> {
   const conversation = turns(await request.json().catch(() => null));
   if (!conversation) return Response.json({ ok: false, reason: "Invalid request." }, { status: 400, headers });
 
+  // Too many questions in a minute: refused before one of today's questions is taken.
+  const minute = await advisorMinute(staff.id);
+  if (!minute.allowed) {
+    const wait = minute.notice.retryAfter ?? 60;
+    return rateLimitedResponse("ai_minute", wait, { ok: false, reason: `Too many questions at once. Wait ${wait}s.` });
+  }
+
   const crms = crmsDatabase();
   const question = maskedTurnText(conversation.at(-1)!.text.trim());
   // The question takes its place in today's cap before anything is asked, so parallel requests can't pass it.
   const reservation = await reserveAsk(crms, staff, question).catch(() => undefined);
   if (reservation === undefined) return Response.json({ ok: false, reason: UNAVAILABLE }, { status: 503, headers });
-  if (reservation === null) return Response.json({ ok: false, reason: `You've used today's ${ADVISOR_DAILY_CAP} questions. They reset at midnight.` }, { status: 429, headers });
+  if (reservation === null)
+    return Response.json({ ok: false, error: "rate_limited", scope: "ai_daily", reason: `You've used today's ${ADVISOR_DAILY_CAP} questions. They reset at midnight.` }, { status: 429, headers });
   const release = () => releaseAsk(crms, reservation);
 
   try {

@@ -1,15 +1,17 @@
 import type postgres from "postgres";
 import { z } from "zod";
+import type { AiGate } from "@/lib/rate-limit/ai-gate";
+import type { RateLimitNotice } from "@/lib/rate-limit/notice";
 import { configuredStructuredModels, structuredOutput, type StructuredModel } from "@/lib/ai/structured";
 import { shopRole } from "@/lib/portal/roles";
 import { ORDER_STATUSES } from "@/features/orders/orders";
 import { ticketText } from "./ai-text";
 
 export interface DraftActor { id: string; name: string; role: string }
-export interface DraftDeps { tickets: postgres.Sql; crms: postgres.Sql }
+export interface DraftDeps { tickets: postgres.Sql; crms: postgres.Sql; aiGate?: AiGate }
 export interface DraftRequest { language: "English" | "Taglish"; shorterThanId?: number }
 export interface DraftedReply { id: number; text: string; sentText: string; systemPrompt: string; language: DraftRequest["language"] }
-export type DraftResult = { ok: true; draft: DraftedReply } | { ok: false; reason: string };
+export type DraftResult = { ok: true; draft: DraftedReply } | { ok: false; reason: string; rateLimited?: RateLimitNotice };
 type Row = Record<string, unknown>;
 const unavailable = "Draft unavailable. You can still write your reply by hand.";
 const factRefusal = "The draft contained a link, date, status or other statement that could not be checked against the Order. Please try again or write your reply by hand.";
@@ -115,6 +117,14 @@ export async function draftReply(deps: DraftDeps, actor: DraftActor, ticketId: n
     const sentText = JSON.stringify({ language: request.language, makeShorter: !!prior,
       maxCharacters: prior ? String(prior.reply).length - 1 : 2000,
       messages: publicText, order: sentFacts, availableFacts: Object.keys(facts) });
+    // Asked for by a person, so a limit says so (and the banner shows) instead of failing quietly.
+    const gate = deps.aiGate ? await deps.aiGate() : { allowed: true as const };
+    if (!gate.allowed) {
+      const reason = gate.notice.scope === "ai_daily"
+        ? "You've used today's AI requests. They reset at midnight. You can still write your reply by hand."
+        : `Too many AI requests at once. Wait ${gate.notice.retryAfter ?? 60}s, or write your reply by hand.`;
+      return { ok: false, reason, rateLimited: gate.notice };
+    }
     // Persist before calling: even a provider failure retains exactly what was submitted.
     const [run] = await deps.crms<Row[]>`insert into crms.ticket_drafts
       (ticket_id, requested_by_id, requested_by_name, language, shorter_than_id, sent_text, system_prompt)
