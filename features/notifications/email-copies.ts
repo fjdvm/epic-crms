@@ -2,13 +2,13 @@ import type postgres from "postgres";
 
 import type { AuditEvent } from "@/lib/audit-trail";
 import { savePendingAudit } from "@/lib/pending-audit";
-import { shopRole } from "@/lib/portal/roles";
+import { isAssignable, shopRole } from "@/lib/portal/roles";
 import { escalationReasonLabel } from "@/features/tickets/escalate-reasons";
 import type { SendAppEmail } from "@/features/tickets/ticket-actions";
 
 import { describeNotification } from "./describe";
 import { EMAIL_CATEGORY_OF, EMAILED_KINDS, emailCategoryLabel, type EmailCategory } from "./email-categories";
-import { DEFAULT_SCHEMA, schemaIdent, visibleTo, type EscalationDetail, type Notification, type SentBackDetail, type Viewer } from "./notifications";
+import { DEFAULT_SCHEMA, schemaIdent, visibleTo, type EscalationDetail, type Notification, type NotificationKind, type ReassignDetail, type SentBackDetail, type Viewer } from "./notifications";
 import { staffViewer, type PortalCopies } from "./portal-copies";
 
 type Recipient = Awaited<ReturnType<PortalCopies["recipients"]>>[number];
@@ -27,6 +27,9 @@ const ACTOR: AuditEvent["actor"] = { type: "process", id: "creoms-staff-email", 
 
 /** One message id per alert and person: the gateway sends one email per id, so a retry never emails twice. */
 export const emailMessageId = (notificationId: string, userId: string) => `creoms.email.${notificationId}.${userId}`;
+
+/** Ticket emails (#917) go only to Roles that can be assigned Tickets: never the CEO, VP or Admin. */
+const ASSIGNABLE_ONLY: readonly NotificationKind[] = ["ticket-new", "ticket-message", "ticket-not-fixed", "ticket-reassigned"];
 
 /**
  * Email copies of the in-app alerts (#924), beside the Portal copies: the audience is snapshotted once per alert with the
@@ -87,11 +90,20 @@ export async function syncEmailCopies(writer: postgres.Sql, email: EmailCopies, 
           where notification_id = ${copy.id}::bigint and user_id = ${copy.userId} and status = 'pending'`;
       };
       if (!category) return skip("not-emailed");
+      // Only the new Claimer is emailed about a move; the previous one keeps the in-app alert.
+      if (copy.kind === "ticket-reassigned" && (copy.detail as ReassignDetail | null)?.side !== "new") return skip("not-emailed");
       if (!person) return skip("deactivated");
+      if (ASSIGNABLE_ONLY.includes(copy.kind) && !isAssignable(person.role ?? "")) return skip("not-assignable");
       const allowed = await writer`select 1 from ${s}.notifications where id = ${copy.id}::bigint and ${visibleTo(writer, emailViewer(person))}`;
       if (!allowed.length) return skip("no-module");
       const [muted] = await writer`select 1 from ${s}.email_preferences where user_id = ${person.id} and category = ${category} and muted`;
       if (muted) return skip("muted");
+      if (copy.kind === "ticket-message") {
+        const burst = await messageBurst(writer, s, copy.id, copy.ticketId, person.id);
+        // An earlier Message's email to this person is still being sent: decide once it is.
+        if (burst === "wait") return;
+        if (burst === "emailed") return skip("burst");
+      }
       if (!person.email) return skip("no-email");
 
       const content = emailContent(copy, category);
@@ -131,6 +143,23 @@ export async function syncEmailCopies(writer: postgres.Sql, email: EmailCopies, 
       }
     } catch (error) { console.error("Staff email copy could not be sent", error); }
   });
+}
+
+/**
+ * A new Customer Message emails each person once per unread burst (#917): not again while they already have an emailed
+ * Message alert for this Ticket raised after they last opened or replied to it. An earlier one still pending is waited
+ * for, so two Messages in one sync never both email.
+ */
+async function messageBurst(writer: postgres.Sql, s: ReturnType<typeof schemaIdent>, notificationId: string, ticketId: number | null,
+  userId: string): Promise<"first" | "emailed" | "wait"> {
+  if (ticketId === null) return "first";
+  const [row] = await writer<{ emailed: boolean; waiting: boolean }[]>`
+    select coalesce(bool_or(c.status = 'sent'), false) as emailed,
+      coalesce(bool_or(c.status = 'pending' and n.id < ${notificationId}::bigint), false) as waiting
+    from ${s}.email_copies c join ${s}.notifications n on n.id = c.notification_id
+    where c.user_id = ${userId} and n.kind = 'ticket-message' and n.ticket_id = ${ticketId} and n.id <> ${notificationId}::bigint
+      and n.created_at > coalesce((select seen_at from ${s}.ticket_seen where ticket_id = ${ticketId} and user_id = ${userId}), '-infinity')`;
+  return row.emailed ? "emailed" : row.waiting ? "wait" : "first";
 }
 
 /** The bell's viewer for a Portal recipient, with the Manager flag the Manager-only alerts need. */

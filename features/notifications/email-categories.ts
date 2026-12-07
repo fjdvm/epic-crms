@@ -38,14 +38,14 @@ export const EMAIL_CATEGORIES: readonly {
 
 /**
  * The category each in-app alert is emailed under; null is never emailed. New Order and New Customer alerts are not
- * emailed (too frequent, or nothing to act on). A new Customer Message waits for #917's once-per-burst rule.
+ * emailed (too frequent, or nothing to act on). A new Customer Message is emailed once per unread burst (#917).
  */
 export const EMAIL_CATEGORY_OF: Readonly<Record<NotificationKind, EmailCategory | null>> = {
   "new-customer": null,
   "order-placed": null,
   "order-free-delivery": null,
   "order-delivery-fee": null,
-  "ticket-message": null,
+  "ticket-message": "tickets",
   "ticket-new": "tickets",
   "ticket-not-fixed": "tickets",
   "ticket-reassigned": "tickets",
