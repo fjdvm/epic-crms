@@ -58,6 +58,7 @@ function list(rows: OrderRow[]) {
       "to-ship": 4,
       "to-receive": 2,
       failed: 1,
+      delivered: 0,
       completed: 1,
       cancelled: 1,
       returns: 2,
@@ -75,7 +76,7 @@ describe("the Orders list", () => {
     list([row({})]);
 
     const tabs = within(screen.getByRole("navigation", { name: "Order tabs" })).getAllByRole("link").map((l) => l.textContent);
-    expect(tabs).toEqual(["To pay 3", "To ship 4", "To receive 2", "Completed 1", "Failed 1", "Cancelled 1", "Returns 2", "All 12"]);
+    expect(tabs).toEqual(["To pay 3", "To ship 4", "To receive 2", "Delivered 0", "Completed 1", "Failed 1", "Cancelled 1", "Returns 2", "All 12"]);
     for (const old of ["Placed", "Awaiting payment", "Dispatched", "Returned"]) {
       expect(screen.queryByRole("link", { name: new RegExp(`^${old}`) })).toBeNull();
     }

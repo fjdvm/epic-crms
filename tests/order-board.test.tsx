@@ -147,7 +147,7 @@ describe("the Orders board", () => {
 
   it("has the phase tabs, then Returns and All, opening on All with a column for each phase", () => {
     board([card({ id: 1, status: "awaiting payment" }), card({ id: 2, status: "cancelled" })]);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["To pay 1", "To ship 0", "To receive 0", "Completed 0", "Failed 0", "Cancelled 1", "Returns 0", "All 2"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["To pay 1", "To ship 0", "To receive 0", "Delivered 0", "Completed 0", "Failed 0", "Cancelled 1", "Returns 0", "All 2"]);
     expect(screen.getByRole("tab", { name: /^All/ }).getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByRole("link", { name: "#2" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /^Cancelled/ }));

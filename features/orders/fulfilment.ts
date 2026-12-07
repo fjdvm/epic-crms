@@ -74,7 +74,7 @@ export const RECENT_LIST_DAYS = 30;
 /** The Order's phase on the boards. */
 export const boardPhaseOf = (order: FulfilmentOrder): OrderPhase => phaseOf(order);
 
-const PHASE_ORDER: OrderPhase[] = ["to-pay", "to-ship", "to-receive", "failed", "completed", "cancelled"];
+const PHASE_ORDER: OrderPhase[] = ["to-pay", "to-ship", "to-receive", "failed", "delivered", "completed", "cancelled"];
 
 /**
  * Orders under a tab or column: open phases oldest first, Completed newest first by completion. Failed Orders are
@@ -117,12 +117,12 @@ export async function loadFulfilmentBoard(
     const sql = connect();
     const rows = await sql<{
       id: number; status: string; fulfillment_method: string; payment_method: string;
-      completed_at: Date | null; packed_by_name: string | null; failed_open: boolean; created_at: Date; customer_id: string; full_name: string; total: number;
+      completed_at: Date | null; window_extended: boolean; packed_by_name: string | null; failed_open: boolean; created_at: Date; customer_id: string; full_name: string; total: number;
       courier: string | null; courier_tracking_url: string | null; rider_name: string | null; cod_collected: boolean;
       lalamove_status: string | null; lalamove_updated_at: Date | null; return_open: boolean; lalamove_live: boolean;
     }[]>`
       select o.id, o.status, o.fulfillment_method, o.payment_method,
-        o.delivered_at as completed_at,
+        o.delivered_at as completed_at, o.refund_window_extended_at is not null as window_extended,
         to_jsonb(o)->>'packed_by_name' as packed_by_name,
         exists (select 1 from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null) as failed_open,
         o.created_at, o.customer_id, ${sql.unsafe(customerNameSql('c'))} as full_name,
@@ -147,7 +147,7 @@ export async function loadFulfilmentBoard(
       where order_id in ${sql(rows.map(row => row.id))} order by id`;
     const orders: FulfilmentOrder[] = rows.map(row => ({
       id: row.id, status: row.status, fulfillmentMethod: row.fulfillment_method,
-      paymentMethod: row.payment_method, deliveredAt: row.completed_at, failedOpen: row.failed_open,
+      paymentMethod: row.payment_method, deliveredAt: row.completed_at, completedAt: row.completed_at, windowExtended: row.window_extended, failedOpen: row.failed_open,
       packedBy: row.packed_by_name ? { name: row.packed_by_name } : null, createdAt: row.created_at,
       customerId: row.customer_id, customerName: row.full_name, total: row.total,
       paymentLabel: paymentStatusOf(row.status),

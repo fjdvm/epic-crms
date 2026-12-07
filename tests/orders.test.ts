@@ -65,7 +65,7 @@ async function list(query: Parameters<typeof loadOrders>[1] = {}) {
 
 describe("the Orders list", () => {
   it("has a tab per Order phase, then Returns and All", () => {
-    expect(ORDER_TABS).toEqual(["to-pay", "to-ship", "to-receive", "completed", "failed", "cancelled", "returns", "all"]);
+    expect(ORDER_TABS).toEqual(["to-pay", "to-ship", "to-receive", "delivered", "completed", "failed", "cancelled", "returns", "all"]);
   });
 
   it("filters Returns by Orders that have a Return not cancelled, whatever their phase, and counts each Order once", async () => {
@@ -105,6 +105,7 @@ describe("the Orders list", () => {
       "to-ship": 2,
       "to-receive": 1,
       failed: 1,
+      delivered: 0,
       completed: 1,
       cancelled: 1,
       returns: 0,
@@ -115,13 +116,20 @@ describe("the Orders list", () => {
   it("files every status and payment method under the same phase on the server as phaseOf does", async () => {
     const statuses = ["placed", "confirmed", "awaiting payment", "paid", "preparing", "dispatched", "ready for pickup", "delivered", "collected", "received", "cancelled"];
     const expected = new Map<number, string>();
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3600e3);
+    for (const [status, ago, extended] of [["delivered", 2, false], ["delivered", 30, false], ["delivered", 30, true], ["collected", 2, false], ["collected", 60, true], ["received", 2, false]] as const) {
+      const id = await order({ status, payment: "gcash" });
+      await db.sql`update orders set delivered_at = ${status === "collected" ? null : hoursAgo(ago)}, collected_at = ${status === "collected" ? hoursAgo(ago) : null},
+        refund_window_extended_at = ${extended ? hoursAgo(1) : null} where id = ${id}`;
+      expected.set(id, phaseOf({ status, paymentMethod: "gcash", completedAt: hoursAgo(ago), windowExtended: extended }));
+    }
     for (const status of statuses) {
       for (const payment of ["cash-on-delivery", "gcash", "maya", "bank-transfer"]) {
         expected.set(await order({ status, payment }), phaseOf({ status, paymentMethod: payment }));
       }
     }
 
-    for (const tab of ["to-pay", "to-ship", "to-receive", "completed", "cancelled"] as const) {
+    for (const tab of ["to-pay", "to-ship", "to-receive", "delivered", "completed", "cancelled"] as const) {
       const { rows } = await list({ tab, pageSize: 100 });
       expect(rows.map((r) => r.id).sort((a, b) => a - b)).toEqual([...expected].filter(([, phase]) => phase === tab).map(([id]) => id));
     }
