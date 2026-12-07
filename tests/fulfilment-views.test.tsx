@@ -372,6 +372,39 @@ describe("the All active board", () => {
     expect(numbers(column("Completed"))).toEqual(["#4"]);
   });
 
+  it("puts a card marked delivered in the Completed column at once, beside the Delivered ones", async () => {
+    const pending = deferred<Awaited<ReturnType<typeof deliverOrder>>>();
+    vi.mocked(deliverOrder).mockReturnValue(pending.promise);
+    const now = Date.now();
+    board({
+      dispatched: [card({ id: 3, status: "dispatched" })],
+      delivered: [card({ id: 4, status: "delivered", deliveredAt: new Date(now - 3600e3), completedAt: new Date(now - 3600e3) })],
+    });
+    expect(numbers(column("Completed"))).toEqual(["#4"]);
+    dropOn(3, "to-receive", "completed");
+    const dialog = screen.getByRole("alertdialog");
+    giveLink(dialog);
+    fireEvent.click(within(dialog).getByRole("button", { name: /Mark as delivered/ }));
+    expect(numbers(column("Completed"))).toEqual(["#3", "#4"]);
+    expect(numbers(column("To receive"))).toEqual([]);
+    await act(async () => pending.settle(moved(3, "delivered")));
+  });
+
+  it("lists Delivered Orders on the Delivered tab, newest delivery first, apart from Completed", () => {
+    const now = Date.now();
+    board({
+      delivered: [
+        card({ id: 6, status: "delivered", deliveredAt: new Date(now - 3600e3), completedAt: new Date(now - 3600e3) }),
+        card({ id: 8, status: "delivered", deliveredAt: new Date(now - 60e3), completedAt: new Date(now - 60e3) }),
+        card({ id: 7, status: "received", deliveredAt: new Date(now - 72 * 3600e3), completedAt: new Date(now - 72 * 3600e3) }),
+      ],
+    });
+    tab("Delivered");
+    expect(screen.getAllByRole("link").map((l) => l.textContent).filter((t) => t?.startsWith("#"))).toEqual(["#8", "#6"]);
+    tab("Completed");
+    expect(screen.getAllByRole("link").map((l) => l.textContent).filter((t) => t?.startsWith("#"))).toEqual(["#7"]);
+  });
+
   it("keeps the other tabs as one grid", () => {
     everyPhase();
     tab("To ship");

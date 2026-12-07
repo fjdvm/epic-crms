@@ -12,7 +12,7 @@ import { formatDate } from "@/features/customer-profiles/format";
 import { orderLabel } from "@/features/customer-profiles/rules";
 
 import { useDeliveryFilter } from "./delivery-filters";
-import { DELIVERY_TABS, ordersOnTab, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
+import { DELIVERY_TABS, ordersInColumn, ordersOnTab, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
 import { boardNote, COLUMN_FRAME, COLUMNS_FRAME_3, DELIVERY_BOARD_COLUMNS } from "./fulfilment-layout";
 import { PhaseChips } from "./phase-chips";
 import { FulfilmentMove, type MoveStatus } from "./fulfilment-moves";
@@ -135,7 +135,7 @@ function Columns({ board, moves, sorted }: { board: FulfilmentBoard; moves: Move
     <DragDropContext onDragStart={({ source }) => setDragFrom(source.droppableId)} onDragEnd={dropped}>
       <div className={COLUMNS_FRAME_3}>
         {DELIVERY_BOARD_COLUMNS.map(({ key, label }) => (
-          <Column key={key} id={key} label={label} orders={sorted(ordersOnTab(board, key))} dragFrom={dragFrom} moves={moves} />
+          <Column key={key} id={key} label={label} orders={sorted(ordersInColumn(board, key))} dragFrom={dragFrom} moves={moves} />
         ))}
       </div>
     </DragDropContext>

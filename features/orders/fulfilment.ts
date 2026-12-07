@@ -93,6 +93,16 @@ export function ordersOnTab(board: FulfilmentBoard, tab: FulfilmentTab): Fulfilm
   return byPhase(tab);
 }
 
+/**
+ * Orders in a board column. The last column, Completed, also holds Delivered Orders (still inside their Return window),
+ * newest delivery first, so a card marked delivered lands there instead of leaving the board for a day or two.
+ */
+export function ordersInColumn(board: FulfilmentBoard, key: "to-pay" | "to-ship" | "to-receive" | "completed"): FulfilmentOrder[] {
+  if (key !== "completed") return ordersOnTab(board, key);
+  return [...ordersOnTab(board, "delivered"), ...ordersOnTab(board, "completed")]
+    .sort((a, b) => (b.deliveredAt?.getTime() ?? 0) - (a.deliveredAt?.getTime() ?? 0));
+}
+
 /** The Delivery page's board: every Order but those still To pay, which are not ready to ship. */
 export function deliveryBoard(board: FulfilmentBoard): FulfilmentBoard {
   return { orders: board.orders.filter((o) => boardPhaseOf(o) !== "to-pay") };

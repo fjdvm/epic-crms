@@ -1,6 +1,9 @@
 import { COD_ENABLED } from "./payment-methods";
 
-/** The Orders page's All board, left to right; each is also a tab. Failed and Cancelled Orders have their own tabs. */
+/**
+ * The Orders page's All board, left to right; each is also a tab. Completed also holds Delivered Orders (`ordersInColumn`).
+ * Failed and Cancelled Orders have their own tabs.
+ */
 export const ORDER_BOARD_COLUMNS = [
   { key: "to-pay", label: "To pay" },
   { key: "to-ship", label: "To ship" },
@@ -8,7 +11,7 @@ export const ORDER_BOARD_COLUMNS = [
   { key: "completed", label: "Completed" },
 ] as const;
 
-/** The Delivery page's All active board: nothing there is To pay. */
+/** The Delivery page's All active board: nothing there is To pay. Completed also holds Delivered Orders. */
 export const DELIVERY_BOARD_COLUMNS = [
   { key: "to-ship", label: "To ship" },
   { key: "to-receive", label: "To receive" },
@@ -27,7 +30,7 @@ export const COLUMN_FRAME = "flex min-h-0 min-w-0 flex-col rounded-xl bg-[#efebf
 export const RULES: { move: string; effect: string }[] = [
   { move: "To pay → To ship", effect: COD_ENABLED ? "Paid online through Xendit, or a Cash on Delivery Order confirmed by Staff on the Order" : "Paid online through Xendit" },
   { move: "To ship: To pack → Packed → To receive", effect: "Staff with the Orders Module can cancel it until it is dispatched; dispatch needs the courier and its share link" },
-  { move: "To receive → Completed", effect: "The Customer is emailed; Feedback request 2 days later" },
+  { move: "To receive → Completed", effect: "The Customer is emailed and the card shows Delivered until they receive it or the Return window closes; Feedback request 2 days later" },
 ];
 
 /** What a board tab or column leaves out, said where it shows. The list view has every Order. */

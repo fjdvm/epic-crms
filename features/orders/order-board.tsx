@@ -11,7 +11,7 @@ import { formatDate } from "@/features/customer-profiles/format";
 import { orderLabel } from "@/features/customer-profiles/rules";
 
 import { useDeliveryFilter } from "./delivery-filters";
-import { ORDER_BOARD_TABS, ordersOnTab, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
+import { ORDER_BOARD_TABS, ordersInColumn, ordersOnTab, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
 import { boardNote, COLUMN_FRAME, COLUMNS_FRAME, ORDER_BOARD_COLUMNS } from "./fulfilment-layout";
 import { awaitsConfirmation, phaseOf } from "./order-phase";
 import { PhaseChips } from "./phase-chips";
@@ -156,7 +156,7 @@ export function OrderBoardView({ board: served, params, canMove }: { board: Fulf
           <div className="flex min-h-0 flex-1 flex-col gap-2">
             <div className={COLUMNS_FRAME}>
               {ORDER_BOARD_COLUMNS.map(({ key, label }) => (
-                <Column key={key} id={key} label={label} orders={sorted(ordersOnTab(board, key))} canMove={canMove} onMove={onMove} />
+                <Column key={key} id={key} label={label} orders={sorted(ordersInColumn(board, key))} canMove={canMove} onMove={onMove} />
               ))}
             </div>
             <p className="shrink-0 text-xs text-[#6e6680]">Failed and Cancelled Orders are on their own tabs.</p>
