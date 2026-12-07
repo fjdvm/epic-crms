@@ -8,7 +8,7 @@ export function EmailPreferencesFrame({ children }: { children?: React.ReactNode
           Get an email copy of your CREOMS alerts, sent at once. Each email gives the number, the Customer&apos;s name, a short reason and an Open in CREOMS button.
         </p>
       </div>
-      <div className="min-h-0 max-w-3xl flex-1 overflow-y-auto pb-2">{children}</div>
+      <div className="min-h-0 max-w-[48rem] flex-1 overflow-y-auto pb-2">{children}</div>
     </div>
   );
 }

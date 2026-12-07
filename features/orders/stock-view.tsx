@@ -85,7 +85,7 @@ function HoldingOrders({ row, onClose }: { row: StockRow | null; onClose: () => 
   const orders: HoldingOrder[] = row?.orders ?? [];
   return (
     <Dialog open={row !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-[32rem]">
         <DialogHeader>
           <DialogTitle>Orders holding {row ? rowLabel(row) : ""}</DialogTitle>
           <DialogDescription>{row?.reserved ?? 0} reserved across {orderCount(orders.length)}.</DialogDescription>
