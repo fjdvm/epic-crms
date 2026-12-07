@@ -24,7 +24,11 @@ export async function syncCancellationRequests(reader: postgres.Sql = database()
         const requester = r.actor_type === "customer" ? `customer:${r.actor_id}` : r.actor_id;
         const reopened = await tx`update crms.approval_requests set status = 'waiting-manager', reason = ${r.reason}, requester_id = ${requester},
           requester_name = ${r.actor_name}, manager_id = null, manager_name = null, manager_at = null, decline_reason = null
-          where id = ${r.id} and action = 'order.cancel-after-dispatch' and status = 'declined' returning id`;
+          where id = ${r.id} and action = 'order.cancel-after-dispatch' and status = 'declined'
+            and not exists (select 1 from crms.approval_notices n where n.request_id = ${r.id} and n.delivered_at is null)
+          returning id`;
+        // Only once the storefront has the decline: until its notice is delivered the storefront still says waiting-manager,
+        // which is not a reopen and must never undo the Manager's decision.
         if (!reopened.length) return;
         created++;
         await tx`delete from crms.approval_notices where request_id = ${r.id} and delivered_at is not null`;

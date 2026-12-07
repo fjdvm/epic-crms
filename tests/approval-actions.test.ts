@@ -2,6 +2,7 @@ import { withRefundDetails } from "./refund-details";
 import { randomUUID } from "node:crypto";
 import { changeFailedDelivery, loadFailedDeliveryHistory } from "@/features/orders/failed-delivery-actions";
 import { requestDispatchedCancellation, settleDispatchedCancellation, loadDispatchedCancellations } from "@/features/orders/cancellation-actions";
+import { syncCancellationRequests } from "@/features/orders/cancellation-sync";
 import { retryLossWriteOff } from "@/features/orders/loss-write-off-actions";
 import { loadLossWriteOffs } from "@/features/orders/loss-write-offs";
 import { readFileSync } from "node:fs";
@@ -286,6 +287,21 @@ it("a declined cancellation is reopened when Staff or a Manager ask again, and a
   expect(await decideApproval("Fulfilment", first.approvalId, "approve")).toMatchObject({ ok: true });
   const [approved] = await db.sql`select approval_status from order_cancellations where order_id = 1`;
   expect(approved.approval_status).toBe("approved");
+});
+
+it("a decline the storefront has not received yet is never taken for a reopen", async () => {
+  await db.sql`update orders set status = 'dispatched', payment_method = 'cash-on-delivery' where id = 1`;
+  await signIn("ana");
+  const first = await requestDispatchedCancellation(1, "Customer asked to stop delivery");
+  if (!("approvalId" in first) || !first.approvalId) throw new Error("Expected Manager approval");
+  await signIn("mario");
+  expect(await decideApproval("Fulfilment", first.approvalId, "decline", "Rider is almost there")).toMatchObject({ ok: true });
+  // The gap: the decline's notice is still undelivered, so the storefront still says waiting-manager.
+  await db.sql`update order_cancellations set approval_status = 'waiting-manager', decline_reason = null where order_id = 1`;
+  await db.sql`update crms.approval_notices set delivered_at = null where request_id = ${first.approvalId}`;
+  await syncCancellationRequests(db.sql, db.sql);
+  const [request] = await db.sql`select status, decline_reason from crms.approval_requests where id = ${first.approvalId}`;
+  expect(request).toEqual({ status: "declined", decline_reason: "Rider is almost there" });
 });
 
 async function cancellation(amount = 10000, method = "cash-on-delivery") {
