@@ -1,6 +1,7 @@
 import { syncCancellationRequests } from "@/features/orders/cancellation-sync";
 import { syncCancelRequests } from "@/features/orders/cancel-request-sync";
 import { syncPortalCopies } from "./portal-copies";
+import { syncEmailCopies } from "./email-copies";
 import { portalGateway } from "./portal-gateway";
 import type postgres from "postgres";
 import { crmsDatabase } from "@/lib/crms-db";
@@ -11,7 +12,8 @@ import { syncTicketEvents } from "./ticket-events";
 import { syncFeedbackEvents } from "./feedback-events";
 import { syncOrderEvents } from "./order-events";
 import { syncOrderAudit } from "@/features/orders/placement-audit";
-import { deliverGatewayAuditEvent } from "@/lib/gateway";
+import { deliverGatewayAuditEvent, sendAppEmail } from "@/lib/gateway";
+import { deliverPendingAudits } from "@/lib/pending-audit";
 import { fetchReturnPhoto } from "@/features/returns/photo-bytes";
 import { fingerprintReturnPhotos } from "@/features/returns/return-flags";
 import { syncReturnEvents } from "./return-events";
@@ -74,7 +76,16 @@ export async function syncNotificationCopies(writer: Connection = crmsDatabase):
   try {
     const appUrl = process.env.CREOMS_APP_URL;
     if (!appUrl) throw new Error("CREOMS_APP_URL is not set");
-    await syncPortalCopies(writer(), portalGateway(), appUrl);
-  } catch (error) { console.error("Portal copies sync failed", error); }
+    // One Portal recipients read serves both the Portal copies and the emails.
+    const gateway = portalGateway();
+    let recipients: ReturnType<typeof gateway.recipients> | undefined;
+    const portal = { ...gateway, recipients: () => (recipients ??= gateway.recipients()) };
+    try { await syncPortalCopies(writer(), portal, appUrl); }
+    catch (error) { console.error("Portal copies sync failed", error); }
+    try {
+      await syncEmailCopies(writer(), { recipients: portal.recipients, send: sendAppEmail }, appUrl);
+      await deliverPendingAudits(writer(), deliverGatewayAuditEvent);
+    } catch (error) { console.error("Staff email copies sync failed", error); }
+  } catch (error) { console.error("Notification copies sync failed", error); }
 }
 export const createdNotifications = (batch: SyncBatch) => Object.values(batch).reduce((count, result) => count + ("created" in result ? result.created : 0), 0);

@@ -96,7 +96,7 @@ export async function syncPortalCopies(writer: postgres.Sql, portal: PortalCopie
   }
 }
 
-function staffViewer({ username, modules }: { id: string; username?: string; name?: string; role?: string; modules: string[] }): Viewer {
+export function staffViewer({ username, modules }: { id: string; username?: string; name?: string; role?: string; modules: string[] }): Viewer {
   // Feedback (open to Staff too) is an area inside Overview, not a Module.
   return { customerProfiles: modules.includes("Customer Profiles"),
     ticketsStaffId: modules.includes("Tickets") ? username ?? null : null,
