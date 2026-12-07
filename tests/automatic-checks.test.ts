@@ -50,7 +50,18 @@ describe("defaults", () => {
       },
       // #918: one reminder after 4 hours waiting.
       approvals: { waitingReminder: { enabled: true, hours: 4 } },
+      // #920: the storefront's Lalamove late check, 30 minutes each.
+      delivery: { noPickup: { enabled: true, minutes: 30 }, pastEta: { enabled: true, minutes: 30 } },
     });
+  });
+
+  it("keep the Lalamove late limits within 5 to 1440 minutes (#920)", async () => {
+    const next = edit(c => { c.delivery.noPickup.minutes = 45; c.delivery.pastEta.enabled = false; });
+    expect(await saveAutomaticChecks(db.sql, audit, admin, next)).toEqual({ ok: true, checks: next });
+    const [row] = await db.sql<{ delivery: unknown }[]>`select settings->'delivery' as delivery from crms.automatic_checks`;
+    expect(row.delivery).toEqual({ noPickup: { enabled: true, minutes: 45 }, pastEta: { enabled: false, minutes: 30 } });
+    const tooShort = edit(c => { c.delivery.pastEta.minutes = 4; });
+    expect(await saveAutomaticChecks(db.sql, audit, admin, tooShort)).toMatchObject({ ok: false, reason: expect.stringContaining("Past the estimated arrival") });
   });
 
   it("are what is read when nothing was ever saved, and when the saved value is junk", async () => {

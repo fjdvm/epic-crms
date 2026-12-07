@@ -3,7 +3,14 @@ import { returnAnchor } from "@/features/returns/anchor";
 
 import { escalationReasonLabel } from "@/features/tickets/escalate-reasons";
 
-import type { EscalationDetail, Notification, ReassignDetail, SentBackDetail, SlaMissedDetail } from "./notifications";
+import type { DeliveryFailedDetail, DeliveryLateDetail, EscalationDetail, Notification, ReassignDetail, SentBackDetail, SlaMissedDetail } from "./notifications";
+
+/** What a Lalamove booking that ended before pickup means for the team (#920). */
+const ENDED_BEFORE_PICKUP: Record<DeliveryFailedDetail["status"], string> = {
+  EXPIRED: "Lalamove found no rider for",
+  CANCELED: "The Lalamove rider cancelled",
+  REJECTED: "Lalamove rejected the booking for",
+};
 
 /** What a notification says and where it leads; the bell and the toast read it the same way. */
 export function describeNotification(n: Notification): { text: string; href: string } {
@@ -37,8 +44,20 @@ export function describeNotification(n: Notification): { text: string; href: str
       return { text: `The payment review for Order #${n.orderId} from ${n.customerName} is Overdue. Nothing is cancelled; a Manager must decide`, href: `/orders/${n.orderId}` };
     case "delivery-no-rider":
       return { text: `No rider took Order #${n.orderId}. It is back in To ship: book Lalamove again or use a manual courier.`, href: `/delivery/${n.orderId}` };
-    case "delivery-failed":
+    case "delivery-failed": {
+      const ended = (n.detail as DeliveryFailedDetail | null | undefined)?.status;
+      if (ended && ENDED_BEFORE_PICKUP[ended]) {
+        return { text: `${ENDED_BEFORE_PICKUP[ended]} Order #${n.orderId}. It is back in To ship: book Lalamove again or use a manual courier.`, href: `/delivery/${n.orderId}` };
+      }
       return { text: `Lalamove could not deliver Order #${n.orderId} to ${n.customerName}. Its cancellation with refund is waiting for a Manager.`, href: `/orders/${n.orderId}/failed-delivery` };
+    }
+    case "delivery-late":
+      return {
+        text: (n.detail as DeliveryLateDetail | null | undefined)?.late === "past-eta"
+          ? `Order #${n.orderId} for ${n.customerName} is late: the rider is past the estimated arrival.`
+          : `Order #${n.orderId} for ${n.customerName} is late: no rider has picked it up yet.`,
+        href: `/delivery/${n.orderId}`,
+      };
     case "return-requested":
       return { text: `${n.customerName} requested Return RMA-${n.returnId}`, href: `/refund-requests#${returnAnchor(n.returnId!)}` };
     case "ticket-reassigned": {

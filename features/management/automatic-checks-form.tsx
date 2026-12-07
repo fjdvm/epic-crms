@@ -16,7 +16,9 @@ import { COD_ENABLED } from "@/features/orders/payment-methods";
 /** Numbers are kept as typed so a half-typed value does not jump; they are checked before saving. */
 type Draft = { checks: AutomaticChecks; amount: string; text: Record<string, string> };
 
-const LIMITS = { count: 1000, days: 3650, hours: 8760 } as const;
+const LIMITS = { count: 1000, days: 3650, hours: 8760, minutes: 1440 } as const;
+/** The Lalamove late limits start at 5 minutes (`AUTOMATIC_CHECK_GROUPS.delivery`). */
+const MIN_LATE_MINUTES = 5;
 
 function draftOf(checks: AutomaticChecks): Draft {
   const { returns, dashboard } = checks;
@@ -29,6 +31,8 @@ function draftOf(checks: AutomaticChecks): Draft {
       "failed.count": String(dashboard.unresolvedFailedDeliveries.count),
       "unconfirmed.hours": String(dashboard.unconfirmedOrders.hours),
       "reminder.hours": String(checks.approvals.waitingReminder.hours),
+      "pickup.minutes": String(checks.delivery.noPickup.minutes),
+      "eta.minutes": String(checks.delivery.pastEta.minutes),
     },
   };
 }
@@ -41,8 +45,10 @@ export function buildChecks(draft: Draft): AutomaticChecks | null {
   const sc = n("spike.count", LIMITS.count), sd = n("spike.days", LIMITS.days);
   const fc = n("failed.count", LIMITS.count), oh = n("unconfirmed.hours", LIMITS.hours);
   const ah = n("reminder.hours", LIMITS.hours);
-  if ([amountInCentavos, rc, rd, sc, sd, fc, oh, ah].some((value) => value === null)) return null;
-  const { cod, returns, dashboard, approvals } = draft.checks;
+  const late = (key: string) => { const value = n(key, LIMITS.minutes); return value !== null && value >= MIN_LATE_MINUTES ? value : null; };
+  const pm = late("pickup.minutes"), em = late("eta.minutes");
+  if ([amountInCentavos, rc, rd, sc, sd, fc, oh, ah, pm, em].some((value) => value === null)) return null;
+  const { cod, returns, dashboard, approvals, delivery } = draft.checks;
   return {
     ...draft.checks,
     cod: { ...cod, firstOrderOverAmount: { ...cod.firstOrderOverAmount, amountInCentavos: amountInCentavos! } },
@@ -53,6 +59,7 @@ export function buildChecks(draft: Draft): AutomaticChecks | null {
       unconfirmedOrders: { ...dashboard.unconfirmedOrders, hours: oh! },
     },
     approvals: { waitingReminder: { ...approvals.waitingReminder, hours: ah! } },
+    delivery: { noPickup: { ...delivery.noPickup, minutes: pm! }, pastEta: { ...delivery.pastEta, minutes: em! } },
   };
 }
 
@@ -104,7 +111,7 @@ export function AutomaticChecksForm({ initial, overdueUrl = null }: { initial: A
       footer={
         <>
           {next === null ? (
-            <p className="text-xs text-[#dc2626]" role="alert">Enter whole numbers: counts up to 1000, days up to 3650, hours up to 8760, pesos 0 or more.</p>
+            <p className="text-xs text-[#dc2626]" role="alert">Enter whole numbers: counts up to 1000, days up to 3650, hours up to 8760, minutes from 5 to 1440, pesos 0 or more.</p>
           ) : changed ? (
             <p className="text-xs font-medium text-[#4a2377]">Unsaved changes</p>
           ) : (
@@ -166,6 +173,16 @@ export function AutomaticChecksForm({ initial, overdueUrl = null }: { initial: A
           {rule("Approval still waiting", checks.approvals.waitingReminder.enabled,
             (on) => edit((c) => ({ ...c, approvals: { waitingReminder: { ...c.approvals.waitingReminder, enabled: on } } })),
             <span className={inline}>Remind every Manager once when a request waits {number("reminder.hours", "Hours before the approval reminder", "h")}</span>)}
+        </div>
+        <div className={panel}>
+          <h4 className={panelTitle}>Lalamove deliveries</h4>
+          <p className="pb-1 text-xs text-[#6e6680]">A late delivery alerts the team and emails the customer once.</p>
+          {rule("No rider or pickup", checks.delivery.noPickup.enabled,
+            (on) => edit((c) => ({ ...c, delivery: { ...c.delivery, noPickup: { ...c.delivery.noPickup, enabled: on } } })),
+            <span className={inline}>Late when no rider picks it up within {number("pickup.minutes", "Minutes after booking", "min")} of booking</span>)}
+          {rule("Past the estimated arrival", checks.delivery.pastEta.enabled,
+            (on) => edit((c) => ({ ...c, delivery: { ...c.delivery, pastEta: { ...c.delivery.pastEta, enabled: on } } })),
+            <span className={inline}>Late {number("eta.minutes", "Minutes past the estimated arrival", "min")} past the estimated arrival</span>)}
         </div>
       </div>
     </SettingsCard>

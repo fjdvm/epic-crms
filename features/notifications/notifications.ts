@@ -7,7 +7,7 @@ export interface NewCustomer {
   name: string;
 }
 
-export type NotificationKind = "new-customer" | "ticket-new" | "ticket-message" | "ticket-not-fixed" | "ticket-reassigned" | "ticket-escalated" | "ticket-sent-back" | "feedback-low" | "order-delivery-fee" | "order-placed" | "order-free-delivery" | "order-payment-proof" | "order-overdue" | "payment-review" | "payment-review-overdue" | "return-requested" | "delivery-no-rider" | "delivery-failed" | "ticket-sla-missed";
+export type NotificationKind = "new-customer" | "ticket-new" | "ticket-message" | "ticket-not-fixed" | "ticket-reassigned" | "ticket-escalated" | "ticket-sent-back" | "feedback-low" | "order-delivery-fee" | "order-placed" | "order-free-delivery" | "order-payment-proof" | "order-overdue" | "payment-review" | "payment-review-overdue" | "return-requested" | "delivery-no-rider" | "delivery-failed" | "delivery-late" | "ticket-sla-missed";
 
 /** What a Reassign alert says. `side` is whether the reader was the previous or the new Claimer. */
 export interface ReassignDetail {
@@ -38,7 +38,20 @@ export interface SlaMissedDetail {
   target: "first_reply" | "resolve";
 }
 
-export type NotificationDetail = ReassignDetail | EscalationDetail | SentBackDetail | SlaMissedDetail;
+/**
+ * Why a Lalamove booking failed before pickup (#920): no rider found (EXPIRED), the rider cancelled (CANCELED) or Lalamove
+ * rejected it (REJECTED). A `delivery-failed` alert without it is a failed drop-off.
+ */
+export interface DeliveryFailedDetail {
+  status: "EXPIRED" | "CANCELED" | "REJECTED";
+}
+
+/** Why a Lalamove delivery is late (#920): no rider or pickup in time, or past the estimated arrival. */
+export interface DeliveryLateDetail {
+  late: "no-pickup" | "past-eta";
+}
+
+export type NotificationDetail = ReassignDetail | EscalationDetail | SentBackDetail | SlaMissedDetail | DeliveryFailedDetail | DeliveryLateDetail;
 
 export interface Notification {
   id: string;
@@ -91,7 +104,7 @@ export function visibleTo(sql: postgres.Sql | postgres.TransactionSql, viewer: V
     or (kind in ('payment-review', 'payment-review-overdue') and ${viewer.payments && viewer.manager === true})
     or (kind = 'return-requested' and ${viewer.returns})
     or (kind = 'delivery-no-rider' and ${viewer.fulfilment === true})
-    or (kind = 'delivery-failed' and ${viewer.fulfilment === true || (viewer.orders && viewer.manager === true)})
+    or (kind in ('delivery-failed', 'delivery-late') and ${viewer.fulfilment === true || (viewer.orders && viewer.manager === true)})
     or (kind = 'ticket-sla-missed' and ${viewer.ticketsStaffId !== null && viewer.manager === true})
     or (kind in ('ticket-new', 'ticket-message', 'ticket-not-fixed', 'ticket-reassigned', 'ticket-escalated', 'ticket-sent-back') and ${viewer.ticketsStaffId !== null}
       and (recipient_id is null or recipient_id = ${viewer.ticketsStaffId}))
