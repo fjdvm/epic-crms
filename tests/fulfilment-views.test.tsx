@@ -106,7 +106,7 @@ describe("the Fulfilment board", () => {
     });
 
     const names = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(names).toEqual(["All active 3", "To ship 3", "To receive 0", "Failed 0", "Completed 0", "Cancelled 0", "Returns 0", "All 3"]);
+    expect(names).toEqual(["All active 3", "To ship 3", "To receive 0", "Failed 0", "Delivered 0", "Completed 0", "Cancelled 0", "Returns 0", "All 3"]);
     for (const old of ["To pay", "To pack", "Preparing", "Out for delivery"]) {
       expect(screen.queryByRole("tab", { name: new RegExp(`^${old}`) })).toBeNull();
     }

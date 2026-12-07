@@ -62,7 +62,7 @@ function OrderCard({ order, canMove, onMove }: { order: FulfilmentOrder; canMove
         </Link>
       ) : phaseOf(order) === "to-pay" ? (
         <p className="mt-1 rounded-lg bg-[#fdf1d8] px-2 py-1.5 text-center text-[13px] font-medium text-[#8a5a00]">Waiting for the Customer to pay</p>
-      ) : !["completed", "cancelled"].includes(phaseOf(order)) && (
+      ) : !["delivered", "completed", "cancelled"].includes(phaseOf(order)) && (
         <div className={`${ABOVE_ROW_LINK} mt-1`}>
           <StatusMoveButton order={order} canMove={canMove} size="card" onMove={(status) => onMove(order.id, status)} />
         </div>
@@ -127,7 +127,7 @@ function Grid({ tab, orders, canMove, onMove }: { tab: FulfilmentTab; orders: Fu
 
 /** The board with one Order moved to a status, as it will be once the server confirms. */
 function moved(board: FulfilmentBoard, { id, status }: { id: number; status: MoveStatus }): FulfilmentBoard {
-  return { orders: board.orders.map((o) => (o.id === id ? { ...o, status, ...(status === "delivered" ? { deliveredAt: new Date() } : {}) } : o)) };
+  return { orders: board.orders.map((o) => (o.id === id ? { ...o, status, ...(status === "delivered" ? { deliveredAt: new Date(), completedAt: new Date() } : {}) } : o)) };
 }
 
 /** `canMove` is true for people holding the Fulfilment Module, which the moves need; others see the board read-only. */

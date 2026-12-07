@@ -68,8 +68,8 @@ function Progress({ order, hasReturn }: { order: OrderDetail; hasReturn: boolean
   }
 
   // A failed delivery stays on To receive until it is rebooked or the Order cancelled.
-  const current = STEPS.indexOf(phase === "failed" ? "to-receive" : phase);
-  const done = phase === "completed";
+  const current = STEPS.indexOf(phase === "failed" ? "to-receive" : phase === "delivered" ? "completed" : phase);
+  const done = phase === "completed" || phase === "delivered";
   const step = shipStep(order);
 
   return (

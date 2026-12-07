@@ -259,6 +259,14 @@ describe("an Order's detail", () => {
     expect(screen.getByText("Payment collected").nextElementSibling?.textContent).toContain("₱1,150.00");
   });
 
+  it("marks every progress step done for a Delivered Order inside its Return window", () => {
+    render(<OrderDetailView order={detail({ status: "delivered", completedAt: new Date(Date.now() - 2 * 3600e3), windowExtended: false })} />);
+
+    const steps = within(screen.getByRole("list", { name: "Order progress" })).getAllByRole("listitem");
+    expect(steps.map((li) => li.getAttribute("data-done"))).toEqual(["true", "true", "true", "true"]);
+    expect(steps.some((li) => li.getAttribute("aria-current"))).toBe(false);
+  });
+
   it("shows no Payment collected row before the cash is recorded", () => {
     render(<OrderDetailView order={detail({ status: "dispatched", paymentMethod: "cash-on-delivery" })} />);
     expect(screen.queryByText("Payment collected")).toBeNull();

@@ -2,7 +2,8 @@ import { PILL } from "@/features/tickets/pill";
 
 /**
  * Where an Order is, as the storefront and CREOMS both name it (owner's decision, 2026-12-06). Worked out from the
- * stored status, the payment method and an open failed delivery; never stored. The storefront's
+ * stored status, the payment method, an open failed delivery and, once delivered, `completedAt` and `windowExtended`
+ * (the Return window); never stored. The storefront's
  * `lib/orders/order-view.ts` (`orderPhaseOf`) holds the same rules for the Customer.
  */
 export const ORDER_PHASES = [

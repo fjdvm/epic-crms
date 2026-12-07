@@ -54,6 +54,7 @@ export const DELIVERY_TABS = [
   { key: "to-ship", label: "To ship" },
   { key: "to-receive", label: "To receive" },
   { key: "failed", label: "Failed" },
+  { key: "delivered", label: "Delivered" },
   { key: "completed", label: "Completed" },
   { key: "cancelled", label: "Cancelled" },
   { key: "returns", label: "Returns" },
@@ -84,7 +85,7 @@ export function ordersOnTab(board: FulfilmentBoard, tab: FulfilmentTab): Fulfilm
   const completedFirst = (a: FulfilmentOrder, b: FulfilmentOrder) => (b.deliveredAt?.getTime() ?? 0) - (a.deliveredAt?.getTime() ?? 0);
   const byPhase = (phase: OrderPhase) => {
     const orders = board.orders.filter((o) => boardPhaseOf(o) === phase);
-    return phase === "completed" ? orders.sort(completedFirst) : orders;
+    return phase === "completed" || phase === "delivered" ? orders.sort(completedFirst) : orders;
   };
   if (tab === "all") return PHASE_ORDER.flatMap(byPhase);
   if (tab === "all-active") return (["to-ship", "to-receive"] as const).flatMap(byPhase);

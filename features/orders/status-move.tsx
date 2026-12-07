@@ -30,7 +30,7 @@ const HOVER: Record<string, string> = {
 const NEXT_WORDS: Record<MoveStatus, string> = {
   preparing: "Pack, marking it Packed",
   dispatched: "Dispatch, moving it to To receive",
-  delivered: "Mark as delivered, moving it to Completed",
+  delivered: "Mark as delivered, moving it to Delivered",
 };
 
 /**
