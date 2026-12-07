@@ -1,5 +1,6 @@
 "use server";
 
+import { hasRefusedCharacter } from "@/lib/validation/normalize";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
@@ -23,7 +24,7 @@ export async function requestDispatchedCancellation(id: number, reason: string, 
     return refusal;
   };
   if (!canWork(staff)) return refused({ ok: false, reason: READ_ONLY_REASON });
-  if (!Number.isSafeInteger(id) || id < 1 || typeof reason !== "string" || !reason.trim() || reason.length > 1000 || /[<>\p{Cc}]/u.test(reason)) return refused({ ok: false, reason: "Enter a valid Order number and a plain-text reason." });
+  if (!Number.isSafeInteger(id) || id < 1 || typeof reason !== "string" || !reason.trim() || reason.length > 1000 || hasRefusedCharacter(reason)) return refused({ ok: false, reason: "Enter a valid Order number and a plain-text reason." });
   try {
     const result = await changeDispatchedCancellation(id, { action: "request", reason: reason.trim() }, staff);
     if (!result.ok) return refused(result);

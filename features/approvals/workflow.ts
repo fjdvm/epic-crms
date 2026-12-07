@@ -1,3 +1,4 @@
+import { hasRefusedCharacter } from "@/lib/validation/normalize";
 import { createHash, randomUUID } from "node:crypto";
 import type postgres from "postgres";
 import type { Staff } from "@/lib/portal/client";
@@ -99,7 +100,7 @@ export function approvalWorkflow(sql: postgres.Sql, audit: AuditTrail, notify: A
       if (!manager && !ceo) return { error: failure("Your Role cannot decide this approval step."), step: request.status };
       if (request.action === "return.decide") return { error: failure("Open the Return and pick its outcome there."), step: request.status };
       if ((request.action === "order.cancel-after-dispatch" || request.action === "order.cancel-request") && decision === "decline" &&
-          (typeof reason !== "string" || !reason.trim() || reason.length > 1000 || /[<>\p{C}\u034f\u17b4\u17b5\u3164\uffa0]/u.test(reason))) return { error: failure("Enter a single plain-text decline reason of up to 1,000 characters."), step: request.status };
+          (typeof reason !== "string" || !reason.trim() || reason.length > 1000 || hasRefusedCharacter(reason))) return { error: failure("Enter a single plain-text decline reason of up to 1,000 characters."), step: request.status };
       if (decision === "decline" && !reason.trim()) return { error: failure("Enter a reason for declining."), step: request.status };
       const status = decision === "decline" ? "declined" : "approved";
       const [updated] = manager

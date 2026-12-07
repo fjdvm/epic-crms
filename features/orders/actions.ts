@@ -1,5 +1,6 @@
 "use server";
 
+import { hasRefusedCharacter } from "@/lib/validation/normalize";
 import { createHash, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
@@ -264,7 +265,7 @@ async function cancel(id: number, module: string, reason?: string, aiDrafted?: b
     }
     const manager = shopRole(staff.role) === "manager";
     if (!text) return { ok: false, reason: order.paid_at && !manager ? CANCEL_PAID_NEEDS_MANAGER : CANCEL_NEEDS_REASON };
-    if (text.length > 500 || /[<>\p{Cc}]/u.test(text)) return { ok: false, reason: CANCEL_REASON_INVALID };
+    if (text.length > 500 || hasRefusedCharacter(text)) return { ok: false, reason: CANCEL_REASON_INVALID };
     const result = await cancelThroughApproval(staff, order, id, order.paid_at ? "order.cancel-paid" : "order.cancel-unpaid", text);
     if ("approvalId" in result) requested = true;
     return acceptedAiReason(staff, module, id, order.paid_at ? "cancel-paid" : "cancel", aiDrafted, result);
@@ -369,7 +370,7 @@ export async function declineCancelRequest(id: number, requestId: string, reason
   return act(id, async (_order, staff) => {
     if (shopRole(staff.role) !== "manager") return { ok: false, reason: CANCEL_REQUEST_NEEDS_MANAGER };
     if (!text) return { ok: false, reason: "Say why you are declining this request." };
-    if (text.length > 500 || /[<>\p{Cc}]/u.test(text)) return { ok: false, reason: "Keep the reason under 500 characters, in plain text." };
+    if (text.length > 500 || hasRefusedCharacter(text)) return { ok: false, reason: "Keep the reason under 500 characters, in plain text." };
     if (!(await waitingRequest(id, requestId))) return { ok: false, reason: "This request was already decided or withdrawn. Refresh the Order." };
     return closeOnApprovals(staff, id, await decideCancelRequest(id, { requestId, decision: "declined", reason: text }, { id: staff.username, name: staff.name }), "declined");
   }, ORDERS_MODULE, {
