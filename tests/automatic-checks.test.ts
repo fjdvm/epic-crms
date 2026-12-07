@@ -48,6 +48,8 @@ describe("defaults", () => {
         returnSpike: { enabled: true, count: 3, days: 7 },
         unresolvedFailedDeliveries: { enabled: true, count: 3 }, unconfirmedOrders: { enabled: true, hours: 48 },
       },
+      // #918: one reminder after 4 hours waiting.
+      approvals: { waitingReminder: { enabled: true, hours: 4 } },
     });
   });
 

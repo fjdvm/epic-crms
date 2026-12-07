@@ -1,5 +1,8 @@
 import type postgres from "postgres";
 
+import { loadTargetHistory, withServiceLevels } from "@/features/tickets/service-level-store";
+import type { TicketStatus } from "@/features/tickets/tickets";
+
 import { DEFAULT_SCHEMA, schemaIdent, type NotificationKind, type SyncResult } from "./notifications";
 
 /** Events older than this cannot newly appear, so reading stops here and the sync stays cheap. */
@@ -125,5 +128,66 @@ export async function syncTicketEvents(
       returning id`;
 
     return { baselined: false, created: created.length };
+  });
+}
+
+/** Tickets whose Service level can still newly be missed, or was missed within this window. */
+const SLA_WINDOW_DAYS = 30;
+
+/**
+ * "Ticket missed its Service level" (#918): one alert per Ticket and target (first reply, resolve) the first time the
+ * clock shows it Missed, for every Manager holding Tickets. The clock is the Tickets list's own, and the miss is stamped
+ * the same way. The very first run only marks the misses already there as seen, so old Tickets raise nothing.
+ */
+export async function syncSlaMissedEvents(
+  writer: postgres.Sql,
+  reader: postgres.Sql,
+  schema: string = DEFAULT_SCHEMA,
+  now: Date = new Date(),
+): Promise<SyncResult> {
+  const s = schemaIdent(writer, schema);
+  const since = new Date(now.getTime() - SLA_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  const tickets = await reader<{ id: number; status: TicketStatus; created_at: Date; resolved_at: Date | null; held_seconds: number;
+    hold_started_at: Date | null; customer_id: string; customer_name: string }[]>`
+    select t.id, t.status, t.created_at, t.resolved_at, t.held_seconds, t.hold_started_at, t.customer_id, c.full_name as customer_name
+    from tickets t join customers c on c.id = t.customer_id
+    where t.created_at >= ${since} or t.status in ('open', 'on_hold')`;
+  const messages = !tickets.length ? [] : await reader<{ ticket_id: number; sender: "customer" | "staff"; created_at: Date }[]>`
+    select ticket_id, sender, created_at from ticket_messages
+    where ticket_id = any(${tickets.map((t) => t.id)}::int[]) and not internal order by ticket_id, created_at, id`;
+  const levels = await withServiceLevels({ history: await loadTargetHistory(writer), sql: writer }, tickets.map((t) => ({
+    id: t.id,
+    createdAt: t.created_at,
+    input: { status: t.status, resolvedAt: t.resolved_at, heldSeconds: t.held_seconds, holdStartedAt: t.hold_started_at,
+      messages: messages.filter((m) => m.ticket_id === t.id).map((m) => ({ sender: m.sender, at: m.created_at })) },
+  })), now);
+
+  const events = tickets.flatMap((t) => {
+    const level = levels.get(t.id);
+    if (!level) return [];
+    return ([["first_reply", level.firstReply.state], ["resolve", level.resolve.state]] as const)
+      .filter(([, state]) => state === "missed")
+      .map(([target]) => ({ key: `ticket-sla-missed:${t.id}:${target}`, ticket: t, target }));
+  });
+
+  return writer.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext(${`${schema}.ticket-sla-sync`}))`;
+    const [state] = await tx`select 1 from ${s}.ticket_sla_sync_state`;
+    const fresh = new Set((await tx<{ event_key: string }[]>`
+      insert into ${s}.seen_ticket_events (event_key)
+      select * from unnest(${events.map((e) => e.key)}::text[])
+      on conflict do nothing
+      returning event_key`).map((r) => r.event_key));
+    if (!state) {
+      await tx`insert into ${s}.ticket_sla_sync_state default values`;
+      return { baselined: true, created: 0 };
+    }
+    let created = 0;
+    for (const e of events.filter((event) => fresh.has(event.key))) {
+      await tx`insert into ${s}.notifications (kind, customer_id, customer_name, ticket_id, detail)
+        values ('ticket-sla-missed', ${e.ticket.customer_id}, ${e.ticket.customer_name}, ${e.ticket.id}, ${tx.json({ target: e.target })})`;
+      created++;
+    }
+    return { baselined: false, created };
   });
 }

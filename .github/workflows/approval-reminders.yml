@@ -1,0 +1,21 @@
+name: Approval reminders
+
+# Approval still waiting (#918): emails every Manager-level Role once about each request nobody has decided within the
+# Automatic checks hours. Each request is reminded once; GitHub throttles this schedule.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the approval reminders route
+        env:
+          CREOMS_APP_URL: ${{ secrets.CREOMS_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$CREOMS_APP_URL/api/cron/approval-reminders"

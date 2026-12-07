@@ -189,7 +189,7 @@ A Manager moves a claimed Ticket to a named Staff member with a required reason,
 _Avoid_: transfer, pass
 
 **Escalation**:
-The Claimer asks the Managers for help with one reason (Service level about to be or was missed, Money decision, Food safety or possible illness, Customer upset) and a short note. Every Manager who holds the Tickets Module gets an in-app alert; no email. The Ticket shows Escalated until a Manager takes it (becoming the Claimer, through Reassign, so the previous Claimer is told) or sends it back with a note (the Claimer is told). The Claimer stays on the Ticket meanwhile and cannot release it. Only the Claimer escalates, nothing escalates automatically, and each step is logged on the Ticket's activity and in the audit trail. Staff see no Take or Send back button.
+The Claimer asks the Managers for help with one reason (Service level about to be or was missed, Money decision, Food safety or possible illness, Customer upset) and a short note. Every Manager-level person who holds the Tickets Module (CEO, VP and Admin included) gets an in-app alert and an email copy (#918). The Ticket shows Escalated until a Manager takes it (becoming the Claimer, through Reassign, so the previous Claimer is told) or sends it back with a note (the Claimer is told). The Claimer stays on the Ticket meanwhile and cannot release it. Only the Claimer escalates, nothing escalates automatically, and each step is logged on the Ticket's activity and in the audit trail. Staff see no Take or Send back button.
 _Avoid_: Request approval (that is for actions Staff may not do at all)
 
 **Tickets list**:

@@ -7,7 +7,7 @@ import { escalationReasonLabel } from "@/features/tickets/escalate-reasons";
 import type { SendAppEmail } from "@/features/tickets/ticket-actions";
 
 import { describeNotification } from "./describe";
-import { EMAIL_CATEGORY_OF, EMAILED_KINDS, emailCategoryLabel, type EmailCategory } from "./email-categories";
+import { EMAIL_CATEGORY_OF, EMAILED_KINDS, emailCategoryLabel, MANAGER_EMAIL_CATEGORIES, type EmailCategory } from "./email-categories";
 import { DEFAULT_SCHEMA, schemaIdent, visibleTo, type EscalationDetail, type Notification, type NotificationKind, type ReassignDetail, type SentBackDetail, type Viewer } from "./notifications";
 import { staffViewer, type PortalCopies } from "./portal-copies";
 
@@ -96,6 +96,7 @@ export async function syncEmailCopies(writer: postgres.Sql, email: EmailCopies, 
       if (ASSIGNABLE_ONLY.includes(copy.kind) && !isAssignable(person.role ?? "")) return skip("not-assignable");
       const allowed = await writer`select 1 from ${s}.notifications where id = ${copy.id}::bigint and ${visibleTo(writer, emailViewer(person))}`;
       if (!allowed.length) return skip("no-module");
+      if (MANAGER_EMAIL_CATEGORIES.includes(category) && shopRole(person.role ?? "") !== "manager") return skip("not-manager");
       const [muted] = await writer`select 1 from ${s}.email_preferences where user_id = ${person.id} and category = ${category} and muted`;
       if (muted) return skip("muted");
       if (copy.kind === "ticket-message") {
