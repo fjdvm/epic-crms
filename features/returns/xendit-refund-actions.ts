@@ -16,6 +16,7 @@ import { writeOffInIms } from "./ims-write-off";
 import { refundFacts } from "./refund-facts";
 import { checkRefund } from "./refund-rules";
 import { auditReturnsDenied, auditReturnsDurable } from "./returns-audit";
+import { cleanMessage } from "@/lib/validation/normalize";
 
 /**
  * Refunds a Return through Xendit, back to how the Customer paid (or to the account they confirmed, for Cash on
@@ -31,7 +32,8 @@ export async function refundReturnThroughXendit(id: number, deliveryFeeReason?: 
   };
   if (!canWork(staff)) return refused({ ok: false, reason: READ_ONLY_REASON });
   if (!Number.isSafeInteger(id) || id < 1) return refused({ ok: false, reason: "Invalid Return number." });
-  const feeReason = typeof deliveryFeeReason === "string" && deliveryFeeReason.trim() ? deliveryFeeReason.trim().slice(0, 500) : undefined;
+  const cleaned = typeof deliveryFeeReason === "string" ? cleanMessage(deliveryFeeReason).slice(0, 500).trim() : "";
+  const feeReason = cleaned || undefined;
   try {
     const [current] = await database()<{ status: string; goods_required: boolean | null; order_id: number; final_resolution: string | null }[]>`
       select status, goods_required, order_id, final_resolution from public.order_returns where id = ${id}`;

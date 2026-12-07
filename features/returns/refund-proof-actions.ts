@@ -19,6 +19,7 @@ import { refundFacts } from "./refund-facts";
 import { checkRefundRecord, refundMethodLabel } from "./refund-record";
 import { startRefundProofRead } from "./refund-proof-start";
 import { checkRefund } from "./refund-rules";
+import { cleanMessage } from "@/lib/validation/normalize";
 
 export type RefundProofResult = { ok: true } | { ok: false; reason: string };
 
@@ -63,7 +64,7 @@ async function saveChecked(staff: Staff, id: number, form: FormData): Promise<Re
     if (form.get("includeDeliveryFee") === "true") {
       if (shopRole(staff.role) !== "manager") return { ok: false, reason: "Only a Manager can include the Delivery fee in a refund." };
       const typed = form.get("deliveryFeeReason");
-      deliveryFeeReason = typeof typed === "string" ? typed.trim() : "";
+      deliveryFeeReason = typeof typed === "string" ? cleanMessage(typed) : "";
     }
     const checked = checkRefund({ ...facts, deliveryFeeReason });
     if (!checked.ok) return { ok: false, reason: checked.error };
@@ -125,10 +126,10 @@ async function recordChecked(staff: Staff, id: number, field: string, kind: "cor
   if (!canWork(staff)) return { ok: false, reason: READ_ONLY_REASON };
   if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "Invalid Return number." };
   if (!(FIELDS as readonly string[]).includes(field)) return { ok: false, reason: "Unknown detail." };
-  const why = typeof reason === "string" ? reason.trim() : "";
+  const why = typeof reason === "string" ? cleanMessage(reason) : "";
   if (!why) return { ok: false, reason: kind === "correction" ? "Enter a reason for the correction." : "Enter a reason to proceed." };
   if (why.length > MAX_REASON) return { ok: false, reason: `Keep the reason under ${MAX_REASON} characters.` };
-  const typed = typeof value === "string" ? value.trim() : "";
+  const typed = typeof value === "string" ? cleanMessage(value) : "";
   if (kind === "correction" && !typed) return { ok: false, reason: "Enter the corrected value." };
   if (typed.length > MAX_VALUE) return { ok: false, reason: "That value is too long." };
   const f = field as Field;

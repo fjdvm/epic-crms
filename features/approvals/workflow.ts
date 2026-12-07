@@ -1,4 +1,7 @@
-import { hasRefusedCharacter } from "@/lib/validation/normalize";
+import { cleanMessage, hasRefusedCharacter } from "@/lib/validation/normalize";
+
+/** The longest reason a request for approval may give. */
+const REQUEST_REASON_MAX = 1000;
 import { createHash, randomUUID } from "node:crypto";
 import type postgres from "postgres";
 import type { Staff } from "@/lib/portal/client";
@@ -139,9 +142,11 @@ export function approvalWorkflow(sql: postgres.Sql, audit: AuditTrail, notify: A
     }
 
     if (role === "manager") return execute();
-    const reason = options.reason?.trim();
-    const [settings] = await sql`select limit_in_centavos from crms.approval_settings where singleton`;
+    // Managers read this reason and it reaches the Audit Logs: one plain form, without control characters, and bounded.
+    const reason = typeof options.reason === "string" ? cleanMessage(options.reason) : "";
     if (!reason) return refuse(staff, "approval.requested", null, failure("Request approval with a reason."), meta);
+    if (reason.length > REQUEST_REASON_MAX) return refuse(staff, "approval.requested", null, failure("Keep the reason to 1,000 characters or fewer."), meta);
+    const [settings] = await sql`select limit_in_centavos from crms.approval_settings where singleton`;
     const result = await sql.begin(async tx => {
       const id = randomUUID();
       const [request] = await tx<ApprovalRequest[]>`insert into crms.approval_requests

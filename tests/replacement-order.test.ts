@@ -117,6 +117,8 @@ it("a Manager extends the window once by 24 hours with a reason; a second try is
   await wantsReplacement();
   await signIn("mario");
   expect(await extendRefundWindow(1, "  ")).toMatchObject({ ok: false, reason: "Enter a reason for extending the window." });
+  expect(await extendRefundWindow(1, "<b>late</b>")).toMatchObject({ ok: false, reason: "Write the reason in plain text, without < or > or hidden characters." });
+  expect(await extendRefundWindow(1, "x".repeat(1001))).toMatchObject({ ok: false, reason: "Keep the reason to 1,000 characters or fewer." });
   const first = await extendRefundWindow(1, "Customer was travelling");
   expect(first).toMatchObject({ ok: true });
   expect((first as { endsAt: Date }).endsAt.getTime()).toBeGreaterThan(Date.now() + 24 * 3600_000);

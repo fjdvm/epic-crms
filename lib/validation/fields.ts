@@ -34,15 +34,19 @@ export type PlainTextOptions = {
   multiline?: boolean;
   /** Overrides every message with one sentence, to keep an existing refusal word for word. */
   message?: string;
+  /** Overrides only the message for empty text. */
+  emptyMessage?: string;
+  /** Overrides only the message for text over `max`. */
+  tooLongMessage?: string;
 };
 
 /**
  * Text a person typed: NFC-normalised and trimmed, then refused when it is too long or holds angle brackets,
  * control or invisible characters. Empty text is allowed unless `min` is set.
  */
-export function plainText({ label, max, min = 0, multiline = false, message }: PlainTextOptions) {
-  const empty = message ?? `Enter the ${label}.`;
-  const tooLong = message ?? `Keep the ${label} to ${max.toLocaleString("en-PH")} characters or fewer.`;
+export function plainText({ label, max, min = 0, multiline = false, message, emptyMessage, tooLongMessage }: PlainTextOptions) {
+  const empty = emptyMessage ?? message ?? `Enter the ${label}.`;
+  const tooLong = tooLongMessage ?? message ?? `Keep the ${label} to ${max.toLocaleString("en-PH")} characters or fewer.`;
   const plain = message ?? `Write the ${label} in plain text, without < or > or hidden characters.`;
   return z.string({ error: message ?? `Enter the ${label} as text.` })
     .transform(cleanText)

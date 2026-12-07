@@ -26,6 +26,14 @@ import type { ProofCorrection } from "@/features/orders/proof-read";
 import { refundFacts } from "./refund-facts";
 import { randomUUID } from "node:crypto";
 import { loadReturns, loadReturnDetail, loadReturnStats, type ReturnQuery } from "./returns";
+import { reason as reasonField } from "@/lib/validation/fields";
+import { parseInput } from "@/lib/validation/result";
+
+/** Reasons the Customer or a Manager reads: plain text, up to 1,000 characters, lines allowed. */
+const typedReason = (emptyMessage: string, label = "reason") => reasonField({ label, max: 1000, multiline: true, emptyMessage });
+const DECLINE_REASON = typedReason("Enter a reason for declining the Return.");
+const EXTEND_REASON = typedReason("Enter a reason for extending the window.");
+const DESTINATION_REASON = typedReason("Enter a reason for changing the destination.");
 
 /** Each endpoint proves Returns access itself, before opening a database connection. */
 export async function getReturns(query: ReturnQuery = {}) {
@@ -76,8 +84,10 @@ async function decideChecked(staff: Staff, id: number, decision: ReturnDecision,
   if (decision.status === "approved" && typeof decision.goodsRequired !== "boolean") {
     return { ok: false, reason: "Say whether the goods must come back." };
   }
-  if (decision.status === "declined" && (typeof decision.declineReason !== "string" || !decision.declineReason.trim())) {
-    return { ok: false, reason: "Enter a reason for declining the Return." };
+  if (decision.status === "declined") {
+    const why = parseInput(DECLINE_REASON, decision.declineReason);
+    if (!why.ok) return { ok: false, reason: why.reason };
+    decision = { ...decision, declineReason: why.data };
   }
   // Returns are refund-only (owner's decision, 2026-12-06): a Customer who wants a new item orders again.
   if (decision.status === "approved" && decision.finalResolution !== undefined && decision.finalResolution !== "refund") {
@@ -259,9 +269,10 @@ export async function requestReturnDecision(id: number, check: { photoSupportsRe
   if (qa && (typeof qa.batchCodeMatches !== "boolean" || typeof qa.expiryMatches !== "boolean" || !["product-fault", "courier-damage"].includes(qa.cause!))) {
     return { ok: false, reason: "Check the batch code and expiry date, and say whether it is a product fault or courier damage." };
   }
-  const note = typeof check.note === "string" ? check.note.trim() : "";
-  if (!note) return { ok: false, reason: "Enter a note for the Manager." };
-  if (note.length > 1000) return { ok: false, reason: "Keep the note to 1,000 characters." };
+  const typed = parseInput(reasonField({ label: "note", max: 1000, multiline: true,
+    emptyMessage: "Enter a note for the Manager.", tooLongMessage: "Keep the note to 1,000 characters." }), check.note);
+  if (!typed.ok) return { ok: false, reason: typed.reason };
+  const note = typed.data;
   try {
     const [current] = await database()<{ status: string; in_window: boolean | null }[]>`
       select r.status, r.requested_at < o.delivered_at + (case when to_jsonb(o)->>'refund_window_extended_at' is null then 24 else 48 end) * interval '1 hour' as in_window
@@ -416,8 +427,9 @@ export async function extendRefundWindow(orderId: number, reason: string, option
   };
   if (!canWork(staff)) return refused({ ok: false, reason: READ_ONLY_REASON });
   if (!Number.isSafeInteger(orderId) || orderId < 1) return { ok: false, reason: "Invalid Order number." };
-  const why = typeof reason === "string" ? reason.trim() : "";
-  if (!why) return refused({ ok: false, reason: "Enter a reason for extending the window." });
+  const checked = parseInput(EXTEND_REASON, reason);
+  if (!checked.ok) return refused({ ok: false, reason: checked.reason });
+  const why = checked.data;
   try {
     const [order] = await database()<{ status: string; delivered_at: Date | null; extended_at: string | null }[]>`
       select status, delivered_at, to_jsonb(o)->>'refund_window_extended_at' as extended_at from public.orders o where id = ${orderId}`;
@@ -500,8 +512,9 @@ export async function changeRefundDestination(
   if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "Invalid Return number." };
   const checked = checkDestination(input);
   if (!checked.ok) return refused(checked);
-  const why = typeof input.reason === "string" ? input.reason.trim() : "";
-  if (!why) return refused({ ok: false, reason: "Enter a reason for changing the destination." });
+  const typed = parseInput(DESTINATION_REASON, input.reason);
+  if (!typed.ok) return refused({ ok: false, reason: typed.reason });
+  const why = typed.data;
   if (input.customerConfirmed !== true) return refused({ ok: false, reason: "The Customer must confirm the new destination before it can change." });
   const next = checked.destination;
   try {
