@@ -123,7 +123,7 @@ describe("the Delivery list", () => {
     expect(screen.queryByRole("link", { name: "Delivery of Order #5" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /Completed/ }));
     expect(within(row(5)).getByText("Completed")).toBeTruthy();
-    expect(within(row(5)).getByText("Delivered by Lalamove")).toBeTruthy();
+    expect(within(row(5)).getByText("Delivered", { selector: "span.flex" })).toBeTruthy();
     expect(within(row(5)).getByText("Cash to record")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Delivery of Order #6" })).toBeNull();
   });

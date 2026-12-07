@@ -11,6 +11,7 @@ import { requiredMark } from "@/lib/required";
 import { cn } from "@/lib/utils";
 
 import { OrderActionDialog } from "./action-dialog";
+import { LalamoveSteps } from "./lalamove-steps";
 import { bookLalamoveAndDispatch, deliverOrder, dispatchOrder, startPreparing } from "./actions";
 import { CourierFields, useCourierForm } from "./courier-fields";
 import { LINK_MAX, linkProblem } from "./dispatch-record";
@@ -157,9 +158,10 @@ export function FulfilmentMove({
 }: DialogControl & Trigger & {
   /**
    * `failedOpen`: an open failed delivery, which is resolved on the Order first, so it cannot be marked delivered.
-   * `lalamoveLive`: Lalamove's own booking is out, and Lalamove marks it delivered with its proof.
+   * `lalamoveLive`: Lalamove's own booking is out, and Lalamove marks it delivered with its proof; the card shows
+   * Lalamove's stage (`lalamove.status`) instead of Mark as delivered.
    */
-  order: { id: number; status: string; paymentMethod: string; total: number; failedOpen?: boolean; lalamoveLive?: boolean };
+  order: { id: number; status: string; paymentMethod: string; total: number; failedOpen?: boolean; lalamoveLive?: boolean; lalamove?: { status: string } | null };
   /** Shows the Order in its next status at once; every move calls it, and a refusal rolls it back. */
   onMove?: (status: MoveStatus) => void;
 }) {
@@ -186,7 +188,7 @@ export function FulfilmentMove({
     return <DispatchDelivery {...control} id={id} triggerClassName={triggerClassName} triggerLabel={triggerLabel} triggerVariant={triggerVariant} onMove={onMove} />;
   }
   if (order.status === "dispatched" && !order.failedOpen && order.lalamoveLive) {
-    return <span className="block text-center text-xs text-[#71717a]">Lalamove marks it delivered</span>;
+    return <LalamoveSteps status={order.lalamove?.status} />;
   }
   if (order.status === "dispatched" && !order.failedOpen) {
     return <MarkDelivered {...control} id={id} cod={order.paymentMethod === "cash-on-delivery"} total={order.total} triggerClassName={triggerClassName} triggerLabel={triggerLabel} triggerVariant={triggerVariant} onMove={onMove} />;

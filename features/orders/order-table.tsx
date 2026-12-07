@@ -186,7 +186,7 @@ export function OrderTable({
                 <div className={cn(CELL, COLUMNS[6].className)}>
                   <span className={ABOVE_ROW_LINK}>
                     <StatusMoveButton
-                      order={{ id: row.id, status: row.status, paymentMethod: row.paymentMethod, total: row.amountDue ?? row.total, failedOpen: row.failedOpen }}
+                      order={{ id: row.id, status: row.status, paymentMethod: row.paymentMethod, total: row.amountDue ?? row.total, failedOpen: row.failedOpen, lalamoveLive: row.lalamoveLive }}
                       canMove={canMove}
                       size="pill"
                       onMove={(status) => move({ id: row.id, status })}
