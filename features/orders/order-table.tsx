@@ -25,6 +25,7 @@ import { ABOVE_ROW_LINK } from "@/components/shared/row-link";
 
 import type { MoveStatus } from "./fulfilment-moves";
 import { PHASE_LABELS, phaseOf, type OrderPhase } from "./order-phase";
+import { UnreachableBadge } from "./unreachable-badge";
 import { PaymentPill } from "./status-pill";
 import { StatusMoveButton } from "./status-move";
 
@@ -165,6 +166,7 @@ export function OrderTable({
                 <div className={cn(CELL, COLUMNS[5].className)}>
                   <div className="flex min-w-0 flex-col items-start gap-1">
                     <PaymentPill label={row.paymentLabel} />
+                    <UnreachableBadge order={row} />
                     {(codFlags[row.id] ?? []).length > 0 && (
                       <ul
                         data-testid={`cod-flags-${row.id}`}

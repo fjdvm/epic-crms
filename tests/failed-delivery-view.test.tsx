@@ -53,6 +53,21 @@ describe("the Failed delivery screen", () => {
     await waitFor(() => expect(changeFailedDelivery).toHaveBeenCalledWith(7, expect.objectContaining({ reason: "Damaged in transit", nextStep: "request-cancellation" })));
   });
 
+  it("puts the unreachable message in the box when that reason is picked, and keeps Staff's own edit", () => {
+    render(<FailedDeliveryView order={order} attempts={[]} role="staff" writeOff={none} />);
+    const box = () => screen.getByLabelText(/Message to Ana/) as HTMLTextAreaElement;
+    fireEvent.click(screen.getByRole("radio", { name: "Customer not home" }));
+    expect(box().value).toContain("cancel it and refund");
+    fireEvent.click(screen.getByRole("radio", { name: "Recipient unreachable" }));
+    expect(box().value).toContain("nothing has been refunded yet");
+    expect(box().value).toContain("request a refund or raise a ticket");
+    fireEvent.click(screen.getByRole("radio", { name: "Damaged in transit" }));
+    expect(box().value).toContain("cancel it and refund");
+    fireEvent.change(box(), { target: { value: "My own words" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Recipient unreachable" }));
+    expect(box().value).toBe("My own words");
+  });
+
   it("says why when the server refuses", async () => {
     vi.mocked(changeFailedDelivery).mockResolvedValue({ ok: false, reason: "Failed attempt was not found or already changed." });
     render(<FailedDeliveryView order={order} attempts={[]} role="manager" writeOff={none} />);
@@ -130,6 +145,15 @@ describe("the next step: cancellation waiting for a Manager (owner's decision, 2
     expect(screen.queryByRole("button", { name: /redelivery fee/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Book Lalamove now" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Book another courier…" })).toBeNull();
+  });
+
+  it("waits for the Customer after an unreachable attempt with no cancellation, then shows the cancellation's own status", () => {
+    const unreachable = reported({ source: "staff", staffName: "Sam" });
+    const first = render(<FailedDeliveryView order={order} attempts={[unreachable]} role="manager" writeOff={none} cancellation={null} />);
+    expect(screen.getByTestId("cancellation-link").textContent).toBe("Waiting for the Customer: refund request or Ticket");
+    first.unmount();
+    render(<FailedDeliveryView order={order} attempts={[unreachable]} role="manager" writeOff={none} cancellation={waiting} />);
+    expect(screen.getByTestId("cancellation-link").textContent).toBe("Cancellation waiting for a Manager");
   });
 
   it("links Staff to the Order, since Staff never open Approvals", () => {

@@ -121,6 +121,16 @@ describe("the Fulfilment board", () => {
     expect(within(c).getByRole("link", { name: /Failed delivery/ }).className).toContain("z-10");
   });
 
+  it("badges an open unreachable failure on the board card, and not damage in transit", () => {
+    board({ dispatched: [
+      card({ id: 5, status: "dispatched", failedOpen: true, failedReason: "Recipient unreachable" }),
+      card({ id: 6, status: "dispatched", failedOpen: true, failedReason: "Damaged in transit" }),
+    ] });
+    tab("All");
+    expect(within(cardFor(5)).getByText("Customer unreachable")).toBeTruthy();
+    expect(within(cardFor(6)).queryByText("Customer unreachable")).toBeNull();
+  });
+
   it("filters the same Orders by tab: Failed only on Failed, Completed apart from the rest", () => {
     board({
       ready: [card({ id: 1 })],

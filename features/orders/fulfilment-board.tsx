@@ -17,6 +17,7 @@ import { boardNote, COLUMN_FRAME, COLUMNS_FRAME_3, DELIVERY_BOARD_COLUMNS } from
 import { PhaseChips } from "./phase-chips";
 import { FulfilmentMove, type MoveStatus } from "./fulfilment-moves";
 import { MoveRules } from "./move-rules";
+import { UnreachableBadge } from "./unreachable-badge";
 
 /** The columns a card may be dragged to from each column. A drop only opens the card's own next move (pack, dispatch or deliver) to confirm. */
 const DROPS: Record<string, string> = {
@@ -58,6 +59,7 @@ function FulfilmentCard({ order, moves, ref, ...drag }: { order: FulfilmentOrder
           ? `Delivered ${formatDate(order.deliveredAt)}`
           : `${orderLabel(order.fulfillmentMethod)} · ${orderLabel(order.paymentMethod)}`}
       </p>
+      <UnreachableBadge order={order} />
       {order.failedOpen && (
         <Link href={`/orders/${order.id}/failed-delivery`} className={`${ABOVE_ROW_LINK} text-xs font-medium text-[#b42318]`}>
           Failed delivery · resolve

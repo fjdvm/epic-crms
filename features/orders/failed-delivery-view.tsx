@@ -15,7 +15,7 @@ import { requiredMark } from "@/lib/required";
 import { cn } from "@/lib/utils";
 
 import { OrderActionDialog } from "./action-dialog";
-import { CUSTOMER_CAUSED, defaultMessage, historySummary, REASON_CHOICES, openAttempt, type FailedAttempt } from "./failed-delivery";
+import { CUSTOMER_CAUSED, defaultMessage, isUnreachable, historySummary, REASON_CHOICES, openAttempt, type FailedAttempt } from "./failed-delivery";
 import { changeFailedDelivery, rebookLalamove, type OldRedeliveryFee } from "./failed-delivery-actions";
 import type { CancellationState } from "./cancellation-state";
 import { COD_ENABLED } from "./payment-methods";
@@ -36,7 +36,13 @@ export interface FailedDeliveryExtras { ticketId: number | null; oldFees: OldRed
 function RecordForm({ order }: { order: FailedDeliveryOrder }) {
   const first = order.customerName.split(" ")[0] || "there";
   const [reason, setReason] = useState<string>(REASON_CHOICES[0]);
-  const [message, setMessage] = useState(() => defaultMessage(first, order.id, "request-cancellation"));
+  const [message, setMessage] = useState(() => defaultMessage(first, order.id, "request-cancellation", REASON_CHOICES[0]));
+  // Choosing a reason swaps in its default message, unless Staff already edited the text.
+  const [edited, setEdited] = useState(false);
+  const pickReason = (value: string) => {
+    setReason(value);
+    if (!edited) setMessage(defaultMessage(first, order.id, "request-cancellation", value));
+  };
   // One reference per attempt: a retry after a timeout reuses it, so the storefront never records it twice.
   const attemptId = useRef(crypto.randomUUID());
   const refund = CUSTOMER_CAUSED.has(reason) ? "The refund keeps the delivery fee, because the Customer caused it." : "The refund is in full.";
@@ -47,7 +53,7 @@ function RecordForm({ order }: { order: FailedDeliveryOrder }) {
       <fieldset className="space-y-2">
         <legend id="failed-reason" className={cn("text-[13px] font-medium text-[#18181b]", requiredMark)}>Reason</legend>
         <ToggleGroup type="single" variant="chip" aria-labelledby="failed-reason" aria-required value={reason}
-          onValueChange={(v) => v && setReason(v)} className="flex-wrap justify-start gap-2">
+          onValueChange={(v) => v && pickReason(v)} className="flex-wrap justify-start gap-2">
           {REASON_CHOICES.map((value) => (
             <ToggleGroupItem key={value} value={value} className="text-[13px]">{value}</ToggleGroupItem>
           ))}
@@ -58,7 +64,7 @@ function RecordForm({ order }: { order: FailedDeliveryOrder }) {
       </p>
       <div className="space-y-1.5">
         <Label required htmlFor="failed-message" className="text-[13px] font-medium text-[#18181b]">Message to {first}</Label>
-        <Textarea id="failed-message" aria-required value={message} onChange={(e) => setMessage(e.target.value)} />
+        <Textarea id="failed-message" aria-required value={message} onChange={(e) => { setEdited(true); setMessage(e.target.value); }} />
       </div>
       <OrderActionDialog
         trigger="Save and send message"
@@ -227,7 +233,19 @@ const CANCELLATION_STATUS: Record<CancellationState["status"], string> = {
  * The next step of every failure (owner's decision, 2026-12-07): the cancellation with refund, waiting
  * for a Manager. Managers open it in Approvals; Staff cannot open Approvals, so theirs links to the Order.
  */
-function NextStep({ order, role, cancellation }: { order: FailedDeliveryOrder; role: ShopRole | null; cancellation: CancellationState | null }) {
+function NextStep({ order, role, cancellation, reason }: { order: FailedDeliveryOrder; role: ShopRole | null; cancellation: CancellationState | null; reason: string }) {
+  // Recipient unreachable opens no cancellation: it waits for the Customer's refund request or Ticket.
+  if (!cancellation && isUnreachable(reason)) {
+    return (
+      <section className={CARD} aria-label="Next step">
+        <h2 className={CARD_TITLE}>Next step</h2>
+        <p className="text-sm text-[#3f3f46]">
+          <Link href={`/orders/${order.id}`} className="font-medium text-[#5b2a86]" data-testid="cancellation-link">Waiting for the Customer: refund request or Ticket</Link>.
+        </p>
+        <p className="text-xs text-[#71717a]">There is no redelivery. The payment is kept until the Customer asks for a refund; a Manager then approves it.</p>
+      </section>
+    );
+  }
   const status = cancellation?.status ?? "waiting-manager";
   const href = role === "manager" ? "/approvals?type=cancellation" : `/orders/${order.id}`;
   return (
@@ -302,7 +320,7 @@ export function FailedDeliveryView({ order, attempts, role, writeOff, cancellati
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="space-y-4">
           {open?.source === "lalamove" && <LalamoveReport order={order} attempt={open} ticketId={extras.ticketId} />}
-          {open && open.nextStep !== "rebook" && <NextStep order={order} role={role} cancellation={cancellation} />}
+          {open && open.nextStep !== "rebook" && <NextStep order={order} role={role} cancellation={cancellation} reason={open.reason} />}
           {open ? <Outcome order={order} attempt={open} role={role} writeOff={writeOff} />
             : !dispatched ? <section className={CARD}><p className="text-sm text-[#6e6680]">Only a dispatched Delivery Order can have a failed delivery.</p></section>
             : !can ? <section className={CARD}><p className="text-sm text-[#6e6680]">View only. Staff and Managers record failed deliveries.</p></section>
