@@ -1,4 +1,6 @@
 // Pure helpers, safe for the browser: the form and the server share them.
+import { phMobile } from "@/lib/validation/normalize";
+
 export const PAYMENT_METHODS = [
   { value: "gcash", label: "GCash" },
   { value: "maya", label: "Maya" },
@@ -28,8 +30,8 @@ function normaliseNumber(method: PaymentMethod, raw: string): { ok: true; value:
     if (digits.length < 10 || digits.length > 16) return { ok: false, reason: "A bank account number has 10 to 16 digits." };
     return { ok: true, value: digits };
   }
-  const local = digits.startsWith("63") && digits.length === 12 ? `0${digits.slice(2)}` : digits;
-  if (!/^09\d{9}$/.test(local)) return { ok: false, reason: `A ${methodLabel(method)} number is a mobile number such as 0917 123 4567.` };
+  const local = phMobile(digits);
+  if (!local) return { ok: false, reason: `A ${methodLabel(method)} number is a mobile number such as 0917 123 4567.` };
   return { ok: true, value: local };
 }
 

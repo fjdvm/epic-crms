@@ -9,6 +9,7 @@ const REASONS: Record<Refusal["reason"], string> = {
   "invalid-hold-date": "Choose a date and time in the future for the Ticket to return to Open.",
   "note-too-long": "Keep the note to 500 characters or fewer.",
   "internal-note-too-long": "That note is too long. Keep it to 2,000 characters or fewer.",
+  "message-too-long": "That reply is too long. Keep it to 5,000 characters or fewer.",
   "not-open": "Only an Open Ticket can be put on hold.",
   "not-on-hold": "This Ticket is no longer on hold.",
   unchanged: "This Ticket already has that Priority.",

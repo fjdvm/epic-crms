@@ -1,10 +1,13 @@
 import type postgres from "postgres";
+import { cleanMessage, cleanText } from "@/lib/validation/normalize";
 
 import { checkImage, type FileStorage, type ImageRefusal, type ImageUpload } from "./attachments";
 import { discard, type Actor, type SendAppEmail } from "./ticket-actions";
-import { TICKET_CATEGORIES, TICKET_PRIORITIES } from "./tickets";
+import { MESSAGE_MAX, SUBJECT_MAX, TICKET_CATEGORIES, TICKET_PRIORITIES } from "./tickets";
 
 const SEARCH_LIMIT = 8;
+/** The longest search text; anything past it is ignored. */
+const SEARCH_MAX = 100;
 
 export interface CustomerChoice {
   id: string;
@@ -25,7 +28,7 @@ const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
  * are not yet Customers.
  */
 export async function searchCustomers(sql: postgres.Sql, term: string): Promise<CustomerChoice[]> {
-  const text = term.trim();
+  const text = cleanText(String(term ?? "")).slice(0, SEARCH_MAX);
   if (!text) return [];
 
   const pattern = `%${escapeLike(text)}%`;
@@ -67,6 +70,8 @@ export interface NewTicketInput {
 
 export type OpenTicketFailure =
   | "empty-subject"
+  | "subject-too-long"
+  | "message-too-long"
   | "invalid-priority"
   | "invalid-category"
   | "empty-message"
@@ -105,10 +110,13 @@ export async function openTicket(
   input: NewTicketInput,
   deps: OpenTicketDeps,
 ): Promise<OpenTicketResult> {
-  const subject = input.subject.trim();
-  const description = input.description.trim();
+  const subject = cleanMessage(input.subject).replace(/\s+/g, " ");
+  const description = cleanMessage(input.description);
 
   if (!subject) return { ok: false, reason: "empty-subject" };
+  if (subject.length > SUBJECT_MAX) return { ok: false, reason: "subject-too-long" };
+  if (description.length > MESSAGE_MAX) return { ok: false, reason: "message-too-long" };
+  if (!input.customerId || input.customerId.length > 100) return { ok: false, reason: "unknown-customer" };
   if (!(TICKET_PRIORITIES as string[]).includes(input.priority)) return { ok: false, reason: "invalid-priority" };
   if (!(TICKET_CATEGORIES as readonly string[]).includes(input.category)) return { ok: false, reason: "invalid-category" };
   if (input.image && input.fileId) return { ok: false, reason: "invalid-attachment" };

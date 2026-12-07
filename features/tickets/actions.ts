@@ -48,6 +48,13 @@ import {
 } from "./ticket-actions";
 import { returnDueHoldsBeforeRead } from "./due-holds";
 import { markTicketSeenQuietly } from "@/features/notifications/ticket-seen";
+import { id as idField } from "@/lib/validation/fields";
+
+/** A Ticket number from the browser, or null when it is not one: server actions take whatever is posted. */
+function ticketNumber(id: unknown): number | null {
+  const parsed = idField().safeParse(id);
+  return parsed.success ? parsed.data : null;
+}
 
 export type TicketActionOutcome = TicketActionResult | { ok: false; reason: "unavailable" | "read-only" };
 export type ReplyOutcome = DraftSendResult | { ok: false; reason: "unavailable" | "read-only" };
@@ -67,6 +74,10 @@ async function act<R extends TicketActionResult | DraftSendResult>(
   if (!canWork(staff)) {
     await denied(READ_ONLY_REFUSAL.reason);
     return READ_ONLY_REFUSAL;
+  }
+  if (ticketNumber(id) === null) {
+    await denied("not-found");
+    return { ok: false, reason: "not-found" } as R;
   }
   try {
     // A hold whose time has come is Open before anyone acts on it, even when the storefront's scheduled job is late.
@@ -110,7 +121,8 @@ export async function reply(id: number, form: FormData) {
     const upload = typeof reference === "string" ? await ticketUpload(reference, actor.id, id) : null;
     if (reference !== null && (!upload || picked)) return { ok: false, reason: "invalid-attachment" as const };
     const draftReference = form.get("draftId");
-    const draftId = draftReference === null ? null : Number(draftReference);
+    const draftId = draftReference === null ? null : ticketNumber(draftReference);
+    if (draftReference !== null && draftId === null) return { ok: false, reason: "invalid-draft" as const };
     const send = async () => replyToTicket(ticketsWriterDatabase(), id, actor, body,
       upload ? { fileId: upload.fileId, storage: gatewayFileStorage } : picked ? {
         image: { filename: picked.name || "image", bytes: new Uint8Array(await picked.arrayBuffer()) },
@@ -226,6 +238,7 @@ export async function findCustomers(term: string): Promise<CustomerChoice[]> {
 /** The chosen Customer's Orders, for the Linked order choice. */
 export async function findCustomerOrders(customerId: string): Promise<OrderChoice[]> {
   await requireModule(TICKETS_MODULE);
+  if (typeof customerId !== "string" || !customerId || customerId.length > 100) return [];
 
   try {
     return await customerOrders(ticketsDatabase(), customerId);
@@ -250,11 +263,16 @@ export async function putOnHold(
   request: { reason: string; note?: string; until: string; message?: string },
   operationId?: string,
 ) {
-  const until = new Date(request.until);
-  const message = request.message?.trim();
-  const hold: HoldRequest = { reason: request.reason, note: request.note, until: Number.isNaN(until.getTime()) ? null : until };
-
   return act(id, { action: "ticket.put_on_hold", what: "put on hold" }, async (actor, audit) => {
+    // Read only after the access check: whatever was posted may not be an object at all.
+    const posted = (request && typeof request === "object" ? request : {}) as Partial<Record<keyof typeof request, unknown>>;
+    const until = new Date(typeof posted.until === "string" ? posted.until : NaN);
+    const message = typeof posted.message === "string" ? posted.message.trim() : undefined;
+    const hold: HoldRequest = {
+      reason: typeof posted.reason === "string" ? posted.reason : "",
+      note: typeof posted.note === "string" ? posted.note : undefined,
+      until: Number.isNaN(until.getTime()) ? null : until,
+    };
     if (message && message.length > HOLD_MESSAGE_MAX) return { ok: false as const, reason: "note-too-long" as const };
     const result = await putTicketOnHold(ticketsWriterDatabase(), id, actor, hold, audit);
     if (!result.ok || !message) return result;
@@ -278,6 +296,10 @@ export async function addNote(id: number, body: string) {
   if (!canWork(staff)) {
     await denied(READ_ONLY_REFUSAL.reason);
     return READ_ONLY_REFUSAL;
+  }
+  if (ticketNumber(id) === null) {
+    await denied("not-found");
+    return { ok: false as const, reason: "not-found" as const };
   }
   try {
     const result = await addInternalNote(ticketsWriterDatabase(), id, { id: staff.username, name: staff.name }, String(body ?? ""));
@@ -304,6 +326,7 @@ export interface TicketNote {
 /** The Internal notes on one Ticket, for the Tickets drawer. Staff only read Tickets that are theirs or Unclaimed. */
 export async function listTicketNotes(id: number): Promise<{ ok: true; notes: TicketNote[] } | { ok: false; reason: "forbidden" | "unavailable" }> {
   const staff = await requireModule(TICKETS_MODULE);
+  if (ticketNumber(id) === null) return { ok: false, reason: "unavailable" };
 
   try {
     const sql = ticketsDatabase();
@@ -339,6 +362,7 @@ function suggestDeps(staff: { id: string; name: string }): SuggestDeps {
 export async function suggestCategoryAndPriority(id: number, operationId: string = randomUUID()): Promise<SuggestOutcome> {
   const staff = await requireModule(TICKETS_MODULE);
   if (!canWork(staff)) return READ_ONLY_REFUSAL;
+  if (ticketNumber(id) === null) return { ok: false, reason: "unavailable" };
 
   try {
     const result = await suggestForTicket(suggestDeps(staff), { id: staff.username, name: staff.name }, Number(id), configuredCompleters(), String(operationId));
@@ -368,6 +392,10 @@ export async function applySuggestedField(
   if (!canWork(staff)) {
     await denied(READ_ONLY_REFUSAL.reason);
     return READ_ONLY_REFUSAL;
+  }
+  if (ticketNumber(id) === null || (suggestionId !== null && ticketNumber(suggestionId) === null)) {
+    await denied("unavailable");
+    return { ok: false, reason: "unavailable" };
   }
 
   try {

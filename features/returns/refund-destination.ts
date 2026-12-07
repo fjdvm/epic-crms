@@ -1,3 +1,4 @@
+import { hasRefusedCharacter } from "@/lib/validation/normalize";
 import { createHash } from "node:crypto";
 
 import { PREPAID_METHODS, type PrepaidMethod } from "@/features/orders/payment-methods";
@@ -48,7 +49,7 @@ export function checkDestination(input: DestinationInput): DestinationCheck {
   if (method !== "bank-transfer" && !/^09\d{9}$/.test(accountNumber)) return { ok: false, reason: "Enter the 11-digit mobile number, starting with 09." };
   if (method === "bank-transfer" && !/^\d{6,20}$/.test(accountNumber)) return { ok: false, reason: "Enter the bank account number, 6 to 20 digits." };
   const bankName = method === "bank-transfer" && typeof input.bankName === "string" ? input.bankName.trim().replace(/\s+/g, " ") : "";
-  if (method === "bank-transfer" && (!bankName || bankName.length > 100 || /[<>\u0000-\u001f\u007f]/u.test(bankName))) return { ok: false, reason: "Enter the bank name." };
+  if (method === "bank-transfer" && (!bankName || bankName.length > 100 || hasRefusedCharacter(bankName))) return { ok: false, reason: "Enter the bank name." };
 
   return { ok: true, destination: { method, accountName, accountNumber, bankName: bankName || null } };
 }

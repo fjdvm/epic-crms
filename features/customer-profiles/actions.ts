@@ -11,5 +11,6 @@ import { recordCustomerProfileView } from "./profile";
 export async function auditCustomerProfileView(id: string, operationId: string): Promise<void> {
   const staff = await requireModule(CUSTOMER_PROFILES_MODULE);
   if (typeof operationId !== "string" || !operationId || operationId.length > 200) return;
+  if (typeof id !== "string" || !id || id.length > 100) return;
   await recordCustomerProfileView(database, id, { trail: gatewayAuditTrail, staff, operationId });
 }

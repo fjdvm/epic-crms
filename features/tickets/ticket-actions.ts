@@ -1,7 +1,8 @@
 import type postgres from "postgres";
 import { recordAudit, staffAuditActor, type AuditTrail } from "@/lib/audit-trail";
 import { TICKETS_MODULE } from "@/lib/portal/config";
-import { HOLD_NOTE_MAX, HOLD_REASONS, NOTE_MAX, TICKET_PRIORITIES, type HoldReason } from "./tickets";
+import { HOLD_NOTE_MAX, HOLD_REASONS, MESSAGE_MAX, NOTE_MAX, TICKET_PRIORITIES, type HoldReason } from "./tickets";
+import { cleanMessage } from "@/lib/validation/normalize";
 
 import { checkImage, type FileStorage, type ImageRefusal, type ImageUpload } from "./attachments";
 
@@ -48,6 +49,8 @@ export type TicketActionFailure =
   | "empty-message"
   | "note-empty"
   | "internal-note-too-long"
+  /** A reply longer than MESSAGE_MAX. */
+  | "message-too-long"
   | "invalid-attachment"
   | ImageRefusal
   /** file-storage could not take the image; nothing was saved. */
@@ -130,8 +133,9 @@ export async function replyToTicket(
   body: string,
   attachment?: ({ image: ImageUpload } | { fileId: string }) & { storage: FileStorage },
 ): Promise<ReplyResult> {
-  const text = body.trim();
+  const text = cleanMessage(String(body ?? ""));
   if (!text && !attachment) return { ok: false, reason: "empty-message" };
+  if (text.length > MESSAGE_MAX) return { ok: false, reason: "message-too-long" };
 
   let fileId: string | null = attachment && "fileId" in attachment ? attachment.fileId : null;
 
@@ -375,7 +379,7 @@ export async function takeTicketOffHold(sql: postgres.Sql, id: number, actor: Ac
  * status. It is a flagged row in the Conversation, never a Staff reply, and raises no alert or audit event.
  */
 export async function addInternalNote(sql: postgres.Sql, id: number, actor: Actor, body: string): Promise<ReplyResult> {
-  const text = body.trim();
+  const text = cleanMessage(String(body ?? ""));
   if (!text) return { ok: false, reason: "note-empty" };
   if (text.length > NOTE_MAX) return { ok: false, reason: "internal-note-too-long" };
 

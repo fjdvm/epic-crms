@@ -1,5 +1,6 @@
 "use server";
 
+import { hasRefusedCharacter } from "@/lib/validation/normalize";
 import { revalidatePath } from "next/cache";
 
 import { recordUpload } from "@/features/files/server";
@@ -65,7 +66,7 @@ export async function payRefundToAccount(refundId: string): Promise<RefundResult
 export async function recordRefundByHand(refundId: string, proof: string, reference: string): Promise<RefundResult> {
   if (!ID.test(refundId)) return { ok: false, reason: "Choose a refund." };
   const ref = typeof reference === "string" ? reference.trim() : "";
-  if (ref.length < 4 || ref.length > 100 || /[<>\u0000-\u001f]/.test(ref)) return { ok: false, reason: "Enter the transfer reference, 4 to 100 characters." };
+  if (ref.length < 4 || ref.length > 100 || hasRefusedCharacter(ref)) return { ok: false, reason: "Enter the transfer reference, 4 to 100 characters." };
   const staff = await requireModule(ORDERS_MODULE);
   // The transfer reference goes to the storefront's refund record, never into the audit log.
   return audited("refund.sent_by_hand", (name) => `${name} recorded refund ${refundId} as sent by hand, with the transfer's proof.`, refundId, async () => {

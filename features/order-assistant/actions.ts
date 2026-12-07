@@ -5,6 +5,7 @@ import { TICKETS_MODULE } from "@/lib/portal/config";
 import { ticketsDatabase } from "@/lib/tickets-db";
 import { crmsDatabase } from "@/lib/crms-db";
 import { gatewayAuditTrail } from "@/lib/gateway";
+import { id } from "@/lib/validation/fields";
 import { flagAnswer } from "./flag";
 export async function markWrong(
   ticketId: number,
@@ -12,6 +13,10 @@ export async function markWrong(
   reason: string,
 ) {
   const staff = await requireModule(TICKETS_MODULE);
+  const ids = { ticket: id().safeParse(ticketId), message: id().safeParse(messageId) };
+  if (!ids.ticket.success || !ids.message.success) return { ok: false, reason: "This answer is not attached to this Ticket." };
+  ticketId = ids.ticket.data;
+  messageId = ids.message.data;
   try {
     const result = await flagAnswer(
       {

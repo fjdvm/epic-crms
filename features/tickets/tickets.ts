@@ -27,6 +27,10 @@ export const HOLD_NOTE_MAX = 500;
 export const HOLD_MESSAGE_MAX = 500;
 /** The longest Internal note, in characters. */
 export const NOTE_MAX = 2000;
+/** The longest reply to a Customer, and the longest New ticket description, in characters. */
+export const MESSAGE_MAX = 5000;
+/** The longest Ticket subject, in characters; it is quoted in the Customer's email. */
+export const SUBJECT_MAX = 200;
 
 /** Why a Ticket is On hold and when it returns to Open. Staff only: the Customer is only ever told "We're on it". */
 export interface TicketHold {
