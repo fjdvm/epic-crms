@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { Suspense } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -8,6 +9,7 @@ import { OrderBoardView } from "@/features/orders/order-board";
 import { OrderListView, type OrderListParams } from "@/features/orders/order-list";
 import { OrdersSkeleton } from "@/features/orders/orders-skeleton";
 import { LIST_FILTERS, loadOrders } from "@/features/orders/orders";
+import { reconcileStorefrontLalamove } from "@/lib/storefront";
 import { ticketsDatabase } from "@/lib/tickets-db";
 import { FULFILMENT_MODULE, ORDERS_MODULE, PRODUCTS_STOCKS_MODULE } from "@/lib/portal/config";
 import { loadCodFlagsForOrders } from "@/features/orders/cod-actions";
@@ -37,6 +39,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
   const view = resolveView(raw.view, bare ? (await cookies()).get(VIEW_COOKIES.orders)?.value : undefined);
 
   const params: OrderListParams = { tab, page, view };
+  // A Lalamove delivery completed while its webhook was missed moves to Completed; the page never waits for it.
+  after(reconcileStorefrontLalamove);
 
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
