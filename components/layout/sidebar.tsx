@@ -28,7 +28,7 @@ export function Sidebar() {
   const mounted = useMounted();
   const permittedPages = usePermittedPages();
   const groups = sidebarItems
-    .filter((item) => item.href === null || permittedPages.includes(item.href))
+    .filter((item) => item.href === null || item.everyone || permittedPages.includes(item.href))
     .reduce<{ label: string; items: NavItem[] }[]>((acc, item) => {
       const group = acc.find((g) => g.label === item.group);
 
@@ -114,7 +114,7 @@ export function Sidebar() {
                               isActive={isActive}
                               className="h-auto w-full flex items-center gap-3 px-2.5 py-[9px] rounded-lg text-[15px] font-medium text-sidebar-foreground transition-colors data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground"
                             >
-                              <Link href={href} onClick={handleNavClick}>
+                              <Link href={item.landing?.(permittedPages) ?? href} onClick={handleNavClick}>
                                 <ItemIcon className="size-[18px] shrink-0" />
                                 <span>{item.name}</span>
                               </Link>

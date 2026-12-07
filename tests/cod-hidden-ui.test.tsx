@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/features/management/settings-actions", () => ({ changeAutomaticChecks: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }), usePathname: () => "/management/commerce-settings" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }), usePathname: () => "/settings/orders" }));
 
 import TransactionsLoading from "@/app/(app)/transactions/loading";
 import { METHOD_LABELS } from "@/features/dashboard/breakdown-headlines";

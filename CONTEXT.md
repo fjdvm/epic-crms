@@ -140,7 +140,7 @@ An email copy of an in-app alert, sent by CREOMS to Staff and Manager-level Role
 _Avoid_: Email alert, digest
 
 **Email notifications**:
-The page in the user menu where each person turns Staff emails off or on per category: Tickets, Orders & cancellations, Returns, Delivery, Approvals, Unusual activity, and Conflicts & money. Everything is on by default; a person sees only the categories their Modules and Role can receive. Muting stops the email only, never the in-app alert.
+The Settings tab where each person turns Staff emails off or on per category: Tickets, Orders & cancellations, Returns, Delivery, Approvals, Unusual activity, and Conflicts & money. Everything is on by default; a person sees only the categories their Modules and Role can receive. Muting stops the email only, never the in-app alert.
 _Avoid_: Notification settings, preferences
 
 **Rider assigned email**:

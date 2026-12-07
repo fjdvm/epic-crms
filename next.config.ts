@@ -6,8 +6,11 @@ const nextConfig: NextConfig = {
   // The two old Management tabs became one screen; keep their bookmarks working.
   async redirects() {
     return [
-      { source: "/management/payment-management", destination: "/management/commerce-settings", permanent: true },
-      { source: "/management/delivery-management", destination: "/management/commerce-settings", permanent: true },
+      { source: "/management/payment-management", destination: "/settings/orders", permanent: true },
+      { source: "/management/delivery-management", destination: "/settings/orders", permanent: true },
+      // Settings became one page of tabs, with each person's Email notifications inside it.
+      { source: "/management/commerce-settings", destination: "/settings/orders", permanent: true },
+      { source: "/email-notifications", destination: "/settings/email-notifications", permanent: true },
       // Fulfilment and Payments took their sidebar names, Delivery and Transactions (owner's decision, 2026-11-30).
       { source: "/fulfilment", destination: "/delivery", permanent: true },
       { source: "/fulfilment/:path*", destination: "/delivery/:path*", permanent: true },

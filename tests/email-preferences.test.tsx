@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import EmailNotificationsLoading from "@/app/(app)/email-notifications/loading";
+import EmailNotificationsLoading from "@/app/(app)/settings/email-notifications/loading";
 import { setEmailCategory } from "@/features/notifications/email-actions";
 import { EMAIL_CATEGORY_OF } from "@/features/notifications/email-categories";
 import { emailHolder, shownCategories } from "@/features/notifications/email-preferences";
