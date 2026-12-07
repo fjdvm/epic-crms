@@ -7,6 +7,7 @@ import { useTrackInAppHistory } from "@/lib/navigation/in-app-history";
 import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
+import { HeaderSlotProvider } from "./header-slot";
 import { StaffProvider } from "./staff-context";
 import type { Staff } from "@/lib/portal/client";
 import {
@@ -30,6 +31,7 @@ function MainContent({ children }: { children: React.ReactNode }) {
   const marginClass = !mounted || open ? "md:ml-(--sidebar-width)" : "md:ml-0";
 
   return (
+    <HeaderSlotProvider>
     <div
       className={`flex-1 flex flex-col min-w-0 transition-[margin] duration-300 ${marginClass}`}
     >
@@ -42,6 +44,7 @@ function MainContent({ children }: { children: React.ReactNode }) {
         {children}
       </main>
     </div>
+    </HeaderSlotProvider>
   );
 }
 
