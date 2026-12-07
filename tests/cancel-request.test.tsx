@@ -80,3 +80,11 @@ describe("the cancel request on an Order", () => {
     expect(screen.getByRole("note").textContent).toContain("declined by Ana: Already packed");
   });
 });
+
+describe("which Orders load the Customer's cancel request (epic-crms#927)", () => {
+  it("includes a paid To ship Order, so its request shows and Pack order hides", async () => {
+    const { CANCEL_REQUEST_STATUSES } = await import("@/features/orders/cancel-request-state");
+    for (const status of ["paid", "confirmed", "placed", "awaiting payment"]) expect(CANCEL_REQUEST_STATUSES).toContain(status);
+    for (const status of ["preparing", "dispatched", "delivered", "cancelled"]) expect(CANCEL_REQUEST_STATUSES).not.toContain(status);
+  });
+});

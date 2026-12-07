@@ -11,7 +11,7 @@ import { loadDispatchRecord } from "@/features/orders/dispatch-record-read";
 import { loadOrder } from "@/features/orders/orders";
 import { matchingPaymentAccounts } from "@/features/orders/payment-account-options";
 import { loadCancellationState } from "@/features/orders/cancellation-state";
-import { loadCancelRequest } from "@/features/orders/cancel-request-state";
+import { CANCEL_REQUEST_STATUSES, loadCancelRequest } from "@/features/orders/cancel-request-state";
 import { loadLineReservations } from "@/features/orders/stock";
 import { loadEmbeddedReturns } from "@/features/returns/returns";
 import { loadOrderReturnSummary } from "@/features/returns/outcome";
@@ -74,7 +74,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const cancellation = order.status === "dispatched" && modules.includes(FULFILMENT_MODULE) ? await loadCancellationState(order.id) : null;
   // A cancelled Order's company loss in IMS, for those who hold Fulfilment (where the settlement and Retry live).
   const lossWriteOffs = order.status === "cancelled" && modules.includes(FULFILMENT_MODULE) ? await loadLossWriteOffs(order.id) : null;
-  const cancelRequest = ["placed", "confirmed", "awaiting payment"].includes(order.status) ? await loadCancelRequest(order.id) : null;
+  const cancelRequest = CANCEL_REQUEST_STATUSES.includes(order.status) ? await loadCancelRequest(order.id) : null;
   const role = shopRole(staff.role);
   // Flags are for Staff and Managers who hold Orders; Admin see none, and a Customer never reaches this page.
   const codResult = modules.includes(ORDERS_MODULE) && (role === "staff" || role === "manager") ? await loadCodFlags(order.id) : null;
