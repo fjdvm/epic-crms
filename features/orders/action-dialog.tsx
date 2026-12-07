@@ -34,6 +34,7 @@ export function OrderActionDialog({
   triggerClassName,
   triggerVariant,
   triggerDisabled = false,
+  triggerBusy = false,
   title,
   description,
   children,
@@ -56,6 +57,11 @@ export function OrderActionDialog({
   triggerVariant?: "default" | "outline" | "ghost";
   /** True while the page's button cannot be pressed yet, such as before every field is confirmed. */
   triggerDisabled?: boolean;
+  /**
+   * True while a move this button started is still being saved: the button is disabled and spins. A text label gets the
+   * spinner before it; a custom label (`StatusMoveButton`) draws its own.
+   */
+  triggerBusy?: boolean;
   title: string;
   description: string;
   /** Anything Staff fill in or should read before confirming. */
@@ -124,13 +130,15 @@ export function OrderActionDialog({
         <Button
           type="button"
           variant={triggerVariant ?? (destructive ? "outline" : "default")}
-          disabled={triggerDisabled}
+          disabled={triggerDisabled || triggerBusy}
+          aria-busy={triggerBusy || undefined}
           className={cn(
             "h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none",
             destructive && "text-[#dc2626] hover:text-[#dc2626]",
             triggerClassName,
           )}
         >
+          {triggerBusy && typeof trigger === "string" && <Loader2 aria-hidden className="size-4 animate-spin" />}
           {trigger}
         </Button>
       </AlertDialogTrigger>

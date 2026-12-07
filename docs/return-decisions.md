@@ -1,6 +1,6 @@
 # Staff Return decisions (#171, #195)
 
-> **Refund-only since 2026-12-06 (owner's decision).** There is no replacement: a Manager decides a Return as Reject or Refund (through Xendit), and a Customer who wants a new item places a new Order. Returns are asked for only on online-paid Orders after delivery; Cash on Delivery Returns are switched off on the storefront. `Replaced` Returns and Replacement Orders from before that date stay readable as history; the replacement rules below describe them only.
+> **Refund-only since 2026-12-06 (owner's decision).** There is no replacement: a Manager decides a Return as Reject or Refund (through Xendit), and a Customer who wants a new item places a new Order. One exception (owner's decision, 2026-12-08): the storefront's Lot check rejects a Return by itself, right after it is sent, when a lot code is not in IMS or belongs to another product (`docs/return-inspection.md`). Returns are asked for only on online-paid Orders after delivery; Cash on Delivery Returns are switched off on the storefront. `Replaced` Returns and Replacement Orders from before that date stay readable as history; the replacement rules below describe them only.
 
 The complete [storefront contract](creoms-returns-and-delivery-photo.md) also covers
 Customer requests and cancellation, Received, Delivery photos and Customer Notifications.

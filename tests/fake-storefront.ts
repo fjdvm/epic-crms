@@ -17,7 +17,6 @@ export class FakeStorefront {
   imsRefusal: string | null = null;
   /** IMS down for a cancellation's company-loss write-offs (epic-crms#913): the lines are saved as failed, the refund stands. */
   imsDown = false;
-  lotCodeChanges: { id: number; items: { orderLineId: number; lotCode: string }[]; staffName: string }[] = [];
   /** Each Order cancellation the storefront received, with who it names. */
   cancellations: { id: number; staffId?: string; staffName?: string; reason?: string }[] = [];
   packedEvents: { action: string; actor: { id: string; name: string }; at: string }[] = [];
@@ -304,7 +303,7 @@ export class FakeStorefront {
     const returnRequest = new URL(request.url).pathname.match(/^\/api\/orders\/(\d+)\/returns$/);
     if (returnRequest && request.method === "POST") return this.requestReturn(request, Number(returnRequest[1]));
     const returnDecision = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/status$/);
-    const resource = returnDecision || /^\/api\/internal\/returns\/\d+\/inspection$/.test(new URL(request.url).pathname) || /^\/api\/internal\/orders\/\d+\/refund-window\/extend$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund-destination$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/(refund|ims-write-off|lot-codes|lot-check)$/.test(new URL(request.url).pathname) ? "returns" : "orders";
+    const resource = returnDecision || /^\/api\/internal\/returns\/\d+\/inspection$/.test(new URL(request.url).pathname) || /^\/api\/internal\/orders\/\d+\/refund-window\/extend$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund-destination$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/(refund|ims-write-off|lot-check)$/.test(new URL(request.url).pathname) ? "returns" : "orders";
     const parts = request.headers.get("authorization")?.replace(/^Bearer /, "").split(".");
     if (!parts || parts.length !== 3) return Response.json({ error: "Unauthorized" }, { status: 401 });
     const [header, payload, signature] = parts;
@@ -337,19 +336,6 @@ export class FakeStorefront {
       const [state, number, error] = this.imsRefusal ? ["failed", null, this.imsRefusal] : ["sent", "SWO-2026-0010", null];
       await this.sql`update order_return_items set ims_write_off_state = ${state}, ims_write_off_number = ${number}, ims_write_off_error = ${error} where return_id = ${id}`;
       return Response.json({ items: items.map(item => ({ orderLineId: item.order_line_id, state, number, error })) });
-    }
-    const lotCodes = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/lot-codes$/);
-    if (lotCodes && request.method === "POST") {
-      const id = Number(lotCodes[1]), input = await request.json();
-      if (this.refusal) return Response.json({ error: this.refusal }, { status: 409 });
-      this.lotCodeChanges.push({ id, items: input.items, staffName: input.staffName });
-      const changed = [];
-      for (const item of input.items) {
-        const [before] = await this.sql`select lot_code from order_return_items where return_id = ${id} and order_line_id = ${item.orderLineId}`;
-        await this.sql`update order_return_items set lot_code = ${item.lotCode} where return_id = ${id} and order_line_id = ${item.orderLineId}`;
-        changed.push({ orderLineId: item.orderLineId, from: before?.lot_code ?? null, to: item.lotCode });
-      }
-      return Response.json({ id, changed, changedBy: input.staffName });
     }
     const destination = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/refund-destination$/);
     if (destination && request.method === "POST") return this.changeDestination(request, Number(destination[1]));

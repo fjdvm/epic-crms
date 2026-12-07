@@ -2,6 +2,8 @@
 
 Part of fjdvm/brenraphaels-authentication-microservice#290. Every flag-only rule has an on/off switch and editable numbers; the defaults are today's behaviour, so nothing changes until an Admin changes it.
 
+Not one of these: the **Lot check** on Returns (owner's decision, 2026-12-08) rejects, rather than flags, a refund request whose lot code is not in IMS or belongs to another product. It has no switch or numbers; see `docs/return-inspection.md`.
+
 | Group | Rule | Numbers (default) |
 | --- | --- | --- |
 | GCash proof checks | reference reuse, amount, date, recipient | none |

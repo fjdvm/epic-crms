@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Loader2 } from "lucide-react";
 
 import { PILL } from "@/features/tickets/pill";
 import { cn } from "@/lib/utils";
@@ -48,7 +48,7 @@ export function StatusMoveButton({
   size,
   onMove,
 }: {
-  order: { id: number; status: string; paymentMethod?: string; total: number; failedOpen?: boolean; lalamoveLive?: boolean; lalamove?: { status: string } | null; trackingUrl?: string | null };
+  order: { id: number; status: string; paymentMethod?: string; total: number; failedOpen?: boolean; lalamoveLive?: boolean; lalamove?: { status: string } | null; trackingUrl?: string | null; saving?: boolean };
   canMove: boolean;
   size: "pill" | "card";
   onMove?: (status: MoveStatus) => void;
@@ -56,13 +56,21 @@ export function StatusMoveButton({
   const next = nextMove(order);
   const label = phaseWord(order);
   const pill = PHASE_PILLS[phaseOf(order)] ?? PILL.grey;
+  // A move just confirmed is shown at once; until the server answers, a spinner sits inside the button, which is disabled.
+  const saving = order.saving === true;
+  const spinner = <Loader2 aria-hidden data-testid="status-saving" className="size-3.5 animate-spin" />;
 
   if (!canMove || next === null || order.paymentMethod === undefined) {
-    if (size === "pill") return <StatusPill order={order} />;
+    if (size === "pill") {
+      return saving
+        ? <span aria-busy className="inline-flex items-center gap-1"><StatusPill order={order} />{spinner}</span>
+        : <StatusPill order={order} />;
+    }
     return (
       <>
-        <span className={cn("block w-full rounded-lg px-2 py-1.5 text-center text-[13px] font-medium leading-[normal]", pill)}>
+        <span aria-busy={saving || undefined} className={cn("flex w-full items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-center text-[13px] font-medium leading-[normal]", pill)}>
           {label}
+          {saving && spinner}
         </span>
         {order.status === "dispatched" && !order.failedOpen && order.lalamoveLive && (
           <LalamoveSteps status={order.lalamove?.status} className="mt-1.5" />
@@ -75,15 +83,16 @@ export function StatusMoveButton({
   const colours = cn(pill, HOVER[pill]);
 
   const button = (
-    <span title={`${NEXT_WORDS[next]} (Order #${order.id})`} className={size === "card" ? "block w-full" : "inline-flex"}>
+    <span title={saving ? `Saving Order #${order.id}…` : `${NEXT_WORDS[next]} (Order #${order.id})`} className={size === "card" ? "block w-full" : "inline-flex"}>
       <FulfilmentMove
         order={{ ...order, paymentMethod: order.paymentMethod }}
         onMove={onMove}
         steps={false}
+        triggerBusy={saving}
         triggerLabel={
           <>
             {label}
-            <ChevronRight aria-hidden className="size-3.5" />
+            {saving ? spinner : <ChevronRight aria-hidden className="size-3.5" />}
           </>
         }
         triggerVariant="ghost"

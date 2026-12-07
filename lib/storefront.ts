@@ -804,13 +804,6 @@ export function readReturnLotCheck(returnId: number) {
     "IMS could not be checked right now.");
 }
 
-/** Staff or a Manager corrects returned items' lot codes; the storefront refuses once a Return is decided against or written off. */
-export function changeReturnLotCodes(returnId: number, items: { orderLineId: number; lotCode: string }[], staff: { id: string; name: string }) {
-  return returnLotRequest(`/api/internal/returns/${returnId}/lot-codes`, { method: "POST", body: { items, staffId: staff.id, staffName: staff.name } },
-    body => (body as { id?: unknown })?.id === returnId ? body as { id: number; changed: { orderLineId: number; from: string | null; to: string }[] } : null,
-    "The lot code could not be saved. Try again.");
-}
-
 /** Opens the IMS Stock Write-Off for a refunded Return's items. Repeating is safe; an IMS refusal comes back as `failed` items. */
 export function sendReturnWriteOff(returnId: number, staff: { id: string; name: string }, orderLineIds?: number[]) {
   return returnLotRequest(`/api/internal/returns/${returnId}/ims-write-off`,

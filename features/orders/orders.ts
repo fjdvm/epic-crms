@@ -52,6 +52,11 @@ export interface OrderQuery {
 }
 
 export interface OrderRow {
+  /**
+   * Only on the screen, never from the server: a move Staff just confirmed is still being saved. Set by the optimistic
+   * update, so it clears by itself when the server answers or refuses.
+   */
+  saving?: boolean;
   id: number;
   createdAt: Date;
   customerId: string;

@@ -23,7 +23,7 @@ const ROW = "flex w-full items-center justify-between gap-2";
 const CELL = "flex items-start overflow-clip text-sm leading-[normal] text-[#1f1a2e]";
 
 function moved(board: FulfilmentBoard, { id, status }: { id: number; status: MoveStatus }): FulfilmentBoard {
-  return { orders: board.orders.map((o) => (o.id === id ? { ...o, status, ...(status === "delivered" ? { deliveredAt: new Date(), completedAt: new Date() } : {}) } : o)) };
+  return { orders: board.orders.map((o) => (o.id === id ? { ...o, status, saving: true, ...(status === "delivered" ? { deliveredAt: new Date(), completedAt: new Date() } : {}) } : o)) };
 }
 
 function Row({ order, onMove }: { order: FulfilmentOrder; onMove: (status: MoveStatus) => void }) {
@@ -47,7 +47,7 @@ function Row({ order, onMove }: { order: FulfilmentOrder; onMove: (status: MoveS
       <div className={cn(CELL, DELIVERY_COLUMNS[5].className, "flex-col gap-1")}>
         <span className={ABOVE_ROW_LINK}>
           <StatusMoveButton
-            order={{ id: order.id, status: order.status, paymentMethod: order.paymentMethod, total: order.total, failedOpen: order.failedOpen, lalamoveLive: order.lalamoveLive, trackingUrl: order.courier?.trackingUrl }}
+            order={{ id: order.id, status: order.status, paymentMethod: order.paymentMethod, total: order.total, failedOpen: order.failedOpen, lalamoveLive: order.lalamoveLive, trackingUrl: order.courier?.trackingUrl, saving: order.saving }}
             canMove
             size="pill"
             onMove={onMove}

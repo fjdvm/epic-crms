@@ -54,7 +54,11 @@ type DialogControl = { open?: boolean; onOpenChange?: (open: boolean) => void };
  * The page's button. `triggerLabel` replaces the move's own words (the Orders page shows the Order's current status
  * instead), and then the phase colour is left to `triggerClassName`.
  */
-type Trigger = { triggerClassName?: string; triggerLabel?: React.ReactNode; triggerVariant?: "default" | "ghost" };
+type Trigger = {
+  triggerClassName?: string; triggerLabel?: React.ReactNode; triggerVariant?: "default" | "ghost";
+  /** The Order's last move is still being saved: the button spins and cannot be pressed until it settles. */
+  triggerBusy?: boolean;
+};
 
 const totalText = (total: number) => (total / 100).toFixed(2);
 
