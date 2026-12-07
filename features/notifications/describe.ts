@@ -3,7 +3,7 @@ import { returnAnchor } from "@/features/returns/anchor";
 
 import { escalationReasonLabel } from "@/features/tickets/escalate-reasons";
 
-import type { ConflictDetail, DeliveryFailedDetail, DeliveryLateDetail, EscalationDetail, Notification, ReassignDetail, SentBackDetail, SlaMissedDetail } from "./notifications";
+import type { ConflictDetail, UnusualActivityDetail, DeliveryFailedDetail, DeliveryLateDetail, EscalationDetail, Notification, ReassignDetail, SentBackDetail, SlaMissedDetail } from "./notifications";
 
 /** What a Lalamove booking that ended before pickup means for the team (#920). */
 const ENDED_BEFORE_PICKUP: Record<DeliveryFailedDetail["status"], string> = {
@@ -99,6 +99,10 @@ export function describeNotification(n: Notification): { text: string; href: str
       return (n.detail as ConflictDetail | null | undefined)?.reason === "completed"
         ? { text: `Lalamove says Order #${n.orderId} was delivered, but it is not marked delivered`, href: `/delivery/${n.orderId}` }
         : { text: `Lalamove cancelled the booking for Order #${n.orderId}, but it still shows dispatched with no failed delivery`, href: `/delivery/${n.orderId}` };
+    case "unusual-activity": {
+      const d = n.detail as UnusualActivityDetail | null | undefined;
+      return { text: `Unusual activity: ${d?.summary ?? n.customerName}`, href: d?.href ?? "/dashboard" };
+    }
     case "ticket-not-fixed":
       return { text: `${n.customerName} says ${ticket} is not fixed`, href };
   }

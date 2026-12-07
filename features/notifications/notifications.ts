@@ -1,5 +1,7 @@
 import type postgres from "postgres";
 
+import { FULFILMENT_MODULE, ORDERS_MODULE, PAYMENTS_MODULE, RETURNS_MODULE } from "@/lib/portal/config";
+
 export const DEFAULT_SCHEMA = "crms";
 
 export interface NewCustomer {
@@ -7,7 +9,7 @@ export interface NewCustomer {
   name: string;
 }
 
-export type NotificationKind = "new-customer" | "ticket-new" | "ticket-message" | "ticket-not-fixed" | "ticket-reassigned" | "ticket-escalated" | "ticket-sent-back" | "feedback-low" | "order-delivery-fee" | "order-placed" | "order-free-delivery" | "order-payment-proof" | "order-overdue" | "payment-review" | "payment-review-overdue" | "return-requested" | "delivery-no-rider" | "delivery-failed" | "delivery-late" | "ticket-sla-missed" | "payment-conflict" | "refund-failed" | "courier-conflict";
+export type NotificationKind = "new-customer" | "ticket-new" | "ticket-message" | "ticket-not-fixed" | "ticket-reassigned" | "ticket-escalated" | "ticket-sent-back" | "feedback-low" | "order-delivery-fee" | "order-placed" | "order-free-delivery" | "order-payment-proof" | "order-overdue" | "payment-review" | "payment-review-overdue" | "return-requested" | "delivery-no-rider" | "delivery-failed" | "delivery-late" | "ticket-sla-missed" | "payment-conflict" | "refund-failed" | "courier-conflict" | "unusual-activity";
 
 /** What a Reassign alert says. `side` is whether the reader was the previous or the new Claimer. */
 export interface ReassignDetail {
@@ -59,7 +61,19 @@ export interface ConflictDetail {
   reason: "cancelled" | "amount" | "cancellation" | "dispatched-cancellation" | "return" | "completed";
 }
 
-export type NotificationDetail = ReassignDetail | EscalationDetail | SentBackDetail | SlaMissedDetail | DeliveryFailedDetail | DeliveryLateDetail | ConflictDetail;
+/**
+ * An Unusual activity alert (#921): the card's key and Module, the fixed rule with its numbers, the list it leads to
+ * and the Return or Order numbers it names. Never AI text.
+ */
+export interface UnusualActivityDetail {
+  card: string;
+  module: string;
+  summary: string;
+  href: string;
+  items: string[];
+}
+
+export type NotificationDetail = ReassignDetail | EscalationDetail | SentBackDetail | SlaMissedDetail | DeliveryFailedDetail | DeliveryLateDetail | ConflictDetail | UnusualActivityDetail;
 
 export interface Notification {
   id: string;
@@ -115,6 +129,11 @@ export function visibleTo(sql: postgres.Sql | postgres.TransactionSql, viewer: V
     or (kind in ('delivery-failed', 'delivery-late') and ${viewer.fulfilment === true || (viewer.orders && viewer.manager === true)})
     or (kind in ('payment-conflict', 'refund-failed') and ${viewer.payments && viewer.manager === true})
     or (kind = 'courier-conflict' and ${viewer.fulfilment === true && viewer.manager === true})
+    or (kind = 'unusual-activity' and (
+      (detail->>'module' = ${RETURNS_MODULE} and ${viewer.returns})
+      or (detail->>'module' = ${FULFILMENT_MODULE} and ${viewer.fulfilment === true})
+      or (detail->>'module' = ${ORDERS_MODULE} and ${viewer.orders && viewer.manager === true})
+      or (detail->>'module' = ${PAYMENTS_MODULE} and ${viewer.payments && viewer.manager === true})))
     or (kind = 'ticket-sla-missed' and ${viewer.ticketsStaffId !== null && viewer.manager === true})
     or (kind in ('ticket-new', 'ticket-message', 'ticket-not-fixed', 'ticket-reassigned', 'ticket-escalated', 'ticket-sent-back') and ${viewer.ticketsStaffId !== null}
       and (recipient_id is null or recipient_id = ${viewer.ticketsStaffId}))

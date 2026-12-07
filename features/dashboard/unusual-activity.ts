@@ -119,12 +119,19 @@ async function staleRefundCards(sql: postgres.Sql, now: Date): Promise<UnusualAc
 }
 
 /** A larger observed number is worse. Recovery or identical numbers never clears a dismissal. */
-function worsened(current: Numbers, dismissed: Numbers) {
+export function worsened(current: Numbers, dismissed: Numbers) {
   return Object.entries(current).some(([key, value]) => value > (dismissed[key] ?? value));
 }
 
-async function compute({ source, crms }: Dependencies, staff: Staff, modules: readonly string[], now: Date) {
-  const held = visibleModules(staff, modules);
+async function compute(deps: Dependencies, staff: Staff, modules: readonly string[], now: Date) {
+  return detectUnusualActivity(deps, visibleModules(staff, modules), now);
+}
+
+/**
+ * The fixed rules for the given Modules, with no viewer and no AI: the Dashboard reads them for a person, and the
+ * Unusual activity cron (#921) for everyone. A Module whose read fails is listed as unavailable.
+ */
+export async function detectUnusualActivity({ source, crms }: Dependencies, held: readonly string[] = UNUSUAL_ACTIVITY_MODULES, now = new Date()): Promise<UnusualActivity> {
   const rules = (await loadAutomaticChecks(crms)).dashboard;
   const readers = [
     { module: RETURNS_MODULE, read: () => returnCards(source, now, rules) },

@@ -68,6 +68,8 @@ Runs the system, and in CREOMS acts as a Manager (owner's decision, 2026-11-29).
 
 ### For everyone
 
+**Staff emails follow the alerts.** Staff and Manager emails go to the same Module and Role audiences as the in-app alerts they copy; CEO, VP and Admin get no Ticket emails except Escalation.
+
 AI never acts on its own. Anything sent to a customer, or that changes an order, ticket or payment, needs a person, and every accepted AI suggestion is logged with that person's name.
 
 **One exception, the Order assistant.** It may answer a signed-in Customer about their own Orders and the shop, read-only, and may show a Handoff summary that the Customer approves before it goes to the team. This is the one place AI words reach a Customer without a person reviewing them. Its limits: read-only (it never changes, cancels or refunds anything), own data only (never another Customer's Order), and no promises about refunds, discounts or replacements; those go to a person as a Ticket.
