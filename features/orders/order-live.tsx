@@ -36,12 +36,23 @@ export function LiveWhen({ status, children }: { status: string; children: React
   return useLiveStatus().status === status ? children : null;
 }
 
+type LiveInput = Pick<OrderDetail, "status" | "paymentMethod" | "failedOpen" | "completedAt" | "windowExtended">;
+
+/**
+ * The Order under its live status. A Mark as delivered not yet confirmed starts the Return window now, so the Order reads
+ * Delivered at once rather than Completed.
+ */
+export function withLiveStatus<T extends LiveInput>(order: T, status: string): T {
+  const justDelivered = status === "delivered" && order.status !== "delivered";
+  return { ...order, status, ...(justDelivered && { completedAt: new Date() }) };
+}
+
 /** The phase pill, with the stored status beside it for Staff. */
-export function LiveStatus({ order }: { order: Pick<OrderDetail, "paymentMethod" | "failedOpen"> }) {
+export function LiveStatus({ order }: { order: LiveInput }) {
   const { status } = useLiveStatus();
   return (
     <span className="flex items-center gap-2">
-      <StatusPill order={{ ...order, status }} />
+      <StatusPill order={withLiveStatus(order, status)} />
       <span className="text-xs text-[#6e6680]">Status: {orderLabel(status)}</span>
     </span>
   );
@@ -136,7 +147,7 @@ function Steps({ current: at, done, subStep }: { current: number; done: boolean;
 }
 
 export function LiveProgress({ order, hasReturn = false }: { order: OrderDetail; hasReturn?: boolean }) {
-  return <Progress order={{ ...order, status: useLiveStatus().status }} hasReturn={hasReturn} />;
+  return <Progress order={withLiveStatus(order, useLiveStatus().status)} hasReturn={hasReturn} />;
 }
 
 /** The actions the viewer's Modules allow, shown against the live status. */

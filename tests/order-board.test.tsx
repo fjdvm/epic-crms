@@ -166,6 +166,18 @@ describe("the Orders board", () => {
     expect(within(cardFor(5)).getByRole("link", { name: "Failed delivery · resolve" })).toBeTruthy();
   });
 
+  it("keeps a Delivered Order (Return window open) in the Completed column, newest delivery first", () => {
+    const now = Date.now();
+    board([
+      card({ id: 6, status: "delivered", deliveredAt: new Date(now - 3600e3), completedAt: new Date(now - 3600e3) }),
+      card({ id: 7, status: "received", deliveredAt: new Date(now - 72 * 3600e3), completedAt: new Date(now - 72 * 3600e3) }),
+      card({ id: 8, status: "delivered", deliveredAt: new Date(now - 60e3), completedAt: new Date(now - 60e3) }),
+    ]);
+    const completed = screen.getByRole("region", { name: "Completed" });
+    expect(within(completed).getAllByRole("link").map((l) => l.textContent).filter((t) => t?.startsWith("#"))).toEqual(["#8", "#6", "#7"]);
+    expect(screen.queryByRole("region", { name: "Delivered" })).toBeNull();
+  });
+
   it("asks Staff to confirm a Cash on Delivery Order in To pay on the Order, and says an online one waits for payment", () => {
     board([card({ id: 1, status: "placed", paymentMethod: "cash-on-delivery" }), card({ id: 2, status: "confirmed", paymentMethod: "gcash" })]);
     expect(within(cardFor(1)).getByRole("link", { name: "Confirm order" }).getAttribute("href")).toBe("/orders/1");
@@ -258,5 +270,19 @@ describe("nextMove", () => {
     expect(nextMove({ status: "preparing" })).toBe("dispatched");
     expect(nextMove({ status: "dispatched" })).toBe("delivered");
     expect(nextMove({ status: "delivered" })).toBeNull();
+  });
+});
+
+describe("withLiveStatus", () => {
+  it("starts the Return window when Mark as delivered is confirmed, so the Order reads Delivered at once", async () => {
+    const { withLiveStatus } = await import("@/features/orders/order-live");
+    const { phaseOf } = await import("@/features/orders/order-phase");
+    const before = { status: "dispatched", paymentMethod: "gcash", failedOpen: false, completedAt: null, windowExtended: false };
+    const live = withLiveStatus(before, "delivered");
+    expect(live.completedAt).toBeInstanceOf(Date);
+    expect(phaseOf(live)).toBe("delivered");
+    // A stored delivered Order keeps its own time.
+    const old = new Date("2026-10-01T00:00:00Z");
+    expect(withLiveStatus({ ...before, status: "delivered", completedAt: old }, "delivered").completedAt).toBe(old);
   });
 });
