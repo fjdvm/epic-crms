@@ -39,9 +39,8 @@ const exempt: Record<string, string> = {
   "app/api/returns/[id]/flag-explanation/route.ts#POST": "read-only: AI explanation, saves nothing",
   "app/api/tickets/summary/route.ts#POST": "read-only: AI summary, saves nothing",
   // A person's own view state.
-  "features/notifications/actions.ts#markNotificationRead": "own-state: the reader's own unread flag",
-  "features/notifications/actions.ts#markAllNotificationsRead": "own-state: the reader's own unread flags",
   "features/orders/remember-view.ts#rememberView": "own-state: the browser's List or Card view cookie",
+  "features/notifications/email-actions.ts#setEmailCategory": "own-state: the person's own email mute for a category",
 };
 
 const units = writeUnits();

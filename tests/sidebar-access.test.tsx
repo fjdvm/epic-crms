@@ -8,6 +8,9 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 const path = vi.hoisted(() => ({ current: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => path.current }));
 
+/** The sidebar's page links, without the user menu's Email notifications link. */
+const pageLinks = () => screen.getAllByRole("link").filter((link) => link.getAttribute("href") !== "/email-notifications");
+
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
@@ -59,7 +62,9 @@ describe("the sidebar", () => {
 
     expect(await screen.findByText("BUSINESS")).toBeTruthy();
     expect(screen.getByText("Customer Relation & Ecommerce Ordering Management System")).toBeTruthy();
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(pageLinks()).toHaveLength(1);
+    // The user menu's own link is always there, whatever the Modules.
+    expect(screen.getByRole("link", { name: "Email notifications" }).getAttribute("href")).toBe("/email-notifications");
   });
 
   it("omits the BUSINESS group when no page is permitted", async () => {
@@ -91,7 +96,7 @@ describe("the sidebar", () => {
     const support = screen.getByText("SUPPORT");
 
     expect(business.compareDocumentPosition(support) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+    expect(pageLinks().map((link) => link.textContent)).toEqual([
       "Customers",
       "Tickets",
       "Conversations",
@@ -114,7 +119,7 @@ describe("the sidebar", () => {
     await screen.findByText("OVERVIEW");
     const labels = ["OVERVIEW", "BUSINESS", "SUPPORT", "MANAGE"].map((label) => screen.getByText(label));
     labels.slice(1).forEach((label, i) => expect(labels[i].compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
-    expect(screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    expect(pageLinks().map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Summary", "/dashboard"],
       ["AI insights", "/dashboard/ai-insights"],
       ["Customers", "/customer-profiles"],
@@ -175,7 +180,7 @@ describe("the sidebar", () => {
 
     const insights = await screen.findByRole("link", { name: "AI insights" });
     expect(insights.getAttribute("href")).toBe("/dashboard/ai-insights");
-    expect(screen.getAllByRole("link").map((link) => link.textContent).slice(0, 2)).toEqual(["Summary", "AI insights"]);
+    expect(pageLinks().map((link) => link.textContent).slice(0, 2)).toEqual(["Summary", "AI insights"]);
     expect(insights.closest("[data-active=true]")).not.toBeNull();
     expect(screen.getByRole("link", { name: "Summary" }).closest("[data-active=true]")).toBeNull();
   });
