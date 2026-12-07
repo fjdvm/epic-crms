@@ -47,7 +47,7 @@ function Row({ order, onMove }: { order: FulfilmentOrder; onMove: (status: MoveS
       <div className={cn(CELL, DELIVERY_COLUMNS[5].className, "flex-col gap-1")}>
         <span className={ABOVE_ROW_LINK}>
           <StatusMoveButton
-            order={{ id: order.id, status: order.status, paymentMethod: order.paymentMethod, total: order.total, failedOpen: order.failedOpen }}
+            order={{ id: order.id, status: order.status, paymentMethod: order.paymentMethod, total: order.total, failedOpen: order.failedOpen, lalamoveLive: order.lalamoveLive }}
             canMove
             size="pill"
             onMove={onMove}

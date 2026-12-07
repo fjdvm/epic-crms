@@ -282,10 +282,22 @@ describe("moving an Order on the board", () => {
     expect(vi.mocked(deliverOrder).mock.calls[0]).toEqual([1042, PROOF, undefined]);
   });
 
-  it("is not offered while Lalamove's own booking is out: Lalamove marks it delivered", () => {
-    board({ dispatched: [card({ status: "dispatched", lalamoveLive: true })] });
+  it("is not offered while Lalamove's own booking is out: the card shows Lalamove's stage instead", () => {
+    board({ dispatched: [card({ status: "dispatched", lalamoveLive: true, lalamove: { status: "ASSIGNING_DRIVER", updatedAt: new Date() } })] });
+    const stages = within(cardFor(1042)).getByRole("list", { name: "Lalamove delivery stage" });
     expect(within(cardFor(1042)).queryByRole("button", { name: "Mark as delivered" })).toBeNull();
-    expect(within(cardFor(1042)).getByText("Lalamove marks it delivered")).toBeTruthy();
+    expect(within(cardFor(1042)).queryByText("Lalamove marks it delivered")).toBeNull();
+    expect(within(stages).getAllByRole("listitem").map((step) => step.textContent)).toEqual(["Assigning", "On going", "Picked up", "Delivered"]);
+    expect(within(stages).getByText("Assigning").closest("li")?.getAttribute("aria-current")).toBe("step");
+  });
+
+  it.each([
+    ["ON_GOING", "On going"],
+    ["PICKED_UP", "Picked up"],
+  ])("marks %s as the current Lalamove stage", (status, current) => {
+    board({ dispatched: [card({ status: "dispatched", lalamoveLive: true, lalamove: { status, updatedAt: new Date() } })] });
+    const stages = within(cardFor(1042)).getByRole("list", { name: "Lalamove delivery stage" });
+    expect(within(stages).getAllByRole("listitem").filter((step) => step.getAttribute("aria-current") === "step").map((step) => step.textContent)).toEqual([current]);
   });
 
   it("cannot confirm delivery until an https link to the courier's page is given, and says so", () => {

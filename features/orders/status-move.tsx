@@ -5,15 +5,17 @@ import { cn } from "@/lib/utils";
 
 import { readyToPrepare } from "./fulfilment";
 import { FulfilmentMove, type MoveStatus } from "./fulfilment-moves";
+import { LalamoveSteps } from "./lalamove-steps";
 import { PHASE_PILLS, phaseOf, phaseWord } from "./order-phase";
 import { StatusPill } from "./status-pill";
 
 /** The phase an Order moves to from where it is now, or null when nothing on the Orders page moves it on. */
-export function nextMove(order: { status: string; paymentMethod?: string; failedOpen?: boolean }): MoveStatus | null {
+export function nextMove(order: { status: string; paymentMethod?: string; failedOpen?: boolean; lalamoveLive?: boolean }): MoveStatus | null {
   if (order.paymentMethod !== undefined && readyToPrepare({ status: order.status, paymentMethod: order.paymentMethod })) return "preparing";
   if (order.status === "preparing") return "dispatched";
-  // An open failed delivery is resolved on the Order (rebook it), never marked delivered from here.
-  if (order.status === "dispatched") return order.failedOpen ? null : "delivered";
+  // An open failed delivery is resolved on the Order (rebook it), never marked delivered from here; nor is a delivery
+  // Lalamove's own booking still carries, which Lalamove marks delivered itself.
+  if (order.status === "dispatched") return order.failedOpen || order.lalamoveLive ? null : "delivered";
   return null;
 }
 
@@ -46,7 +48,7 @@ export function StatusMoveButton({
   size,
   onMove,
 }: {
-  order: { id: number; status: string; paymentMethod?: string; total: number; failedOpen?: boolean };
+  order: { id: number; status: string; paymentMethod?: string; total: number; failedOpen?: boolean; lalamoveLive?: boolean; lalamove?: { status: string } | null };
   canMove: boolean;
   size: "pill" | "card";
   onMove?: (status: MoveStatus) => void;
@@ -58,9 +60,14 @@ export function StatusMoveButton({
   if (!canMove || next === null || order.paymentMethod === undefined) {
     if (size === "pill") return <StatusPill order={order} />;
     return (
-      <span className={cn("block w-full rounded-lg px-2 py-1.5 text-center text-[13px] font-medium leading-[normal]", pill)}>
-        {label}
-      </span>
+      <>
+        <span className={cn("block w-full rounded-lg px-2 py-1.5 text-center text-[13px] font-medium leading-[normal]", pill)}>
+          {label}
+        </span>
+        {order.status === "dispatched" && !order.failedOpen && order.lalamoveLive && (
+          <LalamoveSteps status={order.lalamove?.status} className="mt-1.5" />
+        )}
+      </>
     );
   }
 

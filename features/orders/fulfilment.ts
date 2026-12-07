@@ -26,12 +26,15 @@ export interface FulfilmentOrder extends OrderRow {
   returnOpen?: boolean;
 }
 
-/** Lalamove's booking statuses in the shop's words. */
+/** The stages of a Lalamove delivery, in order: they read as Lalamove's own (Assigning, On going, Picked up, Delivered). */
+export const LALAMOVE_STEPS = ["ASSIGNING_DRIVER", "ON_GOING", "PICKED_UP", "COMPLETED"] as const;
+
+/** Lalamove's booking statuses in the shop's words, the same on every page. */
 export const LALAMOVE_STATUS_LABELS: Record<string, string> = {
-  ASSIGNING_DRIVER: "Finding a rider",
-  ON_GOING: "Rider on the way",
+  ASSIGNING_DRIVER: "Assigning",
+  ON_GOING: "On going",
   PICKED_UP: "Picked up",
-  COMPLETED: "Delivered by Lalamove",
+  COMPLETED: "Delivered",
   CANCELED: "Booking cancelled",
   REJECTED: "Booking rejected",
   EXPIRED: "Booking expired",

@@ -14,6 +14,7 @@ import type { OrderReturnSummary } from "@/features/returns/outcome";
 import { CARD, CARD_TITLE } from "@/features/tickets/ticket-detail";
 
 import type { OrderDetail } from "./orders";
+import { lalamoveStatusLabel } from "./fulfilment";
 import type { LineReservation } from "./stock";
 import { LiveActions, LiveProgress, LiveStatus, LiveWhen, OrderLiveProvider } from "./order-live";
 import { UnreachableBadge } from "./unreachable-badge";
@@ -429,11 +430,3 @@ function xenditStatusLabel(status: string) {
   return XENDIT_STATUS[status] ?? status;
 }
 
-const LALAMOVE_STATUS: Record<string, string> = {
-  ASSIGNING_DRIVER: "Finding a rider", ON_GOING: "Rider on the way to the shop", PICKED_UP: "Picked up", COMPLETED: "Delivered by the rider",
-  CANCELED: "Cancelled", REJECTED: "Rejected by the rider", EXPIRED: "No rider found",
-};
-/** Lalamove's booking status in plain words. */
-function lalamoveStatusLabel(status: string) {
-  return LALAMOVE_STATUS[status] ?? status;
-}

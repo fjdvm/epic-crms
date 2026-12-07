@@ -154,7 +154,8 @@ export function LiveProgress({ order, hasReturn = false }: { order: OrderDetail;
 /** The actions the viewer's Modules allow, shown against the live status. */
 export function LiveActions({ order, modules, role, codFlags }: { codFlags?: readonly { rule: string; label: string; reason: string }[]; order: OrderDetail; modules: readonly string[]; role?: ShopRole | null }) {
   const { status, move } = useLiveStatus();
-  const live = { ...order, status };
+  // The Order page shows Lalamove's stage from its latest booking while Lalamove carries it.
+  const live = { ...order, status, lalamove: order.lalamoveBooking };
 
   if (!modules.includes(ORDERS_MODULE) && !modules.includes(FULFILMENT_MODULE)) {
     return null;

@@ -234,6 +234,13 @@ describe("the Orders board", () => {
     expect(within(cardFor(1042)).getAllByText("To pack").length).toBeGreaterThan(0);
   });
 
+  it("shows Lalamove's stage under To receive, with no Mark as delivered, while Lalamove's own booking is out", () => {
+    board([card({ status: "dispatched", lalamoveLive: true, lalamove: { status: "PICKED_UP", updatedAt: new Date() } })]);
+    const stages = within(cardFor(1042)).getByRole("list", { name: "Lalamove delivery stage" });
+    expect(within(cardFor(1042)).queryByRole("button")).toBeNull();
+    expect(within(stages).getByText("Picked up").closest("li")?.getAttribute("aria-current")).toBe("step");
+  });
+
   it("offers no button on a completed Order", () => {
     board([card({ status: "delivered", deliveredAt: new Date() })]);
     fireEvent.click(screen.getByRole("tab", { name: /^Completed \d/ }));
@@ -279,6 +286,8 @@ describe("nextMove", () => {
     expect(nextMove({ status: "confirmed", paymentMethod: "gcash" })).toBeNull();
     expect(nextMove({ status: "preparing" })).toBe("dispatched");
     expect(nextMove({ status: "dispatched" })).toBe("delivered");
+    // Lalamove marks its own booking delivered (owner's decision, 2026-12-06): no move from CREOMS while it is out.
+    expect(nextMove({ status: "dispatched", lalamoveLive: true })).toBeNull();
     expect(nextMove({ status: "delivered" })).toBeNull();
   });
 });
