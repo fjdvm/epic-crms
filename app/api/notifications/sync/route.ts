@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { readCustomers, syncNewCustomers } from "@/features/notifications/notifications";
 import { syncFeedbackEvents } from "@/features/notifications/feedback-events";
-import { syncTicketEvents } from "@/features/notifications/ticket-events";
+import { syncSlaMissedEvents, syncTicketEvents } from "@/features/notifications/ticket-events";
 import { recordAudit } from "@/lib/audit-trail";
 import { crmsDatabase } from "@/lib/crms-db";
 import { database } from "@/lib/db";
@@ -82,6 +82,12 @@ export async function POST(request: NextRequest) {
       return { error: "sync failed" };
     });
 
+    const slaMissed = await syncSlaMissedEvents(crmsDatabase(), ticketsDatabase()).catch((error) => {
+      console.error("Service level notification sync failed", error);
+
+      return { error: "sync failed" };
+    });
+
     const returns = await syncReturnEvents(crmsDatabase(), database()).catch((error) => {
       console.error("Return notification sync failed", error);
 
@@ -90,7 +96,7 @@ export async function POST(request: NextRequest) {
 
     await fingerprintNewReturnPhotos(crmsDatabase(), database());
     await syncNotificationCopies();
-    const summary = { ...customers, tickets, feedback, orders, returns };
+    const summary = { ...customers, tickets, feedback, orders, slaMissed, returns };
     if (foundAnything(summary)) await auditSync("success", counts(summary) as Record<string, unknown>);
     return NextResponse.json(summary);
   } catch (error) {

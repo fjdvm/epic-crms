@@ -517,3 +517,62 @@ describe("a Customer's To ship cancel request on Approvals (owner's decision, 20
     expect((await db.sql`select status from crms.approval_requests where id = ${rid}`)[0].status).toBe("completed");
   });
 });
+
+describe("Manager emails for approvals (#918)", () => {
+  beforeEach(() => { emails.mockClear(); });
+  const sentTo = () => emails.mock.calls.map(([email]) => email.to).sort();
+
+  it("emails a new request once to each Manager-level Role holding the Module, and never Staff", async () => {
+    const id = await returned(1000);
+    await signIn("ana");
+    const pending = await requestWriteOff(id, "Damaged stock");
+    expect(pending).toMatchObject({ status: "waiting-manager" });
+    const { approvals } = await import("@/features/approvals/server");
+    await approvals().deliverNotices();
+    // mario (CREOMS Manager), owner (CEO) and root (Admin); never ana (Staff) or ada (an unknown Role).
+    expect(sentTo()).toEqual(["mario@example.com", "owner@example.com", "root@example.com"]);
+    expect(emails.mock.calls[0][0]).toMatchObject({ title: `Approvals: Write-off for RMA-${id}`, body: `ana Person asked for approval (Write-off, RMA-${id}): Damaged stock` });
+    expect(new Set(emails.mock.calls.map(([email]) => email.idempotencyKey)).size).toBe(3);
+    expect(JSON.stringify(await db.sql`select event from crms.pending_audit_records where event->>'action' = 'staff_email.sent'`)).not.toMatch(/@example\.com/);
+  });
+
+  it("emails the decision, with the decline reason, only to the Staff member who asked", async () => {
+    const id = await returned(1000);
+    await signIn("ana");
+    const pending = await requestWriteOff(id, "Damaged stock");
+    if (!pending.approvalId) throw new Error("Missing request");
+    emails.mockClear();
+    await signIn("owner");
+    expect(await decideApproval("Returns", pending.approvalId, "decline", "Restock it")).toMatchObject({ ok: true });
+    expect(sentTo()).toEqual(["ana@example.com"]);
+    expect(emails.mock.calls[0][0]).toMatchObject({ title: `Approvals: Write-off for RMA-${id} declined`,
+      body: `owner Person declined your request (Write-off, RMA-${id}). Reason: Restock it` });
+  });
+
+  it("reminds every Manager-level Role once after 4 hours waiting, and never again", async () => {
+    const id = await returned(1000);
+    await signIn("ana");
+    const old = await requestWriteOff(id, "Damaged stock");
+    const fresh = await requestWriteOff(id, "Second look");
+    await db.sql`update crms.approval_requests set requested_at = now() - interval '5 hours' where id = ${old.approvalId!}`;
+    emails.mockClear();
+    const { approvals } = await import("@/features/approvals/server");
+    expect(await approvals().remindWaiting(4)).toBe(1);
+    expect(sentTo()).toEqual(["mario@example.com", "owner@example.com", "root@example.com"]);
+    expect(emails.mock.calls[0][0].title).toBe(`Approvals: still waiting, Write-off for RMA-${id}`);
+    expect(await approvals().remindWaiting(4)).toBe(0);
+    await approvals().deliverNotices();
+    expect(emails).toHaveBeenCalledTimes(3);
+    expect((await db.sql`select reminded_at from crms.approval_requests where id = ${fresh.approvalId!}`)[0].reminded_at).toBeNull();
+  });
+
+  it("sends nothing when a Manager approves directly, with no request", async () => {
+    const id = await returned(1000);
+    await signIn("mario");
+    expect(await approveReturn(id)).toMatchObject({ ok: true });
+    expect(await markReturnRefunded(id, undefined, { reason: "Refund damaged cake" })).not.toMatchObject({ reason: "Waiting for approval" });
+    const { approvals } = await import("@/features/approvals/server");
+    await approvals().deliverNotices();
+    expect(emails).not.toHaveBeenCalled();
+  });
+});

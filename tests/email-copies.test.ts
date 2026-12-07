@@ -170,3 +170,31 @@ it("never emails an alert that was already old when the email copies first saw i
   expect(sent.size).toBe(0);
   expect(await db.sql`select 1 from crms.email_copy_audiences`).toHaveLength(1);
 });
+
+it("emails an escalation to each Manager it alerts, the CEO included (#918)", async () => {
+  staff = [
+    { id: "ceo", username: "ceo.user", email: "ceo@shop.test", name: "Carla Owner", role: "CEO", modules: ["Tickets"] },
+    { id: "gm", username: "gm.user", email: "gm@shop.test", name: "Gil Manager", role: "General Manager", modules: ["Tickets"] },
+    { id: "ben", username: "ben.staff", email: "ben@shop.test", name: "Ben Reyes", role: "Staff / Employee", modules: ["Tickets"] },
+  ];
+  for (const to of ["ceo.user", "gm.user"]) {
+    await db.sql`insert into crms.notifications (kind, customer_id, customer_name, ticket_id, recipient_id, detail)
+      values ('ticket-escalated', 'c1', 'Jane Doe', 5, ${to}, ${db.sql.json({ reason: "refund", note: "Needs a Manager", by: "Ben Reyes" })})`;
+  }
+  await sync();
+  expect([...sent.values()].map(m => m.to).sort()).toEqual(["ceo@shop.test", "gm@shop.test"]);
+  expect([...sent.values()][0].title).toBe("Tickets: TKT-5");
+});
+
+it("emails low Feedback and a missed Service level only to Manager-level Roles (#918)", async () => {
+  staff = [
+    { id: "vp", username: "vp.user", email: "vp@shop.test", name: "Vic VP", role: "VP", modules: ["Dashboard", "Tickets"] },
+    { id: "ben", username: "ben.staff", email: "ben@shop.test", name: "Ben Reyes", role: "Staff / Employee", modules: ["Dashboard", "Tickets"] },
+  ];
+  await db.sql`insert into crms.notifications (kind, customer_id, customer_name, order_id, rating) values ('feedback-low', 'c1', 'Jane Doe', 12, 2)`;
+  await db.sql`insert into crms.notifications (kind, customer_id, customer_name, ticket_id, detail)
+    values ('ticket-sla-missed', 'c1', 'Jane Doe', 7, ${db.sql.json({ target: "resolve" })})`;
+  await sync();
+  expect([...sent.values()].map(m => `${m.to} ${m.title}`).sort()).toEqual(["vp@shop.test Approvals: Order #12", "vp@shop.test Tickets: TKT-7"]);
+  expect((await copies()).filter(c => c.user_id === "ben")).toEqual([{ user_id: "ben", status: "skipped", reason: "not-manager" }]);
+});

@@ -44,6 +44,16 @@ export const AUTOMATIC_CHECK_GROUPS: Record<string, { label: string; rules: Reco
       },
     },
   },
+  approvals: {
+    label: "Approvals",
+    rules: {
+      // #918: one reminder email to every Manager-level Role when nobody has decided a request in this many hours.
+      waitingReminder: {
+        label: "Approval still waiting",
+        fields: { hours: { min: 1, max: 8760, default: 4, label: "Hours waiting" } },
+      },
+    },
+  },
 };
 
 type Switch = { enabled: boolean };
@@ -60,6 +70,7 @@ export interface AutomaticChecks {
     unresolvedFailedDeliveries: Switch & { count: number };
     unconfirmedOrders: Switch & { hours: number };
   };
+  approvals: { waitingReminder: Switch & { hours: number } };
 }
 
 type Plain = Record<string, Record<string, Record<string, number | boolean>>>;

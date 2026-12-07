@@ -26,6 +26,12 @@ export async function currentUnconfirmedHours(): Promise<number | null> {
   return enabled ? hours : null;
 }
 
+/** Hours a waiting approval request may go undecided before the one reminder email; null when the rule is off. */
+export async function currentApprovalReminderHours(): Promise<number | null> {
+  const { enabled, hours } = (await currentAutomaticChecks()).approvals.waitingReminder;
+  return enabled ? hours : null;
+}
+
 type Staff = { id: string; name: string; role: string };
 
 /** The rules whose switch or numbers differ between two sets, as plain labels. */

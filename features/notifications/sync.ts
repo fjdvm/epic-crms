@@ -8,7 +8,7 @@ import { crmsDatabase } from "@/lib/crms-db";
 import { database } from "@/lib/db";
 import { ticketsDatabase } from "@/lib/tickets-db";
 import { readCustomers, syncNewCustomers, type SyncResult } from "./notifications";
-import { syncTicketEvents } from "./ticket-events";
+import { syncSlaMissedEvents, syncTicketEvents } from "./ticket-events";
 import { syncFeedbackEvents } from "./feedback-events";
 import { syncOrderEvents } from "./order-events";
 import { syncOrderAudit } from "@/features/orders/placement-audit";
@@ -27,7 +27,7 @@ export async function fingerprintNewReturnPhotos(writer: postgres.Sql, reader: p
   await fingerprintReturnPhotos(reader, writer, fetchReturnPhoto, undefined, 10)
     .catch((error) => console.error("Return photo fingerprinting failed", error));
 }
-export type SyncBatch = Record<"customers" | "tickets" | "feedback" | "orders" | "returns" | "cancellations" | "cancelRequests" | "orderAudit" | "noRider" | "failedDeliveries", SyncResult | { error: string }>;
+export type SyncBatch = Record<"customers" | "tickets" | "feedback" | "orders" | "returns" | "cancellations" | "cancelRequests" | "orderAudit" | "noRider" | "failedDeliveries" | "slaMissed", SyncResult | { error: string }>;
 
 /** The poll, scheduler and signal use the same truth and ledgers. Each feed fails independently. */
 export async function syncNotifications({ writer = crmsDatabase, reader = database, tickets = ticketsDatabase, copies = true }: {
@@ -42,6 +42,7 @@ export async function syncNotifications({ writer = crmsDatabase, reader = databa
     cancelRequests: await attempt("Cancel request", () => syncCancelRequests(reader(), writer())),
     customers: await attempt("Customer", async () => syncNewCustomers(writer(), await readCustomers(reader()))),
     tickets: await attempt("Ticket", () => syncTicketEvents(writer(), tickets())),
+    slaMissed: await attempt("Service level", () => syncSlaMissedEvents(writer(), tickets())),
     feedback: await attempt("Feedback", () => syncFeedbackEvents(writer(), tickets())),
     orders: await attempt("Order", () => syncOrderEvents(writer(), tickets())),
     noRider: await attempt("No rider", () => syncNoRiderEvents(writer(), reader())),

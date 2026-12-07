@@ -15,8 +15,9 @@ describe("settings format", () => {
 
   it("keeps the defaults intact when nothing is edited", async () => {
     const { buildChecks } = await import("@/features/management/automatic-checks-form");
-    const text = { "returns.count": "3", "returns.days": "90", "unverified.count": "5", "unverified.waitHours": "24", "spike.count": "3", "spike.days": "7", "failed.count": "3", "unconfirmed.hours": "48", "reviews.hours": "48" };
+    const text = { "returns.count": "3", "returns.days": "90", "unverified.count": "5", "unverified.waitHours": "24", "spike.count": "3", "spike.days": "7", "failed.count": "3", "unconfirmed.hours": "48", "reviews.hours": "48", "reminder.hours": "4" };
     expect(buildChecks({ checks: DEFAULT_AUTOMATIC_CHECKS, amount: "1500", text })).toEqual(DEFAULT_AUTOMATIC_CHECKS);
     expect(buildChecks({ checks: DEFAULT_AUTOMATIC_CHECKS, amount: "1500", text: { ...text, "returns.days": "0" } })).toBeNull();
+    expect(buildChecks({ checks: DEFAULT_AUTOMATIC_CHECKS, amount: "1500", text: { ...text, "reminder.hours": "0" } })).toBeNull();
   });
 });

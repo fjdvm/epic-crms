@@ -6,6 +6,7 @@ import { portalGateway } from "@/features/notifications/portal-gateway";
 import { shopRole } from "@/lib/portal/roles";
 import { appUrl } from "@/lib/portal/config";
 import { applyProductPrice } from "@/features/orders/product-content";
+import { approvalEmailKind, emailApprovalNotice } from "./approval-emails";
 import { approvalWorkflow, type ApprovalRequest } from "./workflow";
 
 /** A Manager approved a Staff request for a shop price: the price is set under that Manager's name, then the request is done. */
@@ -95,12 +96,19 @@ export function approvals() {
     const recipients = people.filter(person => person.modules.includes(request.module) &&
       (audience === "requester" ? person.id === request.requester_id : shopRole(person.role ?? "") === audience));
     if (!recipients.length) throw new Error("No eligible approval recipient is available");
+    const kind = approvalEmailKind(key, audience);
     // Owner's decision, 2026-12-06: Managers are emailed about a Customer's cancel request as well as notified in the Portal.
-    if (audience === "manager" && request.action === "order.cancel-request") await emailManagers(request, recipients);
+    if (audience === "manager" && request.action === "order.cancel-request" && kind === "requested") await emailManagers(request, recipients);
     for (const person of recipients) {
       if (!person.modules.includes(request.module)) continue;
       if (audience === "requester" ? person.id !== request.requester_id : shopRole(person.role ?? "") !== audience) continue;
       await portal.send({ key: `${key}:${person.id}`, userId: person.id, text, link: `${appUrl()}/${request.action === "order.cancel-request" ? "approvals" : request.action === "product.price" ? "orders/stock" : request.module === "Fulfilment" ? "fulfilment" : request.action.startsWith("order.") ? "fulfilment" : request.action.startsWith("payment.") ? "payments" : "returns"}` });
+    }
+    // #918: every other request, a request still waiting, and the decision for the Staff member who asked are emailed to
+    // the same people as the Portal copy, after it, one email per notice and person.
+    if (!(audience === "manager" && request.action === "order.cancel-request" && kind === "requested")) {
+      const { sendAppEmail } = await import("@/lib/gateway");
+      await emailApprovalNotice(crmsDatabase(), sendAppEmail, { request, kind, key, people: recipients, appUrl: appUrl() });
     }
   }, after);
 }

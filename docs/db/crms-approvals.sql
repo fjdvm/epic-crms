@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS crms.approval_requests (
   decline_reason text,
   requested_at timestamptz NOT NULL DEFAULT now(), completed_at timestamptz
 );
+-- #918: when the one "still waiting" reminder went out; null until then.
+ALTER TABLE crms.approval_requests ADD COLUMN IF NOT EXISTS reminded_at timestamptz;
 CREATE INDEX IF NOT EXISTS approval_waiting ON crms.approval_requests (status, requested_at);
 -- A durable local record also survives a shared audit service outage.
 CREATE TABLE IF NOT EXISTS crms.approval_events (

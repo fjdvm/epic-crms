@@ -20,7 +20,7 @@ export const EMAIL_CATEGORIES: readonly {
   description: string;
   shownTo: (holder: EmailHolder) => boolean;
 }[] = [
-  { id: "tickets", label: "Tickets", description: "New Tickets and Messages, Tickets moved to or from you, escalations and Tickets sent back.",
+  { id: "tickets", label: "Tickets", description: "New Tickets and Messages, Tickets moved to or from you, escalations, Tickets sent back and missed Service levels.",
     shownTo: (h) => h.modules.includes(TICKETS_MODULE) },
   { id: "orders", label: "Orders & cancellations", description: "Orders left unconfirmed too long and Customer cancellation requests.",
     shownTo: (h) => h.modules.includes(ORDERS_MODULE) },
@@ -51,6 +51,7 @@ export const EMAIL_CATEGORY_OF: Readonly<Record<NotificationKind, EmailCategory 
   "ticket-reassigned": "tickets",
   "ticket-escalated": "tickets",
   "ticket-sent-back": "tickets",
+  "ticket-sla-missed": "tickets",
   "order-overdue": "orders",
   "order-payment-proof": "orders",
   "payment-review": "approvals",
@@ -60,6 +61,9 @@ export const EMAIL_CATEGORY_OF: Readonly<Record<NotificationKind, EmailCategory 
   "delivery-no-rider": "delivery",
   "delivery-failed": "delivery",
 };
+
+/** Manager alert emails (#918): these categories go only to Manager-level Roles, even when Staff see the alert in the bell. */
+export const MANAGER_EMAIL_CATEGORIES: readonly EmailCategory[] = ["approvals", "unusual-activity", "conflicts"];
 
 export const EMAILED_KINDS = (Object.keys(EMAIL_CATEGORY_OF) as NotificationKind[]).filter((kind) => EMAIL_CATEGORY_OF[kind] !== null);
 

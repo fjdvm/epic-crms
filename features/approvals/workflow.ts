@@ -4,6 +4,7 @@ import type { Staff } from "@/lib/portal/client";
 import { canManage, shopRole } from "@/lib/portal/roles";
 import { recordAudit, staffAuditActor, type AuditEvent, type AuditTrail } from "@/lib/audit-trail";
 import { deliverPendingAudits, savePendingAudit } from "@/lib/pending-audit";
+import { reminderNoticeKey } from "./approval-emails";
 
 export type ApprovalAction = "order.cancel-paid" | "order.cancel-unpaid" | "order.reject" | "order.cancel-request" | "order.cancel-after-dispatch" | "order.cancel-settle" | "return.approve" | "return.decline" | "return.refund" | "return.replace" | "return.extend-window" | "return.change-destination" | "return.decide" | "write-off" | "product.price";
 export type ApprovalInput = { module: string; action: ApprovalAction; targetId: string; payload: Record<string, unknown>; amountInCentavos: number };
@@ -14,6 +15,8 @@ export type ApprovalRequest = {
   amount_in_centavos: string; limit_in_centavos: string; reason: string;
   requester_id: string; requester_name: string; status: string;
   manager_id: string | null; manager_name: string | null; manager_at: Date | null; ceo_name: string | null; ceo_at: Date | null;
+  /** When the one still-waiting reminder went out (#918); null until then. */
+  reminded_at?: Date | null;
 };
 export type ApprovalNotice = (input: { request: ApprovalRequest; audience: "manager" | "ceo" | "requester"; text: string; key: string }) => Promise<void>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -181,5 +184,25 @@ export function approvalWorkflow(sql: postgres.Sql, audit: AuditTrail, notify: A
     if (result.length) await defer(async () => { for (const e of result) await publish(e); await deliverNotices(); });
     return result.length;
   }
-  return { setLimit, list, decide, run, acceptAI, refuseAI, deliverNotices, closeRequests };
+  /**
+   * One reminder to every Manager-level person holding the Module for each request nobody has decided after `hours`
+   * (#918). `reminded_at` is set with the notice in one transaction, so a request is reminded once and never again.
+   */
+  async function remindWaiting(hours: number) {
+    const reminded = await sql.begin(async tx => {
+      const due = await tx<ApprovalRequest[]>`update crms.approval_requests set reminded_at = now()
+        where status in ('waiting-manager', 'waiting-ceo') and reminded_at is null
+          and requested_at <= now() - ${hours}::int * interval '1 hour'
+        returning *`;
+      for (const request of due) {
+        await tx`insert into crms.approval_notices (key, request_id, audience, text)
+          values (${reminderNoticeKey(request.id)}, ${request.id}, 'manager',
+            ${`Still waiting for a Manager: ${request.requester_name} requested approval: ${request.reason}`}) on conflict do nothing`;
+      }
+      return due.length;
+    });
+    if (reminded) await deliverNotices();
+    return reminded;
+  }
+  return { setLimit, list, decide, run, acceptAI, refuseAI, deliverNotices, closeRequests, remindWaiting };
 }

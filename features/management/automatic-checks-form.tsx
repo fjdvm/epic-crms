@@ -28,6 +28,7 @@ function draftOf(checks: AutomaticChecks): Draft {
       "spike.count": String(dashboard.returnSpike.count), "spike.days": String(dashboard.returnSpike.days),
       "failed.count": String(dashboard.unresolvedFailedDeliveries.count),
       "unconfirmed.hours": String(dashboard.unconfirmedOrders.hours),
+      "reminder.hours": String(checks.approvals.waitingReminder.hours),
     },
   };
 }
@@ -39,8 +40,9 @@ export function buildChecks(draft: Draft): AutomaticChecks | null {
   const rc = n("returns.count", LIMITS.count), rd = n("returns.days", LIMITS.days);
   const sc = n("spike.count", LIMITS.count), sd = n("spike.days", LIMITS.days);
   const fc = n("failed.count", LIMITS.count), oh = n("unconfirmed.hours", LIMITS.hours);
-  if ([amountInCentavos, rc, rd, sc, sd, fc, oh].some((value) => value === null)) return null;
-  const { cod, returns, dashboard } = draft.checks;
+  const ah = n("reminder.hours", LIMITS.hours);
+  if ([amountInCentavos, rc, rd, sc, sd, fc, oh, ah].some((value) => value === null)) return null;
+  const { cod, returns, dashboard, approvals } = draft.checks;
   return {
     ...draft.checks,
     cod: { ...cod, firstOrderOverAmount: { ...cod.firstOrderOverAmount, amountInCentavos: amountInCentavos! } },
@@ -50,6 +52,7 @@ export function buildChecks(draft: Draft): AutomaticChecks | null {
       unresolvedFailedDeliveries: { ...dashboard.unresolvedFailedDeliveries, count: fc! },
       unconfirmedOrders: { ...dashboard.unconfirmedOrders, hours: oh! },
     },
+    approvals: { waitingReminder: { ...approvals.waitingReminder, hours: ah! } },
   };
 }
 
@@ -157,6 +160,12 @@ export function AutomaticChecksForm({ initial, overdueUrl = null }: { initial: A
           <p className="flex min-h-9 items-center pl-6.5 text-sm text-[#6e6680]">
             Tickets breaching SLA: any{overdueUrl ? <> · <a className="ml-1 underline" href={overdueUrl}>View overdue tickets</a></> : null}
           </p>
+        </div>
+        <div className={panel}>
+          <h4 className={panelTitle}>Approvals</h4>
+          {rule("Approval still waiting", checks.approvals.waitingReminder.enabled,
+            (on) => edit((c) => ({ ...c, approvals: { waitingReminder: { ...c.approvals.waitingReminder, enabled: on } } })),
+            <span className={inline}>Remind every Manager once when a request waits {number("reminder.hours", "Hours before the approval reminder", "h")}</span>)}
         </div>
       </div>
     </SettingsCard>

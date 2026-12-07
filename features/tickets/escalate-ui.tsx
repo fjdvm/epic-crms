@@ -67,7 +67,7 @@ export function EscalateDialog({ ticketId, controlled }: { ticketId: number; /**
         <DialogContent className="max-h-[90vh] max-w-[520px] gap-4 overflow-y-auto">
           <DialogTitle className="text-lg font-semibold text-[#1f1a2e]">Escalate TKT-{ticketId}?</DialogTitle>
           <DialogDescription className="text-[13px] text-[#6e6680]">
-            Every Manager is alerted in CREOMS. You stay on the Ticket until a Manager takes it or sends it back. No email is sent.
+            Every Manager is alerted in CREOMS and by email. You stay on the Ticket until a Manager takes it or sends it back.
           </DialogDescription>
 
           <fieldset className="space-y-2 rounded-xl border border-[#e6e1ee] p-3">

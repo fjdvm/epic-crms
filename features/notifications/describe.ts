@@ -3,7 +3,7 @@ import { returnAnchor } from "@/features/returns/anchor";
 
 import { escalationReasonLabel } from "@/features/tickets/escalate-reasons";
 
-import type { EscalationDetail, Notification, ReassignDetail, SentBackDetail } from "./notifications";
+import type { EscalationDetail, Notification, ReassignDetail, SentBackDetail, SlaMissedDetail } from "./notifications";
 
 /** What a notification says and where it leads; the bell and the toast read it the same way. */
 export function describeNotification(n: Notification): { text: string; href: string } {
@@ -62,6 +62,10 @@ export function describeNotification(n: Notification): { text: string; href: str
       const d = n.detail as SentBackDetail | null | undefined;
       if (!d) return { text: `${ticket} was sent back to you by a Manager`, href };
       return { text: `${d.by} sent ${ticket} back to you. ${d.note}`, href };
+    }
+    case "ticket-sla-missed": {
+      const target = (n.detail as SlaMissedDetail | null | undefined)?.target === "resolve" ? "resolve" : "first reply";
+      return { text: `${ticket} for ${n.customerName} missed its ${target} Service level`, href };
     }
     case "ticket-not-fixed":
       return { text: `${n.customerName} says ${ticket} is not fixed`, href };
