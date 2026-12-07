@@ -275,6 +275,19 @@ describe("an Order's detail", () => {
     const steps = within(screen.getByRole("list", { name: "Order progress" })).getAllByRole("listitem");
     expect(steps.map((li) => li.getAttribute("data-done"))).toEqual(["true", "true", "true", "true"]);
     expect(steps.some((li) => li.getAttribute("aria-current"))).toBe(false);
+    expect(steps.map((li) => li.textContent)).toEqual(["To pay", "To ship", "To receive", "Delivered"]);
+  });
+
+  it("reads Completed on the last step once the Return window closes or the Customer marks it received", () => {
+    const closed = render(<OrderDetailView order={detail({ status: "delivered", completedAt: new Date(Date.now() - 36 * 3600e3), windowExtended: false })} />);
+    const last = () => within(screen.getByRole("list", { name: "Order progress" })).getAllByRole("listitem").at(-1)?.textContent;
+    expect(last()).toBe("Completed");
+    closed.unmount();
+    const extended = render(<OrderDetailView order={detail({ status: "delivered", completedAt: new Date(Date.now() - 36 * 3600e3), windowExtended: true })} />);
+    expect(last()).toBe("Delivered");
+    extended.unmount();
+    render(<OrderDetailView order={detail({ status: "received", completedAt: new Date() })} />);
+    expect(last()).toBe("Completed");
   });
 
   it("shows no Payment collected row before the cash is recorded", () => {
