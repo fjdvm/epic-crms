@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { EMAIL_MAX_ATTEMPTS, syncEmailCopies, type EmailCopies } from "@/features/notifications/email-copies";
 import { saveEmailPreference } from "@/features/notifications/email-preferences";
+import { markTicketSeen } from "@/features/notifications/ticket-seen";
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
 
 type Person = Awaited<ReturnType<EmailCopies["recipients"]>>[number];
@@ -197,4 +198,91 @@ it("emails low Feedback and a missed Service level only to Manager-level Roles (
   await sync();
   expect([...sent.values()].map(m => `${m.to} ${m.title}`).sort()).toEqual(["vp@shop.test Approvals: Order #12", "vp@shop.test Tickets: TKT-7"]);
   expect((await copies()).filter(c => c.user_id === "ben")).toEqual([{ user_id: "ben", status: "skipped", reason: "not-manager" }]);
+});
+
+describe("Ticket emails (#917)", () => {
+  const sam: Person = { id: "sam", username: "sam.staff", email: "sam@shop.test", name: "Sam Tan", role: "Staff / Employee", modules: ["Tickets"] };
+  const message = (claimer: string | null = "sam.staff") => db.sql`insert into crms.notifications (kind, customer_id, customer_name, ticket_id, recipient_id)
+    values ('ticket-message', 'c1', 'Jane Doe', 7, ${claimer})`;
+  const toSam = () => [...sent.entries()].filter(([, m]) => m.to === "sam@shop.test").map(([key]) => key);
+
+  beforeEach(async () => {
+    await db.sql`truncate crms.ticket_seen`;
+    staff = [sam];
+  });
+
+  it("ten Customer Messages in a burst send the Claimer one email", async () => {
+    for (let i = 0; i < 5; i++) await message();
+    await sync();
+    for (let i = 0; i < 5; i++) await message();
+    await sync(); await sync();
+    // A later Message waits a minute behind an earlier one still being sent; let every copy be tried again.
+    await db.sql`update crms.email_copies set last_attempt_at = null where status = 'pending'`;
+    await sync();
+    expect(toSam()).toEqual(["creoms.email.1.sam"]);
+    expect(sent.get("creoms.email.1.sam")).toMatchObject({ title: "Tickets: TKT-7", link: "https://creoms.test/tickets/7" });
+    expect((await copies()).filter((c) => c.status === "skipped").map((c) => c.reason)).toEqual(Array(9).fill("burst"));
+  });
+
+  it("ten Messages raised before one sync still send one email", async () => {
+    for (let i = 0; i < 10; i++) await message();
+    for (let i = 0; i < 3; i++) {
+      await sync();
+      await db.sql`update crms.email_copies set last_attempt_at = null where status = 'pending'`;
+    }
+    expect(toSam()).toEqual(["creoms.email.1.sam"]);
+    expect(await db.sql`select 1 from crms.email_copies where status = 'pending'`).toHaveLength(0);
+  });
+
+  it("after the recipient opens the Ticket, the next Message emails again", async () => {
+    await message(); await sync();
+    await message(); await sync();
+    expect(toSam()).toHaveLength(1);
+    await markTicketSeen(db.sql, 7, "sam");
+    await message(); await sync();
+    expect(toSam()).toEqual(["creoms.email.1.sam", "creoms.email.3.sam"]);
+  });
+
+  it("after the recipient replies, the next Message emails again; a reply on another Ticket does not count", async () => {
+    await message(); await sync();
+    await markTicketSeen(db.sql, 8, "sam");
+    await message(); await sync();
+    expect(toSam()).toHaveLength(1);
+    // The reply action marks the Ticket seen once the reply is sent.
+    await markTicketSeen(db.sql, 7, "sam");
+    await message(); await sync();
+    expect(toSam()).toEqual(["creoms.email.1.sam", "creoms.email.3.sam"]);
+  });
+
+  it("an Unclaimed Ticket's Message emails every assignable Tickets person, each once per burst", async () => {
+    const mia: Person = { ...sam, id: "mia", username: "mia.gm", email: "mia@shop.test", name: "Mia Go", role: "General Manager" };
+    staff = [sam, mia];
+    await message(null); await message(null);
+    await sync();
+    await db.sql`update crms.email_copies set last_attempt_at = null where status = 'pending'`;
+    await sync();
+    expect([...sent.keys()].sort()).toEqual(["creoms.email.1.mia", "creoms.email.1.sam"]);
+  });
+
+  it("CEO, VP and Admin get no Ticket email, though they hold the Tickets Module", async () => {
+    const owners = ["CEO", "VP", "Admin"].map((role): Person => ({ ...sam, id: role, username: role, email: `${role}@shop.test`, role }));
+    const manager: Person = { ...sam, id: "mgr", username: "mgr", email: "mgr@shop.test", role: "CREOMS Manager" };
+    staff = [...owners, manager];
+    await db.sql`insert into crms.notifications (kind, customer_id, customer_name, ticket_id) values
+      ('ticket-new', 'c1', 'Jane Doe', 7), ('ticket-message', 'c1', 'Jane Doe', 7), ('ticket-not-fixed', 'c1', 'Jane Doe', 7)`;
+    await sync();
+    expect([...sent.values()].map((m) => m.to)).toEqual(["mgr@shop.test", "mgr@shop.test", "mgr@shop.test"]);
+    expect((await copies()).filter((c) => c.user_id !== "mgr").map((c) => c.reason)).toEqual(Array(9).fill("not-assignable"));
+  });
+
+  it("a move emails the new Claimer only", async () => {
+    const lee: Person = { ...sam, id: "lee", username: "lee.staff", email: "lee@shop.test", name: "Lee Uy" };
+    staff = [sam, lee];
+    const detail = (side: "new" | "previous") => db.sql.json({ side, from: "Sam Tan", to: "Lee Uy", by: "Mia Go", reason: "Sam is away", count: 1 });
+    await db.sql`insert into crms.notifications (kind, customer_id, customer_name, ticket_id, recipient_id, detail) values
+      ('ticket-reassigned', 'c1', 'Jane Doe', 7, 'sam.staff', ${detail("previous")}),
+      ('ticket-reassigned', 'c1', 'Jane Doe', 7, 'lee.staff', ${detail("new")})`;
+    await sync();
+    expect([...sent.values()].map((m) => m.to)).toEqual(["lee@shop.test"]);
+  });
 });

@@ -19,6 +19,7 @@ import { TICKETS_MODULE } from "@/lib/portal/config";
 import { canOpenOrders, requireModule } from "@/lib/portal/staff";
 import { ticketsDatabase } from "@/lib/tickets-db";
 import { returnDueHoldsBeforeRead } from "@/features/tickets/due-holds";
+import { markTicketSeenQuietly } from "@/features/notifications/ticket-seen";
 
 export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
   const staff = await requireModule(TICKETS_MODULE);
@@ -48,6 +49,9 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   }
 
   if (!result.ticket) notFound();
+
+  // Opening the Ticket ends this person's unread burst: the next Customer Message emails them again (#917).
+  await markTicketSeenQuietly(crmsDatabase, result.ticket.id, staff.id);
 
   // The history is CREOMS's own; if it cannot be read the Ticket still opens without it.
   const reassignments = await listReassignments(crmsDatabase(), result.ticket.id).catch((error) => {
