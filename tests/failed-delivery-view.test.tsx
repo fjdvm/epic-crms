@@ -81,6 +81,21 @@ describe("the Failed delivery screen", () => {
     expect(box().value).toBe("My own words");
   });
 
+  it("says under the message when it is too long, keeps Save and send off, and clears it once shortened", async () => {
+    render(<FailedDeliveryView order={order} attempts={[]} role="staff" writeOff={none} />);
+    const box = screen.getByLabelText(/Message to Ana/) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "m".repeat(1001) } });
+    expect(box.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(box.getAttribute("aria-describedby")!)?.textContent).toBe("Keep the message to the Customer to 1,000 characters or fewer.");
+    fireEvent.click(screen.getByRole("button", { name: "Save and send message" }));
+    expect(((await screen.findByRole("button", { name: "Save and send" })) as HTMLButtonElement).disabled).toBe(true);
+    expect(changeFailedDelivery).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    fireEvent.change(box, { target: { value: "We will be in touch." } });
+    expect(box.getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByText("Keep the message to the Customer to 1,000 characters or fewer.")).toBeNull();
+  });
+
   it("says why when the server refuses", async () => {
     vi.mocked(changeFailedDelivery).mockResolvedValue({ ok: false, reason: "Failed attempt was not found or already changed." });
     render(<FailedDeliveryView order={order} attempts={[]} role="manager" writeOff={none} />);

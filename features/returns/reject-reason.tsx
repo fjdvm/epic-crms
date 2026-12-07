@@ -1,8 +1,21 @@
 "use client";
 
+import { FieldError, invalidProps } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { requiredMark } from "@/lib/required";
+import { reason as reasonField } from "@/lib/validation/fields";
+
+/** The same check the server makes on a decline reason, so Other's words are refused here first. */
+export const REJECT_REASON_MAX = 1000;
+const OTHER_WORDS = reasonField({ label: "reason", max: REJECT_REASON_MAX, multiline: true, emptyMessage: "Enter a reason for declining the Return." });
+
+/** What is wrong with Other's words, or null; nothing is said while the box is still empty. */
+export function rejectReasonProblem({ choice, other }: RejectChoice): string | null {
+  if (choice !== OTHER_REASON || !other.trim()) return null;
+  const checked = OTHER_WORDS.safeParse(other);
+  return checked.success ? null : (checked.error.issues[0]?.message ?? null);
+}
 
 /**
  * Why a Refund request is rejected (owner's decision, 2026-12-06): a Manager picks one, or Other and says why in words.
@@ -22,11 +35,12 @@ export const NO_REJECT_CHOICE: RejectChoice = { choice: "", other: "" };
 
 /** The reason to send, or "" while incomplete: a listed reason as it reads, or Other's own words. */
 export function rejectReasonText({ choice, other }: RejectChoice): string {
-  if (choice === OTHER_REASON) return other.trim();
+  if (choice === OTHER_REASON) return rejectReasonProblem({ choice, other }) ? "" : other.trim();
   return (REJECT_REASONS as readonly string[]).includes(choice) ? choice : "";
 }
 
 export function RejectReason({ id, value, onChange }: { id: string; value: RejectChoice; onChange: (next: RejectChoice) => void }) {
+  const problem = rejectReasonProblem(value);
   return (
     <fieldset className="space-y-2">
       <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Reason, shown to the Customer</legend>
@@ -40,8 +54,10 @@ export function RejectReason({ id, value, onChange }: { id: string; value: Rejec
       {value.choice === OTHER_REASON && (
         <div className="space-y-1.5 pl-6">
           <Label required htmlFor={`reject-other-${id}`} className="text-[13px] font-medium text-foreground">What is the reason?</Label>
-          <Textarea id={`reject-other-${id}`} aria-required autoFocus value={value.other} maxLength={2000}
-            onChange={(e) => onChange({ ...value, other: e.target.value })} placeholder="Why this Refund request is rejected" />
+          <Textarea id={`reject-other-${id}`} aria-required autoFocus value={value.other}
+            onChange={(e) => onChange({ ...value, other: e.target.value })} placeholder="Why this Refund request is rejected"
+            {...invalidProps(`reject-other-${id}-error`, problem)} />
+          <FieldError id={`reject-other-${id}-error`} message={problem} />
         </div>
       )}
     </fieldset>

@@ -8,6 +8,7 @@ import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { toast } from "sonner";
 
 import { Combobox } from "@/components/ui/combobox";
+import { FieldError, invalidProps } from "@/components/ui/field-error";
 import { Dialog, DialogClose, DialogOverlay, DialogPortal, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -19,7 +20,19 @@ import { findCustomerOrders, findCustomers } from "./ticket-choices-client";
 import { IMAGE_REFUSALS, MAX_IMAGE_BYTES } from "./attachments";
 import type { CustomerChoice, OrderChoice } from "./new-ticket";
 import { PRIORITY_LABELS } from "./pill";
-import { TICKET_CATEGORIES, TICKET_PRIORITIES, type TicketCategory, type TicketPriority } from "./tickets";
+import { MESSAGE_MAX, SUBJECT_MAX, TICKET_CATEGORIES, TICKET_PRIORITIES, type TicketCategory, type TicketPriority } from "./tickets";
+
+type Field = "subject" | "customer" | "category" | "priority" | "description";
+/** Refusals that belong to one field are shown under it; the rest are a toast. */
+const FIELD_OF: Partial<Record<Exclude<OpenTicketOutcome, { ok: true }>["reason"], Field>> = {
+  "empty-subject": "subject",
+  "subject-too-long": "subject",
+  "unknown-customer": "customer",
+  "invalid-category": "category",
+  "invalid-priority": "priority",
+  "empty-message": "description",
+  "message-too-long": "description",
+};
 
 const REASONS: Record<Exclude<OpenTicketOutcome, { ok: true }>["reason"], string> = {
   "empty-subject": "Give the Ticket a subject.",
@@ -76,6 +89,8 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
   const ids = useId();
 
   const [subject, setSubject] = useState("");
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+  const clearError = (field: Field) => setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
   const [term, setTerm] = useState("");
   const [found, setFound] = useState<CustomerChoice[]>([]);
   const [searching, setSearching] = useState(false);
@@ -94,6 +109,7 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
   const orderCache = useRef<ChoiceCache<OrderChoice>>(new Map());
 
   const reset = () => {
+    setErrors({});
     setSubject("");
     setTerm("");
     setFound([]);
@@ -152,6 +168,7 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
     const picked = found.find((c) => c.id === id);
     if (!picked || picked.id === customer?.id) return;
     setCustomer(picked);
+    clearError("customer");
     setOrderId("");
     setOrders(cached(orderCache.current, picked.id) ?? []);
   };
@@ -170,9 +187,16 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
     event.preventDefault();
     if (sending.current || pending) return;
 
-    if (!subject.trim()) return void toast.error(REASONS["empty-subject"]);
-    if (!customer) return void toast.error(REASONS["unknown-customer"]);
-    if (!description.trim()) return void toast.error(REASONS["empty-message"]);
+    // Said here as well as on the server, so the Staff member sees every field to fix at once.
+    const found: Partial<Record<Field, string>> = {};
+    if (!subject.trim()) found.subject = REASONS["empty-subject"];
+    else if (subject.trim().length > SUBJECT_MAX) found.subject = REASONS["subject-too-long"];
+    if (!customer) found.customer = REASONS["unknown-customer"];
+    if (!category) found.category = REASONS["invalid-category"];
+    if (!description.trim()) found.description = REASONS["empty-message"];
+    else if (description.trim().length > MESSAGE_MAX) found.description = REASONS["message-too-long"];
+    setErrors(found);
+    if (Object.keys(found).length > 0 || !customer) return;
 
     const form = new FormData();
     form.set("subject", subject);
@@ -188,7 +212,11 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
       try {
         const result = await actions.openNewTicket(form);
 
-        if (!result.ok) return void toast.error(REASONS[result.reason]);
+        if (!result.ok) {
+          const field = FIELD_OF[result.reason];
+          if (field) return void setErrors({ [field]: REASONS[result.reason] });
+          return void toast.error(REASONS[result.reason]);
+        }
 
         if (result.emailed === null) toast.success(`TKT-${result.id} opened.`);
         else if (result.emailed) toast.success(`TKT-${result.id} opened and ${customer.name} emailed.`);
@@ -240,9 +268,11 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
                   id={`${ids}-subject`}
                   className={CONTROL}
                   value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
+                  onChange={(e) => { setSubject(e.target.value); clearError("subject"); }}
                   placeholder="Halaya tub lid cracked on arrival"
+                  {...invalidProps(`${ids}-subject-error`, errors.subject)}
                 />
+                <FieldError id={`${ids}-subject-error`} message={errors.subject} />
               </div>
 
               <div className="flex flex-col gap-3 sm:flex-row">
@@ -263,7 +293,9 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
                     placeholder="Search by name or email"
                     searchPlaceholder="Name or email"
                     emptyText={term.trim() ? "No Customer matches." : "Type a name or email."}
+                    {...invalidProps(`${ids}-customer-error`, errors.customer)}
                   />
+                  <FieldError id={`${ids}-customer-error`} message={errors.customer} />
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -291,8 +323,8 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
                 <label htmlFor={`${ids}-category`} className={cn(LABEL, requiredMark)}>
                   Category
                 </label>
-                <Select value={category} onValueChange={(v) => setCategory(v as TicketCategory)}>
-                  <SelectTrigger id={`${ids}-category`} aria-required className={TRIGGER}>
+                <Select value={category} onValueChange={(v) => { setCategory(v as TicketCategory); clearError("category"); }}>
+                  <SelectTrigger id={`${ids}-category`} aria-required className={TRIGGER} {...invalidProps(`${ids}-category-error`, errors.category)}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -303,6 +335,7 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
                     ))}
                   </SelectContent>
                 </Select>
+                <FieldError id={`${ids}-category-error`} message={errors.category} />
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -315,7 +348,7 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
                   aria-labelledby={`${ids}-priority`}
                   aria-required
                   value={priority}
-                  onValueChange={(v) => v && setPriority(v as TicketPriority)}
+                  onValueChange={(v) => { if (v) { setPriority(v as TicketPriority); clearError("priority"); } }}
                   className="gap-2"
                 >
                   {TICKET_PRIORITIES.map((p) => (
@@ -324,6 +357,7 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
+                <FieldError id={`${ids}-priority-error`} message={errors.priority} />
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -335,8 +369,10 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
                   aria-required
                   className={cn(CONTROL, "h-16 resize-none")}
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  onChange={(e) => { setDescription(e.target.value); clearError("description"); }}
+                  {...invalidProps(`${ids}-description-error`, errors.description)}
                 />
+                <FieldError id={`${ids}-description-error`} message={errors.description} />
               </div>
 
               <div className="flex flex-col gap-1.5">
