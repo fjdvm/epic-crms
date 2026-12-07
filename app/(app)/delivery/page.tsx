@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import Link from "next/link";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -12,6 +13,7 @@ import { PAGE_FRAME } from "@/features/orders/fulfilment-layout";
 import { VIEW_COOKIES } from "@/features/orders/view-preference";
 import { FULFILMENT_MODULE } from "@/lib/portal/config";
 import { requireModule } from "@/lib/portal/staff";
+import { reconcileStorefrontLalamove } from "@/lib/storefront";
 import { ticketsDatabase } from "@/lib/tickets-db";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -22,6 +24,8 @@ export default async function DeliveryPage({ searchParams }: { searchParams: Sea
   const view = parseDeliveryView((await searchParams).view, (await cookies()).get(VIEW_COOKIES.delivery)?.value);
 
   const result = await loadFulfilmentBoard(ticketsDatabase);
+  // A Lalamove delivery completed while its webhook was missed moves to Completed; the page never waits for it.
+  after(reconcileStorefrontLalamove);
 
   return (
     <div className={PAGE_FRAME}>

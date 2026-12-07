@@ -238,6 +238,27 @@ const httpsOrNull = (value: unknown) => typeof value === "string" && value.start
 const numberOrNull = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
 
 /**
+ * The missed-webhook check for Lalamove: asks the storefront to read back every booking still under way and apply it as
+ * Lalamove's webhook would, so a delivery Lalamove completed moves to Completed. Started after the Orders or Delivery page
+ * renders (never on a timer, never waited on); the storefront runs it at most once a minute and signals the Staff socket
+ * only when an Order changed. Failures are logged and change nothing.
+ */
+export async function reconcileStorefrontLalamove(): Promise<void> {
+  const origin = process.env.CREOMS_STOREFRONT_URL;
+  const secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return;
+  try {
+    const response = await fetch(new URL("/api/internal/lalamove/reconcile", origin), {
+      method: "POST", headers: { Authorization: `Bearer ${credential(secret)}` }, cache: "no-store", redirect: "error",
+      signal: AbortSignal.timeout(25_000),
+    });
+    if (!response.ok && response.status !== 404) console.error(`Lalamove bookings could not be checked (${response.status})`);
+  } catch (error) {
+    console.error("Lalamove bookings could not be checked", error);
+  }
+}
+
+/**
  * Read-only: what Lalamove reports now about the Order's booking (stops, price, proof of delivery, the rider and their last
  * position), through the storefront, which holds the keys. Asked when someone opens or refreshes the Delivery page, never on a timer.
  * `details: null` means the Order was never booked in the app.
