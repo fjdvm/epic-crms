@@ -230,7 +230,7 @@ export function DeliveryDetailView({ delivery, live, liveProblem, photoUrl, rout
           ) : (
             <DeliveryMapPanel
               label={`Map of the delivery of Order #${delivery.id}`}
-              pins={{ pickup: STORE_PICKUP, dropOff, rider: done ? null : riderAt ? { lat: riderAt.lat, lng: riderAt.lng } : null, route: done ? null : details?.route ?? route ?? null }}
+              pins={{ pickup: STORE_PICKUP, dropOff, rider: done ? null : riderAt ? { lat: riderAt.lat, lng: riderAt.lng } : null, route: details?.route ?? route ?? null }}
             />
           )}
         </div>
