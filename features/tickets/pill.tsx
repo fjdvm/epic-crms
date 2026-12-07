@@ -10,6 +10,8 @@ export const PILL = {
   green: "bg-[#e3f4e8] text-[#1e6b3a]",
   blue: "bg-[#e3eefb] text-[#1d4f91]",
   purple: "bg-[#efe6f8] text-[#5b2a86]",
+  /** Delivered Orders, set apart from To receive's blue (#938). */
+  teal: "bg-[#ddf3ef] text-[#0f5f56]",
 } as const;
 
 export const PRIORITY_LABELS: Record<TicketPriority, string> = {
