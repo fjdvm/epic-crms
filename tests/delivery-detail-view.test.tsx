@@ -35,13 +35,13 @@ const live = (overrides: Partial<LalamoveLive> = {}): LalamoveLive => ({
 });
 
 describe("one delivery's details", () => {
-  it("draws the road route the storefront read when there is no live page, and none once delivered (#842)", () => {
+  it("draws the road route the storefront read when there is no live page, and keeps it once delivered, without the rider (#842)", () => {
     const route = { line: [[14.58, 121.09], [14.575, 121.085], [14.57, 121.08]] as [number, number][], distanceMeters: 1200, durationSeconds: 300, approximate: false };
     render(<DeliveryDetailView delivery={delivery({ booking: { ...delivery().booking!, shareLink: null } })} live={live({ route, shareLink: null })} photoUrl={undefined} now={now} />);
     expect(map.pins).toMatchObject({ route });
     cleanup();
     render(<DeliveryDetailView delivery={delivery({ status: "delivered", deliveredAt: new Date("2026-11-30T07:00:00Z") })} live={live({ route, status: "COMPLETED" })} photoUrl={undefined} now={now} />);
-    expect(map.pins).toMatchObject({ route: null });
+    expect(map.pins).toMatchObject({ route, rider: null });
   });
 
   it("while a Lalamove booking runs, the map is Lalamove's own live page, with no Refresh location (owner's decision, 2026-12-02)", () => {
