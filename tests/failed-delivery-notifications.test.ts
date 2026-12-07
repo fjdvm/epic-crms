@@ -60,7 +60,7 @@ describe("Failed-delivery notifications", () => {
     const feed = await listNotifications(db.sql, "crms", 20, viewer());
     expect(feed.notifications).toMatchObject([{ kind: "delivery-failed", orderId: 1 }]);
     expect(describeNotification(feed.notifications[0])).toEqual({
-      text: "Lalamove could not deliver Order #1 to Jane Doe. Its cancellation with refund is waiting for a Manager.", href: "/orders/1/failed-delivery",
+      text: "Lalamove could not deliver Order #1 to Jane Doe. Waiting for the Customer: refund request or Ticket.", href: "/orders/1/failed-delivery",
     });
   });
 
@@ -118,6 +118,9 @@ describe("Failed-delivery Ticket", () => {
     const [row] = await db.sql`select subject, priority, category, claimed_by_id, order_id from tickets where id = ${id}`;
     expect(row).toEqual({ subject: failedTicketSubject(1), priority: "high", category: "Delivery Issue", claimed_by_id: null, order_id: 1 });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "ticket.opened", actor: { type: "process", id: "creoms", display_name: "CREOMS" } }));
+    const [{ body }] = await db.sql`select body from ticket_messages where ticket_id = ${id}`;
+    expect(body).toContain("Your payment is safe and nothing has been refunded yet. Open your order to request a refund, or reply here.");
+    expect(body).not.toMatch(/cancel it/);
     expect(await open(event)).toBe(id);
     expect((await db.sql`select count(*)::int as n from tickets`)[0].n).toBe(1);
   });
@@ -141,6 +144,8 @@ describe("Failed-delivery email", () => {
     const event: DeliveryEvent = { id: "fd-1", kind: "failed", orderId: 7, customerId: "c1", customerName: "Jane Doe", reason: "Recipient unreachable" };
     expect(await emailDeliveryEvents([event], { recipients, send, appUrl: "https://creoms.test" })).toEqual(["fd-1"]);
     expect(send.mock.calls[0][0]).toMatchObject({ title: "Order #7: Lalamove could not deliver it", idempotencyKey: "delivery-event:fd-1:u1" });
+    expect((send.mock.calls[0][0] as unknown as { body: string }).body).toContain("Waiting for the Customer: refund request or Ticket.");
+    expect((send.mock.calls[0][0] as unknown as { body: string }).body).not.toMatch(/waiting for a Manager/);
     send.mockRejectedValueOnce(new Error("down"));
     expect(await emailDeliveryEvents([event], { recipients, send, appUrl: "https://creoms.test" })).toEqual([]);
   });

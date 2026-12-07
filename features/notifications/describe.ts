@@ -49,7 +49,8 @@ export function describeNotification(n: Notification): { text: string; href: str
       if (ended && ENDED_BEFORE_PICKUP[ended]) {
         return { text: `${ENDED_BEFORE_PICKUP[ended]} Order #${n.orderId}. It is back in To ship: book Lalamove again or use a manual courier.`, href: `/delivery/${n.orderId}` };
       }
-      return { text: `Lalamove could not deliver Order #${n.orderId} to ${n.customerName}. Its cancellation with refund is waiting for a Manager.`, href: `/orders/${n.orderId}/failed-delivery` };
+      // Lalamove's failures after pickup are always Recipient unreachable, which opens no cancellation (2026-12-07).
+      return { text: `Lalamove could not deliver Order #${n.orderId} to ${n.customerName}. Waiting for the Customer: refund request or Ticket.`, href: `/orders/${n.orderId}/failed-delivery` };
     }
     case "delivery-late":
       return {
