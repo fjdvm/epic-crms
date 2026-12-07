@@ -18,6 +18,8 @@ export interface RefundRow {
   refundId?: string | null;
   source?: StorefrontRefund["source"];
   status?: RefundState;
+  /** How Xendit sends it: against the GCash or Maya invoice, or as a payout to an account. */
+  rail?: StorefrontRefund["rail"];
   failureReason?: string | null;
   /** Null for a cancellation's refund. */
   returnId: number | null;
@@ -76,7 +78,7 @@ export async function loadRefundRows(sql: postgres.Sql, range: { from?: Date; to
   return refunds.map((r) => {
     const returnId = r.source === "return" ? Number(r.sourceId) : null;
     return {
-      refundId: r.id, source: r.source, status: r.status, failureReason: r.failureReason,
+      refundId: r.id, source: r.source, status: r.status, rail: r.rail, failureReason: r.failureReason,
       returnId: returnId !== null && Number.isSafeInteger(returnId) ? returnId : null,
       number: r.source === "return" ? `RMA-${r.sourceId}` : `Order #${r.orderId} ${SOURCE_LABEL[r.source]}`,
       orderId: r.orderId, customer: customer.get(r.orderId) ?? "–", amountInCentavos: r.amountInCentavos,

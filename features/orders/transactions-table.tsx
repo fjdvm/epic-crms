@@ -115,7 +115,7 @@ function Cell({ column, entry, tab, canOpenReturns, canManage }: {
           <span className={cn(PILL, tone)} title={refund?.failureReason ?? undefined}>{statusText(entry, tab)}</span>
           {refund?.failureReason && <span className="mt-1 block max-w-[220px] truncate text-xs text-[#6e6680]" title={refund.failureReason}>{refund.failureReason}</span>}
           {refund && canManage && refund.refundId && (
-            <span className={ABOVE_ROW_LINK}><RefundRowActions refundId={refund.refundId} status={refundState(refund)} /></span>
+            <span className={ABOVE_ROW_LINK}><RefundRowActions refundId={refund.refundId} status={refundState(refund)} rail={refund.rail} /></span>
           )}
         </div>
       );

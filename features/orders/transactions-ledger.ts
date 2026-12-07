@@ -17,6 +17,12 @@ export const TRANSACTION_PERIOD_LABELS: Record<TransactionPeriod, string> = {
 /** The work tabs keep 30 days, so the ledger opens on the same span. */
 export const DEFAULT_TRANSACTION_PERIOD: TransactionPeriod = "30-days";
 
+/** The tab a link opens on (`?tab=refund`, from Unusual activity's stale-refund card); anything else opens All. */
+export function parseTransactionTab(raw: unknown): "all" | LedgerTab {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return ["payment", "payout", "refund", "other"].includes(value as string) ? (value as LedgerTab) : "all";
+}
+
 export function parseTransactionPeriod(raw: unknown): TransactionPeriod {
   const value = Array.isArray(raw) ? raw[0] : raw;
   return (TRANSACTION_PERIODS as readonly unknown[]).includes(value) ? (value as TransactionPeriod) : DEFAULT_TRANSACTION_PERIOD;

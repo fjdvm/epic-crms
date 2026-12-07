@@ -653,7 +653,9 @@ export type LossReason = "lost-by-courier" | "kept-by-rider" | "perishable";
 export type CancellationDecision = { requestId: string; stockOutcome: "restock" | "write-off"; refundMethod: string | null; refundProofFileId: string | null; lossReason?: LossReason | null };
 /** One written-off line's company-loss Stock Write-Off in IMS: pending, sent (with its number) or failed (with why). */
 export type LossWriteOffItem = { orderLineId: number | null; productName: string; quantity: number; state: "pending" | "sent" | "failed"; number: string | null; error: string | null };
-export type CancellationResult = { ok: true; requestId: string; status: string; writeOffs?: LossWriteOffItem[] } | { ok: false; reason: string };
+/** What happened to the Lalamove booking when a Manager approved cancelling a dispatched Order (epic-crms#914). */
+export type CourierCancel = { outcome: "cancelled" | "refused" | "none"; reason: string | null; bookingId: string | null };
+export type CancellationResult = { ok: true; requestId: string; status: string; writeOffs?: LossWriteOffItem[]; courierCancel?: CourierCancel } | { ok: false; reason: string };
 
 /** Stable request IDs make explicit recovery safe; never automatically retry a cancellation. */
 export async function changeDispatchedCancellation(id: number, input: { action: "request"; reason: string } | { action: "decide"; requestId: string; decision: "approved" | "declined"; reason: string } | ({ action: "settle" } & CancellationDecision), staff: { id: string; name: string }): Promise<CancellationResult> {
@@ -670,7 +672,11 @@ export async function changeDispatchedCancellation(id: number, input: { action: 
     if (!response.ok) return { ok: false, reason: typeof body.error === "string" ? body.error : uncertain };
     if (body.id !== id || typeof body.requestId !== "string" || (input.action === "request" ? !["waiting-manager", "approved", "declined"].includes(body.status) : body.status !== (input.action === "decide" ? input.decision : "cancelled")) ||
       input.action === "settle" && (body.requestId !== input.requestId || body.stockOutcome !== input.stockOutcome || body.refundMethod !== input.refundMethod || body.refundProofFileId !== input.refundProofFileId || (body.lossReason ?? null) !== (input.lossReason ?? null))) return { ok: false, reason: uncertain };
-    return { ok: true, requestId: body.requestId, status: body.status, ...(Array.isArray(body.writeOffs) ? { writeOffs: body.writeOffs as LossWriteOffItem[] } : {}) };
+    const courier = body.courierCancel;
+    const courierCancel = courier && ["cancelled", "refused", "none"].includes(courier.outcome)
+      ? { outcome: courier.outcome, reason: typeof courier.reason === "string" ? courier.reason : null, bookingId: typeof courier.bookingId === "string" ? courier.bookingId : null } as CourierCancel
+      : undefined;
+    return { ok: true, requestId: body.requestId, status: body.status, ...(Array.isArray(body.writeOffs) ? { writeOffs: body.writeOffs as LossWriteOffItem[] } : {}), ...(courierCancel ? { courierCancel } : {}) };
   } catch { return { ok: false, reason: uncertain }; }
 }
 
@@ -876,6 +882,10 @@ export function retryStorefrontRefund(id: string) {
 /** Asks Xendit about a pending refund it has not confirmed; never sends twice. */
 export function checkStorefrontRefund(id: string) {
   return refundRequest(`/api/internal/refunds/${encodeURIComponent(id)}/check`, {});
+}
+/** Pays a refused GCash or Maya refund to an account the Customer gives instead (epic-crms#914); they are emailed the link. */
+export function payStorefrontRefundToAccount(id: string) {
+  return refundRequest(`/api/internal/refunds/${encodeURIComponent(id)}/payout`, {});
 }
 /** Records a refund Xendit could not send as sent by hand, with its proof and transfer reference. */
 export function recordStorefrontManualRefund(id: string, input: { proofFileId: string; reference: string; recordedByName: string }) {

@@ -9,7 +9,8 @@ import type { RefundRow } from "@/features/orders/refunds";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/orders/actions", () => ({ markPaid: vi.fn(), cancelPaymentOrder: vi.fn(), rejectPaymentProof: vi.fn() }));
 vi.mock("@/features/orders/payment-review-actions", () => ({ claimPaymentReview: vi.fn(), loadReviewManagers: vi.fn(), reassignPaymentReview: vi.fn() }));
-vi.mock("@/features/orders/refund-actions", () => ({ retryRefund: vi.fn(), checkRefundWithXendit: vi.fn(), recordRefundByHand: vi.fn() }));
+const payRefundToAccount = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
+vi.mock("@/features/orders/refund-actions", () => ({ retryRefund: vi.fn(), checkRefundWithXendit: vi.fn(), recordRefundByHand: vi.fn(), payRefundToAccount }));
 vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
@@ -88,6 +89,21 @@ it("lists a cancelled Order's refund with its status, and gives a Manager Check,
   expect(within(refused).getByText("INSUFFICIENT_BALANCE")).toBeTruthy();
   expect(within(refused).getByRole("button", { name: "Retry" })).toBeTruthy();
   expect(within(refused).getByRole("button", { name: "Record sent by hand" })).toBeTruthy();
+});
+
+it("offers Pay to an account instead only on a failed GCash or Maya refund, and waits for the server (epic-crms#914)", async () => {
+  const base: RefundRow = { refundId: "ref_b", source: "cancellation", status: "failed", failureReason: "ACCOUNT_ACCESS_BLOCKED", returnId: null, number: "Order #10 cancelled",
+    orderId: 10, customer: "Jo Cruz", amountInCentavos: 35_500, method: "gcash", reference: "rfd_1", settledBy: "Mario Cruz", refundedAt: new Date("2026-11-21T03:00:00Z") };
+  const wallet: RefundRow = { ...base, rail: "xendit-refund" };
+  const payout: RefundRow = { ...base, refundId: "ref_c", rail: "xendit-payout", number: "Order #11 cancelled", orderId: 11 };
+  render(<TransactionsView ledger={ledger([wallet, payout])} initialTab="refund" canManage />);
+  const rows = refundRows();
+  const refused = rows.find((row) => within(row).queryByText("Order #10 cancelled"))!;
+  const paidOut = rows.find((row) => within(row).queryByText("Order #11 cancelled"))!;
+  expect(within(paidOut).queryByRole("button", { name: "Pay to an account instead" })).toBeNull();
+  fireEvent.click(within(refused).getByRole("button", { name: "Pay to an account instead" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Email the Customer" }));
+  await vi.waitFor(() => expect(payRefundToAccount).toHaveBeenCalledWith("ref_b"));
 });
 
 it("shows Staff the same rows without the Manager's refund buttons", () => {

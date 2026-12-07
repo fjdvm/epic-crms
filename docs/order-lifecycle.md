@@ -102,6 +102,11 @@ flowchart TD
 | Proof verified / rejected / 3rd rejection | Payment verified / Proof rejected with reason and new deadline / Manager review started | `payment-verified`, `payment-rejected`, `manager-review-started` |
 | Payment window expired | Your Order was cancelled because the payment window expired | `payment-expired` |
 | Preparing, dispatched, delivered | Preparing / Out for delivery / Delivered | `preparing`, `dispatched`, `completed` |
+| Customer's cancel request received / declined | We received your request / Your request was declined, with the reason (epic-crms#914) | outbox email, not recorded on the Order |
+| Customer cancels in To pay, or a request is approved | Your Order was cancelled: nothing charged or refund to follow, and you're welcome to order again | sent directly |
+| Lalamove finds no rider at all (Expired) | Your delivery is delayed: the Order is still with the shop and a rider is booked again | `delivery-delayed` |
+| Refund refused by Xendit | Your refund is delayed; the team is fixing it | `refund-failed` |
+| Refund waiting for an account, 3 and 7 days | Reminder: tell us where to send your refund (it never expires); a Ticket opens at 14 days | `refund-account-reminder-3d`, `refund-account-reminder-7d` |
 | Failed delivery (Lalamove or Staff) | We couldn't deliver your Order: it will be cancelled and refunded once a Manager approves, and you can order again (no redelivery, owner's decision, 2026-12-07) | `delivery-failed` (Lalamove), Staff's message (Staff) |
 
 The Pay your Order email reads the active accounts when it is sent, so a retry or Resend shows the accounts as they
