@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import { settingsLanding } from "@/features/settings/settings-tabs";
+
 export interface NavItem {
   /** The label above its section of the sidebar, as in the Figma. */
   group: string;
@@ -27,6 +29,10 @@ export interface NavItem {
   icon: LucideIcon;
   /** Other paths that belong to this entry's page, such as a detail page outside its URL. */
   also?: string[];
+  /** Shown to everyone, whatever their Modules; the page decides what each person sees in it. */
+  everyone?: boolean;
+  /** Where the link goes for this person, when it is not `href` itself. */
+  landing?: (permittedPages: readonly string[]) => string;
 }
 
 export interface SystemItem {
@@ -122,11 +128,17 @@ export const conversationsItem: NavItem = {
   icon: MessageCircle,
 };
 
+/**
+ * Settings, for everyone: Staff open only their own Email notifications tab, Manager-level Roles holding Management
+ * also the shop's rules, where the link lands them.
+ */
 export const commerceSettingsItem: NavItem = {
   group: "MANAGE",
   name: "Settings",
-  href: "/management/commerce-settings",
+  href: "/settings",
   icon: Settings,
+  everyone: true,
+  landing: settingsLanding,
 };
 
 /** The sidebar, top to bottom: Overview, Business, Support and Manage (owner's decision, 2026-11-30). Labels only; URLs and Module names are unchanged. */

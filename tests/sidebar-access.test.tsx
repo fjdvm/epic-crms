@@ -8,8 +8,8 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 const path = vi.hoisted(() => ({ current: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => path.current }));
 
-/** The sidebar's page links, without the user menu's Email notifications link. */
-const pageLinks = () => screen.getAllByRole("link").filter((link) => link.getAttribute("href") !== "/email-notifications");
+/** The sidebar's Module page links, without Settings, which everyone has for their own Email notifications. */
+const pageLinks = () => screen.getAllByRole("link").filter((link) => link.textContent !== "Settings");
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({
@@ -63,8 +63,9 @@ describe("the sidebar", () => {
     expect(await screen.findByText("BUSINESS")).toBeTruthy();
     expect(screen.getByText("Customer Relation & Ecommerce Ordering Management System")).toBeTruthy();
     expect(pageLinks()).toHaveLength(1);
-    // The user menu's own link is always there, whatever the Modules.
-    expect(screen.getByRole("link", { name: "Email notifications" }).getAttribute("href")).toBe("/email-notifications");
+    // Settings is always there, whatever the Modules: Staff open their own Email notifications in it.
+    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings/email-notifications");
+    expect(screen.queryByRole("link", { name: "Email notifications" })).toBeNull();
   });
 
   it("omits the BUSINESS group when no page is permitted", async () => {
@@ -113,13 +114,13 @@ describe("the sidebar", () => {
   it("lists Overview, Business, Support and Manage in order, with their renamed pages", async () => {
     renderSidebar([
       "/dashboard", "/dashboard/ai-insights", "/customer-profiles", "/orders", "/orders/stock", "/transactions", "/delivery",
-      "/refund-requests", "/tickets", "/conversations", "/approvals", "/management/commerce-settings",
+      "/refund-requests", "/tickets", "/conversations", "/approvals", "/settings/orders",
     ]);
 
     await screen.findByText("OVERVIEW");
     const labels = ["OVERVIEW", "BUSINESS", "SUPPORT", "MANAGE"].map((label) => screen.getByText(label));
     labels.slice(1).forEach((label, i) => expect(labels[i].compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
-    expect(pageLinks().map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    expect(screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Summary", "/dashboard"],
       ["AI insights", "/dashboard/ai-insights"],
       ["Customers", "/customer-profiles"],
@@ -131,7 +132,7 @@ describe("the sidebar", () => {
       ["Tickets", "/tickets"],
       ["Conversations", "/conversations"],
       ["Approvals", "/approvals"],
-      ["Settings", "/management/commerce-settings"],
+      ["Settings", "/settings/orders"],
     ]);
   });
 
@@ -234,18 +235,27 @@ describe("the sidebar", () => {
 });
 
 describe("the Manage label", () => {
-  it("shows Settings under Manage when the Staff member may open it", async () => {
-    renderSidebar(["/management/commerce-settings"]);
+  it("shows Settings under Manage, opening the shop's rules, for a Manager holding Management", async () => {
+    renderSidebar(["/settings/orders"]);
 
     expect(await screen.findByText("MANAGE")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings/orders");
   });
 
-  it("hides the label and page from everyone else", async () => {
+  it("shows everyone else Settings for their own Email notifications, but never Approvals", async () => {
     renderSidebar(["/orders"]);
     await screen.findByText("Ada Okafor");
 
-    expect(screen.queryByText("MANAGE")).toBeNull();
-    expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
+    expect(screen.getByText("MANAGE")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings/email-notifications");
+    expect(screen.queryByRole("link", { name: "Approvals" })).toBeNull();
+  });
+
+  it("highlights Settings on any of its tabs", async () => {
+    path.current = "/settings/email-notifications";
+    renderSidebar(["/orders"]);
+    await screen.findByText("Ada Okafor");
+
+    expect(screen.getByRole("link", { name: "Settings" }).closest("[data-active]")?.getAttribute("data-active")).toBe("true");
   });
 });

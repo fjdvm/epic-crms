@@ -186,7 +186,7 @@ describe("the Manager-only areas: Ticket reports", () => {
 
   it("list Approvals and Commerce Settings only for a Manager-level Role with Management", async () => {
     expect(await accessFor(await signInAda([MANAGEMENT], MANAGER)).overview()).toMatchObject({
-      pages: ["/approvals", "/management/commerce-settings"],
+      pages: ["/approvals", "/settings/orders"],
     });
     expect((await accessFor(await signInAda([MANAGEMENT], "Staff/Employee")).overview()).decision).toBe("denied");
   });

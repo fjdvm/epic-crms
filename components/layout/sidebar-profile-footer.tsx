@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
-import { Loader2, LogOut, Mail } from "lucide-react";
+import { Loader2, LogOut } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,13 +46,6 @@ export function SidebarProfileFooter() {
           </Badge>
         </div>
       </div>
-
-      <Button asChild variant="outline" className="w-full">
-        <Link href="/email-notifications" prefetch>
-          <Mail aria-hidden />
-          Email notifications
-        </Link>
-      </Button>
 
       {/* Loading starts on submit: disabling the button in its onClick cancels the submission. */}
       <form id="logout-form" action={LOGOUT_PATH} method="post" onSubmit={() => setLoggingOut(true)} />

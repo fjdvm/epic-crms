@@ -37,7 +37,7 @@ async function signIn(role: string, modules: string[]) {
   session.handle = (await exchange.json()).handle;
 }
 
-const TABS = ["/management/commerce-settings"];
+const TABS = ["/settings/orders"];
 
 describe("Management access", () => {
   it.each(["CRMS Manager", "CEO", "Admin"])("opens Commerce Settings for a %s holding the Module", async (role) => {
