@@ -25,6 +25,7 @@ const HOVER: Record<string, string> = {
   [PILL.green]: "hover:bg-[#e3f4e8] hover:text-[#1e6b3a]",
   [PILL.blue]: "hover:bg-[#e3eefb] hover:text-[#1d4f91]",
   [PILL.purple]: "hover:bg-[#efe6f8] hover:text-[#5b2a86]",
+  [PILL.teal]: "hover:bg-[#ddf3ef] hover:text-[#0f5f56]",
 };
 
 const NEXT_WORDS: Record<MoveStatus, string> = {

@@ -24,7 +24,7 @@ export const PHASE_PILLS: Record<OrderPhase, string> = {
   "to-pay": PILL.amber,
   "to-ship": PILL.purple,
   "to-receive": PILL.blue,
-  delivered: PILL.blue,
+  delivered: PILL.teal,
   completed: PILL.green,
   failed: PILL.red,
   cancelled: PILL.grey,

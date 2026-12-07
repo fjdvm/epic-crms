@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { startPreparing } from "@/features/orders/actions";
 import type { FulfilmentBoard, FulfilmentOrder } from "@/features/orders/fulfilment";
 import { OrderBoardView } from "@/features/orders/order-board";
+import { PHASE_PILLS } from "@/features/orders/order-phase";
+import { PILL } from "@/features/tickets/pill";
 import { OrderListView, type OrderListParams } from "@/features/orders/order-list";
 import type { OrderList, OrderRow } from "@/features/orders/orders";
 import { OrdersSkeleton } from "@/features/orders/orders-skeleton";
@@ -176,6 +178,14 @@ describe("the Orders board", () => {
     const completed = screen.getByRole("region", { name: "Completed" });
     expect(within(completed).getAllByRole("link").map((l) => l.textContent).filter((t) => t?.startsWith("#"))).toEqual(["#8", "#6", "#7"]);
     expect(screen.queryByRole("region", { name: "Delivered" })).toBeNull();
+    // The Delivered badge is teal, apart from To receive's blue and Completed's green (#938).
+    expect(within(cardFor(6)).getByText("Delivered").className).toContain(PILL.teal);
+    expect(within(cardFor(7)).getByText("Completed").className).toContain(PILL.green);
+  });
+
+  it("colours Delivered apart from To receive and Completed (#938)", () => {
+    expect(PHASE_PILLS.delivered).toBe(PILL.teal);
+    expect(new Set([PHASE_PILLS["to-receive"], PHASE_PILLS.delivered, PHASE_PILLS.completed]).size).toBe(3);
   });
 
   it("asks Staff to confirm a Cash on Delivery Order in To pay on the Order, and says an online one waits for payment", () => {
