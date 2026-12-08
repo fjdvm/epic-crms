@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { codCollections } from "@/features/orders/cod-collections";
+import { loadPaidInvoices } from "@/features/orders/online-payments";
 import {
   buildLedger, channelOf, fromXendit, ledgerTab, orderIdFromReference, parseTransactionPeriod, summarizeLedger, transactionRange,
 } from "@/features/orders/transactions-ledger";
@@ -16,6 +17,24 @@ const xendit = (overrides: Partial<XenditTransaction> = {}): XenditTransaction =
 const ledger = (transactions: XenditTransaction[]): XenditLedger => ({ transactions, truncated: false, balanceInCentavos: 100_000_000, testMode: true });
 
 describe("the Transactions ledger", () => {
+  it("adds online payments the shop recorded when Xendit's list has no payment for that Order", () => {
+    const paid = (orderId: number, at: string) => ({ invoiceId: `inv_${orderId}`, orderId, paidAt: new Date(at), amount: 35_300, channel: "GCASH" });
+    const entries = buildLedger(
+      ledger([xendit(), xendit({ id: "txn_2", referenceId: "order-5073-2", createdAt: new Date("2026-11-30T07:00:00Z") })]),
+      [], null, [],
+      [paid(5646, "2026-11-30T09:00:00Z"), paid(5074, "2026-11-30T08:17:50Z"), paid(5073, "2026-11-30T06:59:00Z")],
+    );
+    // 5074 and 5073 (a retry invoice) are on Xendit already, so only 5646 is added.
+    expect(entries.map((e) => e.id)).toEqual(["invoice-inv_5646", "txn_1", "txn_2"]);
+    expect(entries[0]).toMatchObject({
+      type: "payment", status: "successful", amount: 35_300, channel: "GCash", method: "gcash", logo: "gcash",
+      reference: "order-5646", orderId: 5646, source: "invoice",
+    });
+    expect(summarizeLedger(entries).online).toEqual({ count: 3, centavos: 106_300 });
+    // Xendit unreachable: every recorded payment still shows.
+    expect(buildLedger(null, [], null, [], [paid(5646, "2026-11-30T09:00:00Z"), paid(5074, "2026-11-30T08:00:00Z")]).map((e) => e.orderId)).toEqual([5646, 5074]);
+  });
+
   it("reads Xendit's lines in plain words and links each to its Order", () => {
     expect(fromXendit(xendit())).toEqual({
       id: "txn_1", createdAt: new Date("2026-11-30T08:17:55Z"), status: "successful", type: "payment",
@@ -126,5 +145,32 @@ describe("COD collections", () => {
       [1, 54000, "2026-11-20T02:05:00.000Z"],
     ]);
     expect(await codCollections(db.sql)).toHaveLength(4);
+  });
+});
+
+describe("paid online invoices", () => {
+  let db: TestDatabase;
+  beforeAll(async () => { db = await startTestDatabase(); }, 60_000);
+  afterAll(async () => { await db.close(); });
+
+  it("is empty until the storefront grants the table, then lists paid invoices in the period, newest first", async () => {
+    expect(await loadPaidInvoices(db.sql)).toEqual([]);
+    await db.sql`insert into customers (id, full_name, email) values ('c1', 'Ana Cruz', 'ana@example.test')`;
+    await db.sql`insert into orders (customer_id, status, payment_method, subtotal_in_centavos) values
+      ('c1', 'paid', 'gcash', 35300), ('c1', 'paid', 'maya', 33700), ('c1', 'to-pay', 'gcash', 10000)`;
+    await db.sql`create table order_xendit_invoices (id text primary key, order_id integer not null, amount_in_centavos integer not null,
+      status text not null, paid_at timestamptz, paid_amount_in_centavos integer, payment_channel text)`;
+    await db.sql`insert into order_xendit_invoices (id, order_id, amount_in_centavos, status, paid_at, paid_amount_in_centavos, payment_channel) values
+      ('inv_1', 1, 35300, 'PAID', '2026-12-07T23:28:00Z', 35300, 'GCASH'),
+      ('inv_2', 2, 33700, 'SETTLED', '2026-12-07T12:51:00Z', null, 'PAYMAYA'),
+      ('inv_3', 3, 10000, 'PENDING', null, null, null),
+      ('inv_4', 3, 10000, 'EXPIRED', null, null, null),
+      ('inv_5', 2, 33700, 'PAID', '2026-10-01T00:00:00Z', 33700, 'PAYMAYA')`;
+    const lines = await loadPaidInvoices(db.sql, { from: new Date("2026-12-01T00:00:00Z"), to: new Date("2026-12-08T16:00:00Z") });
+    expect(lines.map((l) => [l.invoiceId, l.orderId, l.amount, l.channel, l.paidAt.toISOString()])).toEqual([
+      ["inv_1", 1, 35300, "GCASH", "2026-12-07T23:28:00.000Z"],
+      ["inv_2", 2, 33700, "PAYMAYA", "2026-12-07T12:51:00.000Z"],
+    ]);
+    expect(await loadPaidInvoices(db.sql)).toHaveLength(3);
   });
 });

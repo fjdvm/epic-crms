@@ -85,7 +85,7 @@ function columns(tab: TransactionsTab): Column[] {
  * no line for yet opens its Return (or its Order, for someone without the Returns page).
  */
 function lineHref(e: LedgerEntry, canOpenReturns: boolean): string {
-  if (e.source === "cod-to-collect") return `/orders/${e.orderId}`;
+  if (e.source === "cod-to-collect" || e.source === "invoice") return `/orders/${e.orderId}`;
   if (e.source === "refund" && e.refund) {
     return canOpenReturns && e.refund.returnId !== null ? `/refund-requests/${e.refund.returnId}` : `/orders/${e.refund.orderId}`;
   }
@@ -97,7 +97,7 @@ function RefundFor({ entry, canOpenReturns }: { entry: LedgerEntry; canOpenRetur
   if (!r) return <>–</>;
   const target = canOpenReturns && r.returnId !== null ? `/refund-requests/${r.returnId}` : `/orders/${r.orderId}`;
   return (
-    <Link href={target} prefetch className={cn(ABOVE_ROW_LINK, "font-medium text-[#5b2a86]")}>{r.number}</Link>
+    <Link href={target} className={cn(ABOVE_ROW_LINK, "font-medium text-[#5b2a86]")}>{r.number}</Link>
   );
 }
 
@@ -134,7 +134,7 @@ function Cell({ column, entry, tab, canOpenReturns, canManage }: {
       return <>{entry.refund?.settledBy ?? "–"}</>;
     case "reference":
       return (
-        <RowLink href={lineHref(entry, canOpenReturns)} prefetch className="block max-w-[260px] truncate font-medium text-[#5b2a86]">
+        <RowLink href={lineHref(entry, canOpenReturns)} className="block max-w-[260px] truncate font-medium text-[#5b2a86]">
           {entry.reference}
         </RowLink>
       );
@@ -175,7 +175,8 @@ export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenRe
     <>
       {ledger.xendit === null && (
         <p role="alert" className="border-b border-[#efebf4] bg-[#fffbeb] px-5 py-2.5 text-[13px] text-[#8a5a00]">
-          Xendit could not be reached, so online payments, payouts, top-ups and Xendit&apos;s refund lines are missing. Reload to try again.
+          Xendit&apos;s transaction list could not be read just now. Paid Orders below come from the shop&apos;s own records;
+          payouts, top-ups and Xendit&apos;s refund lines are missing until it answers. Reload to try again.
         </p>
       )}
       {!ledger.codRead && (tab === "all" || tab === "payment") && (

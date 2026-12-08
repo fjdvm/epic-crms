@@ -7,6 +7,12 @@ import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navi
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+// Records each link's prefetch: `true` renders the whole page ahead, the default ("auto") only its loading skeleton.
+vi.mock("next/link", () => ({
+  default: ({ href, children, prefetch, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean | null }) => (
+    <a href={href} data-prefetch={prefetch === true ? "true" : "auto"} {...rest}>{children}</a>
+  ),
+}));
 
 afterEach(() => {
   cleanup();
@@ -42,5 +48,15 @@ describe("the Dashboard period picker", () => {
     expect(screen.getByRole("link", { name: "7 days" }).getAttribute("aria-current")).toBeNull();
     expect(screen.queryByRole("status", { name: "Loading Sales" })).toBeNull();
     expect(screen.getByText("₱1,000")).toBeTruthy();
+  });
+
+  it("prefetches each period in full on the Dashboard, and only its skeleton where the page reads Xendit", () => {
+    render(<PeriodNavigation preset="today"><PeriodPicker exportable={false} presets={["today"]} labels={{ today: "Today" }} /></PeriodNavigation>);
+    expect(screen.getByRole("link", { name: "Today" }).getAttribute("data-prefetch")).toBe("true");
+    cleanup();
+    render(<PeriodNavigation preset="today" basePath="/transactions"><PeriodPicker exportable={false} prefetch={false} presets={["today"]} labels={{ today: "Today" }} /></PeriodNavigation>);
+    const chip = screen.getByRole("link", { name: "Today" });
+    expect(chip.getAttribute("href")).toBe("/transactions?period=today");
+    expect(chip.getAttribute("data-prefetch")).toBe("auto");
   });
 });

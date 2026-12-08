@@ -97,9 +97,10 @@ export interface LedgerEntry {
   orderId: number | null;
   /**
    * Where the line comes from: a Xendit transaction, COD collected, COD still to collect, or a refund Xendit has no
-   * line for yet (waiting for the Customer's account, or sent by hand).
+   * line for yet (waiting for the Customer's account, or sent by hand), or an online payment the storefront recorded
+   * that Xendit's transaction list did not return (it failed, or has not listed it yet).
    */
-  source: "xendit" | "cod" | "cod-to-collect" | "refund";
+  source: "xendit" | "cod" | "cod-to-collect" | "refund" | "invoice";
   /** The refund this line settles, with its Return or Order and who approved it. */
   refund?: RefundRow;
 }
@@ -192,6 +193,17 @@ export function fromCodToCollect(c: CodToCollect): LedgerEntry {
   };
 }
 
+/** One online payment the storefront recorded from Xendit's webhook. Centavos. */
+export interface PaidInvoice { invoiceId: string; orderId: number; paidAt: Date; amount: number; channel: string | null }
+
+export function fromInvoice(p: PaidInvoice): LedgerEntry {
+  const channel = channelOf(p.channel, null, "payment");
+  return {
+    id: `invoice-${p.invoiceId}`, createdAt: p.paidAt, status: "successful", type: "payment", amount: p.amount,
+    channel: channel.label, method: channel.method, logo: channel.logo, reference: `order-${p.orderId}`, orderId: p.orderId, source: "invoice",
+  };
+}
+
 const REFUND_METHOD: Record<string, { label: string; method: LedgerMethod; logo: string | null }> = {
   gcash: CHANNELS.GCASH, maya: CHANNELS.MAYA, "bank-transfer": { label: "Bank", method: "bank", logo: null },
 };
@@ -212,13 +224,15 @@ export function fromRefund(r: RefundRow): LedgerEntry {
  * Every line together, newest first. Any source may be missing (null) when it could not be read.
  * The storefront sends each refund to Xendit under its own refund id as the reference, so a Xendit line whose
  * reference is a refund's id is that refund: it gets the refund's details, and a payout that pays back a bank or Cash
- * on Delivery refund counts as a refund. A refund with no Xendit line still shows, on its own.
+ * on Delivery refund counts as a refund. A refund with no Xendit line still shows, on its own. So does an online
+ * payment the storefront recorded when Xendit's list has no payment for that Order.
  */
 export function buildLedger(
   xendit: XenditLedger | null,
   cod: CodCollection[] | null,
   refunds: RefundRow[] | null = null,
   toCollect: CodToCollect[] = [],
+  invoices: PaidInvoice[] | null = null,
 ): LedgerEntry[] {
   const byId = new Map((refunds ?? []).filter((r) => r.refundId).map((r) => [r.refundId as string, r]));
   const matched = new Set<RefundRow>();
@@ -230,7 +244,9 @@ export function buildLedger(
     return { ...entry, type: "refund" as const, orderId: refund.orderId, refund };
   });
   const unmatched = (refunds ?? []).filter((r) => !matched.has(r)).map(fromRefund);
-  return [...lines, ...(cod?.map(fromCod) ?? []), ...toCollect.map(fromCodToCollect), ...unmatched]
+  const paidOnXendit = new Set(lines.filter((e) => e.type === "payment" && e.orderId !== null).map((e) => e.orderId));
+  const recorded = (invoices ?? []).filter((p) => !paidOnXendit.has(p.orderId)).map(fromInvoice);
+  return [...lines, ...(cod?.map(fromCod) ?? []), ...toCollect.map(fromCodToCollect), ...unmatched, ...recorded]
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
 }
 
