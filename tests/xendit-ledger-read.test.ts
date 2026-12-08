@@ -27,8 +27,13 @@ it("reads the Xendit ledger through the storefront with a read-only Xendit crede
   expect(asked.searchParams.get("from")).toBe("2026-11-01T00:00:00.000Z");
   expect(ledger).toEqual({ ok: true, ledger: {
     transactions: [{ id: "txn_1", type: "PAYMENT", status: "SUCCESSFUL", amountInCentavos: 35500, channelCode: "PH_GCASH", channelCategory: "EWALLET", referenceId: "order-5074", createdAt: new Date("2026-11-30T08:17:55Z") }],
-    truncated: false, balanceInCentavos: 100000000, testMode: true,
+    truncated: false, balanceInCentavos: 100000000, testMode: true, paymentsUnlisted: false,
   } });
+});
+
+it("passes on that Xendit could not list its payment lines, so the sync can say so", async () => {
+  configure(() => Response.json({ transactions: [], truncated: false, balanceInCentavos: 0, testMode: true, paymentsUnlisted: true, unlistedTypes: ["PAYMENT"] }));
+  expect(await readXenditLedger()).toMatchObject({ ok: true, ledger: { paymentsUnlisted: true } });
 });
 
 it("says it could not reach Xendit when the storefront refuses, answers badly, cannot be reached, or is not configured", async () => {

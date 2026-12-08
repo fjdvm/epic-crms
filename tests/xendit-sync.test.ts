@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import type { XenditLedger, XenditTransaction } from "@/lib/storefront";
 import {
-  loadLastSync, loadSavedLine, loadSavedXendit, savedPaymentLineId, saveXenditSync, syncIsStale, XENDIT_SYNC_BALANCE_ONLY, XENDIT_SYNC_FAILED, XENDIT_SYNC_MANAGER_ONLY,
+  loadLastSync, loadSavedLine, loadSavedXendit, savedPaymentLineId, saveXenditSync, syncIsStale, XENDIT_SYNC_BALANCE_ONLY, XENDIT_SYNC_FAILED, XENDIT_SYNC_PAYMENTS_UNLISTED, XENDIT_SYNC_MANAGER_ONLY,
 } from "@/features/orders/xendit-log";
 
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
@@ -134,6 +134,19 @@ describe("Sync with Xendit", () => {
     const { syncWithXendit } = await import("@/features/orders/xendit-sync-actions");
     expect(await syncWithXendit("7-days")).toMatchObject({ ok: true, partial: true });
     expect(await loadLastSync(db.sql)).toMatchObject({ balanceInCentavos: 5_000, linesSyncedAt: null });
+  });
+
+  it("saves the other lines and the balance when Xendit could not list its payments, and says so", async () => {
+    mocks.read.mockResolvedValue({ ok: true, ledger: ledger([line(), line({ id: "txn_2", type: "REFUND" })], { paymentsUnlisted: true }) });
+    const { syncWithXendit } = await import("@/features/orders/xendit-sync-actions");
+    expect(await syncWithXendit("30-days")).toEqual({
+      ok: true, partial: true, message: `Synced 2 Xendit lines and the balance. ${XENDIT_SYNC_PAYMENTS_UNLISTED}`,
+    });
+    expect((await loadSavedXendit(db.sql)).map((t) => t.id).sort()).toEqual(["txn_1", "txn_2"]);
+    const sync = await loadLastSync(db.sql);
+    expect(sync?.balanceInCentavos).toBe(5_000_000);
+    // The lines count as synced, so the page stops saying top-ups and payouts are not synced yet.
+    expect(sync?.linesSyncedAt).not.toBeNull();
   });
 
   it("says when Xendit had more lines than one sync saves", async () => {

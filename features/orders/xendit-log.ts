@@ -131,4 +131,6 @@ export const XENDIT_SYNC_FAILED: Record<XenditLedgerFailure, string> = {
 };
 /** The balance was saved, but the list failed: what the toast adds after "Synced Xendit's balance.". */
 export const XENDIT_SYNC_BALANCE_ONLY = "Synced Xendit's balance, but Xendit could not list the transactions yet; top-ups and payouts made outside CREOMS show after a sync that lists them.";
+/** Xendit listed every type but its payments: what the toast says after the count. */
+export const XENDIT_SYNC_PAYMENTS_UNLISTED = "Xendit could not list its payment lines just now; online payments show from the shop's own records.";
 export const XENDIT_SYNC_NOT_SAVED = "Xendit answered, but CREOMS could not save it. Nothing was changed; try again.";

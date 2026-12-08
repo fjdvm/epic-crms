@@ -11,10 +11,10 @@ import { readXenditLedger } from "@/lib/storefront";
 import { parseTransactionPeriod, transactionRange } from "./transactions-ledger";
 import {
   MAX_SAVED_LINES, saveXenditBalance, saveXenditSync, XENDIT_SYNC_BALANCE_ONLY, XENDIT_SYNC_MANAGER_ONLY, XENDIT_SYNC_FAILED,
-  XENDIT_SYNC_NOT_SAVED,
+  XENDIT_SYNC_NOT_SAVED, XENDIT_SYNC_PAYMENTS_UNLISTED,
 } from "./xendit-log";
 
-/** `partial`: only the balance was saved, because Xendit's transaction list failed. */
+/** `partial`: only the balance was saved, or Xendit's payment lines could not be listed. */
 export type XenditSyncResult = { ok: true; message: string; partial?: boolean } | { ok: false; reason: string };
 
 /**
@@ -47,10 +47,10 @@ export async function syncWithXendit(rawPeriod: string): Promise<XenditSyncResul
   }
   revalidatePath("/transactions");
   const count = ledger.transactions.length;
-  return {
-    ok: true,
-    message: ledger.truncated
-      ? `Synced the newest ${MAX_SAVED_LINES} Xendit lines; choose a shorter period and sync again for the rest.`
-      : `Synced ${count} Xendit line${count === 1 ? "" : "s"} and the balance.`,
-  };
+  const synced = ledger.truncated
+    ? `Synced the newest ${MAX_SAVED_LINES} Xendit lines; choose a shorter period and sync again for the rest.`
+    : `Synced ${count} Xendit line${count === 1 ? "" : "s"} and the balance.`;
+  // Xendit listed every type but its payments (a fault on its side): the rest is saved, and the Manager is told.
+  if (ledger.paymentsUnlisted) return { ok: true, partial: true, message: `${synced} ${XENDIT_SYNC_PAYMENTS_UNLISTED}` };
+  return { ok: true, message: synced };
 }

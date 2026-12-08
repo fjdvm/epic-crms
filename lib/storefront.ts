@@ -526,6 +526,11 @@ export interface XenditLedger {
   truncated: boolean;
   balanceInCentavos: number;
   testMode: boolean;
+  /**
+   * Xendit could not list its PAYMENT lines (a fault on its side, as for two test-account records since 2026-12-08),
+   * so the other types were listed one by one without them. Online payments still show from the shop's own records.
+   */
+  paymentsUnlisted?: boolean;
 }
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
@@ -594,7 +599,7 @@ export async function readXenditLedger(range: { from?: Date; to?: Date } = {}): 
         channelCode: text(item.channelCode), channelCategory: text(item.channelCategory), referenceId: text(item.referenceId), createdAt,
       }];
     });
-    return { ok: true, ledger: { transactions, truncated: body.truncated === true, balanceInCentavos: body.balanceInCentavos, testMode: body.testMode === true } };
+    return { ok: true, ledger: { transactions, truncated: body.truncated === true, balanceInCentavos: body.balanceInCentavos, testMode: body.testMode === true, paymentsUnlisted: body.paymentsUnlisted === true } };
   } catch (error) {
     console.error("The storefront Xendit ledger failed", error);
     return unreachable;
