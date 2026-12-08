@@ -53,7 +53,8 @@ export async function paymentRows(sql: postgres.Sql, now: Date = new Date()): Pr
 export type PaymentTab = "cod" | "paid";
 
 const PREPAID_PAID = ["paid", "preparing", "dispatched", "delivered", "received", "ready for pickup", "collected"];
-const COD_OPEN = ["confirmed", "preparing", "dispatched"];
+/** Cash on Delivery Orders whose cash is still out with the courier. */
+export const COD_OPEN = ["confirmed", "preparing", "dispatched"];
 
 /** Cash on Delivery the courier has not yet handed back as delivered. */
 export const codToCollect = (r: PaymentRow): boolean => r.method === "cash-on-delivery" && COD_OPEN.includes(r.status);

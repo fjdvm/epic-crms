@@ -110,7 +110,13 @@ function RejectOrder({ order, role }: { order: OrderDetail; role?: ShopRole | nu
   );
 }
 
-function QuoteFee({ order, flags }: { order: OrderDetail; flags: readonly CodFlagLine[] }) {
+/**
+ * Confirm a Cash on Delivery Order and quote its Delivery fee. On the Order page it has its own button; the Orders
+ * board opens it through `open` instead (no button of its own).
+ */
+export function QuoteFee({ order, flags, open, onOpenChange }: {
+  order: OrderDetail; flags: readonly CodFlagLine[]; open?: boolean; onOpenChange?: (open: boolean) => void;
+}) {
   // The Customer saw a live Lalamove fee at checkout: Staff confirm with exactly that, so the total never surprises them.
   const quoted = typeof order.lalamoveQuote === "number" ? order.lalamoveQuote : null;
   const [typed, setText] = useState("");
@@ -125,7 +131,9 @@ function QuoteFee({ order, flags }: { order: OrderDetail; flags: readonly CodFla
 
   return (
     <OrderActionDialog
-      trigger={<><Check aria-hidden className="size-4" />{free ? "Confirm free delivery" : "Confirm"}</>}
+      trigger={open === undefined ? <><Check aria-hidden className="size-4" />{free ? "Confirm free delivery" : "Confirm"}</> : null}
+      open={open}
+      onOpenChange={onOpenChange}
       title={`Confirm Order #${order.id}?`}
       description={free ? "This Order qualifies for free delivery. Confirming it charges no Delivery fee." : quoted !== null ? "The Delivery fee is the Lalamove quote the Customer saw at checkout. Confirming sends the Customer an email with the total to pay." : "Enter the Delivery fee. Confirming sends the Customer an email with the total to pay."}
       confirm={cod.asking ? "Save" : cod.flagged ? "Save & continue" : "Confirm order"}
@@ -298,7 +306,7 @@ export function OrdersActions({ order, codFlags = [], role, cancelOffered = fals
   order: OrderDetail;
   codFlags?: readonly CodFlagLine[];
   role?: ShopRole | null;
-  /** The viewer also holds Fulfilment, so the header already offers "Cancel order…" on a dispatched Order. */
+  /** The viewer also holds Fulfilment, so the header already offers "Cancel order" on a dispatched Order. */
   cancelOffered?: boolean;
 }) {
   if (order.status === "cancelled" && order.paidAt) return <CancelledRefund order={order} role={role} />;

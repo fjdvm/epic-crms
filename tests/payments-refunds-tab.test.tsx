@@ -39,11 +39,12 @@ it("lists every refund on the Refund tab, opening at once from what the page alr
   ).toHaveLength(0);
 });
 
-it("opens the Order instead for Staff who cannot open Returns, and says when there are none or they could not be read", () => {
+it("links the Order instead for Staff who cannot open Returns, and says when there are none or they could not be read", () => {
   const { unmount } = render(<TransactionsView ledger={ledger([refund])} />);
   fireEvent.click(screen.getByRole("tab", { name: "Refund 1" }));
   expect(screen.getByRole("link", { name: "RMA-15" }).getAttribute("href")).toBe("/orders/7");
-  expect(screen.getByRole("link", { name: "GC-9981" }).getAttribute("href")).toBe("/orders/7");
+  // The row itself opens the refund's own transaction page, whoever looks.
+  expect(screen.getByRole("link", { name: "GC-9981" }).getAttribute("href")).toBe("/transactions/refund-return-15");
   unmount();
   const empty = render(<TransactionsView ledger={ledger([])} />);
   fireEvent.click(screen.getByRole("tab", { name: "Refund 0" }));

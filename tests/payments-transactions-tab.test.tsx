@@ -100,6 +100,8 @@ it("filters payments by method and by Pending, with COD still to collect as Pend
   chooseFilter("Status", "Pending");
   expect([...document.querySelectorAll("[data-ledger-row]")].map((r) => r.textContent)).toEqual([expect.stringMatching(/Pending.*₱300\.00.*Cash on delivery.*order-4002/)]);
   expect(dropdownButton("Status", "Pending")).toBeTruthy();
+  // Pending COD opens its own transaction page too, not the Order.
+  expect(screen.getByRole("link", { name: "order-4002" }).getAttribute("href")).toBe("/transactions/cod-to-collect-4002");
 });
 
 it("before any sync, lists COD and the shop's recorded payments and says top-ups and payouts need a Sync with Xendit", () => {

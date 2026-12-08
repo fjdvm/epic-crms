@@ -80,18 +80,8 @@ function columns(tab: TransactionsTab): Column[] {
   return tab === "payment" || tab === "payout" ? [created, status, amount, method, reference] : [created, status, amount, type, method, reference];
 }
 
-/**
- * Where a line opens: its transaction page (a Xendit line, COD collected, or an online payment from the shop's own
- * records); COD still to collect opens its Order; a refund Xendit has no line for yet opens its Return (or its Order,
- * for someone without the Returns page), where its refund actions are.
- */
-function lineHref(e: LedgerEntry, canOpenReturns: boolean): string {
-  if (e.source === "cod-to-collect") return `/orders/${e.orderId}`;
-  if (e.source === "refund" && e.refund) {
-    return canOpenReturns && e.refund.returnId !== null ? `/refund-requests/${e.refund.returnId}` : `/orders/${e.refund.orderId}`;
-  }
-  return transactionHref(e.id);
-}
+/** Every line, whatever its type, opens its own transaction page; the Order or Return is linked from there. */
+const lineHref = (e: LedgerEntry): string => transactionHref(e.id);
 
 function RefundFor({ entry, canOpenReturns }: { entry: LedgerEntry; canOpenReturns: boolean }) {
   const r = entry.refund;
@@ -135,7 +125,7 @@ function Cell({ column, entry, tab, canOpenReturns, canManage }: {
       return <>{entry.refund?.settledBy ?? "–"}</>;
     case "reference":
       return (
-        <RowLink href={lineHref(entry, canOpenReturns)} className="block max-w-[260px] truncate font-medium text-[#5b2a86]">
+        <RowLink href={lineHref(entry)} className="block max-w-[260px] truncate font-medium text-[#5b2a86]">
           {entry.reference}
         </RowLink>
       );

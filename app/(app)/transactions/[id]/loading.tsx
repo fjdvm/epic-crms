@@ -2,7 +2,7 @@ import { BackButton } from "@/components/shared/back-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DETAIL_CARD, DETAIL_GRID } from "@/features/orders/transaction-detail-view";
 
-const SIDE = [{ title: "Payment details", rows: 4 }, { title: "Transaction breakdown", rows: 4 }];
+const SIDE = [{ title: "Order summary", rows: 6 }, { title: "Payment details", rows: 4 }, { title: "Transaction breakdown", rows: 4 }];
 
 function Rows({ count }: { count: number }) {
   return Array.from({ length: count }, (_, r) => (
