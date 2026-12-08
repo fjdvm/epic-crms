@@ -22,7 +22,7 @@ it("counts only refunds Xendit sent and settled, since the last sync", () => {
 });
 
 it("the Balance is the synced balance plus the shop's movements since, or the movements alone before a sync", () => {
-  const xendit = { balanceInCentavos: 100_000, testMode: true, truncated: false, syncedAt: new Date(), syncedByName: "Mario Cruz" };
+  const xendit = { balanceInCentavos: 100_000, testMode: true, truncated: false, syncedAt: new Date(), syncedByName: "Mario Cruz", linesSyncedAt: null };
   expect(currentBalance({ xendit, shopMovement: 2_500 })).toBe(102_500);
   expect(currentBalance({ xendit, shopMovement: null })).toBe(100_000);
   expect(currentBalance({ xendit: null, shopMovement: 2_500 })).toBe(2_500);

@@ -178,7 +178,7 @@ export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenRe
         <p role="note" className="border-b border-[#efebf4] bg-[#fffbeb] px-5 py-2.5 text-[13px] text-[#8a5a00]">
           Paid Orders and refunds come from the shop&apos;s own records. Top-ups and payouts made outside CREOMS show after a
           Sync with Xendit{ledger.canSync ? "" : " (ask a Manager)"}.{" "}
-          {ledger.xendit ? `Last synced ${formatWhen(ledger.xendit.syncedAt)} by ${ledger.xendit.syncedByName}.` : "Not synced yet."}
+          {ledger.xendit?.linesSyncedAt ? `Last synced ${formatWhen(ledger.xendit.linesSyncedAt)} by ${ledger.xendit.syncedByName}.` : "Not synced yet."}
         </p>
       )}
       {!ledger.codRead && (tab === "all" || tab === "payment") && (

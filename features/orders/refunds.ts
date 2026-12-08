@@ -34,7 +34,10 @@ export interface RefundRow {
   reference: string | null;
   /** Who marked the Return Refunded, from the storefront's history. */
   settledBy: string | null;
+  /** When it was settled (or recorded, for older refunds). */
   refundedAt: Date;
+  /** When the refund was made; the ledger lists it then, as Xendit does. Absent on refunds recorded on Returns only. */
+  createdAt?: Date;
 }
 
 /** Refunds marked in the last 30 days, newest first. The storefront owns these rows; CREOMS only reads them. */
@@ -83,7 +86,7 @@ export async function loadRefundRows(sql: postgres.Sql, range: { from?: Date; to
       number: r.source === "return" ? `RMA-${r.sourceId}` : `Order #${r.orderId} ${SOURCE_LABEL[r.source]}`,
       orderId: r.orderId, customer: customer.get(r.orderId) ?? "–", amountInCentavos: r.amountInCentavos,
       method: r.destinationMethod, reference: r.xenditId, settledBy: r.approvedByName,
-      refundedAt: new Date(r.settledAt ?? r.createdAt),
+      refundedAt: new Date(r.settledAt ?? r.createdAt), createdAt: new Date(r.createdAt),
     };
   });
 }
