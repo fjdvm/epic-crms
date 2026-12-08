@@ -117,8 +117,8 @@ it("before any sync, lists COD and the shop's recorded payments and says top-ups
   const rows = [...document.querySelectorAll("[data-ledger-row]")];
   expect(rows).toHaveLength(2);
   expect(rows[0].textContent).toMatch(/Successful.*₱353\.00.*Online payment.*GCash.*order-5646/);
-  // A recorded payment has no Xendit transaction to open, so it opens its Order.
-  expect(within(rows[0] as HTMLElement).getByRole("link", { name: "order-5646" }).getAttribute("href")).toBe("/orders/5646");
+  // A recorded payment opens its own transaction page, not its Order.
+  expect(within(rows[0] as HTMLElement).getByRole("link", { name: "order-5646" }).getAttribute("href")).toBe("/transactions/invoice-inv_5646");
 });
 
 it("reminds Staff to ask a Manager when the last sync is over a day old", () => {

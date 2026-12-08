@@ -3,11 +3,12 @@ import { notFound } from "next/navigation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { BackButton } from "@/components/shared/back-button";
 import { transactionOrder } from "@/features/orders/transaction-detail";
-import { CodTransactionView, XenditTransactionView } from "@/features/orders/transaction-detail-view";
+import { loadPaidInvoice } from "@/features/orders/online-payments";
+import { CodTransactionView, InvoiceTransactionView, XenditTransactionView } from "@/features/orders/transaction-detail-view";
 import { parseTransactionKey } from "@/features/orders/transaction-key";
 import { COD_ENABLED } from "@/features/orders/payment-methods";
 import { orderIdFromReference } from "@/features/orders/transactions-ledger";
-import { loadSavedLine } from "@/features/orders/xendit-log";
+import { loadSavedLine, savedPaymentLineId } from "@/features/orders/xendit-log";
 import { crmsDatabase } from "@/lib/crms-db";
 import { database } from "@/lib/db";
 import { PAYMENTS_MODULE } from "@/lib/portal/config";
@@ -49,6 +50,17 @@ export default async function TransactionPage({ params }: PageProps<"/transactio
     const order = await transactionOrder(database(), key.orderId);
     if (!order?.cod) notFound();
     return <Frame><CodTransactionView order={{ ...order, cod: order.cod }} /></Frame>;
+  }
+
+  if (key.kind === "invoice") {
+    // An online payment from the shop's own records: never calls Xendit, so it opens even while Xendit is down.
+    const invoice = await loadPaidInvoice(database(), key.invoiceId);
+    if (!invoice) notFound();
+    const [order, xenditLineId] = await Promise.all([
+      transactionOrder(database(), invoice.orderId).catch(() => null),
+      savedPaymentLineId(crmsDatabase(), invoice.orderId).catch(() => null),
+    ]);
+    return <Frame><InvoiceTransactionView invoice={invoice} order={order} xenditLineId={xenditLineId} /></Frame>;
   }
 
   const read = await readXenditTransaction(key.id);

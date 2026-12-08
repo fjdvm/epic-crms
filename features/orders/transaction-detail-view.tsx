@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 
 import type { TransactionOrder } from "./transaction-detail";
 import { PaymentMethodLogo } from "./payment-method-logo";
-import { formatWhen, fromXendit, LEDGER_STATUS_LABELS, LEDGER_STATUS_STYLE, LEDGER_TYPE_LABELS, type LedgerStatus, type LedgerType } from "./transactions-ledger";
+import type { PaidInvoice } from "./transactions-ledger";
+import { formatWhen, fromInvoice, fromXendit, LEDGER_STATUS_LABELS, LEDGER_STATUS_STYLE, LEDGER_TYPE_LABELS, type LedgerStatus, type LedgerType } from "./transactions-ledger";
 
 export const DETAIL_CARD = "rounded-xl border border-[#e6e1ee] bg-white px-6 py-5";
 /** The main card on the left, the payment details and breakdown stacked on the right, using the page's full width. */
@@ -153,6 +154,42 @@ export function CodTransactionView({ order }: { order: TransactionOrder & { cod:
         <OrderBreakdown order={order} />
         <Field label="Order total">{formatPesos(order.total)}</Field>
         <Field label="Cash collected">{formatPesos(order.cod.amount)}</Field>
+      </Section>
+    </div>
+  );
+}
+
+/**
+ * An online payment from the shop's own records: Xendit's paid invoice as its webhook reported it. Xendit's fees and
+ * settlement are on Xendit's own transaction line, linked when the last Sync with Xendit saved one for this Order.
+ */
+export function InvoiceTransactionView({ invoice, order, xenditLineId }: {
+  invoice: PaidInvoice; order: TransactionOrder | null; xenditLineId: string | null;
+}) {
+  const entry = fromInvoice(invoice);
+  return (
+    <div className={DETAIL_GRID}>
+      <Header amount={invoice.amount} status="successful">
+        <Field label="Type">{LEDGER_TYPE_LABELS.payment}</Field>
+        <Field label="Channel">
+          {invoice.channel ? <PaymentMethodLogo method={entry.method} logo={entry.logo}
+            label={`${entry.channel}${entry.channel !== invoice.channel ? ` (${invoice.channel})` : ""}`} /> : null}
+        </Field>
+        <Field label="Reference ID" copy={entry.reference}>{entry.reference}</Field>
+        <Field label="Order">{orderLink(order, entry.reference)}</Field>
+        {order && <Field label="Customer">{order.customerName}</Field>}
+        <Field label="Xendit invoice ID" copy={invoice.invoiceId}>{invoice.invoiceId}</Field>
+        <Field label="Paid (GMT+8)">{formatWhen(invoice.paidAt)}</Field>
+        <Field label="Xendit transaction">
+          {xenditLineId
+            ? <Link href={`/transactions/${encodeURIComponent(xenditLineId)}`} className="font-medium text-[#5b2a86] hover:underline">{xenditLineId}</Link>
+            : "Not in the shop's copy yet; it shows after a Sync with Xendit"}
+        </Field>
+      </Header>
+      <Section title="Transaction breakdown">
+        {order && <OrderBreakdown order={order} />}
+        <Field label="Amount paid">{formatPesos(invoice.amount)}</Field>
+        <Field label="Xendit fee">On Xendit&apos;s transaction line</Field>
       </Section>
     </div>
   );

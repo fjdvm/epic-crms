@@ -81,11 +81,12 @@ function columns(tab: TransactionsTab): Column[] {
 }
 
 /**
- * Where a line opens: its Xendit or COD transaction page; COD still to collect opens its Order; a refund Xendit has
- * no line for yet opens its Return (or its Order, for someone without the Returns page).
+ * Where a line opens: its transaction page (a Xendit line, COD collected, or an online payment from the shop's own
+ * records); COD still to collect opens its Order; a refund Xendit has no line for yet opens its Return (or its Order,
+ * for someone without the Returns page), where its refund actions are.
  */
 function lineHref(e: LedgerEntry, canOpenReturns: boolean): string {
-  if (e.source === "cod-to-collect" || e.source === "invoice") return `/orders/${e.orderId}`;
+  if (e.source === "cod-to-collect") return `/orders/${e.orderId}`;
   if (e.source === "refund" && e.refund) {
     return canOpenReturns && e.refund.returnId !== null ? `/refund-requests/${e.refund.returnId}` : `/orders/${e.refund.orderId}`;
   }

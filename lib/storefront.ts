@@ -531,14 +531,31 @@ export interface XenditLedger {
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
 
 /**
- * Reads the shop's Xendit transactions created in [from, to) and its live cash balance through the storefront,
- * which holds the Xendit key. Read-only; called when Staff open Transactions or change the period, never on a timer.
- * Null when it could not be read, so the page says Xendit could not be reached and the rest still works.
+ * Why the ledger could not be read: Xendit limited requests (429), refused the storefront's key (401/403), failed on
+ * its side (any other answer from Xendit), or Xendit or the storefront could not be reached at all.
  */
-export async function readXenditLedger(range: { from?: Date; to?: Date } = {}): Promise<XenditLedger | null> {
+export type XenditLedgerFailure = "rate-limited" | "key-refused" | "xendit-error" | "unreachable";
+
+/** The storefront passes Xendit's own HTTP status back with its 502; nothing else is read from it. */
+export function xenditLedgerFailure(xenditStatus: unknown): XenditLedgerFailure {
+  if (typeof xenditStatus !== "number") return "unreachable";
+  if (xenditStatus === 429) return "rate-limited";
+  if (xenditStatus === 401 || xenditStatus === 403) return "key-refused";
+  return "xendit-error";
+}
+
+export type XenditLedgerRead = { ok: true; ledger: XenditLedger } | { ok: false; failure: XenditLedgerFailure };
+
+/**
+ * Reads the shop's Xendit transactions created in [from, to) and its live cash balance through the storefront,
+ * which holds the Xendit key. Read-only; only a Manager's "Sync with Xendit" calls it, never on a timer.
+ * When it cannot be read it says why, so the Manager knows whether to wait, retry or check the key.
+ */
+export async function readXenditLedger(range: { from?: Date; to?: Date } = {}): Promise<XenditLedgerRead> {
+  const unreachable = { ok: false, failure: "unreachable" } as const;
   const origin = process.env.CREOMS_STOREFRONT_URL;
   const secret = process.env.CREOMS_SERVICE_SECRET;
-  if (!origin || !secret || secret.length < 32) return null;
+  if (!origin || !secret || secret.length < 32) return unreachable;
   try {
     const url = new URL("/api/internal/xendit/transactions", origin);
     if (range.from) url.searchParams.set("from", range.from.toISOString());
@@ -548,13 +565,15 @@ export async function readXenditLedger(range: { from?: Date; to?: Date } = {}): 
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) {
-      console.error(`The storefront Xendit ledger answered ${response.status}`);
-      return null;
+      const failed = await response.json().catch(() => null) as { xenditStatus?: unknown; xenditCode?: unknown } | null;
+      console.error(`The storefront Xendit ledger answered ${response.status}`,
+        failed?.xenditStatus ? `(Xendit ${String(failed.xenditStatus)}${failed.xenditCode ? ` ${String(failed.xenditCode)}` : ""})` : "");
+      return { ok: false, failure: response.status === 502 ? xenditLedgerFailure(failed?.xenditStatus) : "unreachable" };
     }
     const body = await response.json();
     if (!Array.isArray(body.transactions) || !Number.isSafeInteger(body.balanceInCentavos)) {
       console.error("The storefront Xendit ledger answered without transactions or a balance");
-      return null;
+      return unreachable;
     }
     const transactions = (body.transactions as Record<string, unknown>[]).flatMap((item): XenditTransaction[] => {
       const createdAt = new Date(String(item.createdAt));
@@ -565,10 +584,10 @@ export async function readXenditLedger(range: { from?: Date; to?: Date } = {}): 
         channelCode: text(item.channelCode), channelCategory: text(item.channelCategory), referenceId: text(item.referenceId), createdAt,
       }];
     });
-    return { transactions, truncated: body.truncated === true, balanceInCentavos: body.balanceInCentavos, testMode: body.testMode === true };
+    return { ok: true, ledger: { transactions, truncated: body.truncated === true, balanceInCentavos: body.balanceInCentavos, testMode: body.testMode === true } };
   } catch (error) {
     console.error("The storefront Xendit ledger failed", error);
-    return null;
+    return unreachable;
   }
 }
 

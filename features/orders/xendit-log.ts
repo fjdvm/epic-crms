@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 
-import type { XenditLedger, XenditTransaction } from "@/lib/storefront";
+import type { XenditLedger, XenditLedgerFailure, XenditTransaction } from "@/lib/storefront";
 
 /**
  * The shop's own copy of Xendit's transaction list and balance (owner's decision, 2026-12-08). The Transactions page
@@ -52,6 +52,15 @@ export async function loadSavedLine(sql: postgres.Sql, id: string): Promise<Xend
   return row ? toLine(row) : null;
 }
 
+/** The id of the saved Xendit payment line for an Order (reference `order-<id>`), newest first; null when none is saved. */
+export async function savedPaymentLineId(sql: postgres.Sql, orderId: number): Promise<string | null> {
+  const [row] = await sql<{ id: string }[]>`
+    select id from crms.xendit_transactions
+    where upper(type) = 'PAYMENT' and reference_id = ${`order-${orderId}`}
+    order by created_at desc limit 1`;
+  return row?.id ?? null;
+}
+
 /** The last sync, or null before the first one. */
 export async function loadLastSync(sql: postgres.Sql): Promise<XenditSync | null> {
   const [row] = await sql<{ balance: string; test_mode: boolean; truncated: boolean; synced_at: Date; synced_by_name: string }[]>`
@@ -94,5 +103,10 @@ export const syncIsStale = (sync: Pick<XenditSync, "syncedAt"> | null, now: Date
 
 /** What a refused sync says. (Kept here: a "use server" file may export only functions.) */
 export const XENDIT_SYNC_MANAGER_ONLY = "Only a Manager can sync with Xendit.";
-export const XENDIT_SYNC_UNREACHABLE = "Xendit could not be reached just now (it may be busy). Nothing was changed; try again in a minute.";
+export const XENDIT_SYNC_FAILED: Record<XenditLedgerFailure, string> = {
+  "rate-limited": "Xendit is limiting requests right now. Nothing was changed; try again in a few minutes.",
+  "key-refused": "Xendit refused the storefront's key. Nothing was changed; check the Xendit key on the storefront.",
+  "xendit-error": "Xendit had an error on its side and could not list the transactions. Nothing was changed; try again later.",
+  unreachable: "Xendit could not be reached. Nothing was changed; try again in a minute.",
+};
 export const XENDIT_SYNC_NOT_SAVED = "Xendit answered, but CREOMS could not save it. Nothing was changed; try again.";
