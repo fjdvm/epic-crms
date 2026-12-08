@@ -8,11 +8,11 @@ import { formatPesos, formatWholePesos } from "@/features/customer-profiles/form
 import { COD_ENABLED } from "./payment-methods";
 import { STEPS } from "./payments-layout";
 import {
-  DEFAULT_TRANSACTION_PERIOD, LEDGER_TABS, ledgerTab, summarizeLedger, TRANSACTION_PERIOD_LABELS, type LedgerView,
+  DEFAULT_TRANSACTION_PERIOD, formatWhen, LEDGER_TABS, ledgerTab, summarizeLedger, TRANSACTION_PERIOD_LABELS, type LedgerView,
 } from "./transactions-ledger";
 import { TransactionsTable, type TransactionsTab } from "./transactions-table";
 
-const NO_LEDGER: LedgerView = { entries: [], period: DEFAULT_TRANSACTION_PERIOD, xendit: null, codRead: true };
+const NO_LEDGER: LedgerView = { entries: [], period: DEFAULT_TRANSACTION_PERIOD, xendit: null, xenditStale: true, canSync: false, codRead: true };
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 function Stat({ label, value, note, noteClassName }: { label: string; value: string; note: string; noteClassName: string }) {
@@ -26,7 +26,8 @@ function Stat({ label, value, note, noteClassName }: { label: string; value: str
 }
 
 /**
- * The Transactions page: every line from Xendit (payments, payouts, refunds, top-ups), the Cash on Delivery collected
+ * The Transactions page, from the shop's own log: online payments and refunds the storefront recorded, the saved copy of
+ * Xendit's lines (payouts, top-ups) from the last Sync with Xendit, and the Cash on Delivery collected
  * or still to collect, and every refund, in tabs All · Payment · Payout · Refund · Others. Read-only: online Orders
  * are paid through Xendit and manual payment proofs are retired (#826); a Manager's refund actions are the only buttons.
  */
@@ -47,7 +48,7 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
   const [tab, setTab] = useState<TransactionsTab>(initialTab);
   const money = summarizeLedger(ledger.entries);
   const period = TRANSACTION_PERIOD_LABELS[ledger.period];
-  const xenditDown = "Xendit could not be reached";
+  const notSynced = "Not synced with Xendit yet";
   const inTab = (key: TransactionsTab) => (key === "all" ? ledger.entries : ledger.entries.filter((e) => ledgerTab(e) === key));
 
   const aside = (
@@ -83,7 +84,7 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
         <Stat
           label={`Top up · ${period}`}
           value={ledger.xendit ? formatWholePesos(money.topUp.centavos) : "—"}
-          note={ledger.xendit ? plural(money.topUp.count, "top-up") : xenditDown}
+          note={ledger.xendit ? plural(money.topUp.count, "top-up") : notSynced}
           noteClassName="text-[#71717a]"
         />
         {codEnabled ? (
@@ -97,13 +98,15 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
         <Stat
           label={`Online payments · ${period}`}
           value={formatWholePesos(money.online.centavos)}
-          note={`${plural(money.online.count, "payment")} ${ledger.xendit ? "through Xendit" : "from the shop's records"}`}
+          note={`${plural(money.online.count, "payment")} through Xendit`}
           noteClassName="text-[#15803d]"
         />
         <Stat
           label="Balance"
           value={ledger.xendit ? formatPesos(ledger.xendit.balanceInCentavos) : "—"}
-          note={ledger.xendit ? `Xendit cash balance, now${ledger.xendit.testMode ? " · test mode" : ""}` : xenditDown}
+          note={ledger.xendit
+            ? `As of ${formatWhen(ledger.xendit.syncedAt)}, synced by ${ledger.xendit.syncedByName}${ledger.xendit.testMode ? " · test mode" : ""}`
+            : notSynced}
           noteClassName="text-[#5b2a86]"
         />
       </div>

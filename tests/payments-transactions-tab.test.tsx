@@ -34,7 +34,7 @@ const xendit = {
 };
 const cod = [{ orderId: 4001, collectedAt: new Date("2026-11-29T03:00:00Z"), amount: 52_000 }];
 const view = (overrides: Partial<LedgerView> = {}): LedgerView => ({
-  entries: buildLedger(xendit, cod), period: "7-days", xendit: { balanceInCentavos: 100_070_900, testMode: true, truncated: false }, codRead: true, ...overrides,
+  entries: buildLedger(xendit.transactions, cod), period: "7-days", xendit: { balanceInCentavos: 100_070_900, testMode: true, truncated: false, syncedAt: new Date("2026-11-30T08:00:00Z"), syncedByName: "Mario Cruz" }, xenditStale: false, canSync: true, codRead: true, ...overrides,
 });
 const card = (label: RegExp) => screen.getByText(label).parentElement!;
 
@@ -48,7 +48,10 @@ it("opens on All: Xendit's lines and COD in one list, with the money cards for t
   expect(within(card(/^Online payments · 7 days$/)).getByText("₱709")).toBeTruthy();
   expect(within(card(/^Online payments · 7 days$/)).getByText("2 payments through Xendit")).toBeTruthy();
   expect(within(card(/^Balance$/)).getByText("₱1,000,709.00")).toBeTruthy();
-  expect(within(card(/^Balance$/)).getByText("Xendit cash balance, now · test mode")).toBeTruthy();
+  // The balance is the shop's saved copy from the last Sync with Xendit, never a live read.
+  expect(within(card(/^Balance$/)).getByText(/^As of .*2026.*, synced by Mario Cruz · test mode$/)).toBeTruthy();
+  // Synced within a day: no reminder.
+  expect(screen.queryByText(/show after a Sync with Xendit/)).toBeNull();
 
   const rows = document.querySelectorAll("[data-ledger-row]");
   // Newest first by default, whatever the status.
@@ -90,7 +93,7 @@ it("shows each payment method with its own logo, and Cash on delivery with a cas
 it("filters payments by method and by Pending, with COD still to collect as Pending", async () => {
   const toCollect = [{ orderId: 4002, createdAt: new Date("2026-11-30T01:00:00Z"), amount: 30_000 }];
   window.HTMLElement.prototype.scrollIntoView = vi.fn();
-  render(<TransactionsView ledger={view({ entries: buildLedger(xendit, cod, null, toCollect) })} initialTab="payment" />);
+  render(<TransactionsView ledger={view({ entries: buildLedger(xendit.transactions, cod, null, toCollect) })} initialTab="payment" />);
   expect(document.querySelectorAll("[data-ledger-row]")).toHaveLength(5);
   const filters = screen.getByRole("search", { name: "Search and filter transactions" });
   expect(within(filters).getByRole("button", { name: "Method: All" })).toBeTruthy();
@@ -99,20 +102,28 @@ it("filters payments by method and by Pending, with COD still to collect as Pend
   expect(dropdownButton("Status", "Pending")).toBeTruthy();
 });
 
-it("says Xendit's list could not be read and still lists COD and the shop's recorded payments", () => {
+it("before any sync, lists COD and the shop's recorded payments and says top-ups and payouts need a Sync with Xendit", () => {
   const invoices = [{ invoiceId: "inv_5646", orderId: 5646, paidAt: new Date("2026-11-30T08:28:00Z"), amount: 35_300, channel: "GCASH" }];
-  render(<TransactionsView ledger={view({ entries: buildLedger(null, cod, null, [], invoices), xendit: null })} />);
-  expect(screen.getByRole("alert").textContent).toContain("Xendit's transaction list could not be read just now");
-  expect(screen.getByRole("alert").textContent).toContain("shop's own records");
+  render(<TransactionsView ledger={view({ entries: buildLedger(null, cod, null, [], invoices), xendit: null, xenditStale: true })} />);
+  const note = screen.getByRole("note");
+  expect(note.textContent).toContain("shop's own records");
+  expect(note.textContent).toContain("Top-ups and payouts made outside CREOMS show after a Sync with Xendit.");
+  expect(note.textContent).toContain("Not synced yet.");
   expect(within(card(/^Balance$/)).getByText("—")).toBeTruthy();
+  expect(within(card(/^Balance$/)).getByText("Not synced with Xendit yet")).toBeTruthy();
   expect(within(card(/^Online payments/)).getByText("₱353")).toBeTruthy();
-  expect(within(card(/^Online payments/)).getByText("1 payment from the shop's records")).toBeTruthy();
+  expect(within(card(/^Online payments/)).getByText("1 payment through Xendit")).toBeTruthy();
   expect(within(card(/^COD payments/)).getByText("₱520")).toBeTruthy();
   const rows = [...document.querySelectorAll("[data-ledger-row]")];
   expect(rows).toHaveLength(2);
   expect(rows[0].textContent).toMatch(/Successful.*₱353\.00.*Online payment.*GCash.*order-5646/);
   // A recorded payment has no Xendit transaction to open, so it opens its Order.
   expect(within(rows[0] as HTMLElement).getByRole("link", { name: "order-5646" }).getAttribute("href")).toBe("/orders/5646");
+});
+
+it("reminds Staff to ask a Manager when the last sync is over a day old", () => {
+  render(<TransactionsView ledger={view({ xenditStale: true, canSync: false })} />);
+  expect(screen.getByRole("note").textContent).toMatch(/Sync with Xendit \(ask a Manager\)\. Last synced .* by Mario Cruz\./);
 });
 
 it("shows the money cards and the All transactions tab at once while the page loads", () => {

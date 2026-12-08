@@ -1,0 +1,42 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { crmsDatabase } from "@/lib/crms-db";
+import { PAYMENTS_MODULE } from "@/lib/portal/config";
+import { shopRole } from "@/lib/portal/roles";
+import { requireModule } from "@/lib/portal/staff";
+import { readXenditLedger } from "@/lib/storefront";
+
+import { parseTransactionPeriod, transactionRange } from "./transactions-ledger";
+import {
+  MAX_SAVED_LINES, saveXenditSync, XENDIT_SYNC_MANAGER_ONLY, XENDIT_SYNC_NOT_SAVED, XENDIT_SYNC_UNREACHABLE,
+} from "./xendit-log";
+
+export type XenditSyncResult = { ok: true; message: string } | { ok: false; reason: string };
+
+/**
+ * A Manager copies Xendit's lines for the chosen period, and its balance, into the shop's own log
+ * (`crms.xendit_transactions`). This is the only place the Transactions page reaches Xendit's list, so it is never read
+ * on page open, prefetch or a timer. Read-only towards Xendit: no money moves. Not optimistic: it waits for Xendit.
+ */
+export async function syncWithXendit(rawPeriod: string): Promise<XenditSyncResult> {
+  const staff = await requireModule(PAYMENTS_MODULE);
+  if (shopRole(staff.role) !== "manager") return { ok: false, reason: XENDIT_SYNC_MANAGER_ONLY };
+  const ledger = await readXenditLedger(transactionRange(parseTransactionPeriod(rawPeriod), new Date()));
+  if (!ledger) return { ok: false, reason: XENDIT_SYNC_UNREACHABLE };
+  try {
+    await saveXenditSync(crmsDatabase(), ledger, staff);
+  } catch (error) {
+    console.error("The Xendit sync could not be saved", error);
+    return { ok: false, reason: XENDIT_SYNC_NOT_SAVED };
+  }
+  revalidatePath("/transactions");
+  const count = ledger.transactions.length;
+  return {
+    ok: true,
+    message: ledger.truncated
+      ? `Synced the newest ${MAX_SAVED_LINES} Xendit lines; choose a shorter period and sync again for the rest.`
+      : `Synced ${count} Xendit line${count === 1 ? "" : "s"} and the balance.`,
+  };
+}

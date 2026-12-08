@@ -149,7 +149,7 @@ const EMPTY: Record<TransactionsTab, string> = {
 };
 
 const HINT: Record<TransactionsTab, string> = {
-  all: "Lines from Xendit, and Cash on Delivery collected, appear here for the chosen period.",
+  all: "Payments, refunds and the lines saved from Xendit appear here for the chosen period.",
   payment: "Online payments through Xendit and Cash on Delivery, collected or still to collect, appear here.",
   payout: "Money Xendit sent out of the shop's balance appears here.",
   refund: "Refunds for Returns and cancelled paid Orders appear here once a Manager approves them.",
@@ -173,10 +173,11 @@ export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenRe
 
   const notices = (
     <>
-      {ledger.xendit === null && (
-        <p role="alert" className="border-b border-[#efebf4] bg-[#fffbeb] px-5 py-2.5 text-[13px] text-[#8a5a00]">
-          Xendit&apos;s transaction list could not be read just now. Paid Orders below come from the shop&apos;s own records;
-          payouts, top-ups and Xendit&apos;s refund lines are missing until it answers. Reload to try again.
+      {ledger.xenditStale && (
+        <p role="note" className="border-b border-[#efebf4] bg-[#fffbeb] px-5 py-2.5 text-[13px] text-[#8a5a00]">
+          Paid Orders and refunds come from the shop&apos;s own records. Top-ups and payouts made outside CREOMS show after a
+          Sync with Xendit{ledger.canSync ? "" : " (ask a Manager)"}.{" "}
+          {ledger.xendit ? `Last synced ${formatWhen(ledger.xendit.syncedAt)} by ${ledger.xendit.syncedByName}.` : "Not synced yet."}
         </p>
       )}
       {!ledger.codRead && (tab === "all" || tab === "payment") && (
@@ -191,7 +192,7 @@ export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenRe
       )}
       {ledger.xendit?.truncated && (
         <p role="note" className="border-b border-[#efebf4] px-5 py-2.5 text-[13px] text-[#6e6680]">
-          Showing the newest 500 Xendit transactions; choose a shorter period to see the rest.
+          The last sync saved only the newest 500 Xendit lines; choose a shorter period and sync again for the rest.
         </p>
       )}
     </>

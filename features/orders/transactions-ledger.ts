@@ -1,5 +1,5 @@
 import { resolvePeriod } from "@/features/dashboard/period";
-import type { XenditLedger, XenditTransaction } from "@/lib/storefront";
+import type { XenditTransaction } from "@/lib/storefront";
 
 import type { RefundRow } from "./refunds";
 
@@ -228,7 +228,7 @@ export function fromRefund(r: RefundRow): LedgerEntry {
  * payment the storefront recorded when Xendit's list has no payment for that Order.
  */
 export function buildLedger(
-  xendit: XenditLedger | null,
+  xendit: readonly XenditTransaction[] | null,
   cod: CodCollection[] | null,
   refunds: RefundRow[] | null = null,
   toCollect: CodToCollect[] = [],
@@ -236,7 +236,7 @@ export function buildLedger(
 ): LedgerEntry[] {
   const byId = new Map((refunds ?? []).filter((r) => r.refundId).map((r) => [r.refundId as string, r]));
   const matched = new Set<RefundRow>();
-  const lines = (xendit?.transactions ?? []).map((t) => {
+  const lines = (xendit ?? []).map((t) => {
     const entry = fromXendit(t);
     const refund = t.referenceId ? byId.get(t.referenceId) : undefined;
     if (!refund || (entry.type !== "refund" && entry.type !== "payout")) return entry;
@@ -265,8 +265,15 @@ export function summarizeLedger(entries: readonly LedgerEntry[]): { topUp: Ledge
 export interface LedgerView {
   entries: LedgerEntry[];
   period: TransactionPeriod;
-  /** Null when Xendit could not be reached through the storefront. */
-  xendit: { balanceInCentavos: number; testMode: boolean; truncated: boolean } | null;
+  /**
+   * The last "Sync with Xendit": the balance then and who ran it. The page never reads Xendit itself; its Xendit lines
+   * are the shop's saved copy. Null before the first sync, or when the saved copy could not be read.
+   */
+  xendit: { balanceInCentavos: number; testMode: boolean; truncated: boolean; syncedAt: Date; syncedByName: string } | null;
+  /** No sync for a day (or ever): top-ups and payouts made outside CREOMS may be missing. */
+  xenditStale: boolean;
+  /** A Manager may sync with Xendit. */
+  canSync: boolean;
   /** False when the COD collections could not be read. */
   codRead: boolean;
 }

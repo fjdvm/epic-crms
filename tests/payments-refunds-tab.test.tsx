@@ -19,9 +19,9 @@ afterEach(cleanup);
 const refund: RefundRow = { returnId: 15, number: "RMA-15", orderId: 7, customer: "Maria Santos", amountInCentavos: 120_000,
   method: "gcash", reference: "GC-9981", settledBy: "Mario Cruz", refundedAt: new Date("2026-11-20T03:00:00Z") };
 
-const XENDIT = { truncated: false, balanceInCentavos: 0, testMode: true };
+const XENDIT = { truncated: false, balanceInCentavos: 0, testMode: true, syncedAt: new Date("2026-11-30T08:00:00Z"), syncedByName: "Mario Cruz" };
 const ledger = (refunds: RefundRow[] | null, transactions: Parameters<typeof buildLedger>[0] = null): LedgerView => ({
-  entries: buildLedger(transactions, [], refunds), period: "30-days", xendit: transactions && XENDIT, codRead: true,
+  entries: buildLedger(transactions, [], refunds), period: "30-days", xendit: transactions && XENDIT, xenditStale: false, canSync: false, codRead: true,
 });
 const refundRows = () => [...document.querySelectorAll("[data-ledger-row]")] as HTMLElement[];
 
@@ -57,10 +57,10 @@ it("opens the Order instead for Staff who cannot open Returns, and says when the
 it("joins Xendit's refund and payout lines to their refund, so a bank refund paid out counts as a refund", () => {
   const bank: RefundRow = { refundId: "ref_bank", source: "return", status: "succeeded", failureReason: null, returnId: 16, number: "RMA-16", orderId: 8,
     customer: "Ana Reyes", amountInCentavos: 50_000, method: "bank-transfer", reference: "disb_1", settledBy: "Mario Cruz", refundedAt: new Date("2026-11-21T03:00:00Z") };
-  const transactions = { ...XENDIT, transactions: [
+  const transactions = [
     { id: "txn_p", type: "DISBURSEMENT", status: "SUCCESSFUL", amountInCentavos: 50_000, channelCode: "PH_BPI", channelCategory: "BANK", referenceId: "ref_bank", createdAt: new Date("2026-11-21T03:05:00Z") },
     { id: "txn_q", type: "DISBURSEMENT", status: "SUCCESSFUL", amountInCentavos: 9_900, channelCode: "PH_BDO", channelCategory: "BANK", referenceId: "wd-1", createdAt: new Date("2026-11-21T02:00:00Z") },
-  ] };
+  ];
   render(<TransactionsView ledger={ledger([bank], transactions)} canOpenReturns />);
   expect(screen.getByRole("tab", { name: "Refund 1" })).toBeTruthy();
   expect(screen.getByRole("tab", { name: "Payout 1" })).toBeTruthy();

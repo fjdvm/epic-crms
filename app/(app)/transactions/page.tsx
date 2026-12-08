@@ -8,9 +8,11 @@ import { database } from "@/lib/db";
 import { loadRefundRows } from "@/features/orders/refunds";
 import { shopRole } from "@/lib/portal/roles";
 import { heldModules, requireModule } from "@/lib/portal/staff";
-import { readXenditLedger } from "@/lib/storefront";
+import { crmsDatabase } from "@/lib/crms-db";
 import { codCollections } from "@/features/orders/cod-collections";
 import { loadPaidInvoices } from "@/features/orders/online-payments";
+import { loadLastSync, loadSavedXendit, syncIsStale } from "@/features/orders/xendit-log";
+import { XenditSyncButton } from "@/features/orders/xendit-sync-button";
 import { COD_ENABLED } from "@/features/orders/payment-methods";
 import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navigation";
 import { PAYMENTS_SUBTITLE } from "@/features/orders/payments-layout";
@@ -27,7 +29,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const initialTab = parseTransactionTab(params.tab);
   const range = transactionRange(period, new Date());
 
-  const [result, refunds, held, xendit, cod, invoices] = await Promise.all([
+  const [result, refunds, held, saved, cod, invoices] = await Promise.all([
     loadPayments(),
     // Every refund (Returns and cancelled paid Orders), from the storefront. A read failure leaves the other tabs working.
     loadRefundRows(database(), range).catch((error) => {
@@ -35,8 +37,12 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
       return null;
     }),
     heldModules([RETURNS_MODULE]),
-    // Read-only, through the storefront (which holds the Xendit key); null leaves the work tabs working.
-    readXenditLedger(range),
+    // The shop's saved copy of Xendit's lines and balance; Xendit itself is read only by a Manager's Sync with Xendit,
+    // so opening the page is never rate-limited. Null (unreadable) leaves the work tabs working.
+    Promise.all([loadSavedXendit(crmsDatabase(), range), loadLastSync(crmsDatabase())]).catch((error) => {
+      console.error("The saved Xendit lines could not be read", error);
+      return null;
+    }),
     // Cash on Delivery is hidden for now (2026-12-06): none of it is read or listed.
     COD_ENABLED ? codCollections(database(), range).catch((error) => {
       console.error("COD collections could not be read", error);
@@ -50,10 +56,13 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   ]);
   // Cash on Delivery still out with couriers shows under Payment as Pending, whatever the period.
   const toCollect = result.ok && COD_ENABLED ? result.rows.filter(codToCollect).map((r) => ({ orderId: r.id, createdAt: r.createdAt, amount: r.total })) : [];
+  const [lines, sync] = saved ?? [[], null];
   const ledger: LedgerView = {
-    entries: buildLedger(xendit, cod, refunds, toCollect, invoices),
+    entries: buildLedger(lines, cod, refunds, toCollect, invoices),
     period,
-    xendit: xendit && { balanceInCentavos: xendit.balanceInCentavos, testMode: xendit.testMode, truncated: xendit.truncated },
+    xendit: sync,
+    xenditStale: syncIsStale(sync, new Date()),
+    canSync: shopRole(staff.role) === "manager",
     codRead: cod !== null,
   };
 
@@ -81,9 +90,12 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
           <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Transactions</h1>
           <p className="text-sm leading-[normal] text-[#6e6680]">{PAYMENTS_SUBTITLE}</p>
         </div>
-        <PeriodNavigation preset={period} basePath="/transactions">
-          <PeriodPicker exportable={false} prefetch={false} presets={TRANSACTION_PERIODS} labels={TRANSACTION_PERIOD_LABELS} />
-        </PeriodNavigation>
+        <div className="flex shrink-0 items-center gap-3">
+          {ledger.canSync ? <XenditSyncButton period={period} /> : null}
+          <PeriodNavigation preset={period} basePath="/transactions">
+            <PeriodPicker exportable={false} prefetch={false} presets={TRANSACTION_PERIODS} labels={TRANSACTION_PERIOD_LABELS} />
+          </PeriodNavigation>
+        </div>
       </div>
       <TransactionsView ledger={ledger} toCollect={summarize(result.rows, result.now).toCollect.centavos} refundsRead={refunds !== null}
         canOpenReturns={held.includes(RETURNS_MODULE)} canManage={shopRole(staff.role) === "manager"} initialTab={initialTab} />

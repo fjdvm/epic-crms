@@ -16,6 +16,7 @@ const exempt: Record<string, string> = {
   "features/orders/actions.ts#loadCancellableOrderItems": "read-only",
   "features/orders/cancel-reason-ai.ts#draftCancelReason": "read-only: drafts text into the field; the cancellation that submits it logs ai_suggestion.accepted",
   "features/orders/actions.ts#loadPayments": "read-only",
+  "features/orders/xendit-sync-actions.ts#syncWithXendit": "read-only: copies Xendit's own lines and balance into the shop's saved copy (crms); no Order, payment or money changes, and who synced is saved on the rows",
   "features/orders/actions.ts#getFulfilmentBoard": "read-only",
   "features/orders/cod-actions.ts#loadCodFlagsForOrders": "read-only",
   "features/orders/failed-delivery-actions.ts#loadFailedDeliveryHistory": "read-only",
