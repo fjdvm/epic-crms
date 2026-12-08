@@ -141,6 +141,13 @@ describe("Cards / List toggle", () => {
 });
 
 describe("the Orders board", () => {
+  it("shows each Order's total beside the Customer, and says the delivery fee is still to come before it is quoted", () => {
+    board([card({ id: 1, total: 115_000 }), card({ id: 2, status: "placed", paymentMethod: "cash-on-delivery", total: 30_000, feePending: true })]);
+    expect(within(cardFor(1)).getByText("₱1,150.00")).toBeTruthy();
+    expect(within(cardFor(1)).queryByText(/delivery fee/)).toBeNull();
+    expect(cardFor(2).querySelector("[data-order-total]")?.textContent).toBe("₱300.00 + delivery fee");
+  });
+
   it("has the same filter dropdowns as Delivery, narrowing cards and tab counts", () => {
     board([card({ id: 1, paymentMethod: "cash-on-delivery" }), card({ id: 2 })]);
     chooseFilter("Payment", "Cash on delivery");

@@ -29,6 +29,7 @@ const GAP = 10;
 const FONTS = {
   body: path.join(process.cwd(), "lib/export/assets/DejaVuSans.ttf"),
   bold: path.join(process.cwd(), "lib/export/assets/DejaVuSans-Bold.ttf"),
+  italic: path.join(process.cwd(), "lib/export/assets/DejaVuSans-Oblique.ttf"),
   serif: path.join(process.cwd(), "lib/export/assets/DejaVuSerif-Bold.ttf"),
 };
 
@@ -101,7 +102,7 @@ export type BrandedPdf = {
  * every page. Exports draw their body between the header and the footer and must not re-draw their own branding.
  */
 /** The line at the foot of every page of every export. */
-export const SYSTEM_GENERATED = "This is a system generated report.";
+export const SYSTEM_GENERATED = "***This is a system generated report***";
 
 export async function createBrandedPdf(
   { title, subtitle, now, numbered = true }: { title: string; subtitle?: string | string[]; now: Date; numbered?: boolean },
@@ -114,6 +115,7 @@ export async function createBrandedPdf(
   });
   doc.registerFont("body", FONTS.body);
   doc.registerFont("bold", FONTS.bold);
+  doc.registerFont("italic", FONTS.italic);
   doc.registerFont("serif", FONTS.serif);
   const chunks: Buffer[] = [];
   const completed = new Promise<Buffer>((resolve, reject) => {
@@ -353,8 +355,8 @@ export async function createBrandedPdf(
       const margin = doc.page.margins.bottom;
       doc.page.margins.bottom = 0;
       const y = doc.page.height - 36;
-      // Every printable document says it came from the system (owner's request, 2026-12-08).
-      doc.font("body").fillColor(BRAND.muted).fontSize(7.5).text(SYSTEM_GENERATED, MARGIN, y - 11, { width, lineBreak: false });
+      // Every printable document says it came from the system: centered, italic, 10 pt (owner's request, 2026-12-08).
+      doc.font("italic").fillColor(BRAND.muted).fontSize(10).text(SYSTEM_GENERATED, MARGIN, y - 16, { width, align: "center", lineBreak: false });
       doc.font("body").fillColor(BRAND.muted).fontSize(7.5)
         .text(`${BRAND.name} · ${title} · For internal use · Generated ${manilaTimestamp.format(now)} Philippine Time`, MARGIN, y, { width: width - 80, lineBreak: false })
         .text(`Page ${i + 1} of ${range.count}`, MARGIN + width - 80, y, { width: 80, align: "right", lineBreak: false });

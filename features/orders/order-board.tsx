@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { TablePagination, useClientPagination } from "@/components/shared/table-pagination";
 import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
-import { formatDate } from "@/features/customer-profiles/format";
+import { formatDate, formatPesos } from "@/features/customer-profiles/format";
 import { orderLabel } from "@/features/customer-profiles/rules";
 
 import { useDeliveryFilter } from "./delivery-filters";
@@ -41,7 +41,13 @@ function OrderCard({ order, canMove, onMove }: { order: FulfilmentOrder; canMove
         </RowLink>
         <PhaseChips order={order} />
       </div>
-      <p className="truncate text-[13px] font-medium text-[#1f1a2e]">{order.customerName}</p>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="truncate text-[13px] font-medium text-[#1f1a2e]">{order.customerName}</p>
+        <p data-order-total className="shrink-0 text-[13px] font-semibold tabular-nums text-[#1f1a2e]">
+          {formatPesos(order.total)}
+          {order.feePending && <span className="font-normal text-[#6e6680]"> + delivery fee</span>}
+        </p>
+      </div>
       <p className="truncate text-xs text-[#6e6680]">
         {order.lines.map((l) => `${l.product} ×${l.quantity}`).join(", ")}
       </p>

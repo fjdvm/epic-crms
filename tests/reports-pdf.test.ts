@@ -61,7 +61,7 @@ afterAll(async () => { await db.close(); });
 describe("Settings › Reports PDFs", () => {
   it("every page says it is a system generated report, under the dates and who prepared it", async () => {
     const orders = await report("orders");
-    expect(orders).toContain("This is a system generated report.");
+    expect(orders).toContain("***This is a system generated report***");
     expect(orders).toContain("Orders report");
     expect(orders).toContain("Bea Cruz");
   });

@@ -22,6 +22,8 @@ export interface FulfilmentOrder extends OrderRow {
   lalamove: { status: string; updatedAt: Date } | null;
   /** A Cash on Delivery Order delivered (by Lalamove) before Staff recorded the cash. */
   cashToRecord: boolean;
+  /** A Delivery Order whose fee is not quoted yet: `total` is only the subtotal so far. */
+  feePending?: boolean;
   /** The Order has a Return that was not cancelled: it is also under Returns. */
   returnOpen?: boolean;
 }
@@ -131,7 +133,7 @@ export async function loadFulfilmentBoard(
     const sql = connect();
     const rows = await sql<{
       id: number; status: string; fulfillment_method: string; payment_method: string;
-      completed_at: Date | null; window_extended: boolean; packed_by_name: string | null; failed_open: boolean; failed_reason: string | null; created_at: Date; customer_id: string; full_name: string; total: number;
+      completed_at: Date | null; window_extended: boolean; packed_by_name: string | null; failed_open: boolean; failed_reason: string | null; created_at: Date; customer_id: string; full_name: string; total: number; fee_pending: boolean;
       courier: string | null; courier_tracking_url: string | null; rider_name: string | null; cod_collected: boolean;
       lalamove_status: string | null; lalamove_updated_at: Date | null; return_open: boolean; lalamove_live: boolean;
     }[]>`
@@ -142,6 +144,7 @@ export async function loadFulfilmentBoard(
         (select f.reason from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null order by f.created_at desc limit 1) as failed_reason,
         o.created_at, o.customer_id, ${sql.unsafe(customerNameSql('c'))} as full_name,
         coalesce(o.total_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0)) as total,
+        (o.fulfillment_method = 'delivery' and o.total_in_centavos is null and o.delivery_fee_in_centavos is null) as fee_pending,
         o.courier, o.courier_tracking_url, o.rider_name, o.cod_collected_at is not null as cod_collected,
         b.status as lalamove_status, b.updated_at as lalamove_updated_at, ${sql.unsafe(lalamoveLiveSql("o"))} as lalamove_live,
         exists (select 1 from public.order_returns r where r.order_id = o.id and r.status <> 'cancelled') as return_open
@@ -164,7 +167,7 @@ export async function loadFulfilmentBoard(
       id: row.id, status: row.status, fulfillmentMethod: row.fulfillment_method,
       paymentMethod: row.payment_method, deliveredAt: row.completed_at, completedAt: row.completed_at, windowExtended: row.window_extended, failedOpen: row.failed_open, failedReason: row.failed_reason,
       packedBy: row.packed_by_name ? { name: row.packed_by_name } : null, createdAt: row.created_at,
-      customerId: row.customer_id, customerName: row.full_name, total: row.total,
+      customerId: row.customer_id, customerName: row.full_name, total: row.total, feePending: row.fee_pending,
       paymentLabel: paymentStatusOf(row.status),
       courier: row.courier ? { name: row.courier, trackingUrl: row.courier_tracking_url, rider: row.rider_name } : null,
       lalamove: row.lalamove_status && row.lalamove_updated_at ? { status: row.lalamove_status, updatedAt: row.lalamove_updated_at } : null,
