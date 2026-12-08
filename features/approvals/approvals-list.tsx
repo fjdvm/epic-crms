@@ -126,12 +126,13 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
                     {escalation && (request.status === "waiting-escalation"
                       ? <Link href={target.href} prefetch className="relative z-10 shrink-0 rounded-lg bg-[#5b2a86] px-3.5 py-[7px] text-sm font-medium text-white">Open Ticket</Link>
                       : <Link href={target.href} prefetch className="relative z-10 shrink-0 rounded-lg border border-[#e4e4e7] bg-white px-3.5 py-[7px] text-sm font-medium text-[#18181b]">View</Link>)}
-                    {step && request.requesterId && request.action !== "return.decide" && <span className={ABOVE_ROW_LINK}><Decide request={request} onOptimistic={status => setStatus({ id: request.id, status })} /></span>}
+                    {step && request.requesterId && request.action !== "return.decide" && request.action !== "return.reopen" && <span className={ABOVE_ROW_LINK}><Decide request={request} onOptimistic={status => setStatus({ id: request.id, status })} /></span>}
                     {/* The Manager picks a Return's outcome on the Return itself, where the evidence is. */}
                     {step && request.action === "return.decide" && <Link href={target.href} prefetch className="relative z-10 shrink-0 rounded-lg bg-[#5b2a86] px-3.5 py-[7px] text-sm font-medium text-white">Open Return to decide</Link>}
+                    {step && request.action === "return.reopen" && <Link href={target.href} prefetch className="relative z-10 shrink-0 rounded-lg bg-[#5b2a86] px-3.5 py-[7px] text-sm font-medium text-white">Open Return to review</Link>}
                     {!step && !escalation && WAITING.includes(request.status) && <span className="text-xs font-medium text-[#b45309]">{waitingLabel(request.status)}</span>}
                     {request.status === "declined" && <span className="text-xs text-[#9a3412]">{escalation ? request.declineReason : `Declined${request.declineReason ? `: ${request.declineReason}` : ""}`}</span>}
-                    {!WAITING.includes(request.status) && request.status !== "declined" && <span className="text-xs text-[#1e6b3a]">{escalation ? "Taken" : request.action === "return.decide" ? "Decided" : "Approved"}{request.ceoName ? ` by ${request.ceoName}` : request.managerName ? ` by ${request.managerName}` : ""}</span>}
+                    {!WAITING.includes(request.status) && request.status !== "declined" && <span className="text-xs text-[#1e6b3a]">{escalation ? "Taken" : request.action === "return.decide" ? "Decided" : request.action === "return.reopen" ? "Reopened" : "Approved"}{request.ceoName ? ` by ${request.ceoName}` : request.managerName ? ` by ${request.managerName}` : ""}</span>}
                   </div>
                 </li>
               );

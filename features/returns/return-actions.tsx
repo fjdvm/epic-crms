@@ -12,9 +12,9 @@ import { formatPesos } from "@/features/customer-profiles/format";
 import { refundDestination } from "@/features/orders/payment-methods";
 import { requiredMark } from "@/lib/required";
 import type { ShopRole } from "@/lib/portal/roles";
-import { approveReturn, declineReturn, decideReturn, markReturnGoodsReceived, type ReturnOutcome } from "./actions";
+import { approveReturn, declineReturn, decideReturn, keepReturnRejected, markReturnGoodsReceived, reopenReturn, type ReturnOutcome } from "./actions";
 import { refundReturnThroughXendit } from "./xendit-refund-actions";
-import { RequestApproval, RequestDecision } from "./request-approval";
+import { RequestApproval, RequestDecision, RequestLotCheckReview } from "./request-approval";
 import { NO_REJECT_CHOICE, RejectReason, rejectReasonText, type RejectChoice } from "./reject-reason";
 import type { ReturnResolution, ReturnStatus } from "./returns";
 
@@ -192,6 +192,67 @@ function DecideReturn({ id, number, paymentMethod, request }: {
   );
 }
 
+/**
+ * A Manager sends a Return the Lot check rejected back to Pending Review with a note (2026-12-08); the Customer is told it
+ * is being reviewed again, and the Manager then decides it as usual. Never optimistic.
+ */
+function ReopenForReview({ id, number, request }: { id: number; number: string; request?: ApprovalView }) {
+  const [note, setNote] = useState("");
+  return (
+    <OrderActionDialog
+      trigger="Reopen for review"
+      title={`Reopen ${number} for review?`}
+      description="It goes back to Pending Review and the Customer is told it is being reviewed again. You then decide it as usual."
+      confirm="Reopen" busy="Reopening…"
+      disabled={!note.trim()}
+      run={() => reopenReturn(id, note)}
+      successMessage={`${number} is back in Pending Review.`}
+    >
+      {request && <ReviewRequest request={request} />}
+      <div className="space-y-1.5">
+        <Label required htmlFor={`reopen-note-${id}`} className="text-[13px] font-medium text-foreground">Note</Label>
+        <Textarea id={`reopen-note-${id}`} aria-required value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)}
+          placeholder="Why it is reviewed again. Saved in the Return's history." />
+      </div>
+    </OrderActionDialog>
+  );
+}
+
+/** A Manager keeps the Lot check's rejection: Staff's request is declined with the reason; the Return is unchanged. */
+function KeepRejected({ id, number, request }: { id: number; number: string; request: ApprovalView }) {
+  const [reason, setReason] = useState("");
+  return (
+    <OrderActionDialog
+      trigger="Keep rejected"
+      tone="destructive"
+      title={`Keep ${number} rejected?`}
+      description={`${request.requesterName} is told why. The Customer is not told anything new.`}
+      confirm="Keep rejected" busy="Saving…" keepLabel="Back"
+      disabled={!reason.trim()}
+      run={() => keepReturnRejected(id, reason)}
+      successMessage={`${number} stays rejected.`}
+    >
+      <ReviewRequest request={request} />
+      <div className="space-y-1.5">
+        <Label required htmlFor={`keep-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason for {request.requesterName}</Label>
+        <Textarea id={`keep-reason-${id}`} aria-required value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
+      </div>
+    </OrderActionDialog>
+  );
+}
+
+/** Staff's note asking a Manager to review a Lot-check rejection. */
+function ReviewRequest({ request }: { request: ApprovalView }) {
+  return (
+    <div className="space-y-1 rounded-lg border border-[#e4e4e7] px-3 py-2.5 text-sm text-[#18181b]">
+      <p className="text-[13px] font-medium text-[#27272a]">{request.requesterName} asked for a review</p>
+      {request.reason && <p className="whitespace-pre-wrap text-[#52525b]">“{request.reason}”</p>}
+    </div>
+  );
+}
+
+const PILL = "rounded-full bg-[#fdf1d8] px-3 py-1 text-xs font-medium text-[#8a5a00]";
+
 /** The Return's next steps, each behind a confirm dialog; refusals and uncertain answers surface as an error toast. */
 export function ReturnActions({
   id,
@@ -206,6 +267,7 @@ export function ReturnActions({
   inWindow = true,
   reasonLabel = "",
   label,
+  lotCheckRejected = false,
 }: {
   id: number;
   number: string;
@@ -224,6 +286,8 @@ export function ReturnActions({
   reasonLabel?: string;
   /** The batch code and expiry date from the label, for Staff's QA check. */
   label?: { batchCode: string | null; expiryDate: string | null };
+  /** Rejected by the automatic Lot check (and no person since), so it can be sent for review (2026-12-08). */
+  lotCheckRejected?: boolean;
 }) {
   const steps = availableSteps(status, goodsRequired, finalResolution);
   if (role === null) return <p className="text-sm text-[#71717a]">View only</p>;
@@ -231,6 +295,21 @@ export function ReturnActions({
   const ready = (action: string) => requests.find((r) => r.status === "approved" && r.action === action)?.id;
   const gated = steps.filter((s) => s !== "receive");
   const decideRequest = requests.find((r) => r.action === "return.decide" && WAITING.includes(r.status));
+  if (status === "declined" && lotCheckRejected) {
+    const reviewRequest = requests.find((r) => r.action === "return.reopen" && WAITING.includes(r.status));
+    if (role === "staff") {
+      return reviewRequest
+        ? <span className={PILL}>{waitingLabel(reviewRequest.status)}</span>
+        : <RequestLotCheckReview id={id} number={number} />;
+    }
+    return (
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {reviewRequest && <span className={PILL}>{reviewRequest.requesterName} asked for a review</span>}
+        {reviewRequest && <KeepRejected id={id} number={number} request={reviewRequest} />}
+        <ReopenForReview id={id} number={number} request={reviewRequest} />
+      </div>
+    );
+  }
   if (role === "staff" && status === "requested") {
     // Staff never pick the outcome. An older approved step request can still be carried out.
     const finishable = gated.filter((s) => ready(`return.${s}`));

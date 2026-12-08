@@ -377,6 +377,32 @@ export type ReturnChangeResult =
   | { ok: true; return: { id: number; status: ReturnStatusUpdate["status"] } }
   | { ok: false; reason: string };
 
+/**
+ * Reopen for review (2026-12-08): sends a Return the Lot check rejected back to Pending Review with the Manager's note.
+ * The storefront refuses any other rejection, and tells the Customer it is being reviewed again.
+ */
+export async function reopenStorefrontReturn(id: number, input: { staffId: string; staffName: string; reopenNote: string }): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const origin = process.env.CREOMS_STOREFRONT_URL;
+  const secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return { ok: false, reason: "Storefront is not configured." };
+  const uncertain = "Storefront could not confirm the reopen. Refresh the Return before trying again.";
+  try {
+    const response = await fetch(new URL(`/api/internal/returns/${id}/reopen`, origin), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${credential(secret, "returns")}` },
+      body: JSON.stringify(input), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+    });
+    const body = await response.json();
+    if (!response.ok) return { ok: false, reason: upstream(body?.error, "Storefront refused the reopen.") };
+    if (body?.id !== id || body.status !== "requested" || body.actedBy?.id !== input.staffId || body.actedBy?.name !== input.staffName) {
+      return { ok: false, reason: uncertain };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, reason: uncertain };
+  }
+}
+
 /** The storefront commits the decision, history and Customer notifications together. */
 export async function changeReturnStatus(id: number, update: ReturnStatusUpdate): Promise<ReturnChangeResult> {
   const origin = process.env.CREOMS_STOREFRONT_URL;

@@ -232,6 +232,13 @@ describe("a decide-return request on the Approvals list", () => {
     expect(screen.getByRole("link", { name: "Open Return to decide" }).getAttribute("href")).toBe("/refund-requests/15");
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
+
+  it("sends the Manager to the Return to review a Lot-check rejection", () => {
+    render(<ApprovalsList requests={[request({ action: "return.reopen", reason: "Photo shows lot 24A-118" })]} role="manager" now={NOW} />);
+    expect(screen.getByText(/Review Lot check rejection/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Return to review" }).getAttribute("href")).toBe("/refund-requests/15");
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
 });
 
 describe("Escalated Tickets on the Approvals list", () => {

@@ -26,7 +26,7 @@ const DOTTED = /^[a-z_]+\.[a-z_]+$/;
 /** Helpers that take the Action as a plain argument. */
 const AUDIT_CALL = /^(audit\w*|audited|event|deny|refuse|spec|stockEvent)$/;
 /** Approval request kinds (features/approvals/workflow.ts ApprovalAction) share the `action` key but are not Audit Events. */
-const APPROVAL_KINDS = new Set(["product.price", "return.approve", "return.decline", "return.refund", "return.replace", "return.decide"]);
+const APPROVAL_KINDS = new Set(["product.price", "return.approve", "return.decline", "return.refund", "return.replace", "return.decide", "return.reopen"]);
 /** Actions built at runtime, with every value they can take. A new template fails until it is listed here. */
 const TEMPLATES: Record<string, string[]> = {
   "ticket.${}_changed": ["ticket.category_changed", "ticket.priority_changed"],

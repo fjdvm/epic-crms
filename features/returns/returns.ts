@@ -229,6 +229,19 @@ export interface ReturnDetail extends ReturnRow {
   /** `system` is the storefront's automatic Lot check, which rejects a Return whose lot code IMS does not have (owner's decision, 2026-12-08). */
   history: { status: ReturnStatus; actor: { type: "staff" | "customer" | "system"; id: string; name: string }; at: Date; note: string | null }[];
 }
+/** The Lot check's id in the Return history (storefront `LOT_CHECK_ACTOR`). */
+export const LOT_CHECK_ACTOR_ID = "lot-check";
+
+/**
+ * A Return the automatic Lot check rejected, and no person since: the one rejection that can be reopened for review
+ * (2026-12-08). A person's rejection stays final.
+ */
+export function lotCheckRejected(detail: Pick<ReturnDetail, "status" | "history">): boolean {
+  if (detail.status !== "declined") return false;
+  const last = detail.history.filter((step) => step.status === "declined").at(-1);
+  return last?.actor.type === "system" && last.actor.id === LOT_CHECK_ACTOR_ID;
+}
+
 export type ReturnDetailResult = { ok: true; detail: ReturnDetail | null } | { ok: false };
 
 export async function loadReturnDetail(connect: () => postgres.Sql, id: number): Promise<ReturnDetailResult> {
