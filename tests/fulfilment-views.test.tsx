@@ -179,6 +179,13 @@ describe("the Fulfilment board", () => {
     expect(within(el).getByText("Delivery · GCash")).toBeTruthy();
   });
 
+  it("shows each Order's total beside the Customer, on active and delivered cards", () => {
+    board({ ready: [card({ id: 1, total: 115_000 })], delivered: [card({ id: 2, status: "delivered", deliveredAt: new Date("2026-10-21T03:00:00Z"), total: 30_000 })] });
+    expect(cardFor(1).querySelector("[data-order-total]")?.textContent).toBe("₱1,150.00");
+    tab("Completed");
+    expect(cardFor(2).querySelector("[data-order-total]")?.textContent).toBe("₱300.00");
+  });
+
   it("shows when a delivered Order was delivered", () => {
     board({ delivered: [card({ status: "delivered", deliveredAt: new Date("2026-10-21T03:00:00Z") })] });
     tab("Completed");

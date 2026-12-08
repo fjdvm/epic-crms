@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { TablePagination, useClientPagination } from "@/components/shared/table-pagination";
 import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
-import { formatDate, formatPesos } from "@/features/customer-profiles/format";
+import { formatDate } from "@/features/customer-profiles/format";
 import { orderLabel } from "@/features/customer-profiles/rules";
 
 import { useDeliveryFilter } from "./delivery-filters";
@@ -15,6 +15,7 @@ import { ORDER_BOARD_TABS, ordersInColumn, ordersOnTab, type FulfilmentBoard, ty
 import { boardNote, COLUMN_FRAME, COLUMNS_FRAME, ORDER_BOARD_COLUMNS } from "./fulfilment-layout";
 import { BoardConfirmOrder } from "./board-confirm-order";
 import { awaitsConfirmation, phaseOf } from "./order-phase";
+import { CustomerAndTotal } from "./order-total";
 import { PhaseChips } from "./phase-chips";
 import type { MoveStatus } from "./fulfilment-moves";
 import { MoveRules } from "./move-rules";
@@ -41,13 +42,7 @@ function OrderCard({ order, canMove, onMove }: { order: FulfilmentOrder; canMove
         </RowLink>
         <PhaseChips order={order} />
       </div>
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="truncate text-[13px] font-medium text-[#1f1a2e]">{order.customerName}</p>
-        <p data-order-total className="shrink-0 text-[13px] font-semibold tabular-nums text-[#1f1a2e]">
-          {formatPesos(order.total)}
-          {order.feePending && <span className="font-normal text-[#6e6680]"> + delivery fee</span>}
-        </p>
-      </div>
+      <CustomerAndTotal order={order} />
       <p className="truncate text-xs text-[#6e6680]">
         {order.lines.map((l) => `${l.product} ×${l.quantity}`).join(", ")}
       </p>
