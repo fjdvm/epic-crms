@@ -63,7 +63,6 @@ describe("the Transactions ledger", () => {
     expect(entries.map((e) => e.id)).toEqual(["txn_1", "cod-4001", "txn_2", "txn_3", "txn_4"]);
     expect(entries[1]).toMatchObject({ type: "cod", channel: "Cash on delivery", reference: "order-4001", orderId: 4001 });
     expect(summarizeLedger(entries)).toEqual({
-      topUp: { count: 1, centavos: 100_000_000 },
       cod: { count: 1, centavos: 52_000 },
       online: { count: 2, centavos: 70_900 },
     });

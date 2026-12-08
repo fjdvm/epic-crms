@@ -42,8 +42,8 @@ it("opens on All: Xendit's lines and COD in one list, with the money cards for t
   render(<TransactionsView ledger={view()} />);
   expect(screen.getByRole("tab", { name: "All 5" }).getAttribute("aria-selected")).toBe("true");
 
-  expect(within(card(/^Top up · 7 days$/)).getByText("₱1,000,000")).toBeTruthy();
-  expect(within(card(/^Top up · 7 days$/)).getByText("1 top-up")).toBeTruthy();
+  // No Top up card; top-ups stay in the list.
+  expect(screen.queryByText(/^Top up · /)).toBeNull();
   expect(within(card(/^COD payments · 7 days$/)).getByText("₱520")).toBeTruthy();
   expect(within(card(/^Online payments · 7 days$/)).getByText("₱709")).toBeTruthy();
   expect(within(card(/^Online payments · 7 days$/)).getByText("2 payments through Xendit")).toBeTruthy();
@@ -112,9 +112,8 @@ it("before any sync, lists COD and the shop's recorded payments and says top-ups
   // Without a sync or the shop's movements, there is no figure to show.
   expect(within(card(/^Balance$/)).getByText("—")).toBeTruthy();
   expect(within(card(/^Balance$/)).getByText("Not synced with Xendit yet")).toBeTruthy();
-  // Top-ups only come from Xendit: none counted until a sync.
-  expect(within(card(/^Top up/)).getByText("₱0")).toBeTruthy();
-  expect(within(card(/^Top up/)).getByText("0 top-ups · not synced with xendit yet")).toBeTruthy();
+  // There is no Top up card.
+  expect(screen.queryByText(/^Top up · /)).toBeNull();
   expect(within(card(/^Online payments/)).getByText("₱353")).toBeTruthy();
   expect(within(card(/^Online payments/)).getByText("1 payment through Xendit")).toBeTruthy();
   expect(within(card(/^COD payments/)).getByText("₱520")).toBeTruthy();
@@ -145,5 +144,6 @@ it("reminds Staff to ask a Manager when the last sync is over a day old", () => 
 it("shows the money cards and the All transactions tab at once while the page loads", () => {
   render(<Loading />);
   const status = screen.getByRole("status", { name: "Loading payments" });
-  for (const label of ["Top up", "COD payments", "Online payments", "Balance", "All", "Payment", "Payout", "Refund", "Others"]) expect(status.textContent).toContain(label);
+  expect(status.textContent).not.toContain("Top up");
+  for (const label of ["COD payments", "Online payments", "Balance", "All", "Payment", "Payout", "Refund", "Others"]) expect(status.textContent).toContain(label);
 });
