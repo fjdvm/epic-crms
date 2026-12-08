@@ -39,7 +39,6 @@ const exempt: Record<string, string> = {
   "app/api/feedback/complaint-themes/route.ts#POST": "read-only: AI themes, saves nothing",
   "app/api/returns/[id]/flag-explanation/route.ts#POST": "read-only: AI explanation, saves nothing",
   "app/api/tickets/summary/route.ts#POST": "read-only: AI summary, saves nothing",
-  "app/api/transactions/pdf/route.ts#GET": "read-only: the Transactions report PDF; an export Audit Event needs a new Payments action in the audit-logs service first",
   // A person's own view state.
   "features/orders/remember-view.ts#rememberView": "own-state: the browser's List or Card view cookie",
   "features/notifications/email-actions.ts#setEmailCategory": "own-state: the person's own email mute for a category",

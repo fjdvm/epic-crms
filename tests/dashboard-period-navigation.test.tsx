@@ -51,10 +51,10 @@ describe("the Dashboard period picker", () => {
   });
 
   it("prefetches each period in full on the Dashboard, and only its skeleton where the page reads Xendit", () => {
-    render(<PeriodNavigation preset="today"><PeriodPicker exportable={false} presets={["today"]} labels={{ today: "Today" }} /></PeriodNavigation>);
+    render(<PeriodNavigation preset="today"><PeriodPicker presets={["today"]} labels={{ today: "Today" }} /></PeriodNavigation>);
     expect(screen.getByRole("link", { name: "Today" }).getAttribute("data-prefetch")).toBe("true");
     cleanup();
-    render(<PeriodNavigation preset="today" basePath="/transactions"><PeriodPicker exportable={false} prefetch={false} presets={["today"]} labels={{ today: "Today" }} /></PeriodNavigation>);
+    render(<PeriodNavigation preset="today" basePath="/transactions"><PeriodPicker prefetch={false} presets={["today"]} labels={{ today: "Today" }} /></PeriodNavigation>);
     const chip = screen.getByRole("link", { name: "Today" });
     expect(chip.getAttribute("href")).toBe("/transactions?period=today");
     expect(chip.getAttribute("data-prefetch")).toBe("auto");

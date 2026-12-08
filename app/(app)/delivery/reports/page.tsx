@@ -29,7 +29,7 @@ export default async function FulfilmentReportsPage({ searchParams }: { searchPa
           <h1 className="text-2xl font-semibold leading-[normal] text-[#18181b]">Delivery reports</h1>
           <p className="text-sm leading-[normal] text-[#71717a]">How fast and how reliably Orders reach Customers.</p>
         </div>
-        <PeriodPicker exportable={false} />
+        <PeriodPicker />
         {result.ok ? (
           <FulfilmentReportView figures={result.figures} />
         ) : (

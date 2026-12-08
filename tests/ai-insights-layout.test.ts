@@ -10,7 +10,6 @@ describe("AI insights layout", () => {
     const files = [
       ...readdirSync("features/ai-insights").filter((f) => f.endsWith(".tsx")).map((f) => `features/ai-insights/${f}`),
       "app/(app)/dashboard/ai-insights/page.tsx",
-      "features/dashboard/export-button.tsx",
     ];
     for (const file of files) expect(readFileSync(file, "utf8"), file).not.toMatch(NAMED_MAX_WIDTH);
   });

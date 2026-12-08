@@ -18,6 +18,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { label: "Tickets", href: "/settings/tickets", group: "Shop", managers: true },
   { label: "Working hours", href: "/settings/working-hours", group: "Shop", managers: true },
   { label: "Automatic checks", href: "/settings/automatic-checks", group: "Shop", managers: true },
+  { label: "Reports", href: "/settings/reports", group: "Shop", managers: true },
   { label: "Email notifications", href: EMAIL_SETTINGS_PAGE, group: "Your account", managers: false },
 ];
 

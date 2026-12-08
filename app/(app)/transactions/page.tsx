@@ -49,8 +49,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
         <div className="flex shrink-0 items-center gap-3">
           {loaded.ledger.canSync ? <XenditSyncButton period={period} /> : null}
           <PeriodNavigation preset={period} basePath="/transactions">
-            <PeriodPicker prefetch={false} presets={TRANSACTION_PERIODS} labels={TRANSACTION_PERIOD_LABELS}
-              exportPath="/api/transactions/pdf" exportLabel="Report" />
+            <PeriodPicker prefetch={false} presets={TRANSACTION_PERIODS} labels={TRANSACTION_PERIOD_LABELS} />
           </PeriodNavigation>
         </div>
       </div>
