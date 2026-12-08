@@ -13,6 +13,7 @@ import { orderLabel } from "@/features/customer-profiles/rules";
 import { useDeliveryFilter } from "./delivery-filters";
 import { ORDER_BOARD_TABS, ordersInColumn, ordersOnTab, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
 import { boardNote, COLUMN_FRAME, COLUMNS_FRAME, ORDER_BOARD_COLUMNS } from "./fulfilment-layout";
+import { BoardConfirmOrder } from "./board-confirm-order";
 import { awaitsConfirmation, phaseOf } from "./order-phase";
 import { PhaseChips } from "./phase-chips";
 import type { MoveStatus } from "./fulfilment-moves";
@@ -56,10 +57,8 @@ function OrderCard({ order, canMove, onMove }: { order: FulfilmentOrder; canMove
       )}
       {order.packedBy && <p className="truncate text-xs text-[#6e6680]">Packed by {order.packedBy.name}</p>}
       {awaitsConfirmation(order) ? (
-        // Confirming quotes the delivery fee and checks the Cash on Delivery flags, on the Order itself.
-        <Link href={`/orders/${order.id}`} prefetch className={`${ABOVE_ROW_LINK} mt-1 block w-full rounded-lg bg-[#fdf1d8] px-2 py-1.5 text-center text-[13px] font-semibold text-[#8a5a00] hover:brightness-95`}>
-          Confirm order
-        </Link>
+        // Confirming quotes the delivery fee and checks the Cash on Delivery flags, in the Order page's dialog, right here.
+        <BoardConfirmOrder orderId={order.id} />
       ) : phaseOf(order) === "to-pay" ? (
         <p className="mt-1 rounded-lg bg-[#fdf1d8] px-2 py-1.5 text-center text-[13px] font-medium text-[#8a5a00]">Waiting for the Customer to pay</p>
       ) : !["delivered", "completed", "cancelled"].includes(phaseOf(order)) && (

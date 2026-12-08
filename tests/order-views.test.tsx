@@ -451,7 +451,7 @@ describe("the Orders Module's actions on an Order's detail", () => {
     expect(screen.getByText("A dispatched Order cannot be cancelled.")).toBeTruthy();
   });
 
-  it("drops the 'cannot be cancelled' text when the header offers Cancel order… (Fulfilment held)", () => {
+  it("drops the 'cannot be cancelled' text when the header offers Cancel order (Fulfilment held)", () => {
     render(<OrderDetailView role="manager" order={detail({ status: "dispatched" })} modules={["Orders", "Fulfilment"]} />);
 
     expect(screen.getByRole("button", { name: /Cancel order/ })).toBeTruthy();
@@ -732,12 +732,12 @@ describe("the Transactions page after manual proofs were retired (#826)", () => 
     }
   });
 
-  it("lists Cash on Delivery still out with couriers as a Pending payment that opens its Order, and offers no way to mark it paid", () => {
+  it("lists Cash on Delivery still out with couriers as a Pending payment that opens its own transaction page, and offers no way to mark it paid", () => {
     const entries = buildLedger(null, [], null, [{ orderId: 2001, createdAt: new Date("2026-10-19T10:00:00Z"), amount: 50_000 }]);
     render(<TransactionsView ledger={ledgerOf(entries)} initialTab="payment" toCollect={50_000} />);
     const rows = [...document.querySelectorAll("[data-ledger-row]")];
     expect(rows.map((r) => r.textContent)).toEqual([expect.stringMatching(/Pending.*₱500\.00.*Cash on delivery.*order-2001/)]);
-    expect(screen.getByRole("link", { name: "order-2001" }).getAttribute("href")).toBe("/orders/2001");
+    expect(screen.getByRole("link", { name: "order-2001" }).getAttribute("href")).toBe("/transactions/cod-to-collect-2001");
     for (const name of ["Review", "Mark paid", "Reject receipt", "Approve anyway", "Request approval…"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 

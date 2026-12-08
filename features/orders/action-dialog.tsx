@@ -49,7 +49,7 @@ export function OrderActionDialog({
   open: openProp,
   onOpenChange,
 }: {
-  /** The button's label on the page. */
+  /** The button's label on the page; null for a dialog opened from elsewhere through `open` (no button of its own). */
   trigger: React.ReactNode;
   /** Extra classes for that button, such as a smaller one on a board card. */
   triggerClassName?: string;
@@ -126,22 +126,24 @@ export function OrderActionDialog({
       open={open}
       onOpenChange={(next) => !pending && setOpen(next)}
     >
-      <AlertDialogTrigger asChild>
-        <Button
-          type="button"
-          variant={triggerVariant ?? (destructive ? "outline" : "default")}
-          disabled={triggerDisabled || triggerBusy}
-          aria-busy={triggerBusy || undefined}
-          className={cn(
-            "h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none",
-            destructive && "text-[#dc2626] hover:text-[#dc2626]",
-            triggerClassName,
-          )}
-        >
-          {triggerBusy && typeof trigger === "string" && <Loader2 aria-hidden className="size-4 animate-spin" />}
-          {trigger}
-        </Button>
-      </AlertDialogTrigger>
+      {trigger !== null && (
+        <AlertDialogTrigger asChild>
+          <Button
+            type="button"
+            variant={triggerVariant ?? (destructive ? "outline" : "default")}
+            disabled={triggerDisabled || triggerBusy}
+            aria-busy={triggerBusy || undefined}
+            className={cn(
+              "h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none",
+              destructive && "text-[#dc2626] hover:text-[#dc2626]",
+              triggerClassName,
+            )}
+          >
+            {triggerBusy && typeof trigger === "string" && <Loader2 aria-hidden className="size-4 animate-spin" />}
+            {trigger}
+          </Button>
+        </AlertDialogTrigger>
+      )}
       {/* The Figma "Cancel order" dialog's card, which the log out dialog also uses. */}
       <AlertDialogContent className="flex w-[calc(100%-2rem)] max-w-115 sm:max-w-115 md:max-w-115 lg:max-w-115 max-h-[90vh] flex-col gap-0 overflow-hidden rounded-2xl border-0 p-0! leading-[normal] shadow-[0_20px_48px_rgb(0_0_0/0.2)] sm:rounded-2xl">
         <AlertDialogHeader className="flex shrink-0 flex-row items-start gap-3 space-y-0 border-b border-[#f0f0f2] pt-5 pr-6 pb-4 pl-6 text-left">

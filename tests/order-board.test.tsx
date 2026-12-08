@@ -25,6 +25,8 @@ vi.mock("@/features/orders/actions", () => ({
   bookLalamoveAndDispatch: vi.fn(),
 }));
 vi.mock("@/features/orders/remember-view", () => ({ rememberView: vi.fn(async () => {}) }));
+const loadOrderToConfirm = vi.hoisted(() => vi.fn());
+vi.mock("@/features/orders/confirm-order-actions", () => ({ loadOrderToConfirm }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
@@ -188,11 +190,46 @@ describe("the Orders board", () => {
     expect(new Set([PHASE_PILLS["to-receive"], PHASE_PILLS.delivered, PHASE_PILLS.completed]).size).toBe(3);
   });
 
-  it("asks Staff to confirm a Cash on Delivery Order in To pay on the Order, and says an online one waits for payment", () => {
+  it("lets Staff confirm a Cash on Delivery Order in To pay right on the board, and says an online one waits for payment", () => {
     board([card({ id: 1, status: "placed", paymentMethod: "cash-on-delivery" }), card({ id: 2, status: "confirmed", paymentMethod: "gcash" })]);
-    expect(within(cardFor(1)).getByRole("link", { name: "Confirm order" }).getAttribute("href")).toBe("/orders/1");
+    // A button above the card's link, not a link to the Order: clicking it never leaves the board.
+    const confirm = within(cardFor(1)).getByRole("button", { name: "Confirm order" });
+    expect(confirm.className).toContain("z-10");
+    expect(within(cardFor(1)).queryByRole("link", { name: "Confirm order" })).toBeNull();
     expect(within(cardFor(2)).getByText("Waiting for the Customer to pay")).toBeTruthy();
     expect(within(cardFor(2)).queryByRole("button")).toBeNull();
+  });
+
+  it("opens the Order page's confirm dialog on the board, spinning while it reads the Order", async () => {
+    const read = deferred<unknown>();
+    loadOrderToConfirm.mockReturnValueOnce(read.promise);
+    board([card({ id: 1, status: "placed", paymentMethod: "cash-on-delivery" })]);
+    const confirm = within(cardFor(1)).getByRole("button", { name: "Confirm order" });
+    fireEvent.click(confirm);
+    expect(loadOrderToConfirm).toHaveBeenCalledWith(1);
+    expect(confirm.getAttribute("aria-busy")).toBe("true");
+    await act(async () => read.settle({
+      ok: true,
+      codFlags: [],
+      order: {
+        id: 1, status: "placed", paymentMethod: "cash-on-delivery", fulfillmentMethod: "delivery", subtotal: 30_000, deliveryFee: null,
+        lalamoveQuote: 9_000, paymentAccounts: [], customer: { name: "Mark Gurrobat" }, address: null,
+        lines: [{ id: 1, product: "Ube Halaya Smooth", size: "500 g", quantity: 1, price: 30_000 }],
+      },
+    }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Confirm Order #1?")).toBeTruthy();
+    expect(within(dialog).getByText("Mark Gurrobat")).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Confirm order" })).toBeTruthy();
+    expect(confirm.getAttribute("aria-busy")).toBeNull();
+  });
+
+  it("says why when the Order can no longer be confirmed, and opens nothing", async () => {
+    loadOrderToConfirm.mockResolvedValueOnce({ ok: false, reason: "This Order was already confirmed or changed. The board is catching up." });
+    board([card({ id: 1, status: "placed", paymentMethod: "cash-on-delivery" })]);
+    fireEvent.click(within(cardFor(1)).getByRole("button", { name: "Confirm order" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("This Order was already confirmed or changed. The board is catching up."));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("labels each card with its phase and its button with where the Order is now", () => {

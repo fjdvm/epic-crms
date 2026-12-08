@@ -46,7 +46,7 @@ function Request({ id, role }: { id: number; role?: ShopRole | null }) {
   const staff = role === "staff";
   return (
     <OrderActionDialog
-      trigger={staff ? "Request approval…" : "Cancel order…"}
+      trigger={staff ? "Request approval…" : "Cancel order"}
       tone="destructive"
       title={`Cancel Order #${id}? It's already dispatched`}
       description="Cancelling after dispatch needs a Manager. Staff can send this as a request."

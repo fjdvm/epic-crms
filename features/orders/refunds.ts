@@ -40,9 +40,8 @@ export interface RefundRow {
   createdAt?: Date;
 }
 
-/** Refunds marked in the last 30 days, newest first. The storefront owns these rows; CREOMS only reads them. */
-export async function loadRefunds(sql: postgres.Sql, now: Date = new Date()): Promise<RefundRow[]> {
-  const since = new Date(now.getTime() - PAYMENTS_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+/** Refunds recorded on Returns, newest first, for those `where` picks. The storefront owns these rows; CREOMS only reads them. */
+export async function readRefundedReturns(sql: postgres.Sql, where: postgres.PendingQuery<postgres.Row[]>): Promise<RefundRow[]> {
   const rows = await sql<{
     id: number; order_id: number; customer: string; amount: string; method: string | null; reference: string | null;
     settled_by: string | null; refunded_at: Date;
@@ -54,13 +53,19 @@ export async function loadRefunds(sql: postgres.Sql, now: Date = new Date()): Pr
         order by h.occurred_at desc limit 1) as settled_by,
       r.refunded_at
     from public.order_returns r join public.orders o on o.id = r.order_id join public.customers c on c.id = o.customer_id
-    where r.status = 'refunded' and r.refunded_at >= ${since}
+    where r.status = 'refunded' and ${where}
     order by r.refunded_at desc, r.id desc`;
 
   return rows.map((row) => ({
     returnId: row.id, number: `RMA-${row.id}`, orderId: row.order_id, customer: row.customer,
     amountInCentavos: Number(row.amount), method: row.method, reference: row.reference, settledBy: row.settled_by, refundedAt: row.refunded_at,
   }));
+}
+
+/** Refunds marked in the last 30 days, newest first. */
+export async function loadRefunds(sql: postgres.Sql, now: Date = new Date()): Promise<RefundRow[]> {
+  const since = new Date(now.getTime() - PAYMENTS_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  return readRefundedReturns(sql, sql`r.refunded_at >= ${since}`);
 }
 
 const SOURCE_LABEL: Record<StorefrontRefund["source"], string> = { cancellation: "cancelled", "dispatched-cancellation": "cancelled after dispatch", return: "" };
