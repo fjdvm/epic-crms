@@ -404,6 +404,17 @@ describe("Book Lalamove and dispatch", () => {
     }));
   });
 
+  it("sends Staff's note to the rider with the booking and audits it, and refuses an overlong one without booking", async () => {
+    const id = await order("delivery", "preparing", "gcash");
+    expect(await bookLalamoveAndDispatch(id, "  Call on arrival,\n gate code 1234 ")).toMatchObject({ ok: true });
+    expect(storefront.lalamoveBookings.get(id)).toEqual({ lalamoveOrderId: `LL${id}`, staffName: "Ana", note: "Call on arrival, gate code 1234" });
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ rider_note: "Call on arrival, gate code 1234" }) }));
+    const other = await order("delivery", "preparing", "gcash");
+    expect(await bookLalamoveAndDispatch(other, "x".repeat(201))).toMatchObject({ ok: false, reason: expect.stringContaining("200 characters") });
+    expect(await bookLalamoveAndDispatch(other, "<b>hi</b>")).toMatchObject({ ok: false, reason: expect.stringContaining("angle brackets") });
+    expect(storefront.lalamoveBookings.has(other)).toBe(false);
+  });
+
   it("refuses an Order that is not preparing without booking, and passes Lalamove's refusal on in plain words", async () => {
     const placed = await order("delivery", "placed", "gcash");
     expect(await bookLalamoveAndDispatch(placed)).toMatchObject({ ok: false, reason: expect.stringContaining("Only a preparing Order") });

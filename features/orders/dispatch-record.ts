@@ -4,6 +4,8 @@ export const COURIERS = ["Lalamove", "Grab", "J&T Express"] as const;
 export type CourierName = (typeof COURIERS)[number];
 
 export const LINK_MAX = 2048;
+/** Staff's note to the Lalamove rider, sent with the booking; the storefront allows the same length. */
+export const RIDER_NOTE_MAX = 200;
 /** The storefront's rider rules, so a bad value is caught on the form instead of being refused after saving. */
 export const RIDER_NAME_MAX = 120;
 export const RIDER_PLATE_MAX = 16;
