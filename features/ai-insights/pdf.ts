@@ -1,4 +1,4 @@
-import { createBrandedPdf, manilaDate, manilaTimestamp } from "@/lib/export/pdf-template";
+import { createBrandedPdf, manilaDate, manilaTimestamp, type BrandedPdf } from "@/lib/export/pdf-template";
 
 import { CATEGORY_LABELS, CONFIDENCE_LABELS, PRIORITY_LABELS, type Insight, type Stats } from "./insights";
 import { favouriteByPlace, formatMetric, productName, rankProducts } from "./products";
@@ -13,6 +13,13 @@ const STAT_LABELS: [keyof Stats, string][] = [
 export async function insightsPdf(run: InsightRun, insights: Insight[], stats: Partial<Stats>, now: Date,
   access: { products: boolean; ratings: boolean } = { products: false, ratings: false }): Promise<Buffer> {
   const pdf = await createBrandedPdf({ title: "AI insights", subtitle: `Last ${run.days} days · updated ${manilaTimestamp.format(new Date(run.createdAt))}`, now });
+  drawInsights(pdf, run, insights, stats, now, access);
+  return pdf.finish();
+}
+
+/** The AI insights body, drawn into a document another report owns (Settings › Reports joins it with the Summary). */
+export function drawInsights(pdf: BrandedPdf, run: InsightRun, insights: Insight[], stats: Partial<Stats>, now: Date,
+  access: { products: boolean; ratings: boolean } = { products: false, ratings: false }): void {
   pdf.meta([
     { label: "Period", value: `Last ${run.days} days` },
     { label: "Dates", value: `${manilaDate.format(new Date(run.periodStart))} – ${manilaDate.format(new Date(new Date(run.periodEnd).getTime() - 1))}` },
@@ -77,5 +84,4 @@ export async function insightsPdf(run: InsightRun, insights: Insight[], stats: P
     if (insight.records.length) pdf.line(`Records: ${insight.records.map((r) => `${r.type === "order" ? "Order" : r.type === "ticket" ? "Ticket" : "Return"} #${r.id}`).join(", ")}`, true);
     pdf.doc.moveDown(0.4);
   }
-  return pdf.finish();
 }

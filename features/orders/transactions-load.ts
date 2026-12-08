@@ -27,8 +27,12 @@ export type TransactionsLoad =
  * a Manager's Sync with Xendit, so this never is. Each source may fail on its own and the rest still list; only the
  * Orders read failing fails the whole page.
  */
-export async function loadTransactions(period: TransactionPeriod, { manager, now = new Date() }: { manager: boolean; now?: Date }): Promise<TransactionsLoad> {
-  const range = transactionRange(period, now);
+export async function loadTransactions(period: TransactionPeriod, { manager, now = new Date(), range: chosen }: {
+  manager: boolean; now?: Date;
+  /** Exact dates, half-open, for Settings › Reports; the page uses the period's own. */
+  range?: { from: Date; to: Date };
+}): Promise<TransactionsLoad> {
+  const range = chosen ?? transactionRange(period, now);
   const savedXendit = Promise.all([loadSavedXendit(crmsDatabase(), range), loadLastSync(crmsDatabase())]).catch((error) => {
     console.error("The saved Xendit lines could not be read", error);
     return null;

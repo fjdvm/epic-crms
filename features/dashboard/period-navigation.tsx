@@ -8,7 +8,6 @@ import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { toggleVariants } from "@/components/ui/toggle-variants";
 import { cn } from "@/lib/utils";
 
-import { DashboardExportButton } from "./export-button";
 import { PERIOD_LABELS, PERIOD_PRESETS, type PeriodPreset } from "./period";
 
 interface PeriodState {
@@ -48,16 +47,15 @@ export function PeriodNavigation({
 }
 
 /**
- * Defaults to the Dashboard's periods and the Dashboard PDF; a page with its own set passes `presets` and `labels`, and
- * its own PDF as `exportPath` (called with `?period=` the chosen period) and `exportLabel`.
+ * Defaults to the Dashboard's periods; a page with its own set passes `presets` and `labels`. Printable reports live in
+ * Settings › Reports (2026-12-08), so the pages have no Export button.
  * `prefetch={false}` leaves the chips on Next's default: only the loading skeleton is prefetched, so a page whose
  * data comes from a rate-limited service (Transactions reads Xendit) is read once per visit, not once per chip.
  */
 export function PeriodPicker({
-  exportable = true, presets = PERIOD_PRESETS, labels = PERIOD_LABELS, prefetch = true, exportPath, exportLabel,
+  presets = PERIOD_PRESETS, labels = PERIOD_LABELS, prefetch = true,
 }: {
-  exportable?: boolean; presets?: readonly string[]; labels?: Record<string, string>; prefetch?: boolean;
-  exportPath?: string; exportLabel?: string;
+  presets?: readonly string[]; labels?: Record<string, string>; prefetch?: boolean;
 } = {}) {
   const { preset, select, basePath } = usePeriod();
 
@@ -82,10 +80,6 @@ export function PeriodPicker({
           </Link>
         ))}
       </nav>
-      {exportable && (
-        <DashboardExportButton period={preset as PeriodPreset} label={exportLabel}
-          endpoint={exportPath && `${exportPath}?period=${encodeURIComponent(preset)}`} />
-      )}
     </>
   );
 }

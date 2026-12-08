@@ -9,7 +9,6 @@ import { loadLatestRun } from "@/features/ai-insights/run";
 import { Brief, HowThisWorks, StatRow, StatRowSkeleton } from "@/features/ai-insights/sections";
 import { viewerState, visibleInsights } from "@/features/ai-insights/store";
 import { tabFor, updatedLabel, visibleStats, type Tab } from "@/features/ai-insights/view-model";
-import { DashboardExportButton } from "@/features/dashboard/export-button";
 import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navigation";
 import { SECTION as UNUSUAL_PANEL, UnusualActivityCards, UnusualActivitySkeleton } from "@/features/dashboard/unusual-activity-cards";
 import { crmsDatabase } from "@/lib/crms-db";
@@ -137,8 +136,7 @@ export default async function AiInsightsPage({ searchParams }: { searchParams: S
             </p>
           </div>
           <div className="flex flex-wrap items-start gap-2">
-            <PeriodPicker exportable={false} presets={PRESETS} labels={LABELS} />
-            <DashboardExportButton period="7-days" endpoint={`/api/dashboard/ai-insights/pdf?days=${days}`} filename={`ai-insights-${days}-days.pdf`} label="Export PDF" />
+            <PeriodPicker presets={PRESETS} labels={LABELS} />
           </div>
         </div>
         <Suspense key={preset} fallback={<><StatRowSkeleton /><AreaSectionSkeleton /><SkeletonRow /></>}>

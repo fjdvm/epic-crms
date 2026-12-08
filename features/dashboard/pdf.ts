@@ -1,6 +1,6 @@
 import {
   change, createBrandedPdf, manilaDate as date, manilaTimestamp as timestamp, pesos, percentChange,
-  type Kpi, type Row, type TableSpec, type Tone,
+  type BrandedPdf, type Kpi, type Row, type TableSpec, type Tone,
 } from "@/lib/export/pdf-template";
 
 import { BUYERS_CARD_NOTE, buyersCounted, NO_ORDERS_STAGE_LABEL, PAYMENT_NOTE, STAGES_NOTE } from "./count-notes";
@@ -8,7 +8,7 @@ import type { DashboardFigures, Widget } from "./figures";
 import type { Attention } from "./attention";
 import { PERIOD_LABELS, type Period, type PeriodPreset, type Span } from "./period";
 
-const span = ({ start, end }: Span) => `${date.format(start)} – ${date.format(new Date(end.getTime() - 1))}`;
+export const span = ({ start, end }: Span) => `${date.format(start)} – ${date.format(new Date(end.getTime() - 1))}`;
 const share = (value: number | null) => value === null ? "—" : `${(value * 100).toFixed(1)}%`;
 const COULD_NOT_LOAD = "Couldn't load";
 
@@ -18,10 +18,20 @@ export async function dashboardPdf(
   { period, preset, now, preparedBy }: { period: Period; preset: PeriodPreset; now: Date; preparedBy?: string },
 ): Promise<Buffer> {
   const pdf = await createBrandedPdf({ title: "Dashboard Summary", subtitle: [span(period), "Philippine Time (UTC+8)"], now });
+  drawDashboard(pdf, figures, { period, periodLabel: PERIOD_LABELS[preset], now, preparedBy });
+  return pdf.finish();
+}
+
+/** The Summary's body, drawn into a document another report owns (Settings › Reports joins it with AI insights). */
+export function drawDashboard(
+  pdf: BrandedPdf,
+  figures: DashboardFigures,
+  { period, periodLabel, now, preparedBy, meta = true }: { period: Period; periodLabel: string; now: Date; preparedBy?: string; meta?: boolean },
+): void {
   const { line, section, table } = pdf;
 
-  pdf.meta([
-    { label: "Period", value: PERIOD_LABELS[preset] },
+  if (meta) pdf.meta([
+    { label: "Period", value: periodLabel },
     { label: "Compared with", value: span(period.previous) },
     ...(preparedBy ? [{ label: "Prepared by", value: preparedBy }] : []),
     { label: "Generated", value: timestamp.format(now) },
@@ -188,5 +198,4 @@ export async function dashboardPdf(
   if (!Object.values(figures).some((widget) => widget && Object.keys(widget).length > 0)) {
     line("Your Modules do not include any data the Dashboard summarises.", true);
   }
-  return pdf.finish();
 }

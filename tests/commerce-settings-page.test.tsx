@@ -58,7 +58,7 @@ describe("the Settings frame", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
     expect(tabs()).toEqual([
       ["Orders", "/settings/orders"], ["Tickets", "/settings/tickets"], ["Working hours", "/settings/working-hours"],
-      ["Automatic checks", "/settings/automatic-checks"], ["Email notifications", "/settings/email-notifications"],
+      ["Automatic checks", "/settings/automatic-checks"], ["Reports", "/settings/reports"], ["Email notifications", "/settings/email-notifications"],
     ]);
     expect(screen.getByRole("link", { name: "Orders" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByText("Body")).toBeTruthy();

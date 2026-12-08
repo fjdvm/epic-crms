@@ -16,12 +16,14 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
  */
 export async function transactionsPdf(
   ledger: LedgerView,
-  { now, preparedBy, toCollect, refundsRead, codEnabled = COD_ENABLED }: {
+  { now, preparedBy, toCollect, refundsRead, codEnabled = COD_ENABLED, range: chosen }: {
     now: Date; preparedBy: string; toCollect: number; refundsRead: boolean; codEnabled?: boolean;
+    /** The exact dates picked in Settings › Reports, in place of the page's period. */
+    range?: { from: Date; to: Date };
   },
 ): Promise<Buffer> {
-  const period = TRANSACTION_PERIOD_LABELS[ledger.period];
-  const range = transactionRange(ledger.period, now);
+  const period = chosen ? "Chosen dates" : TRANSACTION_PERIOD_LABELS[ledger.period];
+  const range = chosen ?? transactionRange(ledger.period, now);
   const dates = range.from && range.to
     ? `${manilaDate.format(range.from)} – ${manilaDate.format(new Date(range.to.getTime() - 1))}`
     : "All time";
