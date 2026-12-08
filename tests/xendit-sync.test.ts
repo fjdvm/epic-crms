@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import type { XenditLedger, XenditTransaction } from "@/lib/storefront";
 import {
-  loadLastSync, loadSavedLine, loadSavedXendit, saveXenditSync, syncIsStale, XENDIT_SYNC_MANAGER_ONLY, XENDIT_SYNC_UNREACHABLE,
+  loadLastSync, loadSavedLine, loadSavedXendit, savedPaymentLineId, saveXenditSync, syncIsStale, XENDIT_SYNC_FAILED, XENDIT_SYNC_MANAGER_ONLY,
 } from "@/features/orders/xendit-log";
 
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
@@ -59,6 +59,15 @@ describe("the shop's saved copy of Xendit", () => {
     expect(await loadSavedLine(db.sql, "txn_missing")).toBeNull();
   });
 
+  it("finds the saved Xendit payment line for an Order, for its online payment's page", async () => {
+    await saveXenditSync(db.sql, ledger([
+      line({ id: "txn_pay", type: "PAYMENT", referenceId: "order-5647" }),
+      line({ id: "txn_refund", type: "REFUND", referenceId: "order-5647" }),
+    ]), staff);
+    expect(await savedPaymentLineId(db.sql, 5647)).toBe("txn_pay");
+    expect(await savedPaymentLineId(db.sql, 5648)).toBeNull();
+  });
+
   it("has no last sync before the first, and counts a sync over a day old as stale", async () => {
     expect(await loadLastSync(db.sql)).toBeNull();
     const now = new Date("2026-12-08T12:00:00Z");
@@ -77,7 +86,7 @@ describe("Sync with Xendit", () => {
   });
 
   it("saves what Xendit answered for the period, under the Manager's name", async () => {
-    mocks.read.mockResolvedValue(ledger([line()]));
+    mocks.read.mockResolvedValue({ ok: true, ledger: ledger([line()]) });
     const { syncWithXendit } = await import("@/features/orders/xendit-sync-actions");
     expect(await syncWithXendit("30-days")).toEqual({ ok: true, message: "Synced 1 Xendit line and the balance." });
     expect(mocks.read).toHaveBeenCalledWith({ from: expect.any(Date), to: expect.any(Date) });
@@ -87,15 +96,25 @@ describe("Sync with Xendit", () => {
 
   it("keeps the saved copy and says why when Xendit cannot be reached", async () => {
     await saveXenditSync(db.sql, ledger([line()]), staff, new Date("2026-12-07T06:00:00Z"));
-    mocks.read.mockResolvedValue(null);
+    mocks.read.mockResolvedValue({ ok: false, failure: "unreachable" });
     const { syncWithXendit } = await import("@/features/orders/xendit-sync-actions");
-    expect(await syncWithXendit("7-days")).toEqual({ ok: false, reason: XENDIT_SYNC_UNREACHABLE });
+    expect(await syncWithXendit("7-days")).toEqual({ ok: false, reason: XENDIT_SYNC_FAILED.unreachable });
     expect((await loadSavedXendit(db.sql)).map((t) => t.id)).toEqual(["txn_1"]);
     expect((await loadLastSync(db.sql))?.syncedAt).toEqual(new Date("2026-12-07T06:00:00Z"));
   });
 
+  it("tells a rate limit from a refused key and from an error on Xendit's side", async () => {
+    const { syncWithXendit } = await import("@/features/orders/xendit-sync-actions");
+    mocks.read.mockResolvedValue({ ok: false, failure: "rate-limited" });
+    expect(await syncWithXendit("7-days")).toEqual({ ok: false, reason: expect.stringContaining("limiting requests") });
+    mocks.read.mockResolvedValue({ ok: false, failure: "key-refused" });
+    expect(await syncWithXendit("7-days")).toEqual({ ok: false, reason: expect.stringContaining("refused the storefront's key") });
+    mocks.read.mockResolvedValue({ ok: false, failure: "xendit-error" });
+    expect(await syncWithXendit("7-days")).toEqual({ ok: false, reason: expect.stringContaining("error on its side") });
+  });
+
   it("says when Xendit had more lines than one sync saves", async () => {
-    mocks.read.mockResolvedValue(ledger([line()], { truncated: true }));
+    mocks.read.mockResolvedValue({ ok: true, ledger: ledger([line()], { truncated: true }) });
     const { syncWithXendit } = await import("@/features/orders/xendit-sync-actions");
     expect(await syncWithXendit("all")).toMatchObject({ ok: true, message: expect.stringContaining("newest 500") });
   });

@@ -25,19 +25,35 @@ it("reads the Xendit ledger through the storefront with a read-only Xendit crede
   expect(claims).toMatchObject({ aud: "brenraphaels-xendit", scope: "xendit:read" });
   expect(asked.pathname).toBe("/api/internal/xendit/transactions");
   expect(asked.searchParams.get("from")).toBe("2026-11-01T00:00:00.000Z");
-  expect(ledger).toEqual({
+  expect(ledger).toEqual({ ok: true, ledger: {
     transactions: [{ id: "txn_1", type: "PAYMENT", status: "SUCCESSFUL", amountInCentavos: 35500, channelCode: "PH_GCASH", channelCategory: "EWALLET", referenceId: "order-5074", createdAt: new Date("2026-11-30T08:17:55Z") }],
     truncated: false, balanceInCentavos: 100000000, testMode: true,
-  });
+  } });
 });
 
-it("returns null when the storefront refuses, answers badly, cannot be reached, or is not configured", async () => {
+it("says it could not reach Xendit when the storefront refuses, answers badly, cannot be reached, or is not configured", async () => {
+  const unreachable = { ok: false, failure: "unreachable" };
   configure(() => new Response("no", { status: 502 }));
-  expect(await readXenditLedger()).toBeNull();
+  expect(await readXenditLedger()).toEqual(unreachable);
+  configure(() => Response.json({ error: "Unauthorized" }, { status: 401 }));
+  expect(await readXenditLedger()).toEqual(unreachable);
   configure(() => Response.json({ transactions: [] }));
-  expect(await readXenditLedger()).toBeNull();
+  expect(await readXenditLedger()).toEqual(unreachable);
   configure(() => { throw new Error("offline"); });
-  expect(await readXenditLedger()).toBeNull();
+  expect(await readXenditLedger()).toEqual(unreachable);
   vi.unstubAllEnvs();
-  expect(await readXenditLedger()).toBeNull();
+  expect(await readXenditLedger()).toEqual(unreachable);
+});
+
+it("reads Xendit's own status from the storefront's 502 to tell a rate limit, a refused key and a Xendit fault apart", async () => {
+  const answer = (xenditStatus: number, xenditCode?: string) => () =>
+    Response.json({ error: "Xendit could not be reached.", xenditStatus, ...(xenditCode ? { xenditCode } : {}) }, { status: 502 });
+  configure(answer(429, "RATE_LIMIT_EXCEEDED"));
+  expect(await readXenditLedger()).toEqual({ ok: false, failure: "rate-limited" });
+  configure(answer(401, "INVALID_API_KEY"));
+  expect(await readXenditLedger()).toEqual({ ok: false, failure: "key-refused" });
+  configure(answer(403));
+  expect(await readXenditLedger()).toEqual({ ok: false, failure: "key-refused" });
+  configure(answer(500));
+  expect(await readXenditLedger()).toEqual({ ok: false, failure: "xendit-error" });
 });

@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import Loading from "@/app/(app)/transactions/[id]/loading";
 import type { TransactionOrder } from "@/features/orders/transaction-detail";
-import { CodTransactionView, XenditTransactionView } from "@/features/orders/transaction-detail-view";
+import { CodTransactionView, InvoiceTransactionView, XenditTransactionView } from "@/features/orders/transaction-detail-view";
 import { parseTransactionKey, transactionHref } from "@/features/orders/transaction-key";
 import type { XenditTransactionDetail } from "@/lib/storefront";
 
@@ -81,6 +81,8 @@ it("shows Cash on Delivery collected on delivery from the Order's own record", (
 it("addresses Xendit and COD lines, and refuses anything else", () => {
   expect(parseTransactionKey("txn_2627632f-0eae")).toEqual({ kind: "xendit", id: "txn_2627632f-0eae" });
   expect(parseTransactionKey("cod-4001")).toEqual({ kind: "cod", orderId: 4001 });
+  expect(parseTransactionKey("invoice-6b1767c462a3e48eb8e63fb0")).toEqual({ kind: "invoice", invoiceId: "6b1767c462a3e48eb8e63fb0" });
+  expect(parseTransactionKey("invoice-../x")).toBeNull();
   expect(parseTransactionKey("../balance")).toBeNull();
   expect(parseTransactionKey("")).toBeNull();
   expect(transactionHref("cod-4001")).toBe("/transactions/cod-4001");
@@ -100,4 +102,21 @@ it("uses the full width: the transaction on the left, payment details and breakd
   expect(grid.className).toContain("grid-cols-");
   expect(grid.children[0].getAttribute("aria-label")).toBe("Transaction");
   expect([...grid.children[1].querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["E-Wallet", "Transaction breakdown"]);
+});
+
+it("opens an online payment from the shop's own records, with its invoice and the Xendit line once synced", () => {
+  const invoice = { invoiceId: "6b1767c462a3e48eb8e63fb0", orderId: 5074, paidAt: new Date("2026-12-08T02:13:00Z"), amount: 35500, channel: "GCASH" };
+  render(<InvoiceTransactionView invoice={invoice} order={order} xenditLineId={null} />);
+  const header = screen.getByRole("region", { name: "Transaction" });
+  expect(within(header).getByText("₱355.00")).toBeTruthy();
+  expect(within(header).getByText("Successful")).toBeTruthy();
+  expect(field("Type")).toBe("Online payment");
+  expect(field("Channel")).toBe("GCash (GCASH)");
+  expect(field("Reference ID")).toBe("order-5074");
+  expect(field("Xendit invoice ID")).toContain("6b1767c462a3e48eb8e63fb0");
+  expect(screen.getByRole("link", { name: "Order #5074" }).getAttribute("href")).toBe("/orders/5074");
+  expect(field("Xendit transaction")).toContain("after a Sync with Xendit");
+  cleanup();
+  render(<InvoiceTransactionView invoice={invoice} order={order} xenditLineId="txn_2627632f" />);
+  expect(screen.getByRole("link", { name: "txn_2627632f" }).getAttribute("href")).toBe("/transactions/txn_2627632f");
 });

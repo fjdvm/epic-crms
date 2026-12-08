@@ -10,7 +10,7 @@ import { readXenditLedger } from "@/lib/storefront";
 
 import { parseTransactionPeriod, transactionRange } from "./transactions-ledger";
 import {
-  MAX_SAVED_LINES, saveXenditSync, XENDIT_SYNC_MANAGER_ONLY, XENDIT_SYNC_NOT_SAVED, XENDIT_SYNC_UNREACHABLE,
+  MAX_SAVED_LINES, saveXenditSync, XENDIT_SYNC_MANAGER_ONLY, XENDIT_SYNC_FAILED, XENDIT_SYNC_NOT_SAVED,
 } from "./xendit-log";
 
 export type XenditSyncResult = { ok: true; message: string } | { ok: false; reason: string };
@@ -23,8 +23,9 @@ export type XenditSyncResult = { ok: true; message: string } | { ok: false; reas
 export async function syncWithXendit(rawPeriod: string): Promise<XenditSyncResult> {
   const staff = await requireModule(PAYMENTS_MODULE);
   if (shopRole(staff.role) !== "manager") return { ok: false, reason: XENDIT_SYNC_MANAGER_ONLY };
-  const ledger = await readXenditLedger(transactionRange(parseTransactionPeriod(rawPeriod), new Date()));
-  if (!ledger) return { ok: false, reason: XENDIT_SYNC_UNREACHABLE };
+  const read = await readXenditLedger(transactionRange(parseTransactionPeriod(rawPeriod), new Date()));
+  if (!read.ok) return { ok: false, reason: XENDIT_SYNC_FAILED[read.failure] };
+  const { ledger } = read;
   try {
     await saveXenditSync(crmsDatabase(), ledger, staff);
   } catch (error) {
