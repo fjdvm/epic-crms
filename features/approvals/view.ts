@@ -88,6 +88,7 @@ export const ACTION_LABELS: Record<ApprovalAction, string> = {
   "return.extend-window": "Extend return window",
   "return.change-destination": "Change refund destination",
   "return.decide": "Decide return",
+  "return.reopen": "Review Lot check rejection",
   "write-off": "Write-off",
   "product.price": "Shop price",
 };

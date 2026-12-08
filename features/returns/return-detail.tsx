@@ -18,7 +18,7 @@ import { ReturnActions } from "./return-actions";
 import { ReturnFlagNotes } from "./return-flag-notes";
 import { ReturnLotsSection } from "./return-lots-section";
 import type { ReturnFlag } from "./return-flags";
-import type { ReturnDetail } from "./returns";
+import { lotCheckRejected, type ReturnDetail } from "./returns";
 import { ZoomableImage } from "@/components/zoomable-image";
 
 /** A short-lived address per image, null when that image exists but could not be reached. */
@@ -138,6 +138,7 @@ export function ReturnDetailView({
             requests={requests}
             inWindow={inWindow}
             reasonLabel={orderLabel(detail.reason)}
+            lotCheckRejected={lotCheckRejected(detail)}
             label={{ batchCode: detail.items.map((item) => item.lotCode).filter(Boolean).join(", ") || (detail.batchCode ?? null), expiryDate: detail.expiryDate ?? null }}
             refund={{ customerName: detail.customer.name, amount: detail.amount, paymentMethod: detail.paymentMethod, deliveryFee: detail.deliveryFeeRefundable ? detail.orderDeliveryFee : 0, items: detail.items.map((item) => ({ name: `${item.product} · ${item.size}`, quantity: item.quantity })) }}
           />
@@ -310,7 +311,7 @@ export function ReturnDetailView({
             <ol className="space-y-3 text-sm text-[#1f1a2e]">
               {detail.history.map((step, i) => (
                 <li key={i} className="space-y-0.5">
-                  <p className="font-medium">{returnLabel(step.status)}</p>
+                  <p className="font-medium">{step.status === "requested" && step.actor.type === "staff" ? "Reopened for review" : returnLabel(step.status)}</p>
                   <p className="text-xs text-[#6e6680]">
                     {step.actor.name}
                     {step.actor.type === "customer" ? " (Customer)" : step.actor.type === "system" ? " (automatic)" : ""} · {dateTime(step.at)}

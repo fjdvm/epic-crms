@@ -9,7 +9,7 @@ import { requiredMark } from "@/lib/required";
 
 import { Check, X } from "lucide-react";
 
-import { approveReturn, declineReturn, requestReturnDecision } from "./actions";
+import { approveReturn, declineReturn, requestLotCheckReview, requestReturnDecision } from "./actions";
 import { refundReturnThroughXendit } from "./xendit-refund-actions";
 
 type Step = "approve" | "decline" | "refund";
@@ -125,6 +125,34 @@ export function RequestDecision({ id, number, inWindow, reason, label }: { id: n
       <div className="space-y-1.5">
         <Label required htmlFor={`decide-note-${id}`} className="text-[13px] font-medium text-foreground">Note for the Manager</Label>
         <Textarea id={`decide-note-${id}`} aria-required value={note} onChange={(e) => setNote(e.target.value)} placeholder="What you checked and what you suggest" />
+      </div>
+    </OrderActionDialog>
+  );
+}
+
+/**
+ * Staff send a Return the Lot check rejected to a Manager with a note (2026-12-08), e.g. when the label shows a code IMS
+ * should know. It waits in Approvals; the Manager reopens it or keeps it rejected. Never optimistic: a Manager decides.
+ */
+export function RequestLotCheckReview({ id, number }: { id: number; number: string }) {
+  const [note, setNote] = useState("");
+  return (
+    <OrderActionDialog
+      trigger="Request Manager review…"
+      title={`Ask a Manager to review ${number}`}
+      description="The Lot check rejected this request automatically. A Manager can reopen it for review, or keep it rejected."
+      confirm="Send request" busy="Sending…"
+      disabled={!note.trim()}
+      run={async () => {
+        const result = await requestLotCheckReview(id, note);
+        return result.ok ? { ok: true as const } : result;
+      }}
+      successMessage="Sent to a Manager. The Return shows Waiting for approval until they decide."
+    >
+      <div className="space-y-1.5">
+        <Label required htmlFor={`review-note-${id}`} className="text-[13px] font-medium text-foreground">Note for the Manager</Label>
+        <Textarea id={`review-note-${id}`} aria-required value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)}
+          placeholder="Why it should be looked at again, e.g. the photo shows lot code 24A-118" />
       </div>
     </OrderActionDialog>
   );

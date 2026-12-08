@@ -303,7 +303,7 @@ export class FakeStorefront {
     const returnRequest = new URL(request.url).pathname.match(/^\/api\/orders\/(\d+)\/returns$/);
     if (returnRequest && request.method === "POST") return this.requestReturn(request, Number(returnRequest[1]));
     const returnDecision = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/status$/);
-    const resource = returnDecision || /^\/api\/internal\/returns\/\d+\/inspection$/.test(new URL(request.url).pathname) || /^\/api\/internal\/orders\/\d+\/refund-window\/extend$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund-destination$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/(refund|ims-write-off|lot-check)$/.test(new URL(request.url).pathname) ? "returns" : "orders";
+    const resource = returnDecision || /^\/api\/internal\/returns\/\d+\/inspection$/.test(new URL(request.url).pathname) || /^\/api\/internal\/orders\/\d+\/refund-window\/extend$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/refund-destination$/.test(new URL(request.url).pathname) || /^\/api\/internal\/returns\/\d+\/(refund|ims-write-off|lot-check|reopen)$/.test(new URL(request.url).pathname) ? "returns" : "orders";
     const parts = request.headers.get("authorization")?.replace(/^Bearer /, "").split(".");
     if (!parts || parts.length !== 3) return Response.json({ error: "Unauthorized" }, { status: 401 });
     const [header, payload, signature] = parts;
@@ -317,6 +317,25 @@ export class FakeStorefront {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
     if (returnDecision && request.method === "POST") return this.decideReturn(request, Number(returnDecision[1]));
+    const reopen = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/reopen$/);
+    if (reopen && request.method === "POST") {
+      // As the storefront: only a Return whose latest rejection was the Lot check's goes back to Pending Review.
+      const id = Number(reopen[1]), input = await request.json();
+      if (typeof input.reopenNote !== "string" || !input.reopenNote.trim()) return Response.json({ error: "Enter a note." }, { status: 400 });
+      return this.sql.begin(async tx => {
+        const [current] = await tx`select * from order_returns where id = ${id} for update`;
+        if (!current) return Response.json({ error: "Return not found." }, { status: 404 });
+        const [last] = await tx`select actor_type, actor_id from order_return_history where return_id = ${id} and status = 'declined' order by occurred_at desc, id desc limit 1`;
+        if (current.status !== "declined" || last?.actor_type !== "system" || last.actor_id !== "lot-check") {
+          return Response.json({ error: "Only a Return the Lot check rejected can be reopened." }, { status: 409 });
+        }
+        const at = this.now();
+        await tx`update order_returns set status = 'requested', decline_reason = null where id = ${id}`;
+        await tx`insert into order_return_history (return_id, status, actor_type, actor_id, actor_name, occurred_at, note)
+          values (${id}, 'requested', 'staff', ${input.staffId}, ${input.staffName}, ${at}, ${input.reopenNote.trim()})`;
+        return Response.json({ id, status: "requested", actedBy: { id: input.staffId, name: input.staffName, at: at.toISOString() } });
+      });
+    }
     const returnRefund = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/refund$/);
     if (returnRefund && request.method === "POST") {
       if (this.refusal) return Response.json({ error: this.refusal }, { status: 409 });

@@ -58,7 +58,7 @@ create table order_return_history (
   id integer primary key generated always as identity,
   return_id integer not null references order_returns(id) on delete cascade,
   status text not null,
-  actor_type text not null check (actor_type in ('customer','staff')),
+  actor_type text not null check (actor_type in ('customer','staff','system')),
   actor_id text not null,
   actor_name text not null,
   occurred_at timestamptz not null,

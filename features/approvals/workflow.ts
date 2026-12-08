@@ -10,7 +10,7 @@ import { recordAudit, staffAuditActor, type AuditEvent, type AuditTrail } from "
 import { deliverPendingAudits, savePendingAudit } from "@/lib/pending-audit";
 import { reminderNoticeKey } from "./approval-emails";
 
-export type ApprovalAction = "order.cancel-paid" | "order.cancel-unpaid" | "order.reject" | "order.cancel-request" | "order.cancel-after-dispatch" | "order.cancel-settle" | "return.approve" | "return.decline" | "return.refund" | "return.replace" | "return.extend-window" | "return.change-destination" | "return.decide" | "write-off" | "product.price";
+export type ApprovalAction = "order.cancel-paid" | "order.cancel-unpaid" | "order.reject" | "order.cancel-request" | "order.cancel-after-dispatch" | "order.cancel-settle" | "return.approve" | "return.decline" | "return.refund" | "return.replace" | "return.extend-window" | "return.change-destination" | "return.decide" | "return.reopen" | "write-off" | "product.price";
 export type ApprovalInput = { module: string; action: ApprovalAction; targetId: string; payload: Record<string, unknown>; amountInCentavos: number };
 export type ApprovalOptions = { reason?: string; approvalId?: string };
 export type ApprovalResult = { ok: false; reason: string; approvalId?: string; status?: string };
@@ -102,6 +102,8 @@ export function approvalWorkflow(sql: postgres.Sql, audit: AuditTrail, notify: A
       const ceo = request.status === "waiting-ceo" && role === "manager";
       if (!manager && !ceo) return { error: failure("Your Role cannot decide this approval step."), step: request.status };
       if (request.action === "return.decide") return { error: failure("Open the Return and pick its outcome there."), step: request.status };
+      // Reopening a Lot-check rejection happens on the Return, where the Manager writes their own note; Keep rejected declines here.
+      if (request.action === "return.reopen" && decision === "approve") return { error: failure("Open the Return and reopen it there."), step: request.status };
       if ((request.action === "order.cancel-after-dispatch" || request.action === "order.cancel-request") && decision === "decline" &&
           (typeof reason !== "string" || !reason.trim() || reason.length > 1000 || hasRefusedCharacter(reason))) return { error: failure("Enter a single plain-text decline reason of up to 1,000 characters."), step: request.status };
       if (decision === "decline" && !reason.trim()) return { error: failure("Enter a reason for declining."), step: request.status };

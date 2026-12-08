@@ -4,7 +4,7 @@ import { approvals } from "@/features/approvals/server";
 import type { ApprovalOptions, ApprovalResult } from "@/features/approvals/workflow";
 import { canWork, READ_ONLY_REASON, shopRole } from "@/lib/portal/roles";
 import { revalidatePath } from "next/cache";
-import { changeReturnStatus, changeStorefrontRefundDestination, extendStorefrontRefundWindow, inspectStorefrontReturn, type ReturnInspectionResult, type ReturnChangeResult, type ReturnStatusUpdate, type ReturnDecision } from "@/lib/storefront";
+import { changeReturnStatus, reopenStorefrontReturn, changeStorefrontRefundDestination, extendStorefrontRefundWindow, inspectStorefrontReturn, type ReturnInspectionResult, type ReturnChangeResult, type ReturnStatusUpdate, type ReturnDecision } from "@/lib/storefront";
 import { recordAudit, staffAuditActor } from "@/lib/audit-trail";
 import type { Staff } from "@/lib/portal/client";
 import { auditReturnsDenied, auditReturnsDurable } from "./returns-audit";
@@ -25,7 +25,7 @@ import { refundMethodLabel, TRANSFER_VERIFIED } from "./refund-record";
 import type { ProofCorrection } from "@/features/orders/proof-read";
 import { refundFacts } from "./refund-facts";
 import { randomUUID } from "node:crypto";
-import { loadReturns, loadReturnDetail, loadReturnStats, type ReturnQuery } from "./returns";
+import { LOT_CHECK_ACTOR_ID, loadReturns, loadReturnDetail, loadReturnStats, type ReturnQuery } from "./returns";
 import { reason as reasonField } from "@/lib/validation/fields";
 import { parseInput } from "@/lib/validation/result";
 
@@ -296,6 +296,113 @@ export async function requestReturnDecision(id: number, check: { photoSupportsRe
   } catch {
     return { ok: false, reason: "Return is temporarily unavailable." };
   }
+}
+
+/** A note for the Manager, or the Manager's own note on a reopen: plain text up to 1,000 characters. */
+const REVIEW_NOTE = reasonField({ label: "note", max: 1000, multiline: true,
+  emptyMessage: "Enter a note for the Manager.", tooLongMessage: "Keep the note to 1,000 characters." });
+
+/** Whether this Return is rejected and its latest rejection was the Lot check's: the one rejection that can be reopened. */
+async function lotCheckRejection(id: number): Promise<"missing" | "lot-check" | "other"> {
+  const [row] = await database()<{ status: string; actor_type: string | null; actor_id: string | null }[]>`
+    select r.status, h.actor_type, h.actor_id from public.order_returns r
+    left join lateral (select actor_type, actor_id from public.order_return_history where return_id = r.id and status = 'declined'
+      order by occurred_at desc, id desc limit 1) h on true
+    where r.id = ${id}`;
+  if (!row) return "missing";
+  return row.status === "declined" && row.actor_type === "system" && row.actor_id === LOT_CHECK_ACTOR_ID ? "lot-check" : "other";
+}
+const NOT_LOT_CHECK = "Only a Return the Lot check rejected can be sent for review. A Manager's rejection is final.";
+const waitingReopen = async (staff: Staff, id: number) => (await approvals().list(staff, RETURNS_MODULE))
+  .find((r) => r.action === "return.reopen" && r.target_id === String(id) && r.status === "waiting-manager");
+
+/**
+ * Staff ask a Manager to review a Return the Lot check rejected, with a note (2026-12-08). It waits in Approvals; the
+ * Manager reopens it on the Return or keeps it rejected. Never optimistic: a Manager decides.
+ */
+export async function requestLotCheckReview(id: number, note: string): Promise<{ ok: true; approvalId: string } | { ok: false; reason: string }> {
+  const staff = await requireModule(RETURNS_MODULE);
+  const role = shopRole(staff.role);
+  if (role !== "staff") return { ok: false, reason: role === "manager" ? "Managers reopen the Return directly." : READ_ONLY_REASON };
+  if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "Invalid Return number." };
+  const typed = parseInput(REVIEW_NOTE, note);
+  if (!typed.ok) return { ok: false, reason: typed.reason };
+  try {
+    const state = await lotCheckRejection(id);
+    if (state === "missing") return { ok: false, reason: "Return was not found." };
+    if (state !== "lot-check") return { ok: false, reason: NOT_LOT_CHECK };
+    if (await waitingReopen(staff, id)) return { ok: false, reason: "A Manager was already asked to review this Return." };
+    const [amount] = await database()`select coalesce(sum(quantity::bigint * price_in_centavos), 0)::text as selling
+      from public.order_return_items where return_id = ${id}`;
+    const result = await approvals().run(staff, { module: RETURNS_MODULE, action: "return.reopen", targetId: String(id), payload: {},
+      amountInCentavos: Number(amount.selling) }, { reason: typed.data }, async () => ({ ok: false as const, reason: "A Manager reopens the Return." }));
+    if (result.ok || !("approvalId" in result) || !result.approvalId) return { ok: false, reason: result.reason };
+    revalidatePath("/(app)/refund-requests", "layout");
+    revalidatePath("/approvals");
+    return { ok: true, approvalId: result.approvalId };
+  } catch {
+    return { ok: false, reason: "Return is temporarily unavailable." };
+  }
+}
+
+/**
+ * A Manager reopens a Return the Lot check rejected: it goes back to Pending Review with their note, the Customer is told it
+ * is being reviewed again, and a waiting Staff request is done. The Manager then decides it as usual. Never optimistic.
+ */
+export async function reopenReturn(id: number, note: string): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const staff = await requireModule(RETURNS_MODULE);
+  const role = shopRole(staff.role);
+  const refused = async (reason: string) => {
+    if (Number.isSafeInteger(id) && id >= 1) await auditReturnsDenied({ type: "return", id }, staff, "return.reopened", "reopen", reason);
+    return { ok: false as const, reason };
+  };
+  if (role === "staff") return refused("A Manager reopens a Return. Use Request Manager review.");
+  if (role !== "manager") return refused(READ_ONLY_REASON);
+  if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "Invalid Return number." };
+  const typed = parseInput(REVIEW_NOTE, note);
+  if (!typed.ok) return { ok: false, reason: typed.reason };
+  let orderId: number;
+  try {
+    const state = await lotCheckRejection(id);
+    if (state === "missing") return { ok: false, reason: "Return was not found." };
+    if (state !== "lot-check") return refused(NOT_LOT_CHECK);
+    const [row] = await database()<{ order_id: number }[]>`select order_id from public.order_returns where id = ${id}`;
+    orderId = row.order_id;
+  } catch {
+    return { ok: false, reason: "Return is temporarily unavailable." };
+  }
+  const result = await reopenStorefrontReturn(id, { staffId: staff.username, staffName: staff.name, reopenNote: typed.data });
+  if (!result.ok) return refused(result.reason);
+  await recordAudit(gatewayAuditTrail, {
+    action: "return.reopened", module: RETURNS_MODULE, outcome: "success", actor: staffAuditActor(staff),
+    target: { type: "return", id: String(id), display_name: `RMA-${id}` },
+    description: `${staff.name} reopened Return RMA-${id} (Order #${orderId}) for review after the Lot check rejected it: ${typed.data}`,
+    metadata: { note: typed.data }, occurred_at: new Date().toISOString(), operationId: `return:${id}:reopened:${randomUUID()}`,
+  });
+  await approvals().closeRequests(staff, RETURNS_MODULE, "return.reopen", String(id), `Reopened RMA-${id} for review`)
+    .catch((error) => console.error(`The review request for RMA-${id} could not be closed`, error));
+  revalidatePath("/(app)/refund-requests", "layout");
+  revalidatePath("/approvals");
+  revalidatePath(`/orders/${orderId}`);
+  return { ok: true };
+}
+
+/** A Manager keeps a Lot-check rejection: the waiting Staff request is declined with their reason; the Return is unchanged. */
+export async function keepReturnRejected(id: number, reason: string): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const staff = await requireModule(RETURNS_MODULE);
+  if (shopRole(staff.role) !== "manager") return { ok: false, reason: shopRole(staff.role) === "staff" ? "A Manager decides this request." : READ_ONLY_REASON };
+  if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "Invalid Return number." };
+  try {
+    const request = await waitingReopen(staff, id);
+    if (!request) return { ok: false, reason: "No review request is waiting for this Return; refresh it." };
+    const result = await approvals().decide(staff, RETURNS_MODULE, request.id, "decline", typeof reason === "string" ? reason : "");
+    if (!result.ok) return { ok: false, reason: result.reason };
+  } catch {
+    return { ok: false, reason: "Return is temporarily unavailable." };
+  }
+  revalidatePath("/(app)/refund-requests", "layout");
+  revalidatePath("/approvals");
+  return { ok: true };
 }
 
 export async function markReturnGoodsReceived(id: number): Promise<ReturnChangeResult | ApprovalResult> {
