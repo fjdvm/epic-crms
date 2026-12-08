@@ -12,4 +12,4 @@ export const PAYMENTS_SUBTITLE = COD_ENABLED
   : "The shop's own log of payments, refunds, payouts and top-ups for the chosen period. Lines from Xendit and its balance are as of the last Sync with Xendit.";
 
 /** The money cards, as the loading skeleton labels them. */
-export const MONEY_CARDS = ["Top up", ...(COD_ENABLED ? ["COD payments"] : []), "Online payments", "Balance"];
+export const MONEY_CARDS = [...(COD_ENABLED ? ["COD payments"] : []), "Online payments", "Balance"];

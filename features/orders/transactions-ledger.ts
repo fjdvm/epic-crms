@@ -253,12 +253,12 @@ export function buildLedger(
 export interface LedgerTotal { count: number; centavos: number }
 
 /** The money cards: successful lines only. */
-export function summarizeLedger(entries: readonly LedgerEntry[]): { topUp: LedgerTotal; cod: LedgerTotal; online: LedgerTotal } {
+export function summarizeLedger(entries: readonly LedgerEntry[]): { cod: LedgerTotal; online: LedgerTotal } {
   const total = (type: LedgerType): LedgerTotal => {
     const lines = entries.filter((e) => e.type === type && e.status === "successful");
     return { count: lines.length, centavos: lines.reduce((sum, e) => sum + e.amount, 0) };
   };
-  return { topUp: total("top-up"), cod: total("cod"), online: total("payment") };
+  return { cod: total("cod"), online: total("payment") };
 }
 
 /** The Balance card: Xendit's last synced balance plus the shop's own movements since; null when neither is known. */

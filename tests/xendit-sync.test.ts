@@ -143,8 +143,11 @@ describe("Sync with Xendit", () => {
   });
 });
 
-it("the Transactions page never reads Xendit's list itself: only Sync with Xendit does", () => {
-  const page = readFileSync("app/(app)/transactions/page.tsx", "utf8");
-  expect(page).not.toContain("readXenditLedger");
-  expect(page).toContain("loadSavedXendit");
+it("the Transactions page and its report never read Xendit's list themselves: only Sync with Xendit does", () => {
+  for (const file of ["app/(app)/transactions/page.tsx", "app/api/transactions/pdf/route.ts", "features/orders/transactions-load.ts"]) {
+    expect(readFileSync(file, "utf8"), file).not.toContain("readXenditLedger");
+  }
+  expect(readFileSync("app/(app)/transactions/page.tsx", "utf8")).toContain("loadTransactions");
+  expect(readFileSync("app/api/transactions/pdf/route.ts", "utf8")).toContain("loadTransactions");
+  expect(readFileSync("features/orders/transactions-load.ts", "utf8")).toContain("loadSavedXendit");
 });

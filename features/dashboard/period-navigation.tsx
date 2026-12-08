@@ -47,14 +47,18 @@ export function PeriodNavigation({
   return <PeriodContext.Provider value={{ preset: optimistic, select, basePath }}>{children}</PeriodContext.Provider>;
 }
 
-/** Defaults to the Dashboard's periods; a page with its own set passes `presets` and `labels`. */
 /**
+ * Defaults to the Dashboard's periods and the Dashboard PDF; a page with its own set passes `presets` and `labels`, and
+ * its own PDF as `exportPath` (called with `?period=` the chosen period) and `exportLabel`.
  * `prefetch={false}` leaves the chips on Next's default: only the loading skeleton is prefetched, so a page whose
  * data comes from a rate-limited service (Transactions reads Xendit) is read once per visit, not once per chip.
  */
 export function PeriodPicker({
-  exportable = true, presets = PERIOD_PRESETS, labels = PERIOD_LABELS, prefetch = true,
-}: { exportable?: boolean; presets?: readonly string[]; labels?: Record<string, string>; prefetch?: boolean } = {}) {
+  exportable = true, presets = PERIOD_PRESETS, labels = PERIOD_LABELS, prefetch = true, exportPath, exportLabel,
+}: {
+  exportable?: boolean; presets?: readonly string[]; labels?: Record<string, string>; prefetch?: boolean;
+  exportPath?: string; exportLabel?: string;
+} = {}) {
   const { preset, select, basePath } = usePeriod();
 
   return (
@@ -78,7 +82,10 @@ export function PeriodPicker({
           </Link>
         ))}
       </nav>
-      {exportable && <DashboardExportButton period={preset as PeriodPreset} />}
+      {exportable && (
+        <DashboardExportButton period={preset as PeriodPreset} label={exportLabel}
+          endpoint={exportPath && `${exportPath}?period=${encodeURIComponent(preset)}`} />
+      )}
     </>
   );
 }

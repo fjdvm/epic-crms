@@ -86,12 +86,6 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
       <div className="flex shrink-0 gap-4">
-        <Stat
-          label={`Top up · ${period}`}
-          value={formatWholePesos(money.topUp.centavos)}
-          note={`${plural(money.topUp.count, "top-up")}${ledger.xendit?.linesSyncedAt ? "" : ` · ${notSynced.toLowerCase()}`}`}
-          noteClassName="text-[#71717a]"
-        />
         {codEnabled ? (
           <Stat
             label={`COD payments · ${period}`}
