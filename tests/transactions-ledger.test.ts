@@ -6,7 +6,7 @@ import {
   buildLedger, channelOf, fromXendit, ledgerTab, orderIdFromReference, parseTransactionPeriod, summarizeLedger, transactionRange,
 } from "@/features/orders/transactions-ledger";
 import type { RefundRow } from "@/features/orders/refunds";
-import type { XenditLedger, XenditTransaction } from "@/lib/storefront";
+import type { XenditTransaction } from "@/lib/storefront";
 
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
 
@@ -14,7 +14,8 @@ const xendit = (overrides: Partial<XenditTransaction> = {}): XenditTransaction =
   id: "txn_1", type: "PAYMENT", status: "SUCCESSFUL", amountInCentavos: 35_500, channelCode: "PH_GCASH", channelCategory: "EWALLET",
   referenceId: "order-5074", createdAt: new Date("2026-11-30T08:17:55Z"), ...overrides,
 });
-const ledger = (transactions: XenditTransaction[]): XenditLedger => ({ transactions, truncated: false, balanceInCentavos: 100_000_000, testMode: true });
+/** The saved copy of Xendit's lines the page reads. */
+const ledger = (transactions: XenditTransaction[]): XenditTransaction[] => transactions;
 
 describe("the Transactions ledger", () => {
   it("adds online payments the shop recorded when Xendit's list has no payment for that Order", () => {

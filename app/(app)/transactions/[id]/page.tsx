@@ -7,10 +7,18 @@ import { CodTransactionView, XenditTransactionView } from "@/features/orders/tra
 import { parseTransactionKey } from "@/features/orders/transaction-key";
 import { COD_ENABLED } from "@/features/orders/payment-methods";
 import { orderIdFromReference } from "@/features/orders/transactions-ledger";
+import { loadSavedLine } from "@/features/orders/xendit-log";
+import { crmsDatabase } from "@/lib/crms-db";
 import { database } from "@/lib/db";
 import { PAYMENTS_MODULE } from "@/lib/portal/config";
 import { requireModule } from "@/lib/portal/staff";
-import { readXenditTransaction } from "@/lib/storefront";
+import { readXenditTransaction, type XenditTransaction, type XenditTransactionDetail } from "@/lib/storefront";
+
+/** A saved line in the transaction page's shape: what only Xendit's live read has is left empty. */
+const savedDetail = (t: XenditTransaction): XenditTransactionDetail => ({
+  ...t, productId: null, accountIdentifier: null, netAmountInCentavos: null, settlementStatus: null, estimatedSettlementAt: null,
+  updatedAt: null, fee: null, paymentRequestId: null, captureId: null, paymentLinkId: null, reusablePaymentLinkId: null,
+});
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
@@ -46,6 +54,21 @@ export default async function TransactionPage({ params }: PageProps<"/transactio
   const read = await readXenditTransaction(key.id);
   if (!read.ok && read.reason === "not-found") notFound();
   if (!read.ok) {
+    // Xendit is busy or down: show the line as the shop saved it at the last sync, without Xendit's fees and settlement.
+    const saved = await loadSavedLine(crmsDatabase(), key.id).catch(() => null);
+    if (saved) {
+      const savedOrderId = orderIdFromReference(saved.referenceId);
+      const savedOrder = savedOrderId ? await transactionOrder(database(), savedOrderId).catch(() => null) : null;
+      return (
+        <Frame>
+          <Alert>
+            <AlertTitle>Showing the shop&apos;s saved copy</AlertTitle>
+            <AlertDescription>Xendit could not be reached just now, so fees and settlement are missing. Reload to try again.</AlertDescription>
+          </Alert>
+          <XenditTransactionView transaction={savedDetail(saved)} payment={null} testMode={false} order={savedOrder} />
+        </Frame>
+      );
+    }
     return (
       <Frame>
         <Alert variant="destructive">
