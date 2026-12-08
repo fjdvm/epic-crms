@@ -14,6 +14,7 @@ import { orderLabel } from "@/features/customer-profiles/rules";
 import { useDeliveryFilter } from "./delivery-filters";
 import { DELIVERY_TABS, ordersInColumn, ordersOnTab, type FulfilmentBoard, type FulfilmentOrder, type FulfilmentTab } from "./fulfilment";
 import { boardNote, COLUMN_FRAME, COLUMNS_FRAME_3, DELIVERY_BOARD_COLUMNS } from "./fulfilment-layout";
+import { CustomerAndTotal } from "./order-total";
 import { PhaseChips } from "./phase-chips";
 import { FulfilmentMove, type MoveStatus } from "./fulfilment-moves";
 import { MoveRules } from "./move-rules";
@@ -50,7 +51,7 @@ function FulfilmentCard({ order, moves, ref, ...drag }: { order: FulfilmentOrder
         </RowLink>
         <PhaseChips order={order} />
       </div>
-      <p className="truncate text-[13px] font-medium text-[#1f1a2e]">{order.customerName}</p>
+      <CustomerAndTotal order={order} />
       <p className="truncate text-xs text-[#6e6680]">
         {order.lines.map((l) => `${l.product} ×${l.quantity}`).join(", ")}
       </p>
