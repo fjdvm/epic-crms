@@ -12,6 +12,7 @@ import { crmsDatabase } from "@/lib/crms-db";
 import { codCollections } from "@/features/orders/cod-collections";
 import { loadPaidInvoices } from "@/features/orders/online-payments";
 import { loadLastSync, loadSavedXendit, syncIsStale } from "@/features/orders/xendit-log";
+import { loadShopMovement } from "@/features/orders/shop-balance";
 import { XenditSyncButton } from "@/features/orders/xendit-sync-button";
 import { COD_ENABLED } from "@/features/orders/payment-methods";
 import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navigation";
@@ -29,7 +30,11 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const initialTab = parseTransactionTab(params.tab);
   const range = transactionRange(period, new Date());
 
-  const [result, refunds, held, saved, cod, invoices] = await Promise.all([
+  const savedXendit = Promise.all([loadSavedXendit(crmsDatabase(), range), loadLastSync(crmsDatabase())]).catch((error) => {
+    console.error("The saved Xendit lines could not be read", error);
+    return null;
+  });
+  const [result, refunds, held, saved, cod, invoices, shopMovement] = await Promise.all([
     loadPayments(),
     // Every refund (Returns and cancelled paid Orders), from the storefront. A read failure leaves the other tabs working.
     loadRefundRows(database(), range).catch((error) => {
@@ -39,10 +44,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
     heldModules([RETURNS_MODULE]),
     // The shop's saved copy of Xendit's lines and balance; Xendit itself is read only by a Manager's Sync with Xendit,
     // so opening the page is never rate-limited. Null (unreadable) leaves the work tabs working.
-    Promise.all([loadSavedXendit(crmsDatabase(), range), loadLastSync(crmsDatabase())]).catch((error) => {
-      console.error("The saved Xendit lines could not be read", error);
-      return null;
-    }),
+    savedXendit,
     // Cash on Delivery is hidden for now (2026-12-06): none of it is read or listed.
     COD_ENABLED ? codCollections(database(), range).catch((error) => {
       console.error("COD collections could not be read", error);
@@ -53,6 +55,12 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
       console.error("Paid Xendit invoices could not be read", error);
       return null;
     }),
+    // The Balance card between syncs: the shop's own payments in and Xendit refunds out since the last sync (or ever).
+    // A Sync with Xendit resets it to Xendit's own balance. A read failure leaves the synced balance alone.
+    savedXendit.then((s) => (s === null ? null : loadShopMovement(database(), s[1]?.syncedAt ?? null))).catch((error) => {
+      console.error("The shop's payments and refunds since the last sync could not be read", error);
+      return null;
+    }),
   ]);
   // Cash on Delivery still out with couriers shows under Payment as Pending, whatever the period.
   const toCollect = result.ok && COD_ENABLED ? result.rows.filter(codToCollect).map((r) => ({ orderId: r.id, createdAt: r.createdAt, amount: r.total })) : [];
@@ -61,6 +69,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
     entries: buildLedger(lines, cod, refunds, toCollect, invoices),
     period,
     xendit: sync,
+    shopMovement,
     xenditStale: syncIsStale(sync, new Date()),
     canSync: shopRole(staff.role) === "manager",
     codRead: cod !== null,

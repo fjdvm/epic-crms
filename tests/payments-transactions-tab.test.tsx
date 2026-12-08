@@ -109,8 +109,12 @@ it("before any sync, lists COD and the shop's recorded payments and says top-ups
   expect(note.textContent).toContain("shop's own records");
   expect(note.textContent).toContain("Top-ups and payouts made outside CREOMS show after a Sync with Xendit.");
   expect(note.textContent).toContain("Not synced yet.");
+  // Without a sync or the shop's movements, there is no figure to show.
   expect(within(card(/^Balance$/)).getByText("—")).toBeTruthy();
   expect(within(card(/^Balance$/)).getByText("Not synced with Xendit yet")).toBeTruthy();
+  // Top-ups only come from Xendit: none counted until a sync.
+  expect(within(card(/^Top up/)).getByText("₱0")).toBeTruthy();
+  expect(within(card(/^Top up/)).getByText("0 top-ups · not synced with xendit yet")).toBeTruthy();
   expect(within(card(/^Online payments/)).getByText("₱353")).toBeTruthy();
   expect(within(card(/^Online payments/)).getByText("1 payment through Xendit")).toBeTruthy();
   expect(within(card(/^COD payments/)).getByText("₱520")).toBeTruthy();
@@ -119,6 +123,18 @@ it("before any sync, lists COD and the shop's recorded payments and says top-ups
   expect(rows[0].textContent).toMatch(/Successful.*₱353\.00.*Online payment.*GCash.*order-5646/);
   // A recorded payment has no Xendit transaction to open, so it opens its Order.
   expect(within(rows[0] as HTMLElement).getByRole("link", { name: "order-5646" }).getAttribute("href")).toBe("/orders/5646");
+});
+
+it("before any sync, works the Balance out from the shop's own payments and refunds", () => {
+  render(<TransactionsView ledger={view({ entries: buildLedger(null, cod), xendit: null, xenditStale: true, shopMovement: 5_864_100 })} />);
+  expect(within(card(/^Balance$/)).getByText("₱58,641.00")).toBeTruthy();
+  expect(within(card(/^Balance$/)).getByText("From the shop's log, before Xendit fees · not synced with Xendit yet")).toBeTruthy();
+});
+
+it("after a sync, adds the shop's movements since to Xendit's balance", () => {
+  render(<TransactionsView ledger={view({ shopMovement: 35_300 - 10_000 })} />);
+  expect(within(card(/^Balance$/)).getByText("₱1,000,962.00")).toBeTruthy();
+  expect(within(card(/^Balance$/)).getByText(/^As of .*, synced by Mario Cruz, plus the shop's log since · test mode$/)).toBeTruthy();
 });
 
 it("reminds Staff to ask a Manager when the last sync is over a day old", () => {

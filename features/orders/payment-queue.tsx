@@ -8,7 +8,7 @@ import { formatPesos, formatWholePesos } from "@/features/customer-profiles/form
 import { COD_ENABLED } from "./payment-methods";
 import { STEPS } from "./payments-layout";
 import {
-  DEFAULT_TRANSACTION_PERIOD, formatWhen, LEDGER_TABS, ledgerTab, summarizeLedger, TRANSACTION_PERIOD_LABELS, type LedgerView,
+  currentBalance, DEFAULT_TRANSACTION_PERIOD, formatWhen, LEDGER_TABS, ledgerTab, summarizeLedger, TRANSACTION_PERIOD_LABELS, type LedgerView,
 } from "./transactions-ledger";
 import { TransactionsTable, type TransactionsTab } from "./transactions-table";
 
@@ -49,6 +49,11 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
   const money = summarizeLedger(ledger.entries);
   const period = TRANSACTION_PERIOD_LABELS[ledger.period];
   const notSynced = "Not synced with Xendit yet";
+  const balance = currentBalance(ledger);
+  const movement = ledger.shopMovement ?? null;
+  const balanceNote = ledger.xendit
+    ? `As of ${formatWhen(ledger.xendit.syncedAt)}, synced by ${ledger.xendit.syncedByName}${movement ? ", plus the shop's log since" : ""}${ledger.xendit.testMode ? " · test mode" : ""}`
+    : movement === null ? notSynced : "From the shop's log, before Xendit fees · not synced with Xendit yet";
   const inTab = (key: TransactionsTab) => (key === "all" ? ledger.entries : ledger.entries.filter((e) => ledgerTab(e) === key));
 
   const aside = (
@@ -83,8 +88,8 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
       <div className="flex shrink-0 gap-4">
         <Stat
           label={`Top up · ${period}`}
-          value={ledger.xendit ? formatWholePesos(money.topUp.centavos) : "—"}
-          note={ledger.xendit ? plural(money.topUp.count, "top-up") : notSynced}
+          value={formatWholePesos(money.topUp.centavos)}
+          note={`${plural(money.topUp.count, "top-up")}${ledger.xendit ? "" : ` · ${notSynced.toLowerCase()}`}`}
           noteClassName="text-[#71717a]"
         />
         {codEnabled ? (
@@ -103,10 +108,8 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
         />
         <Stat
           label="Balance"
-          value={ledger.xendit ? formatPesos(ledger.xendit.balanceInCentavos) : "—"}
-          note={ledger.xendit
-            ? `As of ${formatWhen(ledger.xendit.syncedAt)}, synced by ${ledger.xendit.syncedByName}${ledger.xendit.testMode ? " · test mode" : ""}`
-            : notSynced}
+          value={balance === null ? "—" : formatPesos(balance)}
+          note={balanceNote}
           noteClassName="text-[#5b2a86]"
         />
       </div>

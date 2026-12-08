@@ -261,6 +261,13 @@ export function summarizeLedger(entries: readonly LedgerEntry[]): { topUp: Ledge
   return { topUp: total("top-up"), cod: total("cod"), online: total("payment") };
 }
 
+/** The Balance card: Xendit's last synced balance plus the shop's own movements since; null when neither is known. */
+export function currentBalance(view: Pick<LedgerView, "xendit" | "shopMovement">): number | null {
+  const movement = view.shopMovement ?? null;
+  if (!view.xendit && movement === null) return null;
+  return (view.xendit?.balanceInCentavos ?? 0) + (movement ?? 0);
+}
+
 /** What the page hands the view. */
 export interface LedgerView {
   entries: LedgerEntry[];
@@ -270,6 +277,11 @@ export interface LedgerView {
    * are the shop's saved copy. Null before the first sync, or when the saved copy could not be read.
    */
   xendit: { balanceInCentavos: number; testMode: boolean; truncated: boolean; syncedAt: Date; syncedByName: string } | null;
+  /**
+   * Centavos the shop's own records show moving through Xendit since the last sync (or ever, before one): online
+   * payments in, less refunds Xendit sent. Added to the synced balance for the Balance card. Null when unreadable.
+   */
+  shopMovement?: number | null;
   /** No sync for a day (or ever): top-ups and payouts made outside CREOMS may be missing. */
   xenditStale: boolean;
   /** A Manager may sync with Xendit. */
