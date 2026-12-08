@@ -104,6 +104,15 @@ describe("the Transactions ledger", () => {
     expect(buildLedger(null, null, [base, waiting]).map((e) => [e.status, e.source])).toEqual([["successful", "refund"], ["pending", "refund"]]);
   });
 
+  it("dates a refund when it was made, not when its confirmation arrived", () => {
+    const refund = { refundId: "ref_1", returnId: null, number: "Order #5642 cancelled", orderId: 5642, customer: "Ana Reyes",
+      amountInCentavos: 36_600, method: "gcash", reference: "rfd-1", settledBy: "Mario Cruz", status: "succeeded" as const,
+      refundedAt: new Date("2026-12-08T02:29:00Z"), createdAt: new Date("2026-12-07T10:23:00Z") };
+    expect(buildLedger(null, [], [refund])[0].createdAt).toEqual(new Date("2026-12-07T10:23:00Z"));
+    // A refund recorded on a Return only has no separate creation time.
+    expect(buildLedger(null, [], [{ ...refund, refundId: undefined, createdAt: undefined }])[0].createdAt).toEqual(new Date("2026-12-08T02:29:00Z"));
+  });
+
   it("lists Cash on Delivery still to collect as a pending payment that the money cards leave out", () => {
     const entries = buildLedger(null, [], null, [{ orderId: 9, createdAt: new Date("2026-11-30T01:00:00Z"), amount: 30_000 }]);
     expect(entries).toMatchObject([{ id: "cod-to-collect-9", status: "pending", type: "cod", method: "cod", source: "cod-to-collect", orderId: 9 }]);

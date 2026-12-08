@@ -721,7 +721,7 @@ const PAYMENTS = ["Payments"];
 
 const paid = { id: "txn_1", type: "PAYMENT", status: "SUCCESSFUL", amountInCentavos: 119_700, channelCode: "PH_GCASH", channelCategory: "EWALLET",
   referenceId: "order-1046", createdAt: new Date("2026-10-19T12:52:00Z") };
-const ledgerOf = (entries: LedgerView["entries"]): LedgerView => ({ entries, period: "30-days", xendit: { balanceInCentavos: 0, testMode: true, truncated: false, syncedAt: new Date("2026-11-30T08:00:00Z"), syncedByName: "Mario Cruz" }, xenditStale: false, canSync: false, codRead: true });
+const ledgerOf = (entries: LedgerView["entries"]): LedgerView => ({ entries, period: "30-days", xendit: { balanceInCentavos: 0, testMode: true, truncated: false, syncedAt: new Date("2026-11-30T08:00:00Z"), syncedByName: "Mario Cruz", linesSyncedAt: new Date("2026-11-30T08:00:00Z") }, xenditStale: false, canSync: false, codRead: true });
 
 describe("the Transactions page after manual proofs were retired (#826)", () => {
   it("has the tabs All, Payment, Payout, Refund and Others: no proof or work tabs", () => {

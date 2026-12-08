@@ -57,3 +57,10 @@ it("reads Xendit's own status from the storefront's 502 to tell a rate limit, a 
   configure(answer(500));
   expect(await readXenditLedger()).toEqual({ ok: false, failure: "xendit-error" });
 });
+
+it("keeps Xendit's balance when the storefront says only the transaction list failed", async () => {
+  configure(() => Response.json({ error: "Xendit could not be reached.", xenditStatus: 500, xenditCode: "SERVER_ERROR", balanceInCentavos: 100311606, testMode: true }, { status: 502 }));
+  expect(await readXenditLedger()).toEqual({ ok: false, failure: "xendit-error", balance: { balanceInCentavos: 100311606, testMode: true } });
+  configure(() => Response.json({ error: "Xendit could not be reached.", xenditStatus: 500, balanceInCentavos: 1.5 }, { status: 502 }));
+  expect(await readXenditLedger()).toEqual({ ok: false, failure: "xendit-error" });
+});

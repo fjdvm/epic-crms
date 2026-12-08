@@ -24,4 +24,7 @@ CREATE TABLE IF NOT EXISTS crms.xendit_sync (
   synced_by_id       text NOT NULL,
   synced_by_name     text NOT NULL
 );
+-- When Xendit's transaction lines were last listed (2026-12-08): a sync can save the balance alone when Xendit's
+-- list fails, so the balance's time (synced_at) and the lines' time are kept apart. Null until a list succeeds.
+ALTER TABLE crms.xendit_sync ADD COLUMN IF NOT EXISTS lines_synced_at timestamptz;
 COMMIT;

@@ -213,7 +213,7 @@ export function fromRefund(r: RefundRow): LedgerEntry {
   const state = r.status ?? "manual-done";
   const channel = (r.method && REFUND_METHOD[r.method]) || { label: "—", method: "other" as const, logo: null };
   return {
-    id: `refund-${r.refundId ?? `return-${r.returnId}`}`, createdAt: r.refundedAt,
+    id: `refund-${r.refundId ?? `return-${r.returnId}`}`, createdAt: r.createdAt ?? r.refundedAt,
     status: state === "succeeded" || state === "manual-done" ? "successful" : state === "failed" ? "failed" : "pending",
     type: "refund", amount: r.amountInCentavos, channel: channel.label, method: channel.method, logo: channel.logo,
     reference: r.reference ?? r.number, orderId: r.orderId, source: "refund", refund: r,
@@ -276,7 +276,7 @@ export interface LedgerView {
    * The last "Sync with Xendit": the balance then and who ran it. The page never reads Xendit itself; its Xendit lines
    * are the shop's saved copy. Null before the first sync, or when the saved copy could not be read.
    */
-  xendit: { balanceInCentavos: number; testMode: boolean; truncated: boolean; syncedAt: Date; syncedByName: string } | null;
+  xendit: { balanceInCentavos: number; testMode: boolean; truncated: boolean; syncedAt: Date; syncedByName: string; linesSyncedAt: Date | null } | null;
   /**
    * Centavos the shop's own records show moving through Xendit since the last sync (or ever, before one): online
    * payments in, less refunds Xendit sent. Added to the synced balance for the Balance card. Null when unreadable.

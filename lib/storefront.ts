@@ -544,7 +544,12 @@ export function xenditLedgerFailure(xenditStatus: unknown): XenditLedgerFailure 
   return "xendit-error";
 }
 
-export type XenditLedgerRead = { ok: true; ledger: XenditLedger } | { ok: false; failure: XenditLedgerFailure };
+/** Xendit's balance on its own, when the balance answered but the transaction list did not. Centavos. */
+export interface XenditBalance { balanceInCentavos: number; testMode: boolean }
+
+export type XenditLedgerRead =
+  | { ok: true; ledger: XenditLedger }
+  | { ok: false; failure: XenditLedgerFailure; balance?: XenditBalance };
 
 /**
  * Reads the shop's Xendit transactions created in [from, to) and its live cash balance through the storefront,
@@ -568,7 +573,12 @@ export async function readXenditLedger(range: { from?: Date; to?: Date } = {}): 
       const failed = await response.json().catch(() => null) as { xenditStatus?: unknown; xenditCode?: unknown } | null;
       console.error(`The storefront Xendit ledger answered ${response.status}`,
         failed?.xenditStatus ? `(Xendit ${String(failed.xenditStatus)}${failed.xenditCode ? ` ${String(failed.xenditCode)}` : ""})` : "");
-      return { ok: false, failure: response.status === 502 ? xenditLedgerFailure(failed?.xenditStatus) : "unreachable" };
+      if (response.status !== 502) return unreachable;
+      // Xendit's balance can answer while its transaction list fails; the storefront then sends the balance alone.
+      const balance = failed && Number.isSafeInteger((failed as { balanceInCentavos?: unknown }).balanceInCentavos)
+        ? { balanceInCentavos: (failed as { balanceInCentavos: number }).balanceInCentavos, testMode: (failed as { testMode?: unknown }).testMode === true }
+        : undefined;
+      return { ok: false, failure: xenditLedgerFailure(failed?.xenditStatus), ...(balance ? { balance } : {}) };
     }
     const body = await response.json();
     if (!Array.isArray(body.transactions) || !Number.isSafeInteger(body.balanceInCentavos)) {

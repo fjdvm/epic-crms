@@ -34,7 +34,7 @@ const xendit = {
 };
 const cod = [{ orderId: 4001, collectedAt: new Date("2026-11-29T03:00:00Z"), amount: 52_000 }];
 const view = (overrides: Partial<LedgerView> = {}): LedgerView => ({
-  entries: buildLedger(xendit.transactions, cod), period: "7-days", xendit: { balanceInCentavos: 100_070_900, testMode: true, truncated: false, syncedAt: new Date("2026-11-30T08:00:00Z"), syncedByName: "Mario Cruz" }, xenditStale: false, canSync: true, codRead: true, ...overrides,
+  entries: buildLedger(xendit.transactions, cod), period: "7-days", xendit: { balanceInCentavos: 100_070_900, testMode: true, truncated: false, syncedAt: new Date("2026-11-30T08:00:00Z"), syncedByName: "Mario Cruz", linesSyncedAt: new Date("2026-11-30T08:00:00Z") }, xenditStale: false, canSync: true, codRead: true, ...overrides,
 });
 const card = (label: RegExp) => screen.getByText(label).parentElement!;
 

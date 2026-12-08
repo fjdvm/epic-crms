@@ -29,7 +29,8 @@ export function XenditSyncButton({ period }: { period: TransactionPeriod }) {
     }
     setBusy(false);
     if (result.ok) {
-      toast.success(result.message);
+      if (result.partial) toast.warning(result.message);
+      else toast.success(result.message);
       router.refresh();
     } else toast.error(result.reason);
   }

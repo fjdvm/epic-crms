@@ -19,7 +19,7 @@ afterEach(cleanup);
 const refund: RefundRow = { returnId: 15, number: "RMA-15", orderId: 7, customer: "Maria Santos", amountInCentavos: 120_000,
   method: "gcash", reference: "GC-9981", settledBy: "Mario Cruz", refundedAt: new Date("2026-11-20T03:00:00Z") };
 
-const XENDIT = { truncated: false, balanceInCentavos: 0, testMode: true, syncedAt: new Date("2026-11-30T08:00:00Z"), syncedByName: "Mario Cruz" };
+const XENDIT = { truncated: false, balanceInCentavos: 0, testMode: true, syncedAt: new Date("2026-11-30T08:00:00Z"), syncedByName: "Mario Cruz", linesSyncedAt: new Date("2026-11-30T08:00:00Z") };
 const ledger = (refunds: RefundRow[] | null, transactions: Parameters<typeof buildLedger>[0] = null): LedgerView => ({
   entries: buildLedger(transactions, [], refunds), period: "30-days", xendit: transactions && XENDIT, xenditStale: false, canSync: false, codRead: true,
 });
