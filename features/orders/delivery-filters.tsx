@@ -24,7 +24,7 @@ export const DELIVERY_FILTERS: readonly FilterField<FulfilmentOrder>[] = [
   { key: "lalamove", label: "Lalamove status", value: (o) => (o.lalamove ? lalamoveStatusLabel(o.lalamove.status) : null) },
   { key: "flags", label: "Needs attention", options: [
     { value: "failed", label: "Failed delivery open" },
-    // Cash on Delivery is hidden for now (2026-12-06).
+    // Cash on Delivery is hidden while COD_ENABLED is off (on since 2026-12-08).
     ...(COD_ENABLED ? [{ value: "cash", label: "Cash to record" }] : []),
   ], value: (o) => (o.failedOpen ? "failed" : o.cashToRecord ? "cash" : null) },
   { key: "customer", label: "Customer", value: (o) => o.customerName },

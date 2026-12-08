@@ -44,7 +44,7 @@ const ROWS: Row[] = [
   { key: "cancelRequests", icon: Ban, tone: "text-[#b45309]", title: "Cancel requests to decide", href: "/orders?tab=cancel-requests" },
   { key: "overdueOrders", icon: AlarmClock, tone: "text-[#b91c1c]", title: "Orders Overdue to confirm", href: "/orders?tab=to-pay" },
   { key: "ordersToPack", icon: Package, tone: "text-[#5b2a86]", title: "Orders to pack", href: "/delivery" },
-  // Cash on Delivery is hidden for now (2026-12-06).
+  // Cash on Delivery is hidden while COD_ENABLED is off (on since 2026-12-08).
   ...(COD_ENABLED ? [{ key: "codToCollect", icon: Banknote, tone: "text-[#1d4ed8]", title: "COD to collect", href: "/delivery", extra: (q: { centavos: number }) => pesos.format(q.centavos / 100) } satisfies Row] : []),
   { key: "openTickets", icon: Ticket, tone: "text-[#b91c1c]", title: "Open Tickets", href: "/tickets?tab=open", extra: (q) => `${q.overdue} Overdue` },
   { key: "returns", icon: RotateCcw, tone: "text-[#b45309]", title: "Returns to decide", href: "/refund-requests?tab=pending" },

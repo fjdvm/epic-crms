@@ -149,7 +149,7 @@ export async function loadFulfilmentBoard(
       left join lateral (
         select status, updated_at from public.order_lalamove_bookings where order_id = o.id order by created_at desc limit 1
       ) b on true
-      -- Cash on Delivery Orders are hidden for now (2026-12-06).
+      -- Cash on Delivery Orders are hidden while COD_ENABLED is off (on since 2026-12-08).
       where ${sql.unsafe(shownOrdersSql("o"))} and (o.status in ('placed', 'confirmed', 'awaiting payment', 'paid', 'preparing', 'dispatched')
         or (o.status in ('delivered', 'received')
           and o.delivered_at >= ${completedSince}

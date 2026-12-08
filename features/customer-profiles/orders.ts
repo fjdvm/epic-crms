@@ -52,7 +52,7 @@ export const orderAnchor = (orderId: number) => `order-${orderId}`;
 
 /** A Customer's Orders, newest first. */
 export async function getCustomerOrders(sql: postgres.Sql, customerId: string): Promise<CustomerOrder[]> {
-  // Cash on Delivery Orders are hidden for now (2026-12-06).
+  // Cash on Delivery Orders are hidden while COD_ENABLED is off (on since 2026-12-08).
   return fetchOrders(sql, sql`o.customer_id = ${customerId} and ${sql.unsafe(shownOrdersSql("o"))}`);
 }
 

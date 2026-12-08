@@ -42,7 +42,7 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
   /** A Manager may retry, check or record a refund by hand. */
   canManage?: boolean;
   initialTab?: TransactionsTab;
-  /** Cash on Delivery is shown; hidden for now (owner's decision, 2026-12-06). */
+  /** Cash on Delivery is shown; on since the owner's decision of 2026-12-08. */
   codEnabled?: boolean;
 }) {
   const [tab, setTab] = useState<TransactionsTab>(initialTab);

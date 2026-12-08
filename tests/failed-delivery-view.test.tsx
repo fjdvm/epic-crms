@@ -44,7 +44,7 @@ describe("the Failed delivery screen", () => {
     vi.mocked(changeFailedDelivery).mockResolvedValue({ ok: true, attemptId: "x" });
     render(<FailedDeliveryView order={order} attempts={[]} role="staff" writeOff={none} />);
     expect(screen.getByRole("radio", { name: "Recipient unreachable" })).toBeTruthy();
-    expect(screen.queryByRole("radio", { name: "Refused to pay COD" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Refused to pay COD" })).toBeTruthy();
     expect(screen.queryByRole("radio", { name: "No rider found" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Damaged in transit" }));
     expect(screen.getByTestId("failed-next-step").textContent).toContain("The refund is in full.");

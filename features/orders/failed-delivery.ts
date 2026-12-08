@@ -34,7 +34,7 @@ export function flagFor(flags: readonly FailedDeliveryFlag[] | undefined, orderI
   return flags?.find((flag) => flag.orderId !== orderId) ?? null;
 }
 
-/** The reasons Staff are offered; Cash on Delivery's is hidden while COD is (2026-12-06), but older records keep it. */
+/** The reasons Staff are offered; Cash on Delivery's shows only while COD_ENABLED is on (on since 2026-12-08). */
 export const REASON_CHOICES: readonly string[] = COD_ENABLED ? FAILED_REASONS : FAILED_REASONS.filter((reason) => reason !== "Refused to pay COD");
 
 /**

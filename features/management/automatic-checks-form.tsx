@@ -132,7 +132,7 @@ export function AutomaticChecksForm({ initial, overdueUrl = null }: { initial: A
       }
     >
       <div className="grid grid-cols-2 gap-4">
-        {/* Cash on Delivery is hidden for now (2026-12-06); its saved flags are kept. */}
+        {/* Cash on Delivery is hidden while COD_ENABLED is off (on since 2026-12-08); its saved flags are kept. */}
         {COD_ENABLED ? (
           <div className={panel}>
             <h4 className={panelTitle}>Cash on delivery flags</h4>

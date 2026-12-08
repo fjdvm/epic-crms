@@ -16,11 +16,10 @@ export function refundDestination(method: string): string | null {
 }
 
 /**
- * Cash on Delivery is hidden, not retired (owner's decision, 2026-12-06): the storefront no longer offers it, and CREOMS
- * shows no COD Order, payment, flag or setting anywhere. Its code and saved rows stay, switched off here, so it can come
- * back by turning this on.
+ * Cash on Delivery is offered again (owner's decision, 2026-12-08, after being hidden on 2026-12-06): CREOMS shows COD
+ * Orders, payments, flags and settings everywhere. Turning this off hides them all again; saved rows are kept.
  */
-export const COD_ENABLED = false;
+export const COD_ENABLED = true;
 
 /** An Order CREOMS keeps out of sight: one paid by Cash on Delivery while COD is hidden. */
 export const isHiddenPayment = (method: string): boolean => !COD_ENABLED && method === "cash-on-delivery";
