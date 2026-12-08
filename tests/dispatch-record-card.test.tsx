@@ -160,6 +160,22 @@ describe("booking Lalamove from the dispatch dialog", () => {
     fulfillmentMethod: "delivery", paymentMethod: "gcash", deliveredAt: null, packedBy: null, failedOpen: false, courier: null, lalamove: null, cashToRecord: false,
   }] }} />);
 
+  it("sends an optional note to the rider, shown only when booking Lalamove here", () => {
+    vi.mocked(bookLalamoveAndDispatch).mockReturnValue(new Promise(() => {}));
+    board();
+    fireEvent.click(screen.getByRole("button", { name: "Mark as dispatched" }));
+    const dialog = screen.getByRole("alertdialog");
+    const note = within(dialog).getByLabelText("Note to the rider (optional)");
+    expect(note.getAttribute("maxLength")).toBe("200");
+    fireEvent.change(note, { target: { value: " Call on arrival " } });
+    expect(within(dialog).getByText("17/200")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "I booked it myself" }));
+    expect(within(dialog).queryByLabelText("Note to the rider (optional)")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Book Lalamove now" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Book Lalamove and dispatch" }));
+    expect(bookLalamoveAndDispatch).toHaveBeenCalledWith(4, "Call on arrival");
+  });
+
   it("books without courier fields and waits for Lalamove instead of moving the Order at once", async () => {
     const pending = deferred<Awaited<ReturnType<typeof bookLalamoveAndDispatch>>>();
     vi.mocked(bookLalamoveAndDispatch).mockReturnValue(pending.promise);
@@ -171,7 +187,7 @@ describe("booking Lalamove from the dispatch dialog", () => {
     expect(within(dialog).queryByLabelText("Booking share link")).toBeNull();
     expect(within(dialog).getByTestId("lalamove-booking-note").textContent).toContain("tracking link goes to the Customer");
     fireEvent.click(within(dialog).getByRole("button", { name: "Book Lalamove and dispatch" }));
-    expect(bookLalamoveAndDispatch).toHaveBeenCalledWith(4);
+    expect(bookLalamoveAndDispatch).toHaveBeenCalledWith(4, undefined);
     expect(dispatchOrder).not.toHaveBeenCalled();
     // An outside effect: the dialog stays open with its busy label until Lalamove answers.
     expect(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Booking Lalamove…" })).toBeTruthy();

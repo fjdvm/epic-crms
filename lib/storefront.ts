@@ -192,9 +192,9 @@ export type LalamoveBookingResult = { ok: true; booking: LalamoveBooking } | { o
 
 /**
  * Books a Lalamove rider through the storefront, which holds the Lalamove keys. Booking is an outside effect, so the caller waits
- * for this answer. A repeat for an Order with a live booking gets that same booking back.
+ * for this answer. A repeat for an Order with a live booking gets that same booking back. Staff's optional note goes to the rider.
  */
-export async function bookStorefrontLalamove(id: number, staff: { staffId: string; staffName: string }): Promise<LalamoveBookingResult> {
+export async function bookStorefrontLalamove(id: number, staff: { staffId: string; staffName: string }, note?: string): Promise<LalamoveBookingResult> {
   const origin = process.env.CREOMS_STOREFRONT_URL;
   const secret = process.env.CREOMS_SERVICE_SECRET;
   if (!origin || !secret || secret.length < 32) return { ok: false, reason: "Storefront is not configured." };
@@ -202,7 +202,7 @@ export async function bookStorefrontLalamove(id: number, staff: { staffId: strin
     const response = await fetch(new URL(`/api/internal/orders/${id}/lalamove`, origin), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${credential(secret)}` },
-      body: JSON.stringify(staff), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000),
+      body: JSON.stringify(note ? { ...staff, note } : staff), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000),
     });
     const body = await response.json();
     if (!response.ok) return { ok: false, reason: upstream(body?.error, "Lalamove booking was refused.") };

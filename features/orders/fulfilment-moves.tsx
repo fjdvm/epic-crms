@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { NumericInput } from "@/components/ui/numeric-input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { requiredMark } from "@/lib/required";
@@ -14,7 +15,7 @@ import { OrderActionDialog } from "./action-dialog";
 import { LalamoveSteps } from "./lalamove-steps";
 import { bookLalamoveAndDispatch, deliverOrder, dispatchOrder, startPreparing } from "./actions";
 import { CourierFields, useCourierForm } from "./courier-fields";
-import { LINK_MAX, linkProblem } from "./dispatch-record";
+import { LINK_MAX, linkProblem, RIDER_NOTE_MAX } from "./dispatch-record";
 import { formatPesos } from "@/features/customer-profiles/format";
 import { readyToPrepare } from "./fulfilment";
 
@@ -116,6 +117,7 @@ type BookingMode = "lalamove" | "manual";
 function DispatchDelivery({ id, triggerClassName, triggerLabel, triggerVariant, onMove, ...control }: DialogControl & Trigger & { id: number; onMove?: (status: MoveStatus) => void }) {
   const form = useCourierForm();
   const [mode, setMode] = useState<BookingMode>("lalamove");
+  const [note, setNote] = useState("");
   const booking = mode === "lalamove";
 
   return (
@@ -129,7 +131,7 @@ function DispatchDelivery({ id, triggerClassName, triggerLabel, triggerVariant, 
       confirm={booking ? "Book Lalamove and dispatch" : "Mark as dispatched"}
       busy={booking ? "Booking Lalamove…" : "Dispatching…"}
       disabled={!booking && !form.valid}
-      run={() => booking ? bookLalamoveAndDispatch(id) : dispatchOrder(id, form.input)}
+      run={() => booking ? bookLalamoveAndDispatch(id, note.trim() || undefined) : dispatchOrder(id, form.input)}
       // Booking a rider is an outside effect: it waits for Lalamove instead of showing the move at once.
       onOptimistic={booking ? undefined : onMove && (() => onMove("dispatched"))}
       successMessage={booking ? `Lalamove booked. Order #${id} dispatched.` : `Order #${id} dispatched.`}
@@ -144,6 +146,24 @@ function DispatchDelivery({ id, triggerClassName, triggerLabel, triggerVariant, 
           CREOMS books Lalamove for the Customer&apos;s pin now, and the tracking link goes to the Customer by itself. The shop pays any difference from the fee quoted at checkout. The rider details fill in by themselves. Test keys: no real rider comes.
         </p>
       ) : <CourierFields form={form} />}
+      {booking ? (
+        <div className="space-y-1.5">
+          <Label htmlFor={`rider-note-${id}`}>Note to the rider (optional)</Label>
+          <Textarea
+            id={`rider-note-${id}`}
+            rows={2}
+            maxLength={RIDER_NOTE_MAX}
+            placeholder="Call on arrival, gate code 1234"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            aria-describedby={`rider-note-${id}-hint`}
+          />
+          <p id={`rider-note-${id}-hint`} className="flex justify-between text-xs text-[#71717a]">
+            <span>Lalamove shows it to the rider under Note to drivers, after the Order number.</span>
+            <span>{note.length}/{RIDER_NOTE_MAX}</span>
+          </p>
+        </div>
+      ) : null}
     </OrderActionDialog>
   );
 }
