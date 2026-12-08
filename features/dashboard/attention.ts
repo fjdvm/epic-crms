@@ -6,7 +6,7 @@ import {
 import { DEFAULT_HISTORY, firstReplyHoursSql, type TargetHistory } from "@/features/tickets/service-level";
 import { COD_ENABLED, shownOrdersSql } from "@/features/orders/payment-methods";
 
-// Cash on Delivery Orders are hidden for now (2026-12-06): no queue counts them.
+// Cash on Delivery Orders are hidden while COD_ENABLED is off (on since 2026-12-08): no queue counts them.
 const SHOWN = shownOrdersSql("orders");
 
 /** One Needs attention queue: how much work waits, and since when the oldest of it has. */

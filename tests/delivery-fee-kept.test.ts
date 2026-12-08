@@ -18,6 +18,8 @@ it("keeps the delivery fee only for a failed delivery the Customer caused (same 
   expect(keptDeliveryFee({ reason: "Customer not home", deliveryFeeInCentavos: null })).toBe(0);
 });
 
-it("offers Staff Recipient unreachable, and hides Refused to pay COD while COD is off", () => {
-  expect(REASON_CHOICES).toEqual(["Recipient unreachable", "Customer not home", "Wrong or incomplete address", "Refused the item", "Damaged in transit"]);
+it("offers Staff Recipient unreachable and, with COD on, Refused to pay COD", () => {
+  expect(REASON_CHOICES).toEqual(FAILED_REASONS);
+  expect(REASON_CHOICES).toContain("Recipient unreachable");
+  expect(REASON_CHOICES).toContain("Refused to pay COD");
 });

@@ -102,7 +102,7 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
   const tab = query.tab ?? "all";
   const pageSize = query.pageSize ?? ORDERS_PAGE_SIZE;
   const phase = sql.unsafe(PHASE_SQL);
-  // Cash on Delivery Orders are hidden for now (2026-12-06): no tab counts or lists them.
+  // Cash on Delivery Orders are hidden while COD_ENABLED is off (on since 2026-12-08): no tab counts or lists them.
   const shown = sql.unsafe(shownOrdersSql("o"));
 
   const grouped = await sql<{ phase: OrderPhase; count: number }[]>`
@@ -330,7 +330,7 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
     const sql = connect();
     const order = await getOrderById(sql, orderId);
 
-    // A Cash on Delivery Order is hidden for now (2026-12-06): it opens as no such Order.
+    // A Cash on Delivery Order is hidden while COD_ENABLED is off (on since 2026-12-08): it opens as no such Order.
     if (!order || isHiddenPayment(order.paymentMethod)) return { ok: true, order: null };
 
     const [customer] = await sql<{ id: string; full_name: string; deleted: boolean; paid_by_id: string | null; paid_by_name: string | null; paid_at: Date | null; packed_by_id: string | null; packed_by_name: string | null; packed_at: string | null; delivery_photo_file_id: string | null; delivery_photo_removed_at: string | null; cod_amount: string | null; cod_at: string | null; cod_by_name: string | null; free_delivery: boolean; free_delivery_threshold: number | null; lalamove_quote: number | null; failed_open: boolean; failed_reason: string | null; lalamove_live: boolean; delivery_proof_url: string | null; completed_at: Date | null; window_extended: boolean }[]>`

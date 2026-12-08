@@ -43,7 +43,7 @@ export async function loadTransactions(period: TransactionPeriod, { manager, now
     // The shop's saved copy of Xendit's lines and balance; Xendit itself is read only by a Manager's Sync with Xendit,
     // so opening the page is never rate-limited. Null (unreadable) leaves the work tabs working.
     savedXendit,
-    // Cash on Delivery is hidden for now (2026-12-06): none of it is read or listed.
+    // Cash on Delivery is hidden while COD_ENABLED is off (on since 2026-12-08): none of it is read or listed.
     COD_ENABLED ? codCollections(database(), range).catch((error) => {
       console.error("COD collections could not be read", error);
       return null;

@@ -86,7 +86,7 @@ export async function loadDelivery(sql: postgres.Sql, orderId: number, withRider
       select * from public.order_lalamove_bookings where order_id = o.id order by created_at desc limit 1
     ) b on true
     where o.id = ${orderId}`;
-  // A Cash on Delivery Order is hidden for now (2026-12-06): it opens as no such delivery.
+  // A Cash on Delivery Order is hidden while COD_ENABLED is off (on since 2026-12-08): it opens as no such delivery.
   if (!row || isHiddenPayment(row.payment_method)) return null;
   const lat = coordinate(row.latitude, 90);
   const lng = coordinate(row.longitude, 180);

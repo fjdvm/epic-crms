@@ -45,7 +45,7 @@ export default async function TransactionPage({ params }: PageProps<"/transactio
   if (!key) notFound();
 
   if (key.kind === "cod") {
-    // Cash on Delivery is hidden for now (2026-12-06).
+    // Cash on Delivery is hidden while COD_ENABLED is off (on since 2026-12-08).
     if (!COD_ENABLED) notFound();
     const order = await transactionOrder(database(), key.orderId);
     if (!order?.cod) notFound();
