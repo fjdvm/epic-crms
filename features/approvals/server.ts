@@ -1,3 +1,4 @@
+import { formatPesos } from "@/features/customer-profiles/format";
 import { changeDispatchedCancellation } from "@/lib/storefront";
 import { after } from "next/server";
 import { crmsDatabase } from "@/lib/crms-db";
@@ -57,7 +58,7 @@ async function emailManagers(request: ApprovalRequest, people: { id: string; ema
   if (request.status !== "waiting-manager") return;
   const { sendAppEmail } = await import("@/lib/gateway");
   const amount = Number(request.amount_in_centavos);
-  const paid = amount > 0 ? ` They paid ₱${(amount / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })}, which is refunded through Xendit if you approve.` : "";
+  const paid = amount > 0 ? ` They paid ${formatPesos(amount)}, which is refunded through Xendit if you approve.` : "";
   for (const person of people) {
     if (!person.email || !person.modules.includes(request.module) || shopRole(person.role ?? "") !== "manager") continue;
     await sendAppEmail({

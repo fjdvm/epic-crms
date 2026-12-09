@@ -8,10 +8,9 @@ import type { Attention } from "./attention";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CircleCheck } from "lucide-react";
 import { COD_ENABLED } from "@/features/orders/payment-methods";
+import { formatPesos } from "@/features/customer-profiles/format";
 
 const CARD = "flex min-w-0 flex-col gap-3 rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]";
-
-const pesos = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 });
 
 const HOUR = 60 * 60 * 1000;
 
@@ -45,7 +44,7 @@ const ROWS: Row[] = [
   { key: "overdueOrders", icon: AlarmClock, tone: "text-[#b91c1c]", title: "Orders Overdue to confirm", href: "/orders?tab=to-pay" },
   { key: "ordersToPack", icon: Package, tone: "text-[#5b2a86]", title: "Orders to pack", href: "/delivery" },
   // Cash on Delivery is hidden while COD_ENABLED is off (on since 2026-12-08).
-  ...(COD_ENABLED ? [{ key: "codToCollect", icon: Banknote, tone: "text-[#1d4ed8]", title: "COD to collect", href: "/delivery", extra: (q: { centavos: number }) => pesos.format(q.centavos / 100) } satisfies Row] : []),
+  ...(COD_ENABLED ? [{ key: "codToCollect", icon: Banknote, tone: "text-[#1d4ed8]", title: "COD to collect", href: "/delivery", extra: (q: { centavos: number }) => formatPesos(q.centavos) } satisfies Row] : []),
   { key: "openTickets", icon: Ticket, tone: "text-[#b91c1c]", title: "Open Tickets", href: "/tickets?tab=open", extra: (q) => `${q.overdue} Overdue` },
   { key: "returns", icon: RotateCcw, tone: "text-[#b45309]", title: "Returns to decide", href: "/refund-requests?tab=pending" },
   { key: "lowFeedback", icon: Star, tone: "text-[#b91c1c]", title: "Low Feedback to review", href: "/feedback" },

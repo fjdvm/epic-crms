@@ -14,7 +14,7 @@ import { LiveRow } from "./live-row";
 import { StageBadge } from "./stage-badge";
 import { CustomerSort } from "./customer-sort";
 import { PendingList, StageNavigation } from "./stage-tabs";
-import { formatDate, formatWholePesos } from "./format";
+import { formatDate, formatPesos } from "./format";
 import { formatMobile } from "./mobile";
 
 export interface ListParams {
@@ -144,7 +144,7 @@ export function CustomerListView({ list, params }: { list: CustomerList; params:
                     <StageBadge stage={row.stage} />
                   </div>
                   <div className={cn(CELL, COLUMNS[3].className)}>{row.orders}</div>
-                  <div className={cn(CELL, COLUMNS[4].className)}>{formatWholePesos(row.totalSpent)}</div>
+                  <div className={cn(CELL, COLUMNS[4].className)}>{formatPesos(row.totalSpent)}</div>
                   <div className={cn(CELL, COLUMNS[5].className)}>
                     {row.lastOrder ? formatDate(row.lastOrder) : "No orders yet"}
                   </div>

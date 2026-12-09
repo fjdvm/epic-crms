@@ -1,3 +1,4 @@
+import { formatPesos } from "@/features/customer-profiles/format";
 import { maskText } from "@/features/tickets/ai-text";
 import { ORDERS_MODULE, PAYMENTS_MODULE, TICKETS_MODULE } from "@/lib/portal/config";
 
@@ -18,7 +19,7 @@ const STAT_LABELS: Record<string, string> = {
 // Words, not "2026-11-30": the phone-number mask would hide a dashed date.
 const DATE = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const dayLabel = (at: Date) => DATE.format(at);
-const peso = (centavos: number) => `₱${(centavos / 100).toLocaleString("en-PH", { maximumFractionDigits: 0 })}`;
+const peso = formatPesos;
 
 function topProducts(products: ProductFigures[] | null, limit: number): string[] {
   return (products ?? [])

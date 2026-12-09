@@ -291,7 +291,7 @@ export function ReturnDetailView({
               <h2 className={CARD_TITLE}>Replacement Order</h2>
               <p className="text-sm text-[#1f1a2e]">
                 <Link href={`/orders/${detail.replacementOrderId}`} className="font-medium text-[#5b2a86]">Order #{detail.replacementOrderId}</Link>
-                {" "}· ₱0, packed and dispatched like any Order. The shop pays the courier.
+                {" "}· ₱0.00, packed and dispatched like any Order. The shop pays the courier.
               </p>
               {detail.replacement && (
                 <p className="text-sm text-[#6e6680]">

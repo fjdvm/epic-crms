@@ -314,27 +314,33 @@ describe("moving an Order on the board", () => {
     expect(within(stages).getByText("Assigning").closest("li")?.getAttribute("aria-current")).toBe("step");
   });
 
-  it("starts the link with Lalamove's share link, and rolls the card back with the reason when the store refuses", async () => {
+  it("uses the share link from dispatch as the proof without asking again, and rolls the card back with the reason when the store refuses", async () => {
     const pending = deferred<Awaited<ReturnType<typeof deliverOrder>>>();
     vi.mocked(deliverOrder).mockReturnValue(pending.promise);
     const share = "https://share.lalamove.com/ll1";
     board({ dispatched: [card({ status: "dispatched", lalamoveLive: true, courier: { name: "Lalamove", trackingUrl: share, rider: null }, lalamove: { status: "PICKED_UP", updatedAt: new Date() } })] });
     fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "Mark as delivered" }));
     const dialog = screen.getByRole("alertdialog", { name: "Mark Order #1042 as delivered?" });
-    expect((within(dialog).getByLabelText(/Courier's delivery link/) as HTMLInputElement).value).toBe(share);
+    expect(within(dialog).queryByLabelText(/Courier's delivery link/)).toBeNull();
+    expect(within(dialog).getByRole("link", { name: share }).getAttribute("href")).toBe(share);
     fireEvent.click(within(dialog).getByRole("button", { name: "Mark as delivered" }));
     expect(within(column("Completed")).getByRole("link", { name: "#1042" })).toBeTruthy();
 
     await act(async () => pending.settle({ ok: false, reason: "Lalamove already reported this Order. Refresh it." }));
     expect(toast.error).toHaveBeenCalledWith("Lalamove already reported this Order. Refresh it.");
     await waitFor(() => expect(within(column("To receive")).getByRole("link", { name: "#1042" })).toBeTruthy());
-    expect(vi.mocked(deliverOrder).mock.calls[0]).toEqual([1042, share, undefined]);
+    expect(vi.mocked(deliverOrder).mock.calls[0]).toEqual([1042, undefined, undefined]);
   });
 
-  it("starts the link empty on a manual booking", () => {
+  it("asks for no second link on a manual booking: the link given at dispatch is the proof (owner's decision, 2026-12-09)", async () => {
+    vi.mocked(deliverOrder).mockResolvedValue(moved(1042, "delivered"));
     board({ dispatched: [card({ status: "dispatched", courier: { name: "Grab", trackingUrl: "https://grab.test/1", rider: null } })] });
     fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "Mark as delivered" }));
-    expect((within(screen.getByRole("alertdialog")).getByLabelText(/Courier's delivery link/) as HTMLInputElement).value).toBe("");
+    const dialog = screen.getByRole("alertdialog");
+    expect(within(dialog).queryByLabelText(/Courier's delivery link/)).toBeNull();
+    expect(within(dialog).getByText(/courier link from dispatch as the proof/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Mark as delivered" }));
+    await waitFor(() => expect(deliverOrder).toHaveBeenCalledWith(1042, undefined, undefined));
   });
 
   it.each([

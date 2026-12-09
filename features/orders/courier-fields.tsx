@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
-import { COURIERS, LINK_MAX, RIDER_NAME_MAX, RIDER_PLATE_MAX, bookingLinkProblem, riderProblem, type CourierInput } from "./dispatch-record";
+import { COURIERS, LINK_MAX, RIDER_NAME_MAX, RIDER_PLATE_MAX, bookingLinkProblem, riderNameInput, riderPhoneInput, riderProblem, type CourierInput } from "./dispatch-record";
 
 type Field = "link" | "name" | "plate" | "phone";
 
@@ -54,13 +54,13 @@ export function CourierFields({ form, idPrefix = "" }: { form: ReturnType<typeof
       </div>
       <div className="space-y-1.5">
         <Label required htmlFor={`${idPrefix}rider-name`} className="text-[13px] font-medium text-foreground">Rider name</Label>
-        <Input id={`${idPrefix}rider-name`} autoComplete="off" maxLength={RIDER_NAME_MAX} value={input.riderName} onChange={e => set.riderName(e.target.value)} onBlur={() => touch("name")} aria-required aria-invalid={riderErrors.name ? true : undefined} />
+        <Input id={`${idPrefix}rider-name`} autoComplete="off" maxLength={RIDER_NAME_MAX} value={input.riderName} onChange={e => set.riderName(riderNameInput(e.target.value))} onBlur={() => touch("name")} aria-required aria-invalid={riderErrors.name ? true : undefined} />
         {riderErrors.name ? <p role="alert" className="text-xs text-[#dc2626]">{riderErrors.name}</p> : null}
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1.5">
           <Label required htmlFor={`${idPrefix}rider-contact`} className="text-[13px] font-medium text-foreground">Rider contact</Label>
-          <Input id={`${idPrefix}rider-contact`} type="tel" autoComplete="off" value={input.riderPhone} onChange={e => set.riderPhone(e.target.value.replace(/[^\d+]/g, ""))} onBlur={() => touch("phone")} aria-required aria-invalid={riderErrors.phone ? true : undefined} />
+          <Input id={`${idPrefix}rider-contact`} type="tel" inputMode="numeric" autoComplete="off" placeholder="09XXXXXXXXX" value={input.riderPhone} onChange={e => set.riderPhone(riderPhoneInput(e.target.value))} onBlur={() => touch("phone")} aria-required aria-invalid={riderErrors.phone ? true : undefined} />
           {riderErrors.phone ? <p role="alert" className="text-xs text-[#dc2626]">{riderErrors.phone}</p> : null}
         </div>
         <div className="space-y-1.5">

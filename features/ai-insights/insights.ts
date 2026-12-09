@@ -1,3 +1,4 @@
+import { formatPesos } from "@/features/customer-profiles/format";
 import { FEEDBACK_MODULE, FULFILMENT_MODULE, ORDERS_MODULE, PAYMENTS_MODULE, RETURNS_MODULE, TICKETS_MODULE } from "@/lib/portal/config";
 
 /**
@@ -237,7 +238,7 @@ export function buildInsights(facts: InsightFacts): Insight[] {
       key: "payments:expiring", category: "payments", module: PAYMENTS_MODULE,
       priority: expiring.orders >= 3 ? "high" : "watch", confidence: "high", confidenceReason: "High because it comes from each Order's saved payment deadline.",
       headline: `${plural(expiring.orders, "unpaid Order")} will auto-cancel within ${RULES.expiringHours} hours`,
-      basedOn: `GCash, Maya or bank transfer Orders not yet paid through Xendit, worth ₱${Math.round(expiring.value / 100).toLocaleString("en-PH")}`,
+      basedOn: `GCash, Maya or bank transfer Orders not yet paid through Xendit, worth ${formatPesos(expiring.value)}`,
       steps: [
         "Listed the online-payment Orders that are still unpaid.",
         `Kept the ${plural(expiring.orders, "Order")} whose payment deadline falls within ${RULES.expiringHours} hours.`,

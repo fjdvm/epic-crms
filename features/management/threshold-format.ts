@@ -1,9 +1,10 @@
 // Pure helpers, safe for the browser: the form and the server share them.
+import { formatPesos } from "@/features/customer-profiles/format";
 export const MAX_THRESHOLD_IN_CENTAVOS = 100_000_000; // ₱1,000,000
 export type ThresholdResult = { ok: true; thresholdInCentavos: number } | { ok: false; reason: string };
 
-export const pesos = (centavos: number) =>
-  `₱${(centavos / 100).toLocaleString("en-PH", { minimumFractionDigits: centavos % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+/** Every amount with its 2 decimals, as everywhere in CREOMS. */
+export const pesos = formatPesos;
 
 /** A peso amount typed by a person ("2500", "₱2,500", "2,500.50") to centavos; refuses anything else, in plain words. */
 export function parseThreshold(input: unknown): ThresholdResult {

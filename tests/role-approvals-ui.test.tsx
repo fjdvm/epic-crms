@@ -131,7 +131,7 @@ describe("Manager approvals list", () => {
   it("shows waiting requests with a stats strip", () => {
     list([request(), request({ id: "r2", action: "return.replace", amountInCentavos: 10_000 })]);
     expect(screen.getByText("Refund ·", { exact: false })).toBeTruthy();
-    expect(screen.getByText("₱499")).toBeTruthy();
+    expect(screen.getByText("₱499.00")).toBeTruthy();
     expect(screen.getByText("Oldest 25 min")).toBeTruthy();
   });
 

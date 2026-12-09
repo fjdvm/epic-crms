@@ -1,3 +1,4 @@
+import { formatPesos } from "@/features/customer-profiles/format";
 import { z } from "zod";
 
 /**
@@ -37,7 +38,7 @@ function amountCentavos(value: string): number | null {
 
 /** A masked, unclear or unparseable detail is Needs Review and a hidden one Missing: never an assumed Match. */
 export function compareReading(reading: ModelReading, facts: ProofFacts): Findings {
-  const peso = (c: number) => `₱${(c / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`;
+  const peso = formatPesos;
   const last4 = (v: string) => { const d = v.replace(/\D/g, ""); return d.length >= 4 ? d.slice(-4) : null; };
   const field = (key: Field, expected: string | null, judge: (read: string) => Finding | null) => {
     const { value, unclear } = reading[key];

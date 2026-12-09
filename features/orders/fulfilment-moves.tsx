@@ -73,15 +73,16 @@ const totalText = (total: number) => (total / 100).toFixed(2);
 const DELIVERY_LINK_REASON = "Paste the courier's delivery page as a web address starting with https://.";
 
 /**
- * Marking an Order delivered by hand needs the courier's delivery page as its proof (owner's decision, 2026-12-06):
- * the Lalamove or Grab link that shows the completed delivery. No photo is uploaded. `defaultLink` starts the field with
- * the Lalamove booking's share link when the app booked it (owner's decision, 2026-12-08); Staff can change it.
+ * Marking an Order delivered by hand uses the courier's link as its proof (owner's decision, 2026-12-06): no photo is
+ * uploaded. The booking share link Staff gave at dispatch (`savedLink`) is that proof, so the dialog does not ask for it
+ * again (owner's decision, 2026-12-09). Only an old Order dispatched without a link shows the box to paste one.
  */
-function MarkDelivered({ id, cod, total, defaultLink, triggerClassName, triggerLabel, triggerVariant, onMove, ...control }: DialogControl & Trigger & { id: number; cod: boolean; total: number; defaultLink?: string | null; onMove?: (status: MoveStatus) => void }) {
-  const [link, setLink] = useState(defaultLink ?? "");
+function MarkDelivered({ id, cod, total, savedLink, triggerClassName, triggerLabel, triggerVariant, onMove, ...control }: DialogControl & Trigger & { id: number; cod: boolean; total: number; savedLink?: string | null; onMove?: (status: MoveStatus) => void }) {
+  const dispatchLink = savedLink?.trim() && !linkProblem(savedLink.trim()) ? savedLink.trim() : null;
+  const [link, setLink] = useState("");
   const [collected, setCollected] = useState(totalText(total));
-  const linkError = link.trim() && linkProblem(link) ? DELIVERY_LINK_REASON : null;
-  const proofReady = link.trim() !== "" && !linkError;
+  const linkError = !dispatchLink && link.trim() && linkProblem(link) ? DELIVERY_LINK_REASON : null;
+  const proofReady = dispatchLink !== null || (link.trim() !== "" && !linkError);
 
   return (
     <OrderActionDialog
@@ -90,21 +91,29 @@ function MarkDelivered({ id, cod, total, defaultLink, triggerClassName, triggerL
       triggerVariant={triggerVariant}
       triggerClassName={cn(triggerLabel === undefined && DELIVER_COLOUR, triggerClassName)}
       title={`Mark Order #${id} as delivered?`}
-      description="The store records the delivery time now and emails the Customer, with this link as the proof of delivery."
+      description={dispatchLink
+        ? "The store records the delivery time now and emails the Customer, with the courier link from dispatch as the proof of delivery."
+        : "The store records the delivery time now and emails the Customer, with this link as the proof of delivery."}
       confirm="Mark as delivered"
       busy="Marking delivered…"
       disabled={!proofReady || (cod && Number.isNaN(centavosOf(collected)))}
-      run={() => deliverOrder(id, link.trim(), cod ? centavosOf(collected) : undefined)}
+      run={() => deliverOrder(id, dispatchLink ? undefined : link.trim(), cod ? centavosOf(collected) : undefined)}
       onOptimistic={onMove && (() => onMove("delivered"))}
       successMessage={`Order #${id} delivered.`}
     >
-      <div className="space-y-1.5">
+      {dispatchLink ? (
+        <div className="space-y-1">
+          <p className="text-[13px] font-medium text-foreground">Proof of delivery</p>
+          <a href={dispatchLink} target="_blank" rel="noopener noreferrer" className="block truncate text-xs text-primary underline-offset-2 hover:underline">{dispatchLink}</a>
+          <p className="text-xs text-[#71717a]">The courier link from dispatch. The Customer gets it as the proof.</p>
+        </div>
+      ) : <div className="space-y-1.5">
         <Label required htmlFor="delivery-proof-link" className="text-[13px] font-medium text-foreground">Courier&apos;s delivery link</Label>
         <Input id="delivery-proof-link" aria-required type="url" autoComplete="off" placeholder="https://…" maxLength={LINK_MAX + 1} value={link}
           onChange={e => setLink(e.target.value)} aria-invalid={linkError ? true : undefined} />
         {linkError ? <p role="alert" className="text-xs text-[#dc2626]">{linkError}</p>
           : <p className="text-xs text-[#71717a]">The Lalamove or Grab page that shows the completed delivery. The Customer gets it as the proof.</p>}
-      </div>
+      </div>}
       {cod && <CollectedAmount move="To receive → Completed" total={total} value={collected} onChange={setCollected} />}
       {/* The Figma dialog's Feedback request row; the storefront always schedules it, so there is no toggle. */}
       <div className="space-y-1">
@@ -226,7 +235,7 @@ export function FulfilmentMove({
   if (order.status === "dispatched" && !order.failedOpen) {
     const deliver = (
       <MarkDelivered {...control} id={id} cod={order.paymentMethod === "cash-on-delivery"} total={order.total}
-        defaultLink={order.lalamoveLive ? order.trackingUrl : null}
+        savedLink={order.trackingUrl}
         triggerClassName={triggerClassName} triggerLabel={triggerLabel} triggerVariant={triggerVariant} onMove={onMove} />
     );
     if (!order.lalamoveLive || !steps) return deliver;

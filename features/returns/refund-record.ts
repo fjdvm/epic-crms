@@ -1,3 +1,4 @@
+import { formatPesos } from "@/features/customer-profiles/format";
 // Mirrors the storefront's lib/returns/refund-record.ts (epic-crms#613). The storefront enforces the same rules when it commits the
 // refund; CREOMS checks first so Staff get the reason before a proof is uploaded or an approval is asked for.
 import type { ReturnStatus } from "./returns";
@@ -37,7 +38,7 @@ export function checkRefundRecord(
   const amount = pesosToCentavos(read(REFUND_FIELDS.amount));
   if (amount === null) return { ok: false, reason: "Enter the amount sent, in pesos." };
   if (amount !== context.expectedInCentavos) {
-    return { ok: false, reason: `The amount sent must match the refund: ₱${(context.expectedInCentavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })}.` };
+    return { ok: false, reason: `The amount sent must match the refund: ${formatPesos(context.expectedInCentavos)}.` };
   }
   const method = REFUND_METHODS.find(([value]) => value === read(REFUND_FIELDS.method))?.[0];
   if (!method) return { ok: false, reason: "Choose how the refund was sent: GCash, Maya or Bank transfer." };

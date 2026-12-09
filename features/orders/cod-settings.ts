@@ -1,3 +1,4 @@
+import { formatPesos } from "@/features/customer-profiles/format";
 import { randomUUID } from "node:crypto";
 
 import { recordAudit, staffAuditActor } from "@/lib/audit-trail";
@@ -19,7 +20,7 @@ export async function changeCodAmount(staff: { id: string; name: string; role: s
   await recordAudit(gatewayAuditTrail, {
     module: MANAGEMENT_MODULE, action: "cod_amount.changed", outcome: "success", actor: staffAuditActor(staff),
     target: { type: "setting", id: "cod-amount", display_name: "Cash on Delivery amount" },
-    description: `${staff.name} changed the Cash on Delivery first-order amount from ₱${previous / 100} to ₱${amountInCentavos / 100}.`,
+    description: `${staff.name} changed the Cash on Delivery first-order amount from ${formatPesos(previous)} to ${formatPesos(amountInCentavos)}.`,
     occurred_at: new Date().toISOString(), metadata: { previous, amountInCentavos }, operationId: `cod-amount:${randomUUID()}`,
   });
   return { ok: true as const };

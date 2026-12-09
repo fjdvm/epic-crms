@@ -1,3 +1,4 @@
+import { formatPesos } from "@/features/customer-profiles/format";
 import { escalationReasonLabel } from "@/features/tickets/escalate-reasons";
 
 import type { ApprovalAction } from "./workflow";
@@ -106,8 +107,8 @@ export function isMoneyDecision(action: ApprovalListAction): boolean {
   return action === "order.cancel-paid" || action === "order.cancel-unpaid" || action === "order.reject" || action === "order.cancel-request" || action === "return.refund" || action === "write-off" || action === "product.price" || action === "order.cancel-after-dispatch" || action === "order.cancel-settle";
 }
 
-export const pesos = (centavos: number) =>
-  new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: centavos % 100 === 0 ? 0 : 2 }).format(centavos / 100);
+/** Every amount with its 2 decimals, as everywhere in CREOMS. */
+export const pesos = formatPesos;
 
 export function waitingLabel(status: string): string {
   if (status === "waiting-escalation") return "Waiting for a Manager";

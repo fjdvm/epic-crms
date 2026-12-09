@@ -43,7 +43,7 @@ describe("Top products", () => {
     expect(productChange(rows[0], "units")).toEqual({ label: "+50%", up: true });
     expect(productChange(rows[0], "orders")).toEqual({ label: "New", up: true });
     expect(productChange(rows[0], "value")).toBeNull();
-    expect(formatMetric(rows[1], "value")).toBe("₱6,000");
+    expect(formatMetric(rows[1], "value")).toBe("₱6,000.00");
   });
 });
 

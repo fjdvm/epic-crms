@@ -1,9 +1,8 @@
-const pesos = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
+const pesos = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const months = new Intl.DateTimeFormat("en-PH", { month: "short", year: "numeric", timeZone: "Asia/Manila" });
 const dates = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Manila" });
-const wholePesos = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 });
 
-/** Centavos shown as pesos. */
+/** Centavos shown as pesos, always with 2 decimals: "₱61,413.00" (owner's rule, 2026-12-09: every amount shows its centavos). */
 export function formatPesos(centavos: number): string {
   return pesos.format(centavos / 100);
 }
@@ -14,11 +13,6 @@ export function parsePesos(text: string): number | null {
   if (!match) return null;
 
   return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
-}
-
-/** Centavos shown as whole pesos, as the Customer list does. */
-export function formatWholePesos(centavos: number): string {
-  return wholePesos.format(centavos / 100);
 }
 
 /** "12 Oct 2026". */

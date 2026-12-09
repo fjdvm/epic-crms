@@ -2,7 +2,7 @@ import { BackButton } from "@/components/shared/back-button";
 import type { ReactNode } from "react";
 import Link from "next/link";
 
-import { formatDate, formatWholePesos } from "@/features/customer-profiles/format";
+import { formatDate, formatPesos } from "@/features/customer-profiles/format";
 import { orderAnchor } from "@/features/customer-profiles/orders";
 import { orderLabel, paymentStatusOf, STAGE_LABELS, type Stage } from "@/features/customer-profiles/rules";
 import { cn } from "@/lib/utils";
@@ -252,7 +252,7 @@ export function TicketDetailView({
             <section aria-label="Linked order" className={CARD}>
               <h2 className={CARD_TITLE}>Linked order</h2>
               <p className="text-base font-medium leading-[normal] text-[#1f1a2e]">
-                #{order.id} · {formatWholePesos(order.total)}
+                #{order.id} · {formatPesos(order.total)}
               </p>
               <div className="flex gap-1.5">
                 <Pill className={PAYMENT_PILLS[paymentStatusOf(order.status)]}>
@@ -278,7 +278,7 @@ export function TicketDetailView({
             </div>
             <p data-testid={customer.deleted ? "deleted-customer-tag" : undefined} className="text-[13px] leading-[normal] text-[#6e6680]">
               {customer.name} · {customer.orders} {customer.orders === 1 ? "order" : "orders"} ·{" "}
-              {formatWholePesos(customer.totalSpent)}
+              {formatPesos(customer.totalSpent)}
             </p>
             {!customer.deleted && (
               <Link href={`/customer-profiles/${customer.id}`} className={CARD_LINK}>

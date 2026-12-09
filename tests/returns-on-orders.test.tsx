@@ -129,7 +129,7 @@ describe("Returns on the Order detail page", () => {
   it("says what a Replacement Order replaces, linking the Return only for Returns Staff", () => {
     const summary = { returns: [], replacementFor: { orderId: 7, returnId: 15 } };
     const { unmount } = render(<OrderDetailView order={detail()} modules={["Fulfilment"]} returnSummary={summary} />);
-    expect(screen.getByTestId("replacement-for").textContent).toBe("Replacement for Order #7 · RMA-15 · ₱0");
+    expect(screen.getByTestId("replacement-for").textContent).toBe("Replacement for Order #7 · RMA-15 · ₱0.00");
     expect(screen.queryByRole("link", { name: "RMA-15" })).toBeNull();
     unmount();
     render(<OrderDetailView order={detail()} modules={RETURNS} returnSummary={summary} />);
