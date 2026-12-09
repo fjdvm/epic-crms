@@ -149,7 +149,7 @@ const HINT: Record<TransactionsTab, string> = {
 };
 
 /** One tab of the Transactions page: its lines, in the shared table look, with search, status and method filters. */
-export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenReturns, canManage, aside, tabs }: {
+export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenReturns, canManage, tabs }: {
   tab: TransactionsTab;
   entries: LedgerEntry[];
   ledger: LedgerView;
@@ -157,7 +157,6 @@ export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenRe
   refundsRead: boolean;
   canOpenReturns: boolean;
   canManage: boolean;
-  aside: React.ReactNode;
   /** The tab bar, shown under the search and filters as on Customers. */
   tabs?: React.ReactNode;
 }) {
@@ -230,7 +229,6 @@ export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenRe
             </Table>
           )}
         </TableCard>
-        {aside}
       </div>
     </>
   );

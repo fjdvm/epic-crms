@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { someServiceLevel } from "./service-level-fixture";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { assignTicket, suggestTicketAssignee } from "@/features/tickets/reassign-actions";
+import { resetAssignSuggestions } from "@/features/tickets/assign-suggestion";
 import { TicketListView } from "@/features/tickets/ticket-list";
 import type { TicketList, TicketRow } from "@/features/tickets/tickets";
 
@@ -13,7 +14,11 @@ vi.mock("@/features/tickets/actions", () => ({ claim: vi.fn(), release: vi.fn(),
 vi.mock("@/features/tickets/escalate-actions", () => ({ escalate: vi.fn(), sendBack: vi.fn(), takeEscalated: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetAssignSuggestions();
+  vi.mocked(suggestTicketAssignee).mockReset();
+});
 
 const row = (overrides: Partial<TicketRow>): TicketRow => ({
   id: 208,
@@ -220,7 +225,7 @@ describe("the Tickets list as designed", () => {
     expect(await screen.findByText("Called the courier")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add internal note" })).toBeTruthy();
   });
-  it("lets a Manager ask who suits the Ticket, see why, and assign with their own confirm", async () => {
+  it("suggests who suits the Ticket as soon as a Manager opens it, and assigns only with their own confirm", async () => {
     vi.mocked(assignTicket).mockResolvedValue({ ok: true, moved: [207], skipped: [] });
     vi.mocked(suggestTicketAssignee).mockResolvedValue({
       ok: true,
@@ -235,9 +240,11 @@ describe("the Tickets list as designed", () => {
 
     render(<TicketListView list={list} params={{ tab: "open", page: 1 }} viewer={{ id: "m", name: "M", role: "manager" }} staffs={staffs} />);
     fireEvent.click(screen.getByRole("button", { name: "Open TKT-207" }));
-    fireEvent.click(screen.getByRole("button", { name: "Suggest assignee" }));
 
+    expect(screen.getByText("Finding the best person…")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Suggest assignee" })).toBeNull();
     expect(await screen.findByText("Why Rhea suits this Ticket")).toBeTruthy();
+    expect(suggestTicketAssignee).toHaveBeenCalledTimes(1);
     expect(screen.getByText("They have the lightest load and know Delivery Issue Tickets.")).toBeTruthy();
     expect(screen.getByText("Closed 3 Delivery Issue Tickets before")).toBeTruthy();
     expect(assignTicket).not.toHaveBeenCalled();
@@ -247,11 +254,45 @@ describe("the Tickets list as designed", () => {
     expect(assignTicket).toHaveBeenCalledWith(207, null, "rhea", "AI-suggested: They have the lightest load and know Delivery Issue Tickets.", expect.any(String), 9);
   });
 
-  it("does not offer Staff an assignee suggestion", () => {
+  it("does not ask the model again when the Manager cancels the confirm", async () => {
+    vi.mocked(suggestTicketAssignee).mockResolvedValue({
+      ok: true,
+      suggestion: {
+        id: 10, ticketId: 209, model: "m1", byRule: true, suggestedId: "rhea", suggestedName: "Rhea Lim", suggestedRole: "staff", suggestedOpen: 1,
+        why: "Lightest load.", facts: [], decision: null, createdAt: "2026-12-09T00:00:00Z",
+      },
+    });
+    const staffs = [{ id: "rhea", name: "Rhea Lim", role: "staff" as const, open: 1 }];
+    const list = { rows: [row({ id: 209 })], counts: { open: 1, waiting: 0, on_hold: 0, resolved: 0, completed: 0, all: 1, mine: 0, staffs: 0 }, totalOpen: 1, overdue: 0, page: 1, pageSize: 25, totalPages: 1 };
+
+    render(<TicketListView list={list} params={{ tab: "open", page: 1 }} viewer={{ id: "m", name: "M", role: "manager" }} staffs={staffs} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open TKT-209" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Assign Rhea" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(await screen.findByRole("button", { name: "Assign Rhea" })).toBeTruthy();
+    expect(suggestTicketAssignee).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why when no suggestion comes, and lets the Manager try again", async () => {
+    vi.mocked(suggestTicketAssignee).mockResolvedValue({ ok: false, reason: "unavailable" });
+    const staffs = [{ id: "rhea", name: "Rhea Lim", role: "staff" as const, open: 1 }];
+    const list = { rows: [row({ id: 210 })], counts: { open: 1, waiting: 0, on_hold: 0, resolved: 0, completed: 0, all: 1, mine: 0, staffs: 0 }, totalOpen: 1, overdue: 0, page: 1, pageSize: 25, totalPages: 1 };
+
+    render(<TicketListView list={list} params={{ tab: "open", page: 1 }} viewer={{ id: "m", name: "M", role: "manager" }} staffs={staffs} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open TKT-210" }));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(suggestTicketAssignee).toHaveBeenCalledTimes(2));
+  });
+
+  it("does not ask for an assignee suggestion for Staff", () => {
     view([row({ id: 208 })]);
     fireEvent.click(screen.getByRole("button", { name: "Open TKT-208" }));
 
-    expect(screen.queryByRole("button", { name: "Suggest assignee" })).toBeNull();
+    expect(screen.queryByText("Finding the best person…")).toBeNull();
+    expect(suggestTicketAssignee).not.toHaveBeenCalled();
   });
 
   it("keeps Close in the drawer footer beside the two ways out", () => {

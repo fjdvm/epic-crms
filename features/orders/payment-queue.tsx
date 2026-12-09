@@ -6,7 +6,6 @@ import { StatusTabs } from "@/components/shared/status-tabs";
 import { formatPesos, formatWholePesos } from "@/features/customer-profiles/format";
 
 import { COD_ENABLED } from "./payment-methods";
-import { STEPS } from "./payments-layout";
 import {
   currentBalance, DEFAULT_TRANSACTION_PERIOD, formatWhen, LEDGER_TABS, ledgerTab, summarizeLedger, TRANSACTION_PERIOD_LABELS, type LedgerView,
 } from "./transactions-ledger";
@@ -61,33 +60,6 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
     : withCod ? `${plural(total.count, "payment")} · COD and online` : `${plural(total.count, "payment")} online only · COD could not be read`;
   const inTab = (key: TransactionsTab) => (key === "all" ? ledger.entries : ledger.entries.filter((e) => ledgerTab(e) === key));
 
-  const aside = (
-    <div className="hidden w-[340px] shrink-0 flex-col gap-4 overflow-auto 2xl:flex">
-      <section className="flex flex-col gap-3.5 rounded-xl border border-[#e6e1ee] bg-white p-5 leading-[normal]">
-        <h2 className="text-[15px] font-semibold text-[#18181b]">How a payment is confirmed</h2>
-        {STEPS.map(({ title, note }, i) => (
-          <div key={title} className="flex items-start gap-3">
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#efe6f8] text-xs font-semibold text-[#5b2a86]">
-              {i + 1}
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <p className="text-sm font-medium text-[#18181b]">{title}</p>
-              <p className="text-xs text-[#71717a]">{note}</p>
-            </div>
-          </div>
-        ))}
-      </section>
-      {codEnabled ? (
-        <section className="flex flex-col gap-3.5 rounded-xl border border-[#e6e1ee] bg-white p-5 leading-[normal]">
-          <h2 className="text-[15px] font-semibold text-[#18181b]">Cash on delivery</h2>
-          <p className="text-[13px] text-[#71717a]">
-            The Order ships as COD to collect and shows as Pending under Payment until it is delivered, then counts as collected.
-          </p>
-        </section>
-      ) : null}
-    </div>
-  );
-
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
       <div className="flex shrink-0 gap-4">
@@ -120,7 +92,7 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
       </div>
 
       <TransactionsTable tab={tab} entries={inTab(tab)} ledger={ledger} refundsRead={refundsRead}
-        canOpenReturns={canOpenReturns} canManage={canManage} aside={aside}
+        canOpenReturns={canOpenReturns} canManage={canManage}
         tabs={
           <StatusTabs
             label="Transaction tabs"

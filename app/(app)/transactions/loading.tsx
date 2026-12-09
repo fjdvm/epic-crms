@@ -2,8 +2,7 @@ import { StatusTabs } from "@/components/shared/status-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ListToolbarSkeleton } from "@/components/shared/table-controls/table-toolbar";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { COD_ENABLED } from "@/features/orders/payment-methods";
-import { MONEY_CARDS, PAYMENTS_SUBTITLE, STEPS } from "@/features/orders/payments-layout";
+import { MONEY_CARDS, PAYMENTS_SUBTITLE } from "@/features/orders/payments-layout";
 import { LEDGER_TABS, TRANSACTION_PERIOD_LABELS } from "@/features/orders/transactions-ledger";
 
 /** The All tab's columns, as the table will show them. */
@@ -66,30 +65,6 @@ export default function Loading() {
               </TableBody>
             </Table>
           </TableCard>
-          <div className="hidden w-[340px] shrink-0 flex-col gap-4 overflow-hidden 2xl:flex">
-            <section className="flex flex-col gap-3.5 rounded-xl border border-[#e6e1ee] bg-white p-5 leading-[normal]">
-              <h2 className="text-[15px] font-semibold text-[#18181b]">How a payment is confirmed</h2>
-              {STEPS.map(({ title, note }, i) => (
-                <div key={title} className="flex items-start gap-3">
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#efe6f8] text-xs font-semibold text-[#5b2a86]">
-                    {i + 1}
-                  </span>
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <p className="text-sm font-medium text-[#18181b]">{title}</p>
-                    <p className="text-xs text-[#71717a]">{note}</p>
-                  </div>
-                </div>
-              ))}
-            </section>
-            {COD_ENABLED ? (
-              <section className="flex flex-col gap-3.5 rounded-xl border border-[#e6e1ee] bg-white p-5 leading-[normal]">
-                <h2 className="text-[15px] font-semibold text-[#18181b]">Cash on delivery</h2>
-                <p className="text-[13px] text-[#71717a]">
-                  The Order ships as COD to collect and shows as Pending under Payment until it is delivered, then counts as collected.
-                </p>
-              </section>
-            ) : null}
-          </div>
         </div>
       </div>
     </div>
