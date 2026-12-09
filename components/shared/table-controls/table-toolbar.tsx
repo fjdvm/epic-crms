@@ -6,6 +6,9 @@ import { useEffect, useRef, useState } from "react";
 
 import type { FilterOption } from "@/lib/table/sort-filter";
 
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+
 import { FilterMenu } from "./filter-menu";
 
 /** How long typing pauses before the search applies. */
@@ -17,14 +20,16 @@ export function SearchBox({
   placeholder,
   value,
   onChange,
+  className,
 }: {
   label: string;
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
+  className?: string;
 }) {
   return (
-    <label className="flex h-9 w-full max-w-[320px] items-center gap-2 rounded-lg border border-[#e6e1ee] bg-white px-3 text-sm text-[#1f1a2e] focus-within:border-[#5b2a86]">
+    <label className={cn("flex h-9 w-full max-w-[320px] items-center gap-2 rounded-lg border border-[#e6e1ee] bg-white px-3 text-sm text-[#1f1a2e] focus-within:border-[#5b2a86]", className)}>
       <Search className="size-4 shrink-0 text-[#6e6680]" aria-hidden />
       <input
         type="search"
@@ -129,6 +134,31 @@ export function ToolbarRow({ label, children }: { label: string; children: React
   return (
     <div role="search" aria-label={label} className="flex shrink-0 flex-wrap items-center gap-2">
       {children}
+    </div>
+  );
+}
+
+/**
+ * The list pages' toolbar, laid out as on Customers: the search on the left, the filters, Sort and Clear filters
+ * on the right. It sits above the tabs. A page with no search gets the right-hand group alone.
+ */
+export function ListToolbar({ label, search, children }: { label: string; search?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div role="search" aria-label={label} className="flex shrink-0 items-center justify-between gap-3">
+      {search ? <div data-toolbar-search className="w-full min-w-0 max-w-[24rem] [&>label]:max-w-none">{search}</div> : <span />}
+      <div data-toolbar-menus className="flex flex-wrap items-center justify-end gap-2 [&>button.ml-auto]:ml-0">{children}</div>
+    </div>
+  );
+}
+
+/** `ListToolbar` while the page loads: the search box on the left (when the page has one), pill-shaped menus on the right. */
+export function ListToolbarSkeleton({ search = true, menus = 2 }: { search?: boolean; menus?: number }) {
+  return (
+    <div aria-hidden className="flex shrink-0 items-center justify-between gap-3">
+      {search ? <Skeleton className="h-9 w-full max-w-[24rem] rounded-lg" /> : <span />}
+      <div className="flex items-center gap-2">
+        {Array.from({ length: menus }, (_, i) => <Skeleton key={i} className="h-9 w-28 rounded-lg" />)}
+      </div>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 import { TABLE_HEAD_ROW, TABLE_ROW } from "@/components/ui/table";
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListToolbarSkeleton } from "@/components/shared/table-controls/table-toolbar";
 import { DELIVERY_TABS } from "@/features/orders/fulfilment";
 import { PAGE_FRAME } from "@/features/orders/fulfilment-layout";
 import { DELIVERY_COLUMNS } from "@/features/orders/delivery-layout";
@@ -17,6 +18,7 @@ export default function Loading() {
         </p>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-5">
+        <ListToolbarSkeleton search={false} menus={7} />
         <StatusTabs
           label="Delivery"
           active={DELIVERY_TABS[0].key as string}

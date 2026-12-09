@@ -1,6 +1,7 @@
 import { TABLE_HEAD_ROW, TABLE_ROW } from "@/components/ui/table";
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListToolbarSkeleton } from "@/components/shared/table-controls/table-toolbar";
 import { cn } from "@/lib/utils";
 
 import { ORDER_BOARD_TABS } from "./fulfilment";
@@ -16,6 +17,7 @@ export function OrdersSkeleton({ params }: { params: OrderListParams }) {
 
   return (
     <div role="status" aria-label="Loading Orders" className="flex min-h-0 flex-1 flex-col gap-5">
+      <ListToolbarSkeleton menus={3} />
       <TabNav params={params} count={() => <Skeleton className="h-4 w-5" />} />
 
       <div className="flex min-h-0 flex-1 flex-col gap-[14px] rounded-xl border border-[#e6e1ee] bg-white p-5">
@@ -48,6 +50,7 @@ export function OrdersSkeleton({ params }: { params: OrderListParams }) {
 function BoardSkeleton({ params }: { params: OrderListParams }) {
   return (
     <div role="status" aria-label="Loading Orders" className="flex min-h-0 flex-1 flex-col gap-5">
+      <ListToolbarSkeleton search={false} menus={7} />
       <div className="flex shrink-0 items-center gap-2">
         <StatusTabs
           label="Order board tabs"

@@ -29,6 +29,7 @@ import { heldModules, requireModule } from "@/lib/portal/staff";
 import { ticketsDatabase } from "@/lib/tickets-db";
 import { searchParamsKey } from "@/lib/search-params-key";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListToolbarSkeleton } from "@/components/shared/table-controls/table-toolbar";
 import { returnDueHoldsBeforeRead } from "@/features/tickets/due-holds";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -65,7 +66,7 @@ export default async function TicketsPage({
         <NewTicketDialog />
       </div>
       <Suspense
-        fallback={<Skeleton className="h-9 w-[320px] max-w-full shrink-0" />}
+        fallback={<ListToolbarSkeleton menus={5} />}
       >
         <TicketToolbarData />
       </Suspense>

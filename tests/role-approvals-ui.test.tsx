@@ -108,6 +108,13 @@ describe("Staff Request approval", () => {
 describe("Manager approvals list", () => {
   const list = (requests: ApprovalView[], role: "manager" | null = "manager") => render(<ApprovalsList requests={requests} role={role} now={NOW} />);
 
+
+  it("puts the Type, Requested by and Sort menus above the status tabs, as on Customers", () => {
+    list([request({})]);
+    const toolbar = screen.getByRole("search", { name: "Filter and sort requests" });
+    expect(toolbar.compareDocumentPosition(screen.getByRole("tablist", { name: "Request status" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(toolbar).getByRole("button", { name: /^Sort:/ })).toBeTruthy();
+  });
   it("shows waiting requests with a stats strip", () => {
     list([request(), request({ id: "r2", action: "return.replace", amountInCentavos: 10_000 })]);
     expect(screen.getByText("Refund ·", { exact: false })).toBeTruthy();

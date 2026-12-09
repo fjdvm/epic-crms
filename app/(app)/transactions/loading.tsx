@@ -1,5 +1,6 @@
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListToolbarSkeleton } from "@/components/shared/table-controls/table-toolbar";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { COD_ENABLED } from "@/features/orders/payment-methods";
 import { MONEY_CARDS, PAYMENTS_SUBTITLE, STEPS } from "@/features/orders/payments-layout";
@@ -43,6 +44,7 @@ export default function Loading() {
           ))}
         </div>
 
+        <ListToolbarSkeleton menus={4} />
         <StatusTabs
           label="Payment tabs"
           active="all"

@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { ListToolbarSkeleton } from "@/components/shared/table-controls/table-toolbar";
 import { TicketListSkeleton } from "@/features/tickets/ticket-list";
 
 /** Static chrome renders as-is; only the data (the filter choices, tabs, rows and paging) is skeleton. */
@@ -28,12 +28,7 @@ export default function Loading() {
         </button>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <Skeleton className="h-9 w-[320px] max-w-full" />
-        <Skeleton className="h-9 w-[130px]" />
-        <Skeleton className="h-9 w-[130px]" />
-        <Skeleton className="h-9 w-[130px]" />
-      </div>
+      <ListToolbarSkeleton menus={5} />
 
       <TicketListSkeleton announce={false} />
     </div>

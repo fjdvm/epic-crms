@@ -78,6 +78,9 @@ export function OrderTable({
   failedDeliveryFlags = {},
   statusOrder,
   canMove = false,
+  tabs,
+  empty,
+  footer,
 }: {
   rows: OrderRow[];
   codFlags: ListCodFlags;
@@ -87,6 +90,12 @@ export function OrderTable({
   statusOrder: readonly OrderPhase[];
   /** True for people holding the Fulfilment Module: each status is then a button that moves the Order on. */
   canMove?: boolean;
+  /** The tab bar, shown under the search and filters as on Customers. */
+  tabs?: React.ReactNode;
+  /** Shown in the card when the tab has no Orders at all. */
+  empty?: React.ReactNode;
+  /** Under the table, inside its card (the pages). */
+  footer?: React.ReactNode;
 }) {
   const defs = useMemo(() => columns(statusOrder), [statusOrder]);
   // A confirmed move shows at once; React rolls it back if the server refuses, and the dialog says why.
@@ -108,8 +117,13 @@ export function OrderTable({
         label="Search and filter Orders"
         searchLabel="Search Orders"
         placeholder="Order no., customer or product"
+        split
       />
-      {table.rows.length === 0 ? (
+      {tabs}
+      <div className="flex min-h-0 flex-1 flex-col gap-[14px] rounded-xl border border-[#e6e1ee] bg-white p-5">
+      {rows.length === 0 && empty ? (
+        empty
+      ) : table.rows.length === 0 ? (
         <NoMatches noun="Orders" onClear={table.clear} />
       ) : (
         <div className="min-h-0 flex-1 overflow-auto">
@@ -203,6 +217,8 @@ export function OrderTable({
           </div>
         </div>
       )}
+      {footer}
+      </div>
     </>
   );
 }

@@ -149,6 +149,17 @@ describe("the Orders list", () => {
     expect(screen.getByText("No Orders here.")).toBeTruthy();
   });
 
+  it("puts the search and filters above the tabs, as on Customers, even on an empty tab", () => {
+    for (const rows of [[row({})], []]) {
+      cleanup();
+      list(rows);
+      const search = screen.getByRole("search", { name: "Search and filter Orders" });
+      const tabs = screen.getByRole("navigation", { name: "Order tabs" });
+      expect(search.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(within(search).getByLabelText("Search Orders")).toBeTruthy();
+    }
+  });
+
   it("has no action buttons", () => {
     list([row({})]);
 

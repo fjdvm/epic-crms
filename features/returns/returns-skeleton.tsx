@@ -1,5 +1,6 @@
 import { TABLE_HEAD_ROW, TABLE_ROW } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListToolbarSkeleton } from "@/components/shared/table-controls/table-toolbar";
 import { cn } from "@/lib/utils";
 
 import {
@@ -26,6 +27,7 @@ export function ReturnsSkeleton({ params }: { params: ReturnListParams }) {
         ))}
       </div>
 
+      <ListToolbarSkeleton menus={3} />
       <TabNav params={params} count={() => <Skeleton className="h-4 w-5" />} />
 
       <div className="flex min-h-0 flex-1 flex-col gap-[14px] rounded-xl border border-[#e6e1ee] bg-white p-5">

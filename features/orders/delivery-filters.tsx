@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 
 import { FieldFilterMenu, useFilterChoices } from "@/components/shared/table-controls/filter-menu";
+import { ListToolbar } from "@/components/shared/table-controls/table-toolbar";
 import { PRIORITY, PRIORITY_SORT, SortMenu, useSortState } from "@/components/shared/table-controls/sort-menu";
 import { orderLabel } from "@/features/customer-profiles/rules";
 import { filterByFields, rankThenOldest, sortRows, type ColumnDef, type FilterField } from "@/lib/table/sort-filter";
@@ -69,12 +70,12 @@ export function useDeliveryFilter(board: FulfilmentBoard) {
   );
   /** A tab's or column's Orders in the chosen order. */
   const sorted = (orders: readonly FulfilmentOrder[]) => sortRows(orders, DELIVERY_SORTS, sort);
-  /** The filter dropdowns and Sort, for the row under the tabs. */
+  /** The filter dropdowns and Sort, for the row above the tabs (laid out as on Customers). */
   const menus = (
-    <div role="search" aria-label="Filter and sort deliveries" className="flex flex-wrap items-center gap-2">
+    <ListToolbar label="Filter and sort deliveries">
       <FieldFilterMenu fields={DELIVERY_FILTERS} rows={board.orders} state={filter} />
       <SortMenu options={DELIVERY_SORTS} rows={board.orders} value={sort} defaultSort={defaultSort} onChange={setSort} />
-    </div>
+    </ListToolbar>
   );
   return { filter, filtered, sorted, menus };
 }

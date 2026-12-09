@@ -74,6 +74,11 @@ it("searches by reference, and each tab holds its own kind of line", () => {
   fireEvent.change(screen.getByLabelText("Search transactions"), { target: { value: "order-4001" } });
   expect(document.querySelectorAll("[data-ledger-row]")).toHaveLength(1);
   expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["All 5", "Payment 4", "Payout 0", "Refund 0", "Others 1"]);
+  // The search sits above the tabs, as on Customers, so it stays when the tab changes.
+  fireEvent.click(screen.getByRole("tab", { name: "Payment 4" }));
+  expect((screen.getByLabelText("Search transactions") as HTMLInputElement).value).toBe("order-4001");
+  expect(document.querySelectorAll("[data-ledger-row]")).toHaveLength(1);
+  fireEvent.change(screen.getByLabelText("Search transactions"), { target: { value: "" } });
   fireEvent.click(screen.getByRole("tab", { name: "Others 1" }));
   expect([...document.querySelectorAll("[data-ledger-row]")].map((r) => r.textContent)).toEqual([expect.stringMatching(/Top up.*Xendit.*topupactivity-f47/)]);
   fireEvent.click(screen.getByRole("tab", { name: "Payout 0" }));

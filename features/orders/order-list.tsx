@@ -66,15 +66,15 @@ export type ListFailedDeliveryFlags = Readonly<Record<number, FailedDeliveryFlag
 export function OrderListView({ list, params, codFlags = {}, failedDeliveryFlags = {}, canMove = false }: { list: OrderList; params: OrderListParams; codFlags?: ListCodFlags; failedDeliveryFlags?: ListFailedDeliveryFlags; canMove?: boolean }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
-      <TabNav params={params} count={(tab) => list.counts[tab]} />
-
-      <div className="flex min-h-0 flex-1 flex-col gap-[14px] rounded-xl border border-[#e6e1ee] bg-white p-5">
-        {list.rows.length === 0 ? (
-          <EmptyState bare title="No Orders here." description="Nothing in this tab right now. Try another tab." />
-        ) : (
-          <OrderTable rows={list.rows} codFlags={codFlags} failedDeliveryFlags={failedDeliveryFlags} statusOrder={PHASE_ORDER} canMove={canMove} />
-        )}
-        {list.totalPages > 1 && (
+      <OrderTable
+        rows={list.rows}
+        codFlags={codFlags}
+        failedDeliveryFlags={failedDeliveryFlags}
+        statusOrder={PHASE_ORDER}
+        canMove={canMove}
+        tabs={<TabNav params={params} count={(tab) => list.counts[tab]} />}
+        empty={<EmptyState bare title="No Orders here." description="Nothing in this tab right now. Try another tab." />}
+        footer={list.totalPages > 1 && (
           <div className="flex shrink-0 items-center justify-between text-sm text-muted-foreground">
             <span>
               Page {list.page} of {list.totalPages}
@@ -97,7 +97,7 @@ export function OrderListView({ list, params, codFlags = {}, failedDeliveryFlags
             </div>
           </div>
         )}
-      </div>
+      />
     </div>
   );
 }

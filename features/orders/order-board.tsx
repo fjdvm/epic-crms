@@ -139,6 +139,7 @@ export function OrderBoardView({ board: served, params, canMove }: { board: Fulf
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
+      {menus}
       <div className="flex shrink-0 items-center gap-2">
         <StatusTabs
           label="Order board tabs"
@@ -146,7 +147,6 @@ export function OrderBoardView({ board: served, params, canMove }: { board: Fulf
           active={tab}
           onSelect={setTab}
           tabs={ORDER_BOARD_TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
-          children={menus}
         />
         <ViewToggle params={params} />
       </div>
