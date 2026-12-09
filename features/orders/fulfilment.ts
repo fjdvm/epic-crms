@@ -2,7 +2,7 @@ import type postgres from "postgres";
 import { customerNameSql } from "@/lib/deleted-customer";
 
 import { paymentStatusOf } from "@/features/customer-profiles/rules";
-import { ORDER_PHASES, phaseOf, type OrderPhase } from "./order-phase";
+import { ORDER_PHASES, RETURN_STATE_SQL, phaseOf, type OrderPhase, type ReturnState } from "./order-phase";
 import type { OrderRow } from "./orders";
 import { shownOrdersSql } from "./payment-methods";
 import { lalamoveLiveSql } from "./lalamove-live";
@@ -133,12 +133,12 @@ export async function loadFulfilmentBoard(
     const sql = connect();
     const rows = await sql<{
       id: number; status: string; fulfillment_method: string; payment_method: string;
-      completed_at: Date | null; window_extended: boolean; packed_by_name: string | null; failed_open: boolean; failed_reason: string | null; created_at: Date; customer_id: string; full_name: string; total: number; fee_pending: boolean;
+      completed_at: Date | null; window_extended: boolean; return_state: ReturnState; packed_by_name: string | null; failed_open: boolean; failed_reason: string | null; created_at: Date; customer_id: string; full_name: string; total: number; fee_pending: boolean;
       courier: string | null; courier_tracking_url: string | null; rider_name: string | null; cod_collected: boolean;
       lalamove_status: string | null; lalamove_updated_at: Date | null; return_open: boolean; lalamove_live: boolean;
     }[]>`
       select o.id, o.status, o.fulfillment_method, o.payment_method,
-        o.delivered_at as completed_at, o.refund_window_extended_at is not null as window_extended,
+        o.delivered_at as completed_at, o.refund_window_extended_at is not null as window_extended, ${sql.unsafe(RETURN_STATE_SQL)} as return_state,
         to_jsonb(o)->>'packed_by_name' as packed_by_name,
         exists (select 1 from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null) as failed_open,
         (select f.reason from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null order by f.created_at desc limit 1) as failed_reason,
@@ -165,7 +165,7 @@ export async function loadFulfilmentBoard(
       where order_id in ${sql(rows.map(row => row.id))} order by id`;
     const orders: FulfilmentOrder[] = rows.map(row => ({
       id: row.id, status: row.status, fulfillmentMethod: row.fulfillment_method,
-      paymentMethod: row.payment_method, deliveredAt: row.completed_at, completedAt: row.completed_at, windowExtended: row.window_extended, failedOpen: row.failed_open, failedReason: row.failed_reason,
+      paymentMethod: row.payment_method, deliveredAt: row.completed_at, completedAt: row.completed_at, windowExtended: row.window_extended, returnState: row.return_state, failedOpen: row.failed_open, failedReason: row.failed_reason,
       packedBy: row.packed_by_name ? { name: row.packed_by_name } : null, createdAt: row.created_at,
       customerId: row.customer_id, customerName: row.full_name, total: row.total, feePending: row.fee_pending,
       paymentLabel: paymentStatusOf(row.status),

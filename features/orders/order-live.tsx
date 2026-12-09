@@ -36,7 +36,7 @@ export function LiveWhen({ status, children }: { status: string; children: React
   return useLiveStatus().status === status ? children : null;
 }
 
-type LiveInput = Pick<OrderDetail, "status" | "paymentMethod" | "failedOpen" | "completedAt" | "windowExtended">;
+type LiveInput = Pick<OrderDetail, "status" | "paymentMethod" | "failedOpen" | "completedAt" | "windowExtended" | "returnState">;
 
 /**
  * The Order under its live status. A Mark as delivered not yet confirmed starts the Return window now, so the Order reads
