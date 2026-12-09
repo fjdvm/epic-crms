@@ -96,6 +96,13 @@ function list(rows: OrderRow[], canMove = true) {
 }
 
 describe("Cards / List toggle", () => {
+  it("has a search box above the tabs that narrows the cards by Customer", () => {
+    board([card({ id: 11, customerName: "Ana Reyes" }), card({ id: 12, customerName: "Ben Cruz" })]);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search Orders" }), { target: { value: "ben" } });
+    expect(screen.queryByRole("link", { name: "#11" })).toBeNull();
+    expect(screen.getByRole("link", { name: "#12" })).toBeTruthy();
+  });
+
   it("stays on the Orders page both ways, keeping the tab", () => {
     list([row({})]);
     expect(screen.getByRole("link", { name: "Card view" }).getAttribute("href")).toBe("/orders?view=cards");

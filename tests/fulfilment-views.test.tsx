@@ -99,6 +99,23 @@ describe("the Fulfilment board", () => {
     expect(screen.getByRole("tab", { name: /^To ship/ }).textContent).toBe("To ship 0");
   });
 
+  it("narrows the board by Order no., Customer or item with the search box, as on Customers", () => {
+    board({ ready: [
+      card({ id: 1, status: "paid", customerName: "Ana Reyes", lines: [{ product: "Ube Halaya Smooth", quantity: 1 }] }),
+      card({ id: 2, status: "paid", customerName: "Ben Cruz", lines: [{ product: "80 Mesh Ube Powder", quantity: 1 }] }),
+    ] });
+    const search = screen.getByRole("searchbox", { name: "Search Orders" });
+    fireEvent.change(search, { target: { value: "powder" } });
+    expect(screen.queryByRole("link", { name: "#1" })).toBeNull();
+    expect(screen.getByRole("link", { name: "#2" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /^To ship/ }).textContent).toBe("To ship 1");
+    fireEvent.change(search, { target: { value: "ana" } });
+    expect(screen.getByRole("link", { name: "#1" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "#2" })).toBeNull();
+    fireEvent.change(search, { target: { value: "#2" } });
+    expect(screen.getByRole("link", { name: "#2" })).toBeTruthy();
+  });
+
   it("has the Delivery tabs with their counts, named in the phases' wording, and no To pay", () => {
     board({
       ready: [card({ id: 1 }), card({ id: 2, status: "confirmed", paymentMethod: "cash-on-delivery", paymentLabel: "Unpaid" })],

@@ -47,9 +47,16 @@ it("opens on All: Xendit's lines and COD in one list, with the money cards for t
   expect(within(card(/^COD payments · 7 days$/)).getByText("₱520")).toBeTruthy();
   expect(within(card(/^Online payments · 7 days$/)).getByText("₱709")).toBeTruthy();
   expect(within(card(/^Online payments · 7 days$/)).getByText("2 payments through Xendit")).toBeTruthy();
-  expect(within(card(/^Balance$/)).getByText("₱1,000,709.00")).toBeTruthy();
+  expect(within(card(/^Balance from Payment Gateway$/)).getByText("₱1,000,709.00")).toBeTruthy();
+  // Total payments: COD collected plus online payments, successful lines only.
+  expect(within(card(/^Total payments · 7 days$/)).getByText("₱1,229")).toBeTruthy();
+  expect(within(card(/^Total payments · 7 days$/)).getByText("3 payments · COD and online")).toBeTruthy();
+  // The cards read Balance from Payment Gateway, Online payments, COD payments, Total payments.
+  expect([...document.querySelectorAll("p.text-\\[13px\\].font-medium")].map((p) => p.textContent)).toEqual([
+    "Balance from Payment Gateway", "Online payments · 7 days", "COD payments · 7 days", "Total payments · 7 days",
+  ]);
   // The balance is the shop's saved copy from the last Sync with Xendit, never a live read.
-  expect(within(card(/^Balance$/)).getByText(/^As of .*2026.*, synced by Mario Cruz · test mode$/)).toBeTruthy();
+  expect(within(card(/^Balance from Payment Gateway$/)).getByText(/^As of .*2026.*, synced by Mario Cruz · test mode$/)).toBeTruthy();
   // Synced within a day: no reminder.
   expect(screen.queryByText(/show after a Sync with Xendit/)).toBeNull();
 
@@ -117,8 +124,8 @@ it("before any sync, lists COD and the shop's recorded payments and says top-ups
   expect(note.textContent).toContain("Top-ups and payouts made outside CREOMS show after a Sync with Xendit.");
   expect(note.textContent).toContain("Not synced yet.");
   // Without a sync or the shop's movements, there is no figure to show.
-  expect(within(card(/^Balance$/)).getByText("—")).toBeTruthy();
-  expect(within(card(/^Balance$/)).getByText("Not synced with Xendit yet")).toBeTruthy();
+  expect(within(card(/^Balance from Payment Gateway$/)).getByText("—")).toBeTruthy();
+  expect(within(card(/^Balance from Payment Gateway$/)).getByText("Not synced with Xendit yet")).toBeTruthy();
   // There is no Top up card.
   expect(screen.queryByText(/^Top up · /)).toBeNull();
   expect(within(card(/^Online payments/)).getByText("₱353")).toBeTruthy();
@@ -133,14 +140,20 @@ it("before any sync, lists COD and the shop's recorded payments and says top-ups
 
 it("before any sync, works the Balance out from the shop's own payments and refunds", () => {
   render(<TransactionsView ledger={view({ entries: buildLedger(null, cod), xendit: null, xenditStale: true, shopMovement: 5_864_100 })} />);
-  expect(within(card(/^Balance$/)).getByText("₱58,641.00")).toBeTruthy();
-  expect(within(card(/^Balance$/)).getByText("From the shop's log, before Xendit fees · not synced with Xendit yet")).toBeTruthy();
+  expect(within(card(/^Balance from Payment Gateway$/)).getByText("₱58,641.00")).toBeTruthy();
+  expect(within(card(/^Balance from Payment Gateway$/)).getByText("From the shop's log, before Xendit fees · not synced with Xendit yet")).toBeTruthy();
 });
 
 it("after a sync, adds the shop's movements since to Xendit's balance", () => {
   render(<TransactionsView ledger={view({ shopMovement: 35_300 - 10_000 })} />);
-  expect(within(card(/^Balance$/)).getByText("₱1,000,962.00")).toBeTruthy();
-  expect(within(card(/^Balance$/)).getByText(/^As of .*, synced by Mario Cruz, plus the shop's log since · test mode$/)).toBeTruthy();
+  expect(within(card(/^Balance from Payment Gateway$/)).getByText("₱1,000,962.00")).toBeTruthy();
+  expect(within(card(/^Balance from Payment Gateway$/)).getByText(/^As of .*, synced by Mario Cruz, plus the shop's log since · test mode$/)).toBeTruthy();
+});
+
+it("counts only online payments in the total when COD could not be read", () => {
+  render(<TransactionsView ledger={view({ codRead: false })} />);
+  expect(within(card(/^Total payments/)).getByText("₱709")).toBeTruthy();
+  expect(within(card(/^Total payments/)).getByText("2 payments online only · COD could not be read")).toBeTruthy();
 });
 
 it("reminds Staff to ask a Manager when the last sync is over a day old", () => {
@@ -152,5 +165,5 @@ it("shows the money cards and the All transactions tab at once while the page lo
   render(<Loading />);
   const status = screen.getByRole("status", { name: "Loading payments" });
   expect(status.textContent).not.toContain("Top up");
-  for (const label of ["COD payments", "Online payments", "Balance", "All", "Payment", "Payout", "Refund", "Others"]) expect(status.textContent).toContain(label);
+  for (const label of ["Balance from Payment Gateway", "Online payments", "COD payments", "Total payments", "All", "Payment", "Payout", "Refund", "Others"]) expect(status.textContent).toContain(label);
 });

@@ -18,7 +18,7 @@ export default function Loading() {
         </p>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-5">
-        <ListToolbarSkeleton search={false} menus={7} />
+        <ListToolbarSkeleton menus={7} />
         <StatusTabs
           label="Delivery"
           active={DELIVERY_TABS[0].key as string}

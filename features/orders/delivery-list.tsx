@@ -78,7 +78,7 @@ function Row({ order, onMove }: { order: FulfilmentOrder; onMove: (status: MoveS
  */
 export function DeliveryListView({ board: served }: { board: FulfilmentBoard }) {
   const [all, move] = useOptimistic(served, moved);
-  const { filter, filtered: board, sorted, menus } = useDeliveryFilter(all);
+  const { filtered: board, sorted, menus, narrowed, clear } = useDeliveryFilter(all);
   const [tab, setTab] = useState<FulfilmentTab>("all-active");
   const orders = sorted(ordersOnTab(board, tab));
   const pages = useClientPagination(orders, 25);
@@ -94,8 +94,8 @@ export function DeliveryListView({ board: served }: { board: FulfilmentBoard }) 
       />
       <div role="tabpanel" aria-label={DELIVERY_TABS.find((t) => t.key === tab)?.label}
         className="flex min-h-0 flex-1 flex-col rounded-xl border border-[#e6e1ee] bg-white px-4 py-2">
-        {orders.length === 0 && filter.count > 0 ? (
-          <NoMatches noun="deliveries" onClear={filter.clear} />
+        {orders.length === 0 && narrowed ? (
+          <NoMatches noun="deliveries" onClear={clear} />
         ) : orders.length === 0 ? (
           <EmptyState title="No deliveries here." description="Nothing on this tab right now." />
         ) : (

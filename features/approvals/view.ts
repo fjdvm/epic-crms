@@ -70,6 +70,14 @@ export function targetOf(r: Pick<ApprovalView, "action" | "targetId" | "module">
     : { label: `RMA-${r.targetId}`, href: `/refund-requests/${r.targetId}` };
 }
 
+/** True when the search text is in the request's target (TKT-…, BR-…, RMA-…), its type, who asked or why. */
+export function matchesApprovalSearch(r: ApprovalView, query: string): boolean {
+  const needle = query.trim().toLocaleLowerCase();
+  if (!needle) return true;
+  return [targetOf(r).label, `#${r.targetId}`, actionLabel(r.action), r.requesterName, r.reason]
+    .some((text) => (text ?? "").toLocaleLowerCase().includes(needle));
+}
+
 export function actionLabel(action: ApprovalListAction): string {
   return action === "escalation" ? "Escalated ticket" : ACTION_LABELS[action];
 }

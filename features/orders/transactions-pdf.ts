@@ -39,17 +39,25 @@ export async function transactionsPdf(
   const money = summarizeLedger(ledger.entries);
   const balance = currentBalance(ledger);
   const movement = ledger.shopMovement ?? null;
+  const withCod = codEnabled && ledger.codRead;
+  const total = withCod ? money.total : money.online;
   const kpis: Kpi[] = [
+    {
+      label: "Balance from Payment Gateway", value: balance === null ? "—" : pesos(balance),
+      note: ledger.xendit
+        ? `Synced ${formatWhen(ledger.xendit.syncedAt)} by ${ledger.xendit.syncedByName}${movement ? ", plus the shop's log since" : ""}${ledger.xendit.testMode ? " · test mode" : ""}`
+        : movement === null ? "Not synced with Xendit yet" : "From the shop's log, before Xendit fees",
+    },
+    { label: "Online payments", value: pesos(money.online.centavos), note: `${plural(money.online.count, "payment")} through Xendit` },
     ...(codEnabled ? [{
       label: "COD payments", value: ledger.codRead ? pesos(money.cod.centavos) : "—",
       note: `${ledger.codRead ? `${plural(money.cod.count, "order")} collected · ` : ""}${pesos(toCollect)} to collect`,
     }] : []),
-    { label: "Online payments", value: pesos(money.online.centavos), note: `${plural(money.online.count, "payment")} through Xendit` },
     {
-      label: "Balance", value: balance === null ? "—" : pesos(balance),
-      note: ledger.xendit
-        ? `Synced ${formatWhen(ledger.xendit.syncedAt)} by ${ledger.xendit.syncedByName}${movement ? ", plus the shop's log since" : ""}${ledger.xendit.testMode ? " · test mode" : ""}`
-        : movement === null ? "Not synced with Xendit yet" : "From the shop's log, before Xendit fees",
+      label: "Total payments", value: pesos(total.centavos),
+      note: !codEnabled
+        ? `${plural(total.count, "payment")} through Xendit`
+        : withCod ? `${plural(total.count, "payment")} · COD and online` : `${plural(total.count, "payment")} online only · COD could not be read`,
     },
   ];
   pdf.kpis(kpis);
