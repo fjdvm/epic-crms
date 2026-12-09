@@ -59,8 +59,28 @@ describe("the Dispatch card", () => {
     render(<DispatchRecordCard orderId={7} record={record({ rider: null, trackingUrl: "https://share.lalamove.com/a" })} editable={false} />);
     expect(screen.queryByText("Rider")).toBeNull();
     expect(screen.queryByText("Juan")).toBeNull();
-    expect(screen.getByRole("link", { name: "https://share.lalamove.com/a" }).getAttribute("rel")).toContain("noopener");
+    // A long share link reads "Open tracking"; the full address is its href and tooltip.
+    const link = screen.getByRole("link", { name: "Open tracking" });
+    expect(link.getAttribute("href")).toBe("https://share.lalamove.com/a");
+    expect(link.getAttribute("title")).toBe("https://share.lalamove.com/a");
+    expect(link.getAttribute("rel")).toContain("noopener");
     expect(screen.queryByRole("button", { name: "Edit dispatch details" })).toBeNull();
+  });
+
+  it("reads 'Not assigned yet' instead of empty rider rows, and falls back to Lalamove's rider", () => {
+    const empty = record({ rider: { name: null, phone: null, plate: null } });
+    const { unmount } = render(<DispatchRecordCard orderId={7} record={empty} editable={false} />);
+    expect(screen.getByText("Not assigned yet")).toBeTruthy();
+    expect(screen.queryByText("Rider contact")).toBeNull();
+    unmount();
+    const booking = { id: "b1", status: "ON_GOING", price: 105, shareLink: "https://share.lalamove.com/b", bookedBy: "Jude", driver: { name: "Pedro", plate: "XYZ 9", phone: null } };
+    render(<DispatchRecordCard orderId={7} record={empty} editable={false} lalamove={{ booking, quote: 120, live: true }} />);
+    const card = screen.getByTestId("dispatch-record");
+    expect(within(card).getByText("Pedro · XYZ 9")).toBeTruthy();
+    // While the booking is out its stage heads the card, and the fee rows sit in the same card.
+    expect(within(card).getByRole("list", { name: "Lalamove delivery stage" })).toBeTruthy();
+    expect(within(card).queryByText("Lalamove status")).toBeNull();
+    expect(within(within(card).getByTestId("lalamove-booking")).getByText("Quoted at checkout")).toBeTruthy();
   });
 
   it("asks first, shows the new link at once, and rolls back with the reason when the server refuses", async () => {
@@ -79,11 +99,11 @@ describe("the Dispatch card", () => {
 
     expect(updateDispatchRecord).toHaveBeenCalledWith(7, expect.objectContaining({ courier: "Lalamove", trackingUrl: "https://share.lalamove.com/z", riderName: "Juan" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(screen.getByRole("link", { name: "https://share.lalamove.com/z" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open tracking" }).getAttribute("href")).toBe("https://share.lalamove.com/z");
     await act(async () => pending.settle({ ok: false, reason: "Order already changed." }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Order already changed."));
     expect(screen.getByText("No link yet")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "https://share.lalamove.com/z" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open tracking" })).toBeNull();
     expect(refresh).toHaveBeenCalled();
   });
 });
@@ -99,6 +119,25 @@ const detail = (overrides: Partial<OrderDetail>): OrderDetail => ({
 describe("the Order page", () => {
   const view = (props: Partial<Parameters<typeof OrderDetailView>[0]>) =>
     render(<OrderDetailView role="staff" order={detail({})} modules={["Orders", "Fulfilment"]} returns={[]} reservations={new Map()} dispatch={record()} {...props} />);
+
+  it("keeps the header tidy: the flag as a banner, the status in the details line, Lalamove's stage in the Dispatch card", () => {
+    const booking = { id: "b1", status: "ASSIGNING_DRIVER", price: 105, shareLink: "https://share.lalamove.com/b", bookedBy: "Jude", driver: null };
+    view({
+      order: detail({ lalamoveBooking: booking, lalamoveLive: true }),
+      failedDeliveryFlag: { orderId: 5622, reason: "Recipient unreachable", at: "2026-12-01" },
+    });
+    // The flag is a banner under the header, not a pill beside the title.
+    const flag = screen.getByTestId("failed-delivery-flag");
+    expect(flag.textContent).toContain("Order #5622");
+    expect(flag.getAttribute("role")).toBe("note");
+    expect(screen.getByRole("heading", { level: 1 }).parentElement?.contains(flag)).toBe(false);
+    expect(screen.getByText("Status: Dispatched")).toBeTruthy();
+    // One stage tracker, inside the Dispatch card, not above Mark as delivered.
+    const stages = screen.getAllByRole("list", { name: "Lalamove delivery stage" });
+    expect(stages).toHaveLength(1);
+    expect(screen.getByTestId("dispatch-record").contains(stages[0])).toBe(true);
+    expect(screen.queryByText("Open Lalamove tracking")).toBeNull();
+  });
 
   it("lets Staff edit while dispatched, but not once delivered", () => {
     const { unmount } = view({});

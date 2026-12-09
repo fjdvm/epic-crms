@@ -78,7 +78,7 @@ describe("OrdersTab", () => {
     expect(screen.getByText("Sourdough")).toBeTruthy();
     expect(screen.getAllByText("₱600.00").length).toBeGreaterThan(0);
     expect(screen.getByText(/1 Old St/)).toBeTruthy();
-    expect(screen.getByText("4 / 5")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "4 out of 5 stars" }).querySelectorAll("svg")).toHaveLength(4);
     expect(screen.getByText("Tasty")).toBeTruthy();
     expect(screen.queryByText(/payment proof/i)).toBeNull();
   });

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumericInput } from "@/components/ui/numeric-input";
 import { Label } from "@/components/ui/label";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 
 import { OrderActionDialog } from "./action-dialog";
@@ -142,51 +142,52 @@ function EditForm({ row, canPrice, onClose }: { row: StockRow; canPrice: boolean
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="product-name" className="text-[13px] font-medium text-[#52525b]">Shop name</Label>
-          <Input
-            id="product-name" value={name} maxLength={MAX_NAME} placeholder={row.imsName}
-            onChange={(event) => setName(event.target.value)} className="text-[#18181b]"
-          />
-          <p className="text-xs text-[#6e6680]">IMS name: {row.imsName}{row.size ? ` · ${row.size}` : ""}. Leave empty to use it. Only in CREOMS: the IMS keeps its own name.</p>
-        </div>
-        <div className="grid grid-cols-3 gap-3">
-          <Locked id="product-in-stock" label="In stock" value={quantity(row.inStock)} />
-          <Locked id="product-reserved" label="Reserved" value={quantity(row.reserved)} />
-          <Locked id="product-available" label="Available online" value={quantity(row.available)} />
-        </div>
-
-        <PriceField row={row} canPrice={canPrice} />
-
-        <div className="flex flex-col gap-1.5">
-          <Label required htmlFor="product-image" className="text-[13px] font-medium text-[#52525b]">Image</Label>
-          <div className="flex items-center gap-3">
-            <div className="size-20 shrink-0 overflow-hidden rounded-lg border border-[#e6e1ee] bg-[#f5f2f9]">
-              <ProductThumbnail src={shown} alt={chosen ? "New image preview" : "Current image"} className="size-20" />
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-1">
+        <div className="grid grid-cols-[200px_minmax(0,1fr)] gap-6">
+          {/* The image on the left, as the shop shows it; the details beside it. */}
+          <div className="flex flex-col gap-2">
+            <Label required htmlFor="product-image" className="text-[13px] font-medium text-[#52525b]">Image</Label>
+            <div className="size-[200px] overflow-hidden rounded-lg border border-[#e6e1ee] bg-[#f5f2f9]">
+              <ProductThumbnail src={shown} alt={chosen ? "New image preview" : "Current image"} className="size-[200px]" />
             </div>
-            <div className="flex flex-col items-start gap-1">
-              <Button ref={imageButton} type="button" variant="outline" disabled={uploading} onClick={() => picker.current?.click()} className="h-auto gap-2 rounded-lg px-3.5 py-[9px] shadow-none">
-                {uploading ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <ImagePlus aria-hidden className="size-4" />}
-                {uploading ? "Uploading…" : hasImage ? "Replace image" : "Upload image"}
-              </Button>
-              <input
-                ref={picker} id="product-image" aria-required type="file" accept="image/jpeg,image/png" aria-label="Product image" className="sr-only"
-                onChange={(event) => void choose(event.target.files?.[0])}
+            <Button ref={imageButton} type="button" variant="outline" disabled={uploading} onClick={() => picker.current?.click()} className="h-auto w-full gap-2 rounded-lg px-3.5 py-[9px] shadow-none">
+              {uploading ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <ImagePlus aria-hidden className="size-4" />}
+              {uploading ? "Uploading…" : hasImage ? "Replace image" : "Upload image"}
+            </Button>
+            <input
+              ref={picker} id="product-image" aria-required type="file" accept="image/jpeg,image/png" aria-label="Product image" className="sr-only"
+              onChange={(event) => void choose(event.target.files?.[0])}
+            />
+            <p className="text-xs text-[#6e6680]">
+              {imsImageOnly ? "IMS image, not on the shop. Upload a JPG or PNG for the shop." : "JPG or PNG, up to 5 MB. The shop shows a product only once it has one."}
+            </p>
+            {problem && <p role="alert" className="text-xs text-[#b42318]">{problem}</p>}
+            {imageMissing && !problem && <p role="alert" className="text-xs text-[#b42318]">{IMAGE_REQUIRED}</p>}
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="product-name" className="text-[13px] font-medium text-[#52525b]">Shop name</Label>
+              <Input
+                id="product-name" value={name} maxLength={MAX_NAME} placeholder={row.imsName}
+                onChange={(event) => setName(event.target.value)} className="text-[#18181b]"
               />
-              <p className="text-xs text-[#6e6680]">
-                {imsImageOnly ? "IMS image, not on the shop. Upload a JPG or PNG for the shop." : "JPG or PNG, up to 5 MB. The shop shows a product only once it has one."}
-              </p>
-              {problem && <p role="alert" className="text-xs text-[#b42318]">{problem}</p>}
-              {imageMissing && !problem && <p role="alert" className="text-xs text-[#b42318]">{IMAGE_REQUIRED}</p>}
+              <p className="text-xs text-[#6e6680]">IMS name: {row.imsName}{row.size ? ` · ${row.size}` : ""}. Leave empty to use it. Only in CREOMS: the IMS keeps its own name.</p>
             </div>
+            <div className="grid grid-cols-3 gap-3">
+              <Locked id="product-in-stock" label="In stock" value={quantity(row.inStock)} />
+              <Locked id="product-reserved" label="Reserved" value={quantity(row.reserved)} />
+              <Locked id="product-available" label="Available online" value={quantity(row.available)} />
+            </div>
+
+            <PriceField row={row} canPrice={canPrice} />
           </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="product-description" className="text-[13px] font-medium text-[#52525b]">Description</Label>
           <Textarea
-            id="product-description" value={description} maxLength={MAX_DESCRIPTION} rows={6}
+            id="product-description" value={description} maxLength={MAX_DESCRIPTION} rows={5}
             onChange={(event) => setDescription(event.target.value)} className="resize-none text-[#18181b]"
           />
           <p className="text-right text-xs text-[#6e6680]">{description.length}/{MAX_DESCRIPTION}</p>
@@ -234,19 +235,19 @@ function EditForm({ row, canPrice, onClose }: { row: StockRow; canPrice: boolean
 }
 
 /**
- * Edit drawer for one product row: the shop name, image, description and (Managers) price change, in CREOMS only.
+ * Edit dialog for one product row: the shop name, image, description and (Managers) price change, in CREOMS only.
  * The stock is shown locked: the IMS owns it.
  */
 export function ProductEditDrawer({ row, canPrice = false, onClose }: { row: StockRow | null; canPrice?: boolean; onClose: () => void }) {
   return (
-    <Sheet open={row !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="flex w-[480px] flex-col gap-4 bg-white">
+    <Dialog open={row !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="flex max-h-[90vh] w-[760px] max-w-[calc(100vw-2rem)] flex-col gap-4 overflow-hidden bg-white md:max-w-[760px] lg:max-w-[760px]">
         <div className="flex flex-col gap-1">
-          <SheetTitle className="text-lg font-semibold text-[#1f1a2e]">Edit product</SheetTitle>
-          <SheetDescription className="text-sm text-[#6e6680]">Set what the shop shows. These edits stay in CREOMS; the stock comes from the IMS.</SheetDescription>
+          <DialogTitle className="text-lg font-semibold text-[#1f1a2e]">Edit product</DialogTitle>
+          <DialogDescription className="text-sm text-[#6e6680]">Set what the shop shows. These edits stay in CREOMS; the stock comes from the IMS.</DialogDescription>
         </div>
         {row && <EditForm key={row.sizeId} row={row} canPrice={canPrice} onClose={onClose} />}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

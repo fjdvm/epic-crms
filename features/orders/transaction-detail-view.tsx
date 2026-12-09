@@ -20,7 +20,9 @@ import { formatWhen, fromInvoice, fromRefund, fromXendit, LEDGER_STATUS_LABELS, 
 
 export const DETAIL_CARD = "rounded-xl border border-[#e6e1ee] bg-white px-6 py-5";
 /** The main card on the left, the payment details and breakdown stacked on the right, using the page's full width. */
-export const DETAIL_GRID = "grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-start gap-5";
+/** Both columns end level: the left card stretches to the right column, whose last card grows to the left card. */
+export const DETAIL_GRID = "grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-stretch gap-5";
+export const DETAIL_SIDE = "flex flex-col gap-5 [&>section:last-child]:flex-1";
 const NONE = "–";
 
 const CATEGORIES: Record<string, string> = {
@@ -167,7 +169,7 @@ export function XenditTransactionView({ transaction: t, payment, testMode, order
         <Field label="Description">{payment?.description}</Field>
       </Header>
 
-      <div className="space-y-5">
+      <div className={DETAIL_SIDE}>
         {order && <OrderSummary order={order} />}
         <Section title={category ?? "Payment details"}>
           <Field label="Payer account">{payment?.payerAccountLast4 ? `•••• ${payment.payerAccountLast4}` : t.accountIdentifier}</Field>
@@ -211,7 +213,7 @@ export function CodTransactionView({ order }: { order: TransactionOrder }) {
         <Field label="Collected by">{cod ? cod.byName : "Not yet collected"}</Field>
         <Field label="Order placed (GMT+8)">{formatWhen(order.createdAt)}</Field>
       </Header>
-      <div className="space-y-5">
+      <div className={DETAIL_SIDE}>
         <OrderSummary order={order} />
         <Section title="Transaction breakdown">
           <OrderBreakdown order={order} />
@@ -250,7 +252,7 @@ export function InvoiceTransactionView({ invoice, order, xenditLineId }: {
             : "Not in the shop's copy yet; it shows after a Sync with Xendit"}
         </Field>
       </Header>
-      <div className="space-y-5">
+      <div className={DETAIL_SIDE}>
         {order && <OrderSummary order={order} />}
         <Section title="Transaction breakdown">
           {order && <OrderBreakdown order={order} />}
@@ -299,7 +301,7 @@ export function RefundTransactionView({ refund, order, canOpenReturns, canManage
         <Field label={state === "succeeded" || state === "manual-done" ? "Sent (GMT+8)" : "Updated (GMT+8)"}>{formatWhen(refund.refundedAt)}</Field>
         {refund.failureReason && <Field label="Why it failed">{refund.failureReason}</Field>}
       </Header>
-      <div className="space-y-5">
+      <div className={DETAIL_SIDE}>
         {order && <OrderSummary order={order} />}
         {canManage && refund.refundId && ACTIONABLE.includes(state) && (
           <section aria-label="Refund actions" className={DETAIL_CARD}>

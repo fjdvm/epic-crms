@@ -68,9 +68,10 @@ describe("FeedbackTab", () => {
       />,
     );
 
-    expect(screen.getByText("5 / 5")).toBeTruthy();
+    // A rating is that many yellow stars, read out as "N out of 5 stars".
+    expect(screen.getByRole("img", { name: "5 out of 5 stars" }).querySelectorAll("svg")).toHaveLength(5);
     expect(screen.getByText("Great")).toBeTruthy();
-    expect(screen.getByText("2 / 5")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "2 out of 5 stars" }).querySelectorAll("svg")).toHaveLength(2);
     expect(screen.queryByText("Order #6")).toBeNull();
 
     fireEvent.click(screen.getByRole("link", { name: "Order #4" }));
