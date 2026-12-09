@@ -1,7 +1,7 @@
 "use client";
 
 import { TABLE_HEAD_ROW, TABLE_ROW } from "@/components/ui/table";
-import { Link2, Pencil } from "lucide-react";
+import { Link2 } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import Link from "next/link";
@@ -15,6 +15,7 @@ import { ProductThumbnail } from "@/components/product-thumbnail";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ProductEditDrawer } from "./product-edit-drawer";
+import { ProductRowMenu } from "./product-row-menu";
 import { PILL, Pill } from "@/features/tickets/pill";
 import { cn } from "@/lib/utils";
 import {
@@ -245,14 +246,7 @@ export function StockView({ page, canEdit = false, canPrice = false, initialQuer
               <div className={COLUMN.reserved}><ReservedCell row={row} onOpen={setOpened} /></div>
               <div className={COLUMN.shows}><ShowsPill row={row} /></div>
               <div className={COLUMN.edit}>
-                {canEdit && (
-                  <button
-                    type="button" onClick={() => setEditingId(row.sizeId)} aria-label={`Edit ${rowLabel(row)}`}
-                    className="flex size-8 items-center justify-center rounded-lg text-[#6e6680] hover:bg-[#f5f2f9] hover:text-[#5b2a86]"
-                  >
-                    <Pencil className="size-4" aria-hidden />
-                  </button>
-                )}
+                {canEdit && <ProductRowMenu row={row} onEdit={() => setEditingId(row.sizeId)} />}
               </div>
             </div>
             );
