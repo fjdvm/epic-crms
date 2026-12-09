@@ -752,10 +752,10 @@ describe("the Transactions page after manual proofs were retired (#826)", () => 
     for (const name of ["Review", "Mark paid", "Reject receipt", "Approve anyway", "Request approval…"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
-  it("explains that Xendit confirms online payments and there is no proof to check", () => {
+  it("lets the table use the full width, without the side cards on how a payment is confirmed", () => {
     render(<TransactionsView />);
-    expect(screen.getByText("Xendit confirms")).toBeTruthy();
-    expect(screen.getByText(/No proof to check: manual payment proofs are retired/)).toBeTruthy();
+    expect(screen.queryByText("How a payment is confirmed")).toBeNull();
+    expect(screen.queryByText(/manual payment proofs are retired/)).toBeNull();
   });
 });
 

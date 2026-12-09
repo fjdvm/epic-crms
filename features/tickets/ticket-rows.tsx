@@ -231,7 +231,7 @@ function AssignmentCard({ row, viewer, staffs }: { row: TicketRow; viewer: RowsV
               </div>
             </div>
           ) : (
-            staffs.length > 0 && <AssignSuggestion key={claim.claimer?.id ?? "none"} ticketId={row.id} disabled={claim.pending} onAssign={assignSuggested} />
+            staffs.length > 0 && <AssignSuggestion key={claim.claimer?.id ?? "none"} ticketId={row.id} assigneeId={claim.claimer?.id ?? null} disabled={claim.pending} onAssign={assignSuggested} />
           )}
         </div>
       )}
