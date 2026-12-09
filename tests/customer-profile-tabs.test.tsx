@@ -115,6 +115,13 @@ describe("FeedbackTab", () => {
     expect(screen.getByText("Smooth tub, Tidbits pouch")).toBeTruthy();
   });
 
+  it("keeps a long comment in its own scrolling box", () => {
+    render(<FeedbackTab orders={[order({ id: 7, feedback: { rating: 5, comment: "Long ".repeat(200), createdAt: new Date(), sentiment: null } })]} onOpenOrder={() => {}} />);
+    const box = screen.getByTestId("feedback-comment");
+    expect(box.className).toContain("max-h-32");
+    expect(box.className).toContain("overflow-y-auto");
+  });
+
   it("shows the empty state when no Order has feedback", () => {
     render(<FeedbackTab orders={[order({})]} onOpenOrder={() => {}} />);
 
