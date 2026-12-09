@@ -18,6 +18,8 @@ vi.mock("@/lib/crms-db", () => ({ crmsDatabase: () => ({}) }));
 vi.mock("@/features/management/payment-accounts", () => ({ listPaymentAccounts, listDisabledMethods: listPaymentAccounts }));
 vi.mock("@/features/management/free-delivery-threshold", () => ({ loadFreeDeliveryThreshold: async () => 150000 }));
 vi.mock("@/features/management/payment-window", () => ({ loadPaymentWindow: async () => 24 }));
+vi.mock("@/features/management/cart-limit", () => ({ loadCartLimit: async () => 10 }));
+vi.mock("@/features/management/cart-limit-form", () => ({ CartLimitForm: () => <section aria-label="Cart limit" /> }));
 vi.mock("@/features/tickets/service-level-store", () => ({ currentTargets: async () => null }));
 vi.mock("@/features/settings/automatic-checks", () => ({ loadAutomaticChecks: async () => null }));
 vi.mock("@/features/management/free-delivery-form", () => ({ FreeDeliveryForm: () => <section aria-label="Free delivery threshold" /> }));
@@ -84,10 +86,10 @@ describe("the shop's Settings tabs", () => {
   // The setting cards (named by aria-label) inside the tab's own section (named by its heading).
   const cards = () => screen.getAllByRole("region").map((r) => r.getAttribute("aria-label")).filter(Boolean);
 
-  it("Orders holds the Free delivery threshold and the Payment window, with no Payment accounts (Customers pay through Xendit)", async () => {
+  it("Orders holds the Free delivery threshold, the Payment window and the Cart limit, with no Payment accounts (Customers pay through Xendit)", async () => {
     render(await OrderSettingsPage());
     expect(screen.getByRole("heading", { level: 2, name: "Orders" })).toBeTruthy();
-    expect(cards()).toEqual(["Free delivery threshold", "Payment window"]);
+    expect(cards()).toEqual(["Free delivery threshold", "Payment window", "Cart limit"]);
     expect(screen.queryByText(/payment accounts/i)).toBeNull();
     expect(listPaymentAccounts).not.toHaveBeenCalled();
   });

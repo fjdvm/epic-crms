@@ -6,6 +6,7 @@ import { crmsDatabase } from "@/lib/crms-db";
 import { gatewayAuditTrail } from "@/lib/gateway";
 import { requireManagement } from "@/lib/portal/staff";
 
+import { changeCartLimit } from "./cart-limit";
 import { changePaymentWindow } from "./payment-window";
 import { changeHoliday, refreshHolidaysAsManager, setWorkingHours, type HolidayChange } from "./working-hours";
 
@@ -43,6 +44,18 @@ export async function changePaymentWindowHours(input: string): Promise<Saved> {
   } catch (error) {
     console.error("Payment window could not be saved", error);
     return { ok: false, reason: "CREOMS could not save the payment window. Nothing was saved." };
+  }
+}
+
+/** Never optimistic: the limit decides how much of one item every Customer can order. */
+export async function changeCartLimitAction(input: string): Promise<Saved> {
+  const staff = await requireManagement();
+  try {
+    const result = await changeCartLimit(crmsDatabase(), gatewayAuditTrail, staff, input);
+    return result.ok ? { ok: true } : result;
+  } catch (error) {
+    console.error("Cart limit could not be saved", error);
+    return { ok: false, reason: "CREOMS could not save the cart limit. Nothing was saved." };
   }
 }
 
