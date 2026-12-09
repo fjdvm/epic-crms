@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 import { FulfilmentMove } from "./fulfilment-moves";
 import { PHASE_LABELS, phaseOf, shipStep, type OrderPhase } from "./order-phase";
 import type { OrderDetail } from "./orders";
-import { PrintPackingSlip } from "./packing-slip";
 import { OrdersActions } from "./orders-actions";
 import { StatusPill } from "./status-pill";
 
@@ -47,15 +46,16 @@ export function withLiveStatus<T extends LiveInput>(order: T, status: string): T
   return { ...order, status, ...(justDelivered && { completedAt: new Date() }) };
 }
 
-/** The phase pill, with the stored status beside it for Staff. */
+/** The phase pill beside the Order's title, following the live status. */
 export function LiveStatus({ order }: { order: LiveInput }) {
   const { status } = useLiveStatus();
-  return (
-    <span className="flex items-center gap-2">
-      <StatusPill order={withLiveStatus(order, status)} />
-      <span className="text-xs text-[#6e6680]">Status: {orderLabel(status)}</span>
-    </span>
-  );
+  return <StatusPill order={withLiveStatus(order, status)} />;
+}
+
+/** The stored status in words, for Staff, at the end of the Order's details line. */
+export function LiveStatusText() {
+  const { status } = useLiveStatus();
+  return <span>Status: {orderLabel(status)}</span>;
 }
 
 /** Every Order goes through the same four phases; Cash on Delivery waits in To pay until Staff confirm it. */
@@ -165,8 +165,8 @@ export function LiveActions({ order, modules, role, codFlags }: { codFlags?: rea
   return (
     <div className="flex flex-wrap items-center gap-2">
       {modules.includes(ORDERS_MODULE) && <OrdersActions order={live} codFlags={codFlags} role={role} cancelOffered={modules.includes(FULFILMENT_MODULE)} />}
-      {modules.includes(FULFILMENT_MODULE) && <PrintPackingSlip id={order.id} />}
-      {modules.includes(FULFILMENT_MODULE) && <FulfilmentMove order={live} onMove={move} />}
+      {/* Lalamove's stage is shown in the Dispatch card, so Mark as delivered sits level with the other buttons. */}
+      {modules.includes(FULFILMENT_MODULE) && <FulfilmentMove order={live} onMove={move} steps={false} />}
     </div>
   );
 }

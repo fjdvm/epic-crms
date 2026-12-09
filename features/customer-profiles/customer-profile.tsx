@@ -22,7 +22,7 @@ import { OrdersTab } from "./orders-tab";
 import { ReturnsTab } from "./returns-tab";
 import type { CustomerProfile } from "./profile";
 import { StageBadge } from "./stage-badge";
-import { FailedDeliveryFlagBadge } from "@/features/orders/failed-delivery-flag-badge";
+import { FailedDeliveryFlagBanner } from "@/features/orders/failed-delivery-flag-badge";
 import type { FailedDeliveryFlag } from "@/features/orders/failed-delivery";
 import { TabCard } from "./tab-card";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -123,12 +123,12 @@ export function CustomerProfileView({
             {p.name}
           </h1>
           <StageBadge stage={p.stage} />
-          <FailedDeliveryFlagBadge flag={failedDeliveryFlag} />
         </div>
         <p className="text-sm text-muted-foreground">
           Customer since {formatMonthYear(p.customerSince)} · {p.email} ·{" "}
           {formatMobile(p.contactNumber)} · {p.defaultCity ?? "No default city"}
         </p>
+        <FailedDeliveryFlagBanner flag={failedDeliveryFlag} className="mt-3" />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

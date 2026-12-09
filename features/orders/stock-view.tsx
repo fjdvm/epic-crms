@@ -227,7 +227,7 @@ export function StockView({ page, canEdit = false, canPrice = false, initialQuer
             </div>
           )}
           {rows.map((row) => {
-            // The row opens the edit drawer for those who may edit, otherwise the Orders holding it, if any.
+            // The row opens the edit dialog for those who may edit, otherwise the Orders holding it, if any.
             const open = canEdit ? () => setEditingId(row.sizeId) : (row.orders?.length ?? 0) > 0 ? () => setOpened(row) : null;
             return (
             <div key={row.sizeId} data-stock-row {...(open ? rowButton(open, `Open ${rowLabel(row)}`) : {})}

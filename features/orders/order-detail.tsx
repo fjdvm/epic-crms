@@ -14,9 +14,9 @@ import type { OrderReturnSummary } from "@/features/returns/outcome";
 import { CARD, CARD_TITLE } from "@/features/tickets/ticket-detail";
 
 import type { OrderDetail } from "./orders";
-import { lalamoveStatusLabel } from "./fulfilment";
 import type { LineReservation } from "./stock";
-import { LiveActions, LiveProgress, LiveStatus, LiveWhen, OrderLiveProvider } from "./order-live";
+import { LiveActions, LiveProgress, LiveStatus, LiveStatusText, LiveWhen, OrderLiveProvider } from "./order-live";
+import { PrintPackingSlip } from "./packing-slip";
 import { UnreachableBadge } from "./unreachable-badge";
 import { PaymentPill } from "./status-pill";
 import { EmailNotSent } from "./email-not-sent";
@@ -27,7 +27,7 @@ import type { CancelRequestState } from "./cancel-request-state";
 import { DispatchRecordCard } from "./dispatch-record-card";
 import type { DispatchRecord } from "./dispatch-record";
 import { ZoomableImage } from "@/components/zoomable-image";
-import { FailedDeliveryFlagBadge } from "./failed-delivery-flag-badge";
+import { FailedDeliveryFlagBanner } from "./failed-delivery-flag-badge";
 import { LossWriteOffsCard } from "./loss-write-offs-card";
 import type { LossWriteOffItem } from "@/lib/storefront";
 import type { FailedDeliveryFlag } from "./failed-delivery";
@@ -141,9 +141,9 @@ export function OrderDetailView({
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
       <div className="shrink-0 space-y-2">
         <BackButton href={backToReturns ? "/refund-requests" : "/orders"} label={backToReturns ? "Refund requests" : "Orders"} />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">
                 Order #{order.id}
               </h1>
@@ -152,8 +152,16 @@ export function OrderDetailView({
                 <span className="rounded-full bg-[#e3f4e8] px-2.5 py-0.5 text-xs font-medium text-[#1e6b3a]">Free delivery</span>
               )}
               <UnreachableBadge order={order} />
-              <FailedDeliveryFlagBadge flag={failedDeliveryFlag} />
             </div>
+            <p className="flex flex-wrap items-center gap-x-1.5 text-sm leading-[normal] text-[#6e6680]">
+              <span>Placed {formatDate(order.createdAt)}</span>
+              <span aria-hidden>·</span>
+              <span>{orderLabel(order.fulfillmentMethod)}</span>
+              <span aria-hidden>·</span>
+              <span>{orderLabel(order.paymentMethod)}</span>
+              <span aria-hidden>·</span>
+              <LiveStatusText />
+            </p>
             {returnSummary?.replacementFor && (
               <p className="text-sm font-medium text-[#5b2a86]" data-testid="replacement-for">
                 Replacement for{" "}
@@ -165,18 +173,16 @@ export function OrderDetailView({
                 {" "}· ₱0
               </p>
             )}
-            <p className="text-sm leading-[normal] text-[#6e6680]">
-              Placed {formatDate(order.createdAt)} ·{" "}
-              {orderLabel(order.fulfillmentMethod)} ·{" "}
-              {orderLabel(order.paymentMethod)}
-            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Every header button is the same height: secondary actions first, the next move last. */}
+          <div className="flex flex-wrap items-center justify-end gap-2 [&_a]:inline-flex [&_a]:h-10 [&_a]:items-center [&_button]:h-10 [&_button]:rounded-lg">
+            {/* As before, a waiting cancel request pauses every other action, the slip included. */}
+            {modules.includes(FULFILMENT_MODULE) && cancelRequest?.status !== "waiting" && <PrintPackingSlip id={order.id} />}
             {/* Follows the live status, so Mark as delivered hides both at once and a refusal brings them back. */}
             {order.status === "dispatched" && modules.includes(FULFILMENT_MODULE) && (
               <LiveWhen status="dispatched">
                 {order.fulfillmentMethod === "delivery" && (
-                  <Link href={`/orders/${order.id}/failed-delivery`} className="rounded-lg border border-[#e4e4e7] bg-white px-3.5 py-[9px] text-sm font-medium text-[#18181b]">
+                  <Link href={`/orders/${order.id}/failed-delivery`} className="rounded-lg border border-[#e4e4e7] bg-white px-4 text-sm font-medium text-[#18181b] hover:bg-[#f4f4f5]">
                     Failed delivery
                   </Link>
                 )}
@@ -190,6 +196,8 @@ export function OrderDetailView({
             )}
           </div>
         </div>
+        {/* A warning about the Customer reads as a banner under the header, not one more pill beside the title. */}
+        <FailedDeliveryFlagBanner flag={failedDeliveryFlag} />
         <CancellationNote state={cancellation} />
         {order.status === "preparing" && order.lalamoveBooking?.noRiderAt && (
           <p role="note" aria-label="No rider" className="shrink-0 rounded-[10px] bg-[#fdf1d8] p-3 text-xs text-[#8a5a00]">
@@ -377,32 +385,18 @@ export function OrderDetailView({
             )}
           </section>
 
-          {dispatch && order.fulfillmentMethod === "delivery" && (
+          {((dispatch && order.fulfillmentMethod === "delivery") || order.lalamoveBooking) && (
             <DispatchRecordCard
               orderId={order.id}
-              record={dispatch}
+              record={order.fulfillmentMethod === "delivery" ? dispatch : null}
               editable={order.status === "dispatched" && modules.includes(FULFILMENT_MODULE) && (role === undefined || role === "staff" || role === "manager")}
+              lalamove={order.lalamoveBooking ? {
+                booking: order.lalamoveBooking,
+                quote: order.lalamoveQuote,
+                // As on the boards: the stage shows while the booking is out and no failed delivery is open.
+                live: order.status === "dispatched" && !order.failedOpen && order.lalamoveLive === true,
+              } : null}
             />
-          )}
-
-          {order.lalamoveBooking && (
-            <section className={CARD} data-testid="lalamove-booking">
-              <h2 className={CARD_TITLE}>Lalamove booking</h2>
-              <dl className="space-y-1 text-sm text-[#1f1a2e]">
-                <div className="flex justify-between"><dt className="text-[#6e6680]">Status</dt><dd>{lalamoveStatusLabel(order.lalamoveBooking.status)}</dd></div>
-                <div className="flex justify-between"><dt className="text-[#6e6680]">Lalamove fee</dt><dd>{formatPesos(order.lalamoveBooking.price)}</dd></div>
-                {typeof order.lalamoveQuote === "number" && order.lalamoveQuote !== order.lalamoveBooking.price && (
-                  <div className="flex justify-between"><dt className="text-[#6e6680]">Quoted at checkout</dt><dd>{formatPesos(order.lalamoveQuote)}</dd></div>
-                )}
-                {order.lalamoveBooking.driver && (
-                  <div className="flex justify-between"><dt className="text-[#6e6680]">Rider</dt><dd>{[order.lalamoveBooking.driver.name, order.lalamoveBooking.driver.plate, order.lalamoveBooking.driver.phone].filter(Boolean).join(" · ")}</dd></div>
-                )}
-                <div className="flex justify-between"><dt className="text-[#6e6680]">Booked by</dt><dd>{order.lalamoveBooking.bookedBy}</dd></div>
-              </dl>
-              {order.lalamoveBooking.shareLink && (
-                <a href={order.lalamoveBooking.shareLink} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-medium text-[#5b2a86]">Open Lalamove tracking</a>
-              )}
-            </section>
           )}
 
           {order.packedBy && (

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Star } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 
 import { RowLink } from "@/components/shared/row-link";
 import { SortableHead } from "@/components/shared/table-controls/sortable-head";
@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 
 import { Field } from "./field";
+import { StarRating } from "./star-rating";
 import { formatDate, formatPesos } from "./format";
 import { orderAnchor, type CustomerOrder } from "./orders";
 import { orderLabel as label, paymentStatusOf } from "./rules";
@@ -117,10 +118,9 @@ function OrderDetails({ order }: { order: CustomerOrder }) {
       {order.feedback && (
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">Order feedback</p>
-          <p className="flex items-center gap-1 text-sm text-foreground">
-            <Star className="size-4" /> {order.feedback.rating} / 5
-          </p>
-          {order.feedback.comment && <p className="text-sm text-foreground">{order.feedback.comment}</p>}
+          <StarRating rating={order.feedback.rating} />
+          {/* The Customer's words in a box of their own, as a comment. */}
+          {order.feedback.comment && <p className="whitespace-pre-wrap break-words rounded-lg border border-[#e6e1ee] bg-[#faf9fc] px-3 py-2.5 text-sm text-foreground">{order.feedback.comment}</p>}
         </div>
       )}
     </div>

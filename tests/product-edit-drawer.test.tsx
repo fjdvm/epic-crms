@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const { refresh, publish, remove, setPrice, upload, toastError, toastSuccess, toastInfo } = vi.hoisted(() => ({
@@ -26,6 +26,13 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const open = () => render(<ProductEditDrawer row={row} onClose={vi.fn()} />);
+
+it("opens as a centred modal dialog titled Edit product, not a side drawer", () => {
+  open();
+  const dialog = screen.getByRole("dialog", { name: "Edit product" });
+  expect(dialog.className).toContain("top-[50%]");
+  expect(within(dialog).getByLabelText("Shop name")).toBeTruthy();
+});
 
 it("shows the shop name as editable, the IMS name for reference, and the stock figures as disabled fields", () => {
   open();

@@ -1,6 +1,6 @@
 import { BackButton } from "@/components/shared/back-button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DETAIL_CARD, DETAIL_GRID } from "@/features/orders/transaction-detail-view";
+import { DETAIL_CARD, DETAIL_GRID, DETAIL_SIDE } from "@/features/orders/transaction-detail-view";
 
 const SIDE = [{ title: "Order summary", rows: 6 }, { title: "Payment details", rows: 4 }, { title: "Transaction breakdown", rows: 4 }];
 
@@ -27,7 +27,7 @@ export default function Loading() {
             </div>
             <Rows count={12} />
           </section>
-          <div className="space-y-5">
+          <div className={DETAIL_SIDE}>
             {SIDE.map(({ title, rows }) => (
               <section key={title} className={`${DETAIL_CARD} space-y-3`}>
                 <h2 className="text-[15px] font-semibold text-[#1f1a2e]">{title}</h2>

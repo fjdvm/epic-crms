@@ -20,3 +20,21 @@ export function FailedDeliveryFlagBadge({ flag, className }: { flag: FailedDeliv
     </span>
   );
 }
+
+/**
+ * The same flag as a full-width banner under a page header (the Customer Profile and the Order page), so it reads as a
+ * warning rather than one more pill beside the title. Read-only; it never blocks anything.
+ */
+export function FailedDeliveryFlagBanner({ flag, className }: { flag: FailedDeliveryFlag | null; className?: string }) {
+  if (!flag) return null;
+  return (
+    <p
+      role="note"
+      data-testid="failed-delivery-flag"
+      className={cn("flex items-center gap-2 rounded-[10px] border border-[#f3dfb0] bg-[#fdf1d8] px-3 py-2.5 text-sm font-medium text-[#8a5a00]", className)}
+    >
+      <AlertTriangle aria-hidden className="size-4 shrink-0" />
+      {flagText(flag)}
+    </p>
+  );
+}
