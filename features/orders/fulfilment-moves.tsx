@@ -48,6 +48,13 @@ const PACK_COLOUR = "bg-primary hover:bg-primary/90";
 const DISPATCH_COLOUR = "bg-[#1d4ed8] hover:bg-[#1e40af]";
 const DELIVER_COLOUR = "bg-[#15803d] hover:bg-[#166534]";
 
+/** The solid colour of each move's button, for a board card that shows its own label. */
+export const MOVE_COLOUR: Record<MoveStatus, string> = {
+  preparing: PACK_COLOUR,
+  dispatched: DISPATCH_COLOUR,
+  delivered: DELIVER_COLOUR,
+};
+
 /** Lets the board open a move's dialog when a card is dropped. */
 type DialogControl = { open?: boolean; onOpenChange?: (open: boolean) => void };
 

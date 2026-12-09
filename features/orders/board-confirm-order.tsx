@@ -43,7 +43,7 @@ export function BoardConfirmOrder({ orderId }: { orderId: number }) {
         aria-haspopup="dialog"
         className={cn(
           ABOVE_ROW_LINK,
-          "mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#fdf1d8] px-2 py-1.5 text-center text-[13px] font-semibold text-[#8a5a00] hover:brightness-95 disabled:opacity-70",
+          "mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#b45309] px-2 py-1.5 text-center text-[13px] font-semibold text-white hover:bg-[#92400e] disabled:opacity-70",
         )}
         disabled={loading}
       >
