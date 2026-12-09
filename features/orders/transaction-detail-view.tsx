@@ -97,11 +97,15 @@ function OrderBreakdown({ order }: { order: TransactionOrder }) {
  * The Order behind the transaction: what was ordered and its totals, with a link to the Order. Shown on every
  * transaction that belongs to an Order that still exists.
  */
-export function OrderSummary({ order }: { order: TransactionOrder }) {
+export function OrderSummary({ order, title = "Order summary", className, titleClassName }: {
+  order: TransactionOrder;
+  /** "Order details" on the Delivery page, which uses its own card and heading look. */
+  title?: string; className?: string; titleClassName?: string;
+}) {
   return (
-    <section aria-label="Order summary" className={DETAIL_CARD}>
+    <section aria-label={title} className={className ?? DETAIL_CARD}>
       <div className="flex items-center justify-between gap-4 pb-3">
-        <h2 className="text-[15px] font-semibold text-[#1f1a2e]">Order summary</h2>
+        <h2 className={titleClassName ?? "text-[15px] font-semibold text-[#1f1a2e]"}>{title}</h2>
         <Link href={`/orders/${order.id}`} prefetch className="inline-flex items-center gap-0.5 text-sm font-medium text-[#5b2a86] hover:underline">
           View order<ChevronRight aria-hidden className="size-4" />
         </Link>

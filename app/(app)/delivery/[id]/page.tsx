@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -7,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { loadDelivery, type DeliveryDetail } from "@/features/orders/delivery-detail";
 import { DeliveryDetailView } from "@/features/orders/delivery-detail-view";
+import { transactionOrder, type TransactionOrder } from "@/features/orders/transaction-detail";
 import { StatusPill } from "@/features/orders/status-pill";
 import { gatewayFileStorage } from "@/lib/gateway";
 import { FULFILMENT_MODULE } from "@/lib/portal/config";
@@ -32,12 +32,12 @@ async function photoUrlOf(delivery: DeliveryDetail): Promise<string | null | und
  * (a manual booking, or Lalamove not answering), asks the storefront for the shop-to-pin road route instead, so the map
  * follows the roads, also once delivered (#842).
  */
-async function LiveDelivery({ delivery, photoUrl }: { delivery: DeliveryDetail; photoUrl: string | null | undefined }) {
+async function LiveDelivery({ delivery, order, photoUrl }: { delivery: DeliveryDetail; order: TransactionOrder | null; photoUrl: string | null | undefined }) {
   const read = delivery.booking ? await readLalamoveDetails(delivery.id) : null;
   const details = read?.ok ? read.details : null;
   const route = delivery.dropOff && !details?.route ? await readDeliveryRoute(delivery.id) : null;
   return (
-    <DeliveryDetailView delivery={delivery} photoUrl={photoUrl} now={new Date()} route={route}
+    <DeliveryDetailView delivery={delivery} order={order} photoUrl={photoUrl} now={new Date()} route={route}
       live={read ? details : null} liveProblem={read && !read.ok ? read.reason : null} />
   );
 }
@@ -70,8 +70,15 @@ export default async function DeliveryPage({ params }: PageProps<"/delivery/[id]
     );
   }
   if (!delivery) notFound();
-  const photoUrl = await photoUrlOf(delivery);
-  const shell = <DeliveryDetailView delivery={delivery} photoUrl={photoUrl} now={new Date()} live={undefined} />;
+  // The Order's items and totals, with its link, replace the old "Open Order" link; the page still opens if they cannot be read.
+  const [photoUrl, order] = await Promise.all([
+    photoUrlOf(delivery),
+    transactionOrder(ticketsDatabase(), delivery.id).catch((error) => {
+      console.error(`The Order details of Delivery #${delivery.id} could not be read`, error);
+      return null;
+    }),
+  ]);
+  const shell = <DeliveryDetailView delivery={delivery} order={order} photoUrl={photoUrl} now={new Date()} live={undefined} />;
 
   return (
     <div className={FRAME}>
@@ -81,12 +88,11 @@ export default async function DeliveryPage({ params }: PageProps<"/delivery/[id]
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Delivery of Order #{delivery.id}</h1>
           <StatusPill order={delivery} />
-          <Link href={`/orders/${delivery.id}`} prefetch className="text-sm font-medium text-[#5b2a86] underline">Open Order</Link>
         </div>
         <p className="text-sm text-[#6e6680]">{delivery.customerName}</p>
       </div>
       {delivery.booking || delivery.dropOff
-        ? <Suspense fallback={shell}><LiveDelivery delivery={delivery} photoUrl={photoUrl} /></Suspense> : shell}
+        ? <Suspense fallback={shell}><LiveDelivery delivery={delivery} order={order} photoUrl={photoUrl} /></Suspense> : shell}
     </div>
   );
 }

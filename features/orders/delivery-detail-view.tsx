@@ -1,17 +1,17 @@
-import Link from "next/link";
 import { CheckCircle2, Circle, ExternalLink } from "lucide-react";
 
 import { ZoomableImage } from "@/components/zoomable-image";
 import { formatPesos } from "@/features/customer-profiles/format";
 import { CARD, CARD_TITLE } from "@/features/tickets/ticket-detail";
 import type { DeliveryRoute, LalamoveLive } from "@/lib/storefront";
-import { cn } from "@/lib/utils";
 
 import { PIN_COLORS } from "@/components/map/pin-colors";
 import { STORE_PICKUP, type DeliveryDetail } from "./delivery-detail";
 import { DeliveryMapPanel, RecordCash } from "./delivery-detail-client";
 import { embeddableTrackingUrl } from "@/lib/couriers/embeddable";
 import { lalamoveStatusLabel } from "./fulfilment";
+import type { TransactionOrder } from "./transaction-detail";
+import { OrderSummary } from "./transaction-detail-view";
 
 const PH_TIME = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const at = (value: Date | string | null | undefined) => (value ? PH_TIME.format(new Date(value)) : null);
@@ -178,8 +178,10 @@ const ENDED = new Set(["COMPLETED", "CANCELED", "CANCELLED", "REJECTED", "EXPIRE
  * storefront signals a change (BackgroundRefresh), so it switches by itself when the booking ends.
  * `live` is undefined while Lalamove is still being asked (the page shell shows at once), null when there is nothing live.
  */
-export function DeliveryDetailView({ delivery, live, liveProblem, photoUrl, route }: {
+export function DeliveryDetailView({ delivery, order = null, live, liveProblem, photoUrl, route }: {
   delivery: DeliveryDetail;
+  /** The Order this delivery carries, with a link to it; null when it could not be read. */
+  order?: TransactionOrder | null;
   live: LalamoveLive | null | undefined;
   liveProblem?: string | null;
   /** The shop-to-pin road route, read when Lalamove gives none (a manual booking, or Lalamove not answering; #842). */
@@ -206,22 +208,13 @@ export function DeliveryDetailView({ delivery, live, liveProblem, photoUrl, rout
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,3fr)_minmax(340px,2fr)] gap-5">
+      {/* The map's frame starts level with the first card on the right; its captions sit under it. */}
       <section aria-label="Map" className="flex min-h-0 flex-col gap-3">
-        {liveMapUrl ? (
-          <p className="text-xs text-[#6e6680]">Live map from Lalamove, showing where the rider is now.</p>
-        ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6e6680]">
-          <ul className="flex flex-wrap gap-3">
-            <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ background: PIN_COLORS.pickup }} />Shop (pickup)</li>
-            <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ background: PIN_COLORS.dropOff }} />Customer (drop-off)</li>
-            {delivery.booking && <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ background: PIN_COLORS.rider }} />Rider</li>}
-          </ul>
-        </div>
-        )}
-        <div className="min-h-0 flex-1">
+        {/* The shop's map draws its own border; Lalamove's page gets the same one from this frame. */}
+        <div className={liveMapUrl ? "min-h-0 flex-1 overflow-hidden rounded-xl border border-[#e6e1ee] bg-white" : "min-h-0 flex-1"}>
           {liveMapUrl ? (
             <iframe
-              className="h-full min-h-[320px] w-full rounded-xl border border-[#e6e1ee] bg-white"
+              className="block h-full min-h-[320px] w-full border-0"
               referrerPolicy="no-referrer"
               sandbox="allow-scripts allow-same-origin allow-popups"
               src={liveMapUrl}
@@ -234,8 +227,19 @@ export function DeliveryDetailView({ delivery, live, liveProblem, photoUrl, rout
             />
           )}
         </div>
-        {delivery.address && <p className="text-sm text-[#1f1a2e]"><span className="text-[#6e6680]">Deliver to </span>{delivery.address}</p>}
-        {!dropOff && <p className="text-xs text-[#6e6680]">This Order has no checkout pin, so only the shop is on the map.</p>}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-[#6e6680]">
+          {liveMapUrl ? (
+            <p>Live map from Lalamove, showing where the rider is now.</p>
+          ) : (
+            <ul className="flex flex-wrap gap-3">
+              <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ background: PIN_COLORS.pickup }} />Shop (pickup)</li>
+              <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ background: PIN_COLORS.dropOff }} />Customer (drop-off)</li>
+              {delivery.booking && <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ background: PIN_COLORS.rider }} />Rider</li>}
+            </ul>
+          )}
+          {!dropOff && <p>This Order has no checkout pin, so only the shop is on the map.</p>}
+        </div>
+        {delivery.address && <p className="shrink-0 text-sm text-[#1f1a2e]"><span className="text-[#6e6680]">Deliver to </span>{delivery.address}</p>}
       </section>
       <div className="min-h-0 space-y-5 overflow-y-auto pr-1">
         {delivery.status === "preparing" && delivery.booking?.noRiderAt && (
@@ -243,11 +247,11 @@ export function DeliveryDetailView({ delivery, live, liveProblem, photoUrl, rout
             Lalamove found no rider, so this Order is back in To ship. Book again or use a manual courier.
           </p>
         )}
+        {order && <OrderSummary order={order} title="Order details" className={CARD} titleClassName={CARD_TITLE} />}
         <Steps delivery={delivery} live={details} />
         <Courier delivery={delivery} live={details} lalamoveNote={lalamoveNote} />
         <Proof delivery={delivery} live={details} photoUrl={photoUrl} />
         <Cash delivery={delivery} />
-        <Link href={`/orders/${delivery.id}`} prefetch className={cn("inline-flex text-sm font-medium text-[#5b2a86] underline")}>Open the full Order</Link>
       </div>
     </div>
   );

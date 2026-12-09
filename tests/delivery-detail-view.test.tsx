@@ -154,3 +154,19 @@ describe("no rider", () => {
     expect(screen.queryByRole("note", { name: "No rider" })).toBeNull();
   });
 });
+
+describe("the Order details card", () => {
+  it("shows the Order's items and totals with a link to the Order, in place of the old Open Order link", () => {
+    const order = {
+      id: 7, customerName: "Maria Santos", status: "dispatched", paymentMethod: "gcash", fulfillmentMethod: "delivery",
+      createdAt: new Date("2026-11-29T02:00:00Z"), lines: [{ id: 1, product: "Ube Halaya", size: "500g", quantity: 2, price: 39_900 }],
+      subtotal: 79_800, deliveryFee: 10_500, total: 90_300, codToCollect: false, cod: null,
+    };
+    render(<DeliveryDetailView delivery={delivery()} order={order} live={null} photoUrl={undefined} now={now} />);
+    const card = screen.getByRole("region", { name: "Order details" });
+    expect(within(card).getByText(/Ube Halaya/)).toBeTruthy();
+    expect(within(card).getByText("₱903.00")).toBeTruthy();
+    expect(within(card).getByRole("link", { name: /View order/ }).getAttribute("href")).toBe("/orders/7");
+    expect(screen.queryByRole("link", { name: "Open the full Order" })).toBeNull();
+  });
+});
