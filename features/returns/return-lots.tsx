@@ -5,7 +5,6 @@ import { Loader2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate } from "@/features/customer-profiles/format";
 import type { ShopRole } from "@/lib/portal/roles";
 import type { ReturnLotCheck } from "@/lib/storefront";
@@ -65,29 +64,31 @@ export function ReturnLots({ id, items, checks, role }: {
 
   return (
     <div className="space-y-3">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Product</TableHead>
-            <TableHead>Lot code</TableHead>
-            <TableHead>In IMS</TableHead>
-            <TableHead className="pr-0">Stock write-off</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.map((item) => {
-            const check = checks === undefined ? undefined : checks?.find((c) => c.orderLineId === item.orderLineId) ?? null;
-            return (
-              <TableRow key={item.orderLineId}>
-                <TableCell>{item.product} · {item.size}</TableCell>
-                <TableCell className="font-mono">{item.lotCode ?? "–"}</TableCell>
-                <TableCell><LotCheckBadge check={check} /></TableCell>
-                <TableCell className="pr-0"><WriteOffStatus item={item} /></TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+      <ul className="space-y-2">
+        {items.map((item) => {
+          const check = checks === undefined ? undefined : checks?.find((c) => c.orderLineId === item.orderLineId) ?? null;
+          return (
+            <li key={item.orderLineId} data-lot-row className="space-y-2 rounded-lg border border-[#e6e1ee] p-3 text-sm text-[#1f1a2e]">
+              <div className="flex items-start justify-between gap-3">
+                <p className="min-w-0 font-medium">{item.product} · {item.size}</p>
+                <span className="shrink-0"><LotCheckBadge check={check} /></span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span className="inline-flex items-center gap-2 rounded-md bg-[#faf9fc] px-2 py-1">
+                  <span className="text-xs text-[#6e6680]">Lot</span>
+                  <span className="font-mono">{item.lotCode ?? "–"}</span>
+                </span>
+                {item.imsWriteOff && (
+                  <span className="inline-flex min-w-0 items-center gap-1 text-xs">
+                    <span className="text-[#6e6680]">Write-off:</span>
+                    <WriteOffStatus item={item} />
+                  </span>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
       {failed && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#fff7ed] px-3 py-2.5 text-sm text-[#9a3412]">
           <span>The refund stands, but IMS has no Stock Write-Off yet. Retry it, or record the loss in IMS by hand.</span>
@@ -98,7 +99,7 @@ export function ReturnLots({ id, items, checks, role }: {
       )}
       {retryMessage && <p role="alert" className="text-sm text-[#9a3412]">{retryMessage}</p>}
       <p className="text-xs text-[#6e6680]">
-        The Customer read each lot code off the label; only they enter it. A code IMS does not have, or that belongs to another product, rejects the request automatically. If the refund is approved, IMS gets a Stock Write-Off for that lot; if it is rejected, nothing changes in IMS.
+        Only the Customer enters lot codes, read off the label. A code IMS does not have rejects the request automatically; an approved refund opens a Stock Write-Off in IMS.
       </p>
     </div>
   );

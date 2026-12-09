@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PILL, Pill } from "@/features/tickets/pill";
 import { cn } from "@/lib/utils";
 
@@ -88,24 +89,44 @@ export function ReturnFlagNotes({ flags, compact = false, explain }: {
 
   if (!flags || flags.length === 0) return null;
 
+  // On the Return: one row per earlier Return (a link and why it is flagged), in a box that scrolls when there are many.
+  const rows = flags.flatMap((flag): { flag: ReturnFlag; earlier: ReturnFlag["earlier"][number] | null }[] =>
+    flag.earlier.length > 0 ? flag.earlier.map((earlier) => ({ flag, earlier })) : [{ flag, earlier: null }],
+  );
+
   return (
-    <ul data-return-flags className="space-y-2">
-      {flags.map((flag) => (
-        <li key={flag.rule} className="text-sm text-[#1f1a2e]">
-          <Pill className={PILL.amber}>{LABELS[flag.rule]}</Pill>
-          <span className="ml-2">{flag.text}</span>{" "}
-          <span className="text-[#6e6680]">Earlier:</span>{" "}
-          {flag.earlier.map((earlier, i) => (
-            <span key={earlier.id}>
-              {i > 0 && ", "}
-              <Link href={`/refund-requests/${earlier.id}`} className="font-medium text-[#5b2a86] hover:underline">{earlier.number}</Link>
-            </span>
-          ))}
-          {explain && (
-            <ExplainFlag returnId={explain.returnId} rule={flag.rule} kept={explain.kept[flag.rule]} canExplain={explain.canExplain} />
-          )}
-        </li>
+    <div className="space-y-2">
+      <div data-return-flags className="max-h-60 overflow-y-auto rounded-lg border border-[#e6e1ee] [scrollbar-gutter:stable]">
+        <Table>
+          <TableHeader className="sticky top-0 z-10 bg-[#faf9fc]">
+            <TableRow>
+              <TableHead className="w-28 pl-3">Return</TableHead>
+              <TableHead className="pr-3">Description</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map(({ flag, earlier }) => (
+              <TableRow key={`${flag.rule}-${earlier?.id ?? "none"}`} className="align-top">
+                <TableCell className="whitespace-nowrap pl-3">
+                  {earlier
+                    ? <Link href={`/refund-requests/${earlier.id}`} className="font-medium text-[#5b2a86] hover:underline">{earlier.number}</Link>
+                    : <span className="text-[#6e6680]">–</span>}
+                </TableCell>
+                <TableCell className="whitespace-normal pr-3">
+                  <Pill className={PILL.amber}>{LABELS[flag.rule]}</Pill>
+                  <span className="ml-2">{flag.text}</span>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      {explain && flags.map((flag) => (
+        <div key={flag.rule} data-flag-explain={flag.rule}>
+          {flags.length > 1 && <p className="text-xs font-medium text-[#6e6680]">{LABELS[flag.rule]}</p>}
+          <ExplainFlag returnId={explain.returnId} rule={flag.rule} kept={explain.kept[flag.rule]} canExplain={explain.canExplain} />
+        </div>
       ))}
-    </ul>
+    </div>
   );
 }

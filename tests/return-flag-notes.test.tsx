@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 afterEach(cleanup);
@@ -13,9 +13,23 @@ describe("ReturnFlagNotes", () => {
       { rule: "frequent-returns", text: "This Customer has 3 Returns in the last 90 days.", earlier: [{ id: 2, number: "RMA-2" }, { id: 3, number: "RMA-3" }] },
     ]} />);
     expect(screen.getByText("Similar photo")).toBeTruthy();
-    expect(screen.getByText("3+ Returns in 90 days")).toBeTruthy();
+    expect(screen.getAllByText("3+ Returns in 90 days")).toHaveLength(2);
     expect(screen.getByRole("link", { name: "RMA-4" }).getAttribute("href")).toBe("/refund-requests/4");
     expect(screen.getByRole("link", { name: "RMA-3" }).getAttribute("href")).toBe("/refund-requests/3");
+  });
+
+  it("on the Return is a two-column table, one row per earlier Return, in a box that scrolls", () => {
+    const { container } = render(<ReturnFlagNotes flags={[
+      { rule: "similar-photo", text: "An evidence photo looks like one already used on another Return.", earlier: Array.from({ length: 40 }, (_, i) => ({ id: i + 1, number: `RMA-${i + 1}` })) },
+      { rule: "frequent-returns", text: "This Customer has 3 Returns in the last 90 days.", earlier: [] },
+    ]} />);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Return", "Description"]);
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(41);
+    expect(within(rows[0]).getByRole("link", { name: "RMA-1" }).getAttribute("href")).toBe("/refund-requests/1");
+    expect(rows[0].textContent).toContain("An evidence photo looks like one already used on another Return.");
+    expect(rows[40].textContent).toContain("–");
+    expect(container.querySelector("[data-return-flags]")?.className).toContain("overflow-y-auto");
   });
 
   it("in a list row shows one coloured dot per flag, named for screen readers, with the earlier Returns on hover only", () => {

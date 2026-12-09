@@ -152,13 +152,27 @@ export function ReturnDetailView({
       {/* The page never grows: each column scrolls on its own. */}
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-5">
         <section aria-label="Return and goods" tabIndex={0} className={COLUMN}>
-          {flags && flags.length > 0 && (
-            <section className={CARD}>
-              <h2 className={CARD_TITLE}>Flags</h2>
-              <ReturnFlagNotes flags={flags} explain={{ returnId: detail.id, canExplain: role === "manager", kept: flagExplanations ?? {} }} />
-              <p className="text-xs text-[#6e6680]">Flags are a prompt to double-check. They never block or decline a Return.</p>
-            </section>
-          )}
+          <section className={CARD}>
+            <h2 className={CARD_TITLE}>Items</h2>
+            <InspectReturn id={detail.id} number={detail.number} status={detail.status} items={detail.items} role={role} requests={requests} />
+            <dl className="ml-auto w-full max-w-[20rem] space-y-1 text-sm text-[#1f1a2e]">
+              <div className="flex justify-between">
+                <dt className="text-[#6e6680]">Items</dt>
+                <dd>{formatPesos(detail.amount)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[#6e6680]">Delivery fee</dt>
+                <dd>{formatPesos(detail.deliveryFeeRefunded)}</dd>
+              </div>
+              {detail.deliveryFeeRefundable && detail.deliveryFeeRefunded === 0 && (
+                <p className="text-xs text-[#6e6680]">Not included. A Manager may add the {formatPesos(detail.orderDeliveryFee)} Delivery fee when the refund is issued.</p>
+              )}
+              <div className="flex justify-between font-medium">
+                <dt>Refund amount</dt>
+                <dd>{formatPesos(detail.amount + detail.deliveryFeeRefunded)}</dd>
+              </div>
+            </dl>
+          </section>
 
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Reason</h2>
@@ -186,32 +200,13 @@ export function ReturnDetailView({
             )}
           </section>
 
-          <section className={CARD}>
-            <h2 className={CARD_TITLE}>Items</h2>
-            <InspectReturn id={detail.id} number={detail.number} status={detail.status} items={detail.items} role={role} requests={requests} />
-            <dl className="ml-auto w-full max-w-[20rem] space-y-1 text-sm text-[#1f1a2e]">
-              <div className="flex justify-between">
-                <dt className="text-[#6e6680]">Items</dt>
-                <dd>{formatPesos(detail.amount)}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-[#6e6680]">Delivery fee</dt>
-                <dd>{formatPesos(detail.deliveryFeeRefunded)}</dd>
-              </div>
-              {detail.deliveryFeeRefundable && detail.deliveryFeeRefunded === 0 && (
-                <p className="text-xs text-[#6e6680]">Not included. A Manager may add the {formatPesos(detail.orderDeliveryFee)} Delivery fee when the refund is issued.</p>
-              )}
-              <div className="flex justify-between font-medium">
-                <dt>Refund amount</dt>
-                <dd>{formatPesos(detail.amount + detail.deliveryFeeRefunded)}</dd>
-              </div>
-            </dl>
-          </section>
-
-          <section className={CARD}>
-            <h2 className={CARD_TITLE}>Lot codes</h2>
-            <ReturnLotsSection id={detail.id} status={detail.status} items={detail.items} role={role} />
-          </section>
+          {flags && flags.length > 0 && (
+            <section className={CARD}>
+              <h2 className={CARD_TITLE}>Flags</h2>
+              <ReturnFlagNotes flags={flags} explain={{ returnId: detail.id, canExplain: role === "manager", kept: flagExplanations ?? {} }} />
+              <p className="text-xs text-[#6e6680]">Flags are a prompt to double-check. They never block or decline a Return.</p>
+            </section>
+          )}
 
           {/* What the Customer sent and what the courier left, side by side as even tiles. */}
           <section className={CARD}>
@@ -262,6 +257,11 @@ export function ReturnDetailView({
         </section>
 
         <section aria-label="Order and history" tabIndex={0} className={COLUMN}>
+          <section className={CARD}>
+            <h2 className={CARD_TITLE}>Lot codes</h2>
+            <ReturnLotsSection id={detail.id} status={detail.status} items={detail.items} role={role} />
+          </section>
+
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Order</h2>
             <dl className="space-y-2 text-sm text-[#1f1a2e]">
