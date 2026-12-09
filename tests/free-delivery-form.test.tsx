@@ -33,7 +33,7 @@ describe("FreeDeliveryForm", () => {
     expect(setFreeDeliveryThreshold).not.toHaveBeenCalled();
     fireEvent.click(screen.getAllByRole("button", { name: "Save threshold" }).at(-1)!);
     expect(screen.getByRole("button", { name: "Saving…" }).getAttribute("aria-busy")).toBe("true");
-    expect(screen.getByText("Current: ₱2,500")).toBeTruthy();
+    expect(screen.getByText("Current: ₱2,500.00")).toBeTruthy();
     finish({ ok: true });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Free delivery threshold saved."));
     expect(setFreeDeliveryThreshold).toHaveBeenCalledWith("3000");

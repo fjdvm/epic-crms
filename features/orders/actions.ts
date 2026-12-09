@@ -1,4 +1,5 @@
 "use server";
+import { formatPesos } from "@/features/customer-profiles/format";
 
 import { hasRefusedCharacter } from "@/lib/validation/normalize";
 import { createHash, randomUUID } from "node:crypto";
@@ -145,7 +146,7 @@ function choiceNote(choice?: CodChoice): string {
   return choice && COD_CHOICES.includes(choice) ? ` after choosing "${COD_CHOICE_LABELS[choice]}"` : "";
 }
 
-const pesos = (centavos: number) => `₱${(centavos / 100).toFixed(2)}`;
+const pesos = formatPesos;
 
 /**
  * The final amounts for a confirmation, worked out from what the server holds. Staff confirm the total
@@ -514,17 +515,19 @@ const collectionAudit = (collection: CodCollection | undefined, from: string, to
 const DELIVERY_LINK_REASON = "Paste the courier's delivery page as a web address starting with https://.";
 
 /**
- * Marks a manually booked Order delivered with the courier's delivery page as its proof (owner's decision, 2026-12-06):
- * no photo upload. A Lalamove booking made in the app is marked delivered by Lalamove, and the storefront refuses it here.
+ * Marks a manually booked Order delivered with the courier's link as its proof (owner's decision, 2026-12-06): no photo
+ * upload. The proof is the booking share link Staff gave at dispatch, so the dialog asks for none (owner's decision,
+ * 2026-12-09); `proofUrl` is sent only for an old Order dispatched without a link. A Lalamove booking made in the app is marked delivered by Lalamove, and the storefront refuses it here.
  * The storefront records delivered_at, emails the Customer and starts its Feedback request timer.
  */
-export async function deliverOrder(id: number, proofUrl: string, collectedInCentavos?: number): Promise<OrderChangeResult> {
+export async function deliverOrder(id: number, proofUrl?: string, collectedInCentavos?: number): Promise<OrderChangeResult> {
   let saved = false;
   return act(id, async (order, staff) => {
     if (order.status !== "dispatched") {
       return { ok: false, reason: "Only a dispatched Order can be delivered; it may have already changed. Refresh it before trying again." };
     }
-    const link = typeof proofUrl === "string" ? proofUrl.trim() : "";
+    const typed = typeof proofUrl === "string" ? proofUrl.trim() : "";
+    const link = typed || ((await loadDispatchRecord(database(), id, false))?.trackingUrl ?? "").trim();
     if (!link || linkProblem(link)) return { ok: false, reason: DELIVERY_LINK_REASON };
     const checked = codCollection(order, staff, collectedInCentavos);
     if (!checked.ok) return checked;

@@ -1,4 +1,5 @@
 "use server";
+import { formatPesos } from "@/features/customer-profiles/format";
 
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
@@ -94,7 +95,7 @@ export async function loadFailedDeliveryHistory(id: number) {
   } catch { return { ok: false as const, reason: "Failed delivery history is temporarily unavailable." }; }
 }
 
-const pesos = (centavos: number) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(centavos / 100);
+const pesos = formatPesos;
 
 /** The open failed delivery of a dispatched Delivery Order, as the storefront saved it; null when there is none. */
 async function openFailure(id: number) {

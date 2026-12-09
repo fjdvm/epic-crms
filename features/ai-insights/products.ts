@@ -1,3 +1,4 @@
+import { formatPesos } from "@/features/customer-profiles/format";
 import type { ProductFigures } from "./insights";
 
 /**
@@ -23,7 +24,7 @@ export function metricValue(row: ProductFigures, metric: Metric): number | null 
   }
 }
 
-const peso = (centavos: number) => `₱${Math.round(centavos / 100).toLocaleString("en-PH")}`;
+const peso = formatPesos;
 
 export function formatMetric(row: ProductFigures, metric: Metric): string {
   const value = metricValue(row, metric);

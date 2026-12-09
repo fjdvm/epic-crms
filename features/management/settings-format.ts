@@ -1,6 +1,4 @@
 // Pure helpers, safe for the browser: the settings forms and their tests share them.
-export const pesosText = (centavos: number) =>
-  `₱${(centavos / 100).toLocaleString("en-PH", { minimumFractionDigits: centavos % 100 ? 2 : 0 })}`;
 
 /** Parses "5,000" or "5000.50" to whole centavos; null when it is not a nonnegative amount. */
 export function toCentavos(text: string): number | null {

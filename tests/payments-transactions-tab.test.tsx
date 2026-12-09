@@ -44,12 +44,12 @@ it("opens on All: Xendit's lines and COD in one list, with the money cards for t
 
   // No Top up card; top-ups stay in the list.
   expect(screen.queryByText(/^Top up · /)).toBeNull();
-  expect(within(card(/^COD payments · 7 days$/)).getByText("₱520")).toBeTruthy();
-  expect(within(card(/^Online payments · 7 days$/)).getByText("₱709")).toBeTruthy();
+  expect(within(card(/^COD payments · 7 days$/)).getByText("₱520.00")).toBeTruthy();
+  expect(within(card(/^Online payments · 7 days$/)).getByText("₱709.00")).toBeTruthy();
   expect(within(card(/^Online payments · 7 days$/)).getByText("2 payments through Xendit")).toBeTruthy();
   expect(within(card(/^Balance from Payment Gateway$/)).getByText("₱1,000,709.00")).toBeTruthy();
   // Total payments: COD collected plus online payments, successful lines only.
-  expect(within(card(/^Total payments · 7 days$/)).getByText("₱1,229")).toBeTruthy();
+  expect(within(card(/^Total payments · 7 days$/)).getByText("₱1,229.00")).toBeTruthy();
   expect(within(card(/^Total payments · 7 days$/)).getByText("3 payments · COD and online")).toBeTruthy();
   // The cards read Balance from Payment Gateway, Online payments, COD payments, Total payments.
   expect([...document.querySelectorAll("p.text-\\[13px\\].font-medium")].map((p) => p.textContent)).toEqual([
@@ -128,9 +128,9 @@ it("before any sync, lists COD and the shop's recorded payments and says top-ups
   expect(within(card(/^Balance from Payment Gateway$/)).getByText("Not synced with Xendit yet")).toBeTruthy();
   // There is no Top up card.
   expect(screen.queryByText(/^Top up · /)).toBeNull();
-  expect(within(card(/^Online payments/)).getByText("₱353")).toBeTruthy();
+  expect(within(card(/^Online payments/)).getByText("₱353.00")).toBeTruthy();
   expect(within(card(/^Online payments/)).getByText("1 payment through Xendit")).toBeTruthy();
-  expect(within(card(/^COD payments/)).getByText("₱520")).toBeTruthy();
+  expect(within(card(/^COD payments/)).getByText("₱520.00")).toBeTruthy();
   const rows = [...document.querySelectorAll("[data-ledger-row]")];
   expect(rows).toHaveLength(2);
   expect(rows[0].textContent).toMatch(/Successful.*₱353\.00.*Online payment.*GCash.*order-5646/);
@@ -152,7 +152,7 @@ it("after a sync, adds the shop's movements since to Xendit's balance", () => {
 
 it("counts only online payments in the total when COD could not be read", () => {
   render(<TransactionsView ledger={view({ codRead: false })} />);
-  expect(within(card(/^Total payments/)).getByText("₱709")).toBeTruthy();
+  expect(within(card(/^Total payments/)).getByText("₱709.00")).toBeTruthy();
   expect(within(card(/^Total payments/)).getByText("2 payments online only · COD could not be read")).toBeTruthy();
 });
 

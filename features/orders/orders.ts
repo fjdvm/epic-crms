@@ -245,6 +245,8 @@ export interface OrderDetail extends CustomerOrder {
   lalamoveLive?: boolean;
   /** The courier's delivery page Staff gave when marking a manual booking delivered (owner's decision, 2026-12-06). */
   deliveryProofUrl?: string | null;
+  /** The booking share link Staff gave at dispatch; Mark as delivered uses it as the proof (owner's decision, 2026-12-09). */
+  dispatchLink?: string | null;
   /** The live Lalamove fee the Customer saw at checkout, before free delivery; Staff confirm with it. Null when none was quoted. */
   lalamoveQuote?: number | null;
   /** The latest Xendit invoice, when the Customer paid or tried to pay online. */
@@ -338,7 +340,7 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
     // A Cash on Delivery Order is hidden while COD_ENABLED is off (on since 2026-12-08): it opens as no such Order.
     if (!order || isHiddenPayment(order.paymentMethod)) return { ok: true, order: null };
 
-    const [customer] = await sql<{ id: string; full_name: string; deleted: boolean; paid_by_id: string | null; paid_by_name: string | null; paid_at: Date | null; packed_by_id: string | null; packed_by_name: string | null; packed_at: string | null; delivery_photo_file_id: string | null; delivery_photo_removed_at: string | null; cod_amount: string | null; cod_at: string | null; cod_by_name: string | null; free_delivery: boolean; free_delivery_threshold: number | null; lalamove_quote: number | null; failed_open: boolean; failed_reason: string | null; lalamove_live: boolean; delivery_proof_url: string | null; completed_at: Date | null; window_extended: boolean; return_state: ReturnState }[]>`
+    const [customer] = await sql<{ id: string; full_name: string; deleted: boolean; paid_by_id: string | null; paid_by_name: string | null; paid_at: Date | null; packed_by_id: string | null; packed_by_name: string | null; packed_at: string | null; delivery_photo_file_id: string | null; delivery_photo_removed_at: string | null; cod_amount: string | null; cod_at: string | null; cod_by_name: string | null; free_delivery: boolean; free_delivery_threshold: number | null; lalamove_quote: number | null; failed_open: boolean; failed_reason: string | null; lalamove_live: boolean; delivery_proof_url: string | null; dispatch_link: string | null; completed_at: Date | null; window_extended: boolean; return_state: ReturnState }[]>`
       select c.id, ${sql.unsafe(customerNameSql('c'))} as full_name, (to_jsonb(c)->>'deleted_at' is not null) as deleted, o.paid_by_id, o.paid_by_name, o.paid_at,
         to_jsonb(o)->>'packed_by_id' as packed_by_id, to_jsonb(o)->>'packed_by_name' as packed_by_name,
         to_jsonb(o)->>'packed_at' as packed_at,
@@ -351,7 +353,7 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
         exists (select 1 from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null) as failed_open,
         (select f.reason from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null order by f.created_at desc limit 1) as failed_reason,
         ${sql.unsafe(lalamoveLiveSql("o"))} as lalamove_live,
-        to_jsonb(o)->>'delivery_proof_url' as delivery_proof_url,
+        to_jsonb(o)->>'delivery_proof_url' as delivery_proof_url, to_jsonb(o)->>'courier_tracking_url' as dispatch_link,
         coalesce(o.delivered_at, o.collected_at) as completed_at, o.refund_window_extended_at is not null as window_extended, ${sql.unsafe(RETURN_STATE_SQL)} as return_state
       from public.orders o
       join public.customers c on c.id = o.customer_id
@@ -377,6 +379,7 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
         returnState: customer.return_state,
         lalamoveLive: customer.lalamove_live,
         deliveryProofUrl: customer.delivery_proof_url?.startsWith("https://") ? customer.delivery_proof_url : null,
+        dispatchLink: customer.dispatch_link?.startsWith("https://") ? customer.dispatch_link : null,
         onlinePayment: await onlinePaymentOf(sql, orderId),
         cancellationRefund: order.status === "cancelled" && customer.paid_at ? await cancellationRefundOf(sql, orderId) : null,
         lalamoveBooking: await lalamoveBookingOf(sql, orderId),

@@ -24,14 +24,9 @@ import { RETURNS_MODULE } from "@/lib/portal/config";
 import { ticketsDatabase } from "@/lib/tickets-db";
 import { EmptyState } from "@/components/shared/empty-state";
 import { returnDueHoldsBeforeRead } from "@/features/tickets/due-holds";
+import { formatPesos } from "@/features/customer-profiles/format";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
-
-const pesos = new Intl.NumberFormat("en-PH", {
-  style: "currency",
-  currency: "PHP",
-  maximumFractionDigits: 0,
-});
 
 type FigureProps = { figures: Promise<DashboardWidgets> };
 
@@ -40,7 +35,7 @@ async function SalesTile({ figures }: FigureProps) {
   const widget = await (await figures).sales;
   if (!widget) return null;
 
-  return <StatTile title="Sales" widget={widget} format={(centavos) => pesos.format(centavos / 100)} />;
+  return <StatTile title="Sales" widget={widget} format={formatPesos} />;
 }
 
 async function OrdersFigureTile({ figures }: FigureProps) {
@@ -54,7 +49,7 @@ async function AverageOrderTile({ figures }: FigureProps) {
   const widget = await (await figures).averageOrder;
   if (!widget) return null;
 
-  return <StatTile title="Average order" widget={widget} format={(centavos) => pesos.format(centavos / 100)} />;
+  return <StatTile title="Average order" widget={widget} format={formatPesos} />;
 }
 
 async function ReturningBuyersTile({ figures }: FigureProps) {
@@ -71,7 +66,7 @@ async function MonthlySalesChart({ figures }: FigureProps) {
   const widget = await (await figures).monthlySales;
   if (!widget) return null;
 
-  return <SalesChart widget={widget} format={(centavos) => pesos.format(centavos / 100)} />;
+  return <SalesChart widget={widget} format={formatPesos} />;
 }
 
 async function CustomersByStage({ figures }: FigureProps) {
@@ -89,7 +84,7 @@ async function BestSellersSection({ figures }: FigureProps) {
   const widget = await (await figures).bestSellers;
   if (!widget) return null;
 
-  return <BestSellersCard widget={widget} format={(centavos) => pesos.format(centavos / 100)} />;
+  return <BestSellersCard widget={widget} format={formatPesos} />;
 }
 
 async function BuyersSection({ figures }: FigureProps) {

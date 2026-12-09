@@ -218,12 +218,12 @@ describe("an Order's detail", () => {
   it("shows a ₱0 fee as free delivery on any subtotal, with no subtotal rule note", () => {
     render(<OrderDetailView order={detail({ subtotal: 100_000, deliveryFee: 0, total: 100_000 })} />);
     expect(screen.getAllByText("Free delivery").length).toBeGreaterThan(0);
-    expect(screen.getByText("Free · ₱0")).toBeTruthy();
+    expect(screen.getByText("Free · ₱0.00")).toBeTruthy();
     expect(screen.queryByRole("note", { name: "Free delivery rule" })).toBeNull();
     expect(screen.queryByRole("note", { name: "Quote again" })).toBeNull();
     cleanup();
     render(<OrderDetailView order={detail({})} />);
-    expect(screen.queryByText("Free · ₱0")).toBeNull();
+    expect(screen.queryByText("Free · ₱0.00")).toBeNull();
   });
 
   it("shows the items, Delivery fee, total, address and a link to the Customer Profile", () => {

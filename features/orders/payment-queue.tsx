@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { StatusTabs } from "@/components/shared/status-tabs";
-import { formatPesos, formatWholePesos } from "@/features/customer-profiles/format";
+import { formatPesos } from "@/features/customer-profiles/format";
 
 import { COD_ENABLED } from "./payment-methods";
 import {
@@ -71,21 +71,21 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
         />
         <Stat
           label={`Online payments · ${period}`}
-          value={formatWholePesos(money.online.centavos)}
+          value={formatPesos(money.online.centavos)}
           note={`${plural(money.online.count, "payment")} through Xendit`}
           noteClassName="text-[#15803d]"
         />
         {codEnabled ? (
           <Stat
             label={`COD payments · ${period}`}
-            value={ledger.codRead ? formatWholePesos(money.cod.centavos) : "—"}
-            note={`${ledger.codRead ? `${plural(money.cod.count, "order")} collected · ` : ""}${formatWholePesos(toCollect)} to collect`}
+            value={ledger.codRead ? formatPesos(money.cod.centavos) : "—"}
+            note={`${ledger.codRead ? `${plural(money.cod.count, "order")} collected · ` : ""}${formatPesos(toCollect)} to collect`}
             noteClassName="text-[#1d4f91]"
           />
         ) : null}
         <Stat
           label={`Total payments · ${period}`}
-          value={formatWholePesos(total.centavos)}
+          value={formatPesos(total.centavos)}
           note={totalNote}
           noteClassName="text-[#18181b]"
         />

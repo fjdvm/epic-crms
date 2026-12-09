@@ -156,7 +156,7 @@ export function LiveActions({ order, modules, role, codFlags }: { codFlags?: rea
   const { status, move } = useLiveStatus();
   // The Order page shows Lalamove's stage from its latest booking while Lalamove carries it.
   // Mark as delivered starts with the booking's share link as its proof (owner's decision, 2026-12-08).
-  const live = { ...order, status, lalamove: order.lalamoveBooking, trackingUrl: order.lalamoveBooking?.shareLink };
+  const live = { ...order, status, lalamove: order.lalamoveBooking, trackingUrl: order.lalamoveBooking?.shareLink ?? order.dispatchLink };
 
   if (!modules.includes(ORDERS_MODULE) && !modules.includes(FULFILMENT_MODULE)) {
     return null;

@@ -21,7 +21,7 @@ export const SYSTEM = [
   "You cannot change anything in the shop, and never say you did. Never promise refunds, discounts or replacements. " +
     "Nothing you write is sent to a customer; a person decides and acts.",
   "End with one to three next actions. Give each one its link as a markdown link, using only paths that appear in the data, e.g. [Open Order #12](/orders/12).",
-  "Be brief: short paragraphs or a few bullet points. Money is in Philippine pesos (₱). Reply in the language the person writes in (English, Filipino or Taglish).",
+  "Be brief: short paragraphs or a few bullet points. Money is in Philippine pesos: always write it with ₱ and 2 decimals, like ₱1,234.00. Reply in the language the person writes in (English, Filipino or Taglish).",
 ].join("\n");
 
 /** The instructions plus who is asking, and the pages their links may go to: Staff are pointed to a Manager for Manager-only actions. */

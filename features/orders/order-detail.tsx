@@ -50,7 +50,7 @@ function LineStock({ reservation }: { reservation: LineReservation | undefined }
 
 function DeliveryFee({ order }: { order: OrderDetail }) {
   const text = hasFreeDelivery(order)
-    ? "Free · ₱0"
+    ? "Free · ₱0.00"
     : order.deliveryFee !== null
       ? formatPesos(order.deliveryFee)
       : order.status === "cancelled"
@@ -170,7 +170,7 @@ export function OrderDetailView({
                 {modules.includes(RETURNS_MODULE)
                   ? <Link href={`/refund-requests/${returnSummary.replacementFor.returnId}`} className="underline">RMA-{returnSummary.replacementFor.returnId}</Link>
                   : `RMA-${returnSummary.replacementFor.returnId}`}
-                {" "}· ₱0
+                {" "}· ₱0.00
               </p>
             )}
           </div>

@@ -1,3 +1,4 @@
+import { formatPesos } from "@/features/customer-profiles/format";
 import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
 
@@ -141,7 +142,7 @@ export async function applyProductPrice(
   await recordAudit(audit, {
     module: ORDERS_MODULE, action: "product_price.changed", outcome: "success", actor: staffAuditActor(decidedBy),
     target: { type: "product", id: String(input.productId), display_name: `Product ${input.productId}` },
-    description: `${decidedBy.name} set the shop price of product ${input.productId} to ₱${price.toFixed(2)}${before === null ? "" : ` (was ₱${before.toFixed(2)})`}.`,
+    description: `${decidedBy.name} set the shop price of product ${input.productId} to ${formatPesos(Math.round(price * 100))}${before === null ? "" : ` (was ${formatPesos(Math.round(before * 100))})`}.`,
     occurred_at: new Date().toISOString(), metadata: { previousPrice: before, price },
     operationId: `product-price:${input.productId}:${randomUUID()}`,
   });

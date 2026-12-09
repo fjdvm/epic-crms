@@ -313,7 +313,8 @@ describe("the Orders board", () => {
     const stages = within(cardFor(1042)).getByRole("list", { name: "Lalamove delivery stage" });
     fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "To receive" }));
     const dialog = screen.getByRole("alertdialog", { name: "Mark Order #1042 as delivered?" });
-    expect((within(dialog).getByLabelText(/Courier's delivery link/) as HTMLInputElement).value).toBe("https://share.lalamove.com/ll1");
+    expect(within(dialog).queryByLabelText(/Courier's delivery link/)).toBeNull();
+    expect(within(dialog).getByRole("link", { name: "https://share.lalamove.com/ll1" })).toBeTruthy();
     expect(within(stages).getByText("Picked up").closest("li")?.getAttribute("aria-current")).toBe("step");
   });
 

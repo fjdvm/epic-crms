@@ -170,7 +170,7 @@ describe("Order actions", () => {
   it("refuses a confirmation whose total no longer matches and saves nothing", async () => {
     const delivery = await order();
     await db.sql`update orders set subtotal_in_centavos = 100000 where id = ${delivery}`;
-    expect(await realQuote(delivery, 15_000, 100_000)).toMatchObject({ ok: false, reason: expect.stringContaining("₱1150.00") });
+    expect(await realQuote(delivery, 15_000, 100_000)).toMatchObject({ ok: false, reason: expect.stringContaining("₱1,150.00") });
     expect(storefront.requests).toBe(0);
     expect(events("success")).toEqual([]);
     expect(events("failure")).toEqual([expect.objectContaining({ action: "order.confirmed", description: expect.stringContaining("Ana could not confirm Order #") })]);
@@ -960,7 +960,7 @@ describe("COD collection", () => {
     const before = storefront.requests;
     for (const amount of [154999, 155001, 0, Number.NaN, undefined]) {
       const result = await deliverOrder(id, PROOF_LINK, amount);
-      expect(result).toEqual({ ok: false, reason: expect.stringContaining("must equal the Order total of ₱1550.00") });
+      expect(result).toEqual({ ok: false, reason: expect.stringContaining("must equal the Order total of ₱1,550.00") });
     }
     expect(storefront.requests).toBe(before);
     expect(await collection(id)).toMatchObject({ status: "dispatched", amount: null, at: null });

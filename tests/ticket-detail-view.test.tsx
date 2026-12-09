@@ -151,7 +151,7 @@ describe("the Ticket page as designed", () => {
 
     const card = screen.getByRole("region", { name: "Linked order" });
 
-    expect(within(card).getByText("#1042 · ₱1,007")).toBeTruthy();
+    expect(within(card).getByText("#1042 · ₱1,007.00")).toBeTruthy();
     expect(within(card).getByText("Paid")).toBeTruthy();
     expect(within(card).getByText("Dispatched")).toBeTruthy();
     expect(within(card).getByText("Smooth tub ×2, Powder ×1")).toBeTruthy();
@@ -180,7 +180,7 @@ describe("the Ticket page as designed", () => {
     const card = screen.getByRole("region", { name: "Customer" });
 
     expect(within(card).getByText("Repeat")).toBeTruthy();
-    expect(within(card).getByText("Maria Santos · 6 orders · ₱4,734")).toBeTruthy();
+    expect(within(card).getByText("Maria Santos · 6 orders · ₱4,734.00")).toBeTruthy();
     expect(within(card).getByRole("link", { name: "View customer profile →" }).getAttribute("href")).toBe(
       "/customer-profiles/c1",
     );
@@ -202,7 +202,7 @@ describe("the Ticket page as designed", () => {
       />,
     );
 
-    expect(screen.getByText("Maria Santos · 1 order · ₱0")).toBeTruthy();
+    expect(screen.getByText("Maria Santos · 1 order · ₱0.00")).toBeTruthy();
   });
 });
 

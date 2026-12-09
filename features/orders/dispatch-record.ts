@@ -11,7 +11,9 @@ export const RIDER_NAME_MAX = 120;
 export const RIDER_PLATE_MAX = 16;
 export const RIDER_NAME_REASON = `Rider name can only contain letters, spaces, hyphens, apostrophes and periods (up to ${RIDER_NAME_MAX}).`;
 export const RIDER_PLATE_REASON = `Plate number can only contain letters, digits, spaces and hyphens (up to ${RIDER_PLATE_MAX}).`;
-export const RIDER_PHONE_REASON = "Enter a Philippine mobile number, like 0917 123 4567.";
+export const RIDER_PHONE_REASON = "Enter an 11-digit mobile number starting with 09, like 0917 123 4567.";
+/** A Philippine mobile number is 11 digits: 09XXXXXXXXX. */
+export const RIDER_PHONE_DIGITS = 11;
 export const LINK_REQUIRED_REASON = "Paste the booking's share link.";
 export const RIDER_NAME_REQUIRED_REASON = "Enter the rider's name.";
 export const RIDER_PHONE_REQUIRED_REASON = "Enter the rider's contact number.";
@@ -21,6 +23,21 @@ const PLATE_PATTERN = /^[A-Za-z0-9 -]+$/;
 const PHONE_PATTERN = /^(\+?63|0)9\d{9}$/;
 /** What the storefront stores for a phone number: separators removed. */
 const phoneDigits = (value: string) => value.replace(/[\s().-]/g, "");
+
+/**
+ * What the Rider contact box keeps as Staff type or paste: digits only, a +63 / 63 country code turned into the 0 it
+ * stands for, and never more than 11 digits.
+ */
+export function riderPhoneInput(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  const local = digits.startsWith("63") ? `0${digits.slice(2)}` : digits;
+  return local.slice(0, RIDER_PHONE_DIGITS);
+}
+
+/** What the Rider name box keeps as Staff type or paste: only the letters, spaces, hyphens, apostrophes and periods a name may have. */
+export function riderNameInput(raw: string): string {
+  return raw.replace(/[^\p{L}\p{M}\s'.-]/gu, "").slice(0, RIDER_NAME_MAX);
+}
 
 /** Null when the rider detail is fine; otherwise what to tell Staff. Every rider detail is required. */
 export function riderProblem(field: "name" | "plate" | "phone", value: string | undefined): string | null {

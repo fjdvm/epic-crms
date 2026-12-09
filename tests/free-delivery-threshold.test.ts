@@ -55,7 +55,7 @@ describe("changeFreeDeliveryThreshold", () => {
       action: "free_delivery_threshold.changed", outcome: "success", actor: { id: "m", display_name: "Mario" },
       metadata: { previous: 250000, next: 300000 },
     });
-    expect(event.description).toBe("Mario changed the Free delivery threshold from ₱2,500 to ₱3,000.");
+    expect(event.description).toBe("Mario changed the Free delivery threshold from ₱2,500.00 to ₱3,000.00.");
   });
 
   describe("telling the storefront", () => {
