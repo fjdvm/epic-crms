@@ -16,7 +16,7 @@ export default function Loading() {
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,3fr)_minmax(340px,2fr)] gap-5">
         <Skeleton className="h-full min-h-[320px] w-full rounded-xl" />
         <div className="space-y-5">
-          {["Progress", "Courier", "Proof of delivery"].map((title) => (
+          {["Order details", "Progress", "Courier"].map((title) => (
             <section key={title} className={CARD}>
               <h2 className={CARD_TITLE}>{title}</h2>
               <Skeleton className="h-4 w-3/4" />
