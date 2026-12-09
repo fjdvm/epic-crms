@@ -46,7 +46,7 @@ export function ActivityTimeline({
   ].sort((a, b) => b.at.getTime() - a.at.getTime());
 
   return (
-    <TabCard title="Activity timeline">
+    <TabCard scroll title="Activity timeline">
       {entries.length === 0 ? (
         <EmptyState bare compact icon={History} title="No activity yet." description="Orders, notes and tasks for this Customer show here." />
       ) : (

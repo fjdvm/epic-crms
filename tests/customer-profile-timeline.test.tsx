@@ -87,3 +87,13 @@ it("interleaves Customer notes with Orders newest first and names each author", 
   expect(entries[1].textContent).toContain("Placed Order #9");
   expect(entries[2].textContent).toContain("Rhea added a Customer notePrefers pickup");
 });
+
+describe("ActivityTimeline card", () => {
+  it("scrolls its list inside the card instead of spilling past it", () => {
+    render(<ActivityTimeline orders={[order({ id: 1 }), order({ id: 2 })]} onOpenOrder={vi.fn()} />);
+    const list = screen.getByRole("list");
+    const scroller = list.parentElement!;
+    expect(scroller.className).toContain("overflow-y-auto");
+    expect(scroller.parentElement!.className).toContain("overflow-hidden");
+  });
+});

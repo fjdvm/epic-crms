@@ -50,7 +50,7 @@ export function FeedbackTab({
             )}
             <StarRating rating={feedback.rating} />
             {/* The Customer's words in a box of their own, as a comment. */}
-            {feedback.comment && <p className="whitespace-pre-wrap break-words rounded-lg border border-[#e6e1ee] bg-[#faf9fc] px-3 py-2.5 text-sm text-foreground">{feedback.comment}</p>}
+            {feedback.comment && <p data-testid="feedback-comment" tabIndex={0} className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-[#e6e1ee] bg-[#faf9fc] px-3 py-2.5 text-sm text-foreground">{feedback.comment}</p>}
           </li>
         ))}
       </ul>
