@@ -47,4 +47,12 @@ describe("LoadingImage", () => {
     rerender(<LoadingImage src="/b.png" alt="Receipt" />);
     expect(logo(container)).not.toBeNull();
   });
+
+  it("shows a loading circle instead of the logo with spinner, until the photo loads", () => {
+    const { container } = render(<LoadingImage src="/a.png" alt="Receipt" spinner />);
+    expect(container.querySelector("img[data-loading-image]")).toBeNull();
+    expect(container.querySelector('[role="status"][aria-label="Loading image"]')).not.toBeNull();
+    fireEvent.load(photo());
+    expect(container.querySelector('[role="status"]')).toBeNull();
+  });
 });
