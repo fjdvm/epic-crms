@@ -40,7 +40,7 @@ interface ClaimState {
   claim: () => void;
   release: () => void;
   /** A Manager moves the Ticket to `to` with a reason; shown at once, rolled back with the reason if refused. */
-  reassign: (to: Claimer, reason: string, onDone?: () => void) => void;
+  reassign: (to: Claimer, reason: string, onDone?: () => void, suggestionId?: number | null) => void;
   /** The Claimer asks every Manager for help; shows Escalated at once, rolled back with the reason if refused. */
   escalate: (reason: EscalationReason, note: string, onDone?: () => void) => void;
   /** A Manager takes the escalated Ticket and becomes its Claimer. */
@@ -79,8 +79,8 @@ export function useClaimer(
     pending,
     claim: () => run({ ...state, claimer: viewer }, () => claimAction(ticketId, crypto.randomUUID()), { refusal: refusalMessage }),
     release: () => run({ ...state, claimer: null }, () => releaseAction(ticketId, crypto.randomUUID()), { refusal: refusalMessage }),
-    reassign: (to, reason, onDone) => {
-      run({ ...state, claimer: to }, () => assignTicket(ticketId, server?.id ?? null, to.id, reason, crypto.randomUUID()), {
+    reassign: (to, reason, onDone, suggestionId = null) => {
+      run({ ...state, claimer: to }, () => assignTicket(ticketId, server?.id ?? null, to.id, reason, crypto.randomUUID(), suggestionId), {
         refusal: (o) => REASSIGN_REFUSALS[(o as Exclude<ReassignOutcome, { ok: true }>).reason],
         onDone: () => onDone?.(),
       });

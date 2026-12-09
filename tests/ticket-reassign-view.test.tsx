@@ -59,7 +59,7 @@ describe("Reassign on the Ticket page", () => {
     await user.type(screen.getByLabelText(/^Reason/), "Liza is off today");
     await user.click(screen.getByRole("button", { name: "Reassign to Rhea" }));
 
-    expect(assignTicket).toHaveBeenCalledWith(208, "liza", "rhea", "Liza is off today", expect.any(String));
+    expect(assignTicket).toHaveBeenCalledWith(208, "liza", "rhea", "Liza is off today", expect.any(String), null);
     expect(screen.getByText(/Claimed by Rhea/)).toBeTruthy();
   });
 

@@ -16,7 +16,13 @@ import { isAssignable, shopRole } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
 import { ticketsDatabase, ticketsWriterDatabase } from "@/lib/tickets-db";
 
+import { configuredCompleters } from "@/features/feedback/sentiment-clients";
+import { aiGateFor } from "@/lib/rate-limit/ai-gate";
+
 import { auditTicketDenied } from "./tickets-audit";
+import { recordAssigneeDecision, suggestAssignee } from "./assign-suggest";
+import type { AssigneeSuggestion, AssignSuggestFailure } from "./assign-suggest-view";
+import { loadAssignableStaff } from "./staffs";
 
 import {
   claimerWorkload,
@@ -92,6 +98,7 @@ async function move(
   reason: string,
   operationId: string,
   bulk: boolean,
+  suggestionId: number | null = null,
 ): Promise<ReassignOutcome> {
   const caller = await requireModule(TICKETS_MODULE);
   const staff = shopRole(caller.role) === "manager" ? caller : null;
@@ -118,11 +125,18 @@ async function move(
       customer = row ? { id: row.id, name: row.full_name } : null;
     }
 
+    const opId = operationId || randomUUID();
     const result = await reassignTickets(
       { tickets: ticketsWriterDatabase(), crms: crmsDatabase(), audit: gatewayAuditTrail },
       staff,
-      { ticketIds, fromId: String(fromId), to, reason, operationId: operationId || randomUUID(), bulk, customer },
+      { ticketIds, fromId: String(fromId), to, reason, operationId: opId, bulk, customer },
     );
+
+    if (result.ok && suggestionId !== null && result.moved.length === 1) {
+      // Best effort: the Ticket is already assigned; the decision on the suggestion is its record and audit.
+      await noteSuggestionDecision(staff, result.moved[0], suggestionId, to).catch((error) =>
+        console.error("The assignee suggestion's decision could not be saved", error));
+    }
 
     if (result.ok) {
       revalidatePath("/tickets");
@@ -148,9 +162,62 @@ export async function reassignOne(ticketId: number, fromId: string, toId: string
   return move([Number(ticketId)], fromId, toId, reason, operationId, false);
 }
 
-/** Assign from the Tickets list or drawer: `fromId` is the Claimer the Manager saw, or null for an Unclaimed Ticket. A reason is optional here and defaults to a plain note. */
-export async function assignTicket(ticketId: number, fromId: string | null, toId: string, reason: string | undefined, operationId: string) {
-  return move([Number(ticketId)], fromId ?? "", toId, reason?.trim() || "Assigned from the Tickets list.", operationId, false);
+/**
+ * Assign from the Tickets list or drawer: `fromId` is the Claimer the Manager saw, or null for an Unclaimed Ticket. A reason
+ * is optional here and defaults to a plain note. `suggestionId` ties the assignment to an assignee suggestion the Manager saw.
+ */
+export async function assignTicket(
+  ticketId: number,
+  fromId: string | null,
+  toId: string,
+  reason: string | undefined,
+  operationId: string,
+  suggestionId: number | null = null,
+) {
+  const suggestion = suggestionId === null ? null : Number(suggestionId);
+  const valid = suggestion !== null && Number.isSafeInteger(suggestion) && suggestion > 0 ? suggestion : null;
+
+  return move([Number(ticketId)], fromId ?? "", toId, reason?.trim() || "Assigned from the Tickets list.", operationId, false, valid);
+}
+
+/**
+ * Stores what the Manager did with the suggestion (accepted or changed, under their name). The move itself is audited as
+ * `ticket.reassigned`, whose reason quotes the suggestion when the Manager took it.
+ */
+async function noteSuggestionDecision(manager: { name: string }, ticketId: number, suggestionId: number, to: Teammate) {
+  await recordAssigneeDecision(crmsDatabase(), suggestionId, ticketId, to, manager.name);
+}
+
+export type AssignSuggestOutcome = { ok: true; suggestion: AssigneeSuggestion } | { ok: false; reason: AssignSuggestFailure };
+
+/**
+ * On a Manager's request only: who should handle this Ticket, and why. Nothing on the Ticket changes; the Manager
+ * assigns with their own click. Admin, CEO and VP are never suggested.
+ */
+export async function suggestTicketAssignee(ticketId: number, operationId: string = randomUUID()): Promise<AssignSuggestOutcome> {
+  const caller = await requireModule(TICKETS_MODULE);
+  const id = Number(ticketId);
+  if (shopRole(caller.role) !== "manager") {
+    await auditTicketDenied(caller, { type: "ticket", id: Number.isSafeInteger(id) ? id : null }, "ticket.reassigned", "ask for a suggested assignee for", "forbidden", String(operationId));
+    return { ok: false, reason: "forbidden" };
+  }
+  if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, reason: "not-found" };
+
+  try {
+    const candidates = await loadAssignableStaff(ticketsDatabase);
+    return await suggestAssignee(
+      { tickets: ticketsDatabase(), crms: crmsDatabase(), aiGate: aiGateFor(caller.id) },
+      { id: caller.username, name: caller.name },
+      id,
+      candidates,
+      configuredCompleters(),
+      String(operationId),
+    );
+  } catch (error) {
+    console.error("An assignee could not be suggested", error);
+
+    return { ok: false, reason: "unavailable" };
+  }
 }
 
 /** `ticketIds` are the Tickets the Manager saw; any no longer held by `fromId` are skipped and counted. */

@@ -43,7 +43,7 @@ export function drawInsights(pdf: BrandedPdf, run: InsightRun, insights: Insight
 
   const cities = run.areas.flatMap((a) => a.cities).filter((c) => c.orders > 0).sort((a, b) => b.orders - a.orders).slice(0, 10);
   const products = access.products && run.products ? run.products : null;
-  if (run.enoughData && cities.length) {
+  if (run.orders > 0 && cities.length) {
     pdf.heading("Top areas");
     if (products) {
       // The favourite is the product with the most units sold in the city, sizes counted together.
@@ -59,7 +59,7 @@ export function drawInsights(pdf: BrandedPdf, run: InsightRun, insights: Insight
     }
   }
 
-  const ranked = products && run.enoughData ? rankProducts(products, { scope: "all", bySize: false, metric: "units" }).slice(0, 5) : [];
+  const ranked = products && run.orders > 0 ? rankProducts(products, { scope: "all", bySize: false, metric: "units" }).slice(0, 5) : [];
   if (ranked.length) {
     pdf.heading("Top products");
     const head = ["#", "Product", "Units sold", "Sales value", "Orders", ...(access.ratings ? ["Rating"] : [])];

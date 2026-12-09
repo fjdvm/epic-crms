@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils"
  * same class strings, so a row looks the same wherever it is.
  */
 export const TABLE_LINE = "border-[#efebf4]"
-/** A header row of a grid list. */
-export const TABLE_HEAD_ROW = `sticky top-0 z-10 border-b ${TABLE_LINE} bg-white py-1.5 text-xs font-medium leading-[normal] text-[#6e6680]`
+/** A header row of a grid list. Above `ABOVE_ROW_LINK` (z-10) so pills and buttons in rows scroll under it. */
+export const TABLE_HEAD_ROW = `sticky top-0 z-20 border-b ${TABLE_LINE} bg-white py-1.5 text-xs font-medium leading-[normal] text-[#6e6680]`
 /** A body row of a grid list. */
 export const TABLE_ROW = `border-b ${TABLE_LINE} py-[11px] text-sm leading-[normal] text-[#1f1a2e]`
 /** A grid list's row that opens something: pair with a `RowLink` or `rowButton`. */
@@ -19,7 +19,7 @@ export const TABLE_CLICKABLE_ROW = CLICKABLE_ROW
 /** A body cell of a real table. The hairline sits on the cells, so the sticky header keeps its own. */
 export const TABLE_CELL = `border-b ${TABLE_LINE} py-[11px] pr-3 align-middle text-sm leading-[normal] text-[#1f1a2e] [tbody:last-child>tr:last-child>&]:border-b-0`
 /** A header cell of a real table. */
-export const TABLE_HEAD_CELL = `sticky top-0 z-10 border-b ${TABLE_LINE} bg-white py-1.5 pr-3 text-left align-middle text-xs font-medium leading-[normal] text-[#6e6680] whitespace-nowrap`
+export const TABLE_HEAD_CELL = `sticky top-0 z-20 border-b ${TABLE_LINE} bg-white py-1.5 pr-3 text-left align-middle text-xs font-medium leading-[normal] text-[#6e6680] whitespace-nowrap`
 
 type Align = "left" | "right"
 const ALIGN: Record<Align, string> = { left: "text-left", right: "text-right tabular-nums" }

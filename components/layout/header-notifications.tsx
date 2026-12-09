@@ -102,7 +102,7 @@ export function HeaderNotifications({
                       <Bell className="size-3.5 text-muted-foreground" />
                     </span>
                     <span className="flex-1 min-w-0 space-y-0.5">
-                      <span className="block text-sm font-semibold text-foreground break-words">{text}</span>
+                      <span className={`block text-sm break-words ${n.read ? "font-normal text-muted-foreground" : "font-semibold text-foreground"}`}>{text}</span>
                       <time dateTime={createdAt.toISOString()} className="block text-xs text-muted-foreground">
                         {timeFormat.format(createdAt)}
                       </time>

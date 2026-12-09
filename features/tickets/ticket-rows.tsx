@@ -21,8 +21,10 @@ import { PILL, Pill, PRIORITY_LABELS, PRIORITY_PILLS } from "./pill";
 import { describeClock, type Clock } from "./service-level";
 import type { AssignableStaff } from "./staffs";
 import type { TicketRow } from "./tickets";
-import { EmptyState } from "@/components/shared/empty-state";
-import { StickyNote } from "lucide-react";
+import { StickyNote, UserRound } from "lucide-react";
+import { AssignSuggestion } from "./assign-suggestion";
+import { suggestedReason, type AssigneeSuggestion } from "./assign-suggest-view";
+import { initials } from "./initials";
 
 export interface RowsViewer {
   id: string;
@@ -102,23 +104,31 @@ function DrawerNotes({ ticketId, canNote, refreshKey }: { ticketId: number; canN
   }, [ticketId, refreshKey]);
 
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-xs font-medium text-[#6e6680]">Internal notes</p>
+    <section aria-label="Internal notes" className="flex flex-col gap-2">
+      <h3 className={SECTION_HEADING}>
+        Internal notes{notes && notes.length > 0 && <span className="ml-1.5 rounded-full bg-[#f0edf4] px-1.5 text-[11px] text-[#6e6680]">{notes.length}</span>}
+      </h3>
       {notes === null && failed === null && <p className="text-sm text-[#6e6680]">Loading notes…</p>}
       {failed && <p className="text-sm text-[#9a3412]">{failed}</p>}
-      {notes?.length === 0 && <EmptyState bare compact icon={StickyNote} title="No notes yet." description="Internal notes are only seen by the team." />}
-      <ul className="flex flex-col gap-2">
-        {notes?.map((n) => (
-          <li key={n.id} className="rounded-lg border border-dashed border-[#e0c97a] bg-[#fff8e1] p-2 text-sm">
-            <p className="text-xs text-[#7a5b00]">{n.authorName} · {new Date(n.at).toLocaleString()}</p>
-            <p className="whitespace-pre-wrap">{n.body}</p>
-          </li>
-        ))}
-      </ul>
-      {canNote && <NoteBox />}
-    </div>
+      {notes?.length === 0 && <p className="flex items-center gap-1.5 text-sm text-[#6e6680]"><StickyNote aria-hidden className="size-3.5" />No notes yet. Only the team sees them.</p>}
+      {notes && notes.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {notes.map((n) => (
+            <li key={n.id} className="rounded-lg border border-dashed border-[#e0c97a] bg-[#fff8e1] p-2 text-sm">
+              <p className="text-xs text-[#7a5b00]">{n.authorName} · {new Date(n.at).toLocaleString()}</p>
+              <p className="whitespace-pre-wrap">{n.body}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canNote && <div><NoteBox /></div>}
+    </section>
   );
 }
+
+const SECTION_HEADING = "flex items-center text-xs font-semibold uppercase tracking-wide text-[#6e6680]";
+const OUTLINE_BUTTON = "rounded-lg border border-[#e6e1ee] bg-white px-3 py-1.5 text-sm font-medium text-[#1f1a2e] disabled:opacity-50";
+const PRIMARY_BUTTON = "rounded-lg bg-[#5b2a86] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50";
 
 function TicketDrawerBody({ row, viewer, staffs, now }: { row: TicketRow; viewer: RowsViewer; staffs: AssignableStaff[]; now: number }) {
   const server = row.claimedById === null ? null : { id: row.claimedById, name: row.claimedByName ?? row.claimedById };
@@ -134,98 +144,154 @@ function TicketDrawerBody({ row, viewer, staffs, now }: { row: TicketRow; viewer
   );
 }
 
-function TicketDrawerContent({ row, viewer, staffs, now, savedNotes }: { row: TicketRow; viewer: RowsViewer; staffs: AssignableStaff[]; now: number; savedNotes: number }) {
+/** Who holds the Ticket, the buttons to take or hand it on, and (for a Manager) Assign with an optional suggestion. */
+function AssignmentCard({ row, viewer, staffs }: { row: TicketRow; viewer: RowsViewer; staffs: AssignableStaff[] }) {
   const claim = useClaim();
-  const canWork = viewer.role === "staff" || viewer.role === "manager";
   const manager = viewer.role === "manager";
   const open = row.status !== "completed";
-  const [target, setTarget] = useState<AssignableStaff | null>(null);
+  const [target, setTarget] = useState<{ staff: AssignableStaff; suggestion: AssigneeSuggestion | null } | null>(null);
+  const name = claim.claimer?.name ?? null;
+
+  const assignSuggested = (s: AssigneeSuggestion) => {
+    const person = staffs.find((p) => p.id === s.suggestedId) ?? { id: s.suggestedId, name: s.suggestedName, role: s.suggestedRole, open: s.suggestedOpen };
+    setTarget({ staff: person, suggestion: s });
+  };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
-      <div className="flex flex-col gap-1">
-        <SheetTitle className="text-lg font-semibold text-[#1f1a2e]">
-          (#{row.id}) {row.subject}
-        </SheetTitle>
-        <SheetDescription className="text-sm text-[#6e6680]">
-          {row.customerName} · {row.orderId === null ? "No linked order" : `Order #${row.orderId}`} · {row.category}
-        </SheetDescription>
-      </div>
-
-      <dl className="grid grid-cols-2 gap-3 text-sm">
-        <div><dt className="text-xs text-[#6e6680]">Status</dt><dd className="mt-1 flex flex-wrap gap-1"><StatusPill row={row} />{row.escalated && row.status !== "completed" && <Pill className={PILL.red}>Escalated</Pill>}</dd></div>
-        <div><dt className="text-xs text-[#6e6680]">Priority</dt><dd className="mt-1"><Pill className={PRIORITY_PILLS[row.priority]}>{PRIORITY_LABELS[row.priority]}</Pill></dd></div>
-        <div><dt className="text-xs text-[#6e6680]">Service level</dt><dd className="mt-1"><ServiceCell clock={row.serviceLevel.current} /></dd></div>
-        <div><dt className="text-xs text-[#6e6680]">Created</dt><dd className="mt-1">{ago(row.createdAt, now)}</dd></div>
-        <div><dt className="text-xs text-[#6e6680]">Last activity</dt><dd className="mt-1">{ago(row.lastActivity, now)}</dd></div>
-        <div className="col-span-2"><dt className="text-xs text-[#6e6680]">Assigned to</dt><dd className="mt-1 font-medium">{claim.claimer?.name ?? "Unassigned"}</dd></div>
-      </dl>
-
-      {open && (
-        <div className="flex flex-col gap-2">
-          <div className="flex gap-2">
+    <section aria-label="Assignment" className="flex flex-col gap-3 rounded-xl border border-[#e6e1ee] p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span aria-hidden className={cn("flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold", name ? "bg-[#5b2a86] text-white" : "border border-dashed border-[#cfc6dc] text-[#8a8299]")}>
+            {name ? initials(name) : <UserRound className="size-4" />}
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs text-[#6e6680]">Assigned to</p>
+            <p className="truncate font-medium text-[#1f1a2e]">{name ?? "Unassigned"}</p>
+          </div>
+        </div>
+        {open && (
+          <div className="flex shrink-0 gap-2">
             {claim.claimer === null && viewer.role !== null && (
-              <button type="button" disabled={claim.pending} onClick={claim.claim} className="rounded-lg bg-[#5b2a86] px-[14px] py-[9px] text-sm font-medium text-white disabled:opacity-50">Claim</button>
+              <button type="button" disabled={claim.pending} onClick={claim.claim} className={PRIMARY_BUTTON}>Claim</button>
             )}
             {claim.isClaimer && !claim.escalation && !row.escalated && <EscalateDialog ticketId={row.id} />}
             {claim.isClaimer && (
-              <button type="button" disabled={claim.pending} onClick={claim.release} className="rounded-lg border border-[#e6e1ee] bg-white px-[14px] py-[9px] text-sm font-medium text-[#1f1a2e] disabled:opacity-50">Release</button>
+              <button type="button" disabled={claim.pending} onClick={claim.release} className={OUTLINE_BUTTON}>Release</button>
             )}
           </div>
+        )}
+      </div>
 
-          {manager ? (
-            <div className="flex flex-col gap-1">
-              <p className="text-xs font-medium text-[#6e6680]">Assign to</p>
-              {staffs.length === 0 && <p className="text-sm text-[#6e6680]">No one is available to assign.</p>}
-              {staffs.length > 0 && (
-                <Select
-                  value=""
+      {open && manager && (
+        <div className="flex flex-col gap-2 border-t border-[#f0edf4] pt-3">
+          {staffs.length === 0 && <p className="text-sm text-[#6e6680]">No one is available to assign.</p>}
+          {staffs.length > 0 && (
+            <Select
+              value=""
+              disabled={claim.pending}
+              onValueChange={(id) => {
+                const person = staffs.find((s) => s.id === id);
+                setTarget(person ? { staff: person, suggestion: null } : null);
+              }}
+            >
+              <SelectTrigger aria-label="Assign to" className="bg-white text-[#1f1a2e]">
+                <SelectValue placeholder="Assign to a teammate" />
+              </SelectTrigger>
+              <SelectContent>
+                {staffs.map((s) => (
+                  <SelectItem key={s.id} value={s.id} disabled={claim.claimer?.id === s.id}>
+                    {s.name} · {s.role === "manager" ? "Manager" : "Staff"} · {s.open} open
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {target ? (
+            <div role="alertdialog" aria-label="Confirm assign" className="flex flex-col gap-2 rounded-lg border border-[#e6e1ee] bg-[#fcfbfd] p-3 text-sm">
+              <p>Assign TKT-{row.id} to {target.staff.name}?</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
                   disabled={claim.pending}
-                  onValueChange={(id) => setTarget(staffs.find((s) => s.id === id) ?? null)}
+                  onClick={() => {
+                    const suggestion = target.suggestion;
+                    claim.reassign(
+                      { id: target.staff.id, name: target.staff.name },
+                      suggestion && suggestion.suggestedId === target.staff.id ? suggestedReason(suggestion) : "",
+                      undefined,
+                      suggestion?.id ?? null,
+                    );
+                    setTarget(null);
+                  }}
+                  className={PRIMARY_BUTTON}
                 >
-                  <SelectTrigger aria-label="Assign to" className="bg-white text-[#1f1a2e]">
-                    <SelectValue placeholder="Choose a staff member" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {staffs.map((s) => (
-                      <SelectItem key={s.id} value={s.id} disabled={claim.claimer?.id === s.id}>
-                        {s.name} · {s.role === "manager" ? "Manager" : "Staff"} · {s.open} open
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-              {target && (
-                <div role="alertdialog" aria-label="Confirm assign" className="mt-2 flex flex-col gap-2 rounded-lg border border-[#e6e1ee] p-3 text-sm">
-                  <p>Assign TKT-{row.id} to {target.name}?</p>
-                  <div className="flex gap-2">
-                    <button type="button" disabled={claim.pending} onClick={() => { claim.reassign({ id: target.id, name: target.name }, ""); setTarget(null); }} className="rounded-lg bg-[#5b2a86] px-3 py-1.5 font-medium text-white disabled:opacity-50">Confirm</button>
-                    <button type="button" onClick={() => setTarget(null)} className="rounded-lg border border-[#e6e1ee] bg-white px-3 py-1.5 font-medium">Cancel</button>
-                  </div>
-                </div>
-              )}
+                  Confirm
+                </button>
+                <button type="button" onClick={() => setTarget(null)} className={OUTLINE_BUTTON}>Cancel</button>
+              </div>
             </div>
           ) : (
-            viewer.role === "staff" && claim.claimer !== null && !claim.isClaimer && (
-              <p className="text-sm text-[#6e6680]">Request approval from a Manager to assign this Ticket to someone else.</p>
-            )
+            staffs.length > 0 && <AssignSuggestion key={claim.claimer?.id ?? "none"} ticketId={row.id} disabled={claim.pending} onAssign={assignSuggested} />
           )}
         </div>
       )}
 
-      <DrawerNotes ticketId={row.id} canNote={canWork} refreshKey={savedNotes} />
+      {open && viewer.role === "staff" && claim.claimer !== null && !claim.isClaimer && (
+        <p className="border-t border-[#f0edf4] pt-3 text-sm text-[#6e6680]">Request approval from a Manager to assign this Ticket to someone else.</p>
+      )}
+    </section>
+  );
+}
 
-      <div className="mt-auto flex flex-col gap-2">
-        <Link href={`/tickets/${row.id}`} prefetch className="rounded-lg border border-[#e4e4e7] bg-white px-[14px] py-[10px] text-center text-sm font-medium text-[#18181b]">
+function TicketDrawerContent({ row, viewer, staffs, now, savedNotes }: { row: TicketRow; viewer: RowsViewer; staffs: AssignableStaff[]; now: number; savedNotes: number }) {
+  const canWork = viewer.role === "staff" || viewer.role === "manager";
+
+  return (
+    <>
+      <header className="flex shrink-0 flex-col gap-2 border-b border-[#f0edf4] pb-4">
+        <SheetTitle className="text-lg font-semibold leading-snug text-[#1f1a2e]">
+          (#{row.id}) {row.subject}
+        </SheetTitle>
+        <SheetDescription className="text-sm text-[#6e6680]">
+          <span className="text-[#5b2a86]">{row.customerName}</span>
+          {" · "}
+          {row.orderId === null ? "No linked order" : <Link href={`/orders/${row.orderId}`} prefetch className="text-[#5b2a86] hover:underline">Order #{row.orderId}</Link>}
+          {" · "}
+          {row.category}
+        </SheetDescription>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusPill row={row} />
+          {row.escalated && row.status !== "completed" && <Pill className={PILL.red}>Escalated</Pill>}
+          <Pill className={PRIORITY_PILLS[row.priority]}>{PRIORITY_LABELS[row.priority]} priority</Pill>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto py-1">
+        <dl className="grid grid-cols-3 divide-x divide-[#f0edf4] rounded-xl bg-[#faf9fc] py-3 text-sm">
+          <div className="px-3"><dt className="text-xs text-[#6e6680]">Service level</dt><dd className="mt-1"><ServiceCell clock={row.serviceLevel.current} /></dd></div>
+          <div className="px-3"><dt className="text-xs text-[#6e6680]">Created</dt><dd className="mt-1 text-[#1f1a2e]">{ago(row.createdAt, now)}</dd></div>
+          <div className="px-3"><dt className="text-xs text-[#6e6680]">Last activity</dt><dd className="mt-1 text-[#1f1a2e]">{ago(row.lastActivity, now)}</dd></div>
+        </dl>
+
+        <AssignmentCard row={row} viewer={viewer} staffs={staffs} />
+
+        <DrawerNotes ticketId={row.id} canNote={canWork} refreshKey={savedNotes} />
+      </div>
+
+      <SheetFooter className="border-t border-[#f0edf4] pt-4">
+        <SheetClose asChild>
+          <Button type="button" variant="outline" className="h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">Close</Button>
+        </SheetClose>
+        <Link href={`/tickets/${row.id}`} prefetch className="flex-1 rounded-lg border border-[#e4e4e7] bg-white px-3 py-[9px] text-center text-sm font-medium text-[#18181b]">
           Open full page
         </Link>
         {canOpenConversation(row, viewer) && (
-          <Link href={`/conversations?ticket=${row.id}${row.claimedById === null ? "&tab=unclaimed" : ""}`} prefetch className="rounded-lg bg-[#5b2a86] px-[14px] py-[10px] text-center text-sm font-medium text-white">
+          <Link href={`/conversations?ticket=${row.id}${row.claimedById === null ? "&tab=unclaimed" : ""}`} prefetch className="flex-1 rounded-lg bg-[#5b2a86] px-3 py-[9px] text-center text-sm font-medium text-white">
             Open conversation
           </Link>
         )}
-      </div>
-    </div>
+      </SheetFooter>
+    </>
   );
 }
 
@@ -285,13 +351,8 @@ export function TicketRows({ rows, viewer, staffs, now, openId = null }: { rows:
       })}
 
       <Sheet open={row !== null} onOpenChange={(o) => { if (!o) choose(null); }}>
-        <SheetContent side="right" className="flex w-[440px] flex-col gap-4 bg-white">
+        <SheetContent side="right" className="flex w-[460px] flex-col gap-4 bg-white">
           {row && <TicketDrawerBody key={row.id} row={row} viewer={viewer} staffs={staffs} now={now} />}
-          <SheetFooter className="border-t border-[#f0edf4] pt-4">
-            <SheetClose asChild>
-              <Button type="button" variant="outline" className="h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">Close</Button>
-            </SheetClose>
-          </SheetFooter>
         </SheetContent>
       </Sheet>
     </>

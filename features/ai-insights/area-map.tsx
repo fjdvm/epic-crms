@@ -91,21 +91,25 @@ function Change({ place }: { place: Pick<PlaceFigures, "orders" | "previousOrder
  * "Where it's happening" and "Top areas": Province shading for the whole country, and city outlines with bubbles once
  * zoomed in. Areas come from delivery addresses and are aggregated to city; no customer location is ever drawn.
  */
-export function AreaSection({ areas, unmapped, orders, days, enoughData, products = null, canSeeRatings = false }: {
-  areas: AreaFigures[]; unmapped: number; orders: number; days: PeriodDays; enoughData: boolean;
+export function AreaSection({ areas, unmapped, orders, days, products = null, canSeeRatings = false }: {
+  areas: AreaFigures[]; unmapped: number; orders: number; days: PeriodDays;
+  /** Whether the AI had enough orders for insights; the map and rankings show any orders regardless. */
+  enoughData: boolean;
   /** Products by place from the stored run; null for runs from before products were counted. */
   products?: ProductFigures[] | null;
   /** Ranking by Customer rating needs the Feedback Module. */
   canSeeRatings?: boolean;
 }) {
+  // The map and the rankings show whatever orders there are, even a few; only the AI's own insights wait for about 30.
+  const hasData = orders > 0;
   const [productView, setProductView] = useState<ProductView>(DEFAULT_PRODUCT_VIEW);
   const [level, setLevel] = useState<AreaLevel>("city");
   const view_ = canSeeRatings || productView.metric !== "rating" ? productView : DEFAULT_PRODUCT_VIEW;
   const favourites = useMemo(() => {
-    const rows = products && enoughData ? products : [];
+    const rows = products && hasData ? products : [];
     const options = { bySize: view_.bySize, metric: view_.metric };
     return { city: favouriteByPlace(rows, { scope: "city", ...options }), province: favouriteByPlace(rows, { scope: "province", ...options }) };
-  }, [products, enoughData, view_.bySize, view_.metric]);
+  }, [products, hasData, view_.bySize, view_.metric]);
   const [layer, setLayer] = useState<Layer>("orders");
   const [view, setView] = useState<View>(VIEWS["metro-manila"]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -126,15 +130,15 @@ export function AreaSection({ areas, unmapped, orders, days, enoughData, product
   const byArea = useMemo(() => new Map(areas.map((a) => [a.key, a])), [areas]);
   const cities = useMemo(() => areas.flatMap((a) => a.cities), [areas]);
   const byCity = useMemo(() => new Map(cities.map((c) => [c.key, c])), [cities]);
-  const shown = enoughData ? areas : [];
+  const shown = hasData ? areas : [];
   const max = Math.max(0, ...shown.map((a) => layerValue(a, layer) ?? 0));
   const maxCity = Math.max(0, ...cities.map((c) => LAYER[layer].count(c)));
-  const showCities = enoughData && view.w <= CITY_ZOOM;
+  const showCities = hasData && view.w <= CITY_ZOOM;
   const period = days === 7 ? "last 7 days" : "last 30 days";
 
   const fill = (key: string) => {
     const area = byArea.get(key);
-    const value = area && enoughData ? layerValue(area, layer) : null;
+    const value = area && hasData ? layerValue(area, layer) : null;
     if (value === null || max === 0 || value === 0) return LAND;
     return STEPS[Math.min(STEPS.length - 1, Math.floor((value / max) * STEPS.length))];
   };
@@ -297,7 +301,7 @@ export function AreaSection({ areas, unmapped, orders, days, enoughData, product
             </div>
           </div>
 
-          {enoughData && (
+          {hasData && (
             <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-2 rounded-lg bg-white/90 px-2.5 py-1.5 text-[11px] text-[#52525b] shadow-sm" aria-hidden>
               {showCities ? (
                 <><span className="inline-block size-3 rounded-full border border-[#5b2a86] bg-[#8f63bf]/30" /> Bubble = {LAYER[layer].noun} per city</>
@@ -319,26 +323,26 @@ export function AreaSection({ areas, unmapped, orders, days, enoughData, product
             </div>
           )}
 
-          {!enoughData && (
+          {!hasData && (
             <div className="absolute inset-0 flex items-center justify-center p-4">
               <div className="w-full max-w-[20rem] rounded-xl border border-[#e6e1ee] bg-white px-5 py-4 text-center shadow-sm">
                 <MapPin className="mx-auto size-5 text-[#5b2a86]" aria-hidden />
-                <p className="mt-2 text-sm font-semibold text-[#18181b]">Not enough orders to draw the map</p>
-                <p className="mt-1 text-xs text-[#71717a]">{orders} orders in the {period}. Areas show up after about 30.</p>
+                <p className="mt-2 text-sm font-semibold text-[#18181b]">No orders to draw the map yet</p>
+                <p className="mt-1 text-xs text-[#71717a]">No orders in the {period}. Areas show up with the first one.</p>
               </div>
             </div>
           )}
         </div>
         <p className="text-xs text-[#71717a]">
           Areas come from delivery addresses. The map shows areas, not exact customer locations.
-          {enoughData && unmapped > 0 && ` ${unmapped} ${unmapped === 1 ? "address" : "addresses"} could not be placed.`}
+          {hasData && unmapped > 0 && ` ${unmapped} ${unmapped === 1 ? "address" : "addresses"} could not be placed.`}
         </p>
       </section>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-        <ProductRanking products={products} view={view_} onView={setProductView} canSeeRatings={canSeeRatings} days={days} enoughData={enoughData} />
-        <TopAreas places={!enoughData ? [] : level === "city" ? cities : areas} level={level} onLevel={setLevel} chosen={chosen}
-          onPick={setSelected} days={days} favourites={favourites[level]} products={enoughData ? products : null} view={view_} />
+        <ProductRanking products={products} view={view_} onView={setProductView} canSeeRatings={canSeeRatings} days={days} hasData={hasData} />
+        <TopAreas places={!hasData ? [] : level === "city" ? cities : areas} level={level} onLevel={setLevel} chosen={chosen}
+          onPick={setSelected} days={days} favourites={favourites[level]} products={hasData ? products : null} view={view_} />
       </div>
     </div>
   );
@@ -406,7 +410,7 @@ function TopAreas({ places, level, onLevel, chosen, onPick, days, favourites, pr
           <p className="shrink-0 text-xs text-[#71717a]">Orders by delivery area, compared with {days === 7 ? "the week" : "the 30 days"} before, with each area&apos;s favourite product.</p>
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
           {ranked.length === 0 ? (
-            <EmptyState bare className="m-auto" title="No areas to rank yet." description="Rankings appear once there are enough orders." />
+            <EmptyState bare className="m-auto" title="No areas to rank yet." description="Rankings appear with the first order in the period." />
           ) : (
             <ol className="flex flex-col" start={start + 1}>
               {pagination.pageItems.map((place, index) => {
