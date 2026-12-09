@@ -54,6 +54,17 @@ describe("the header bell", () => {
     expect(screen.getByRole("link", { name: /Ada Lim/ }).textContent).not.toContain("Unread");
   });
 
+  it("shows read rows in a lighter weight than unread ones", async () => {
+    render(<Bell feed={feed} />);
+    await userEvent.click(screen.getByTitle("Notifications"));
+
+    const title = (name: RegExp) => screen.getByRole("link", { name }).querySelector("span.flex-1 > span") as HTMLElement;
+    await screen.findByRole("link", { name: /Ben Cruz/ });
+    expect(title(/Ben Cruz/).className).toContain("font-semibold");
+    expect(title(/Ada Lim/).className).toContain("font-normal");
+    expect(title(/Ada Lim/).className).not.toContain("font-semibold");
+  });
+
   it("marks one as read when its link is opened", async () => {
     render(<Bell feed={feed} />);
     await userEvent.click(screen.getByTitle("Notifications"));

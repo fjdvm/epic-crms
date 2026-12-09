@@ -7,7 +7,6 @@ import { TICKETS_MODULE } from "@/lib/portal/config";
 import { ticketsDatabase } from "@/lib/tickets-db";
 import {
   handoffs,
-  mayReadResults,
   todaysCounts,
 } from "@/features/order-assistant/data";
 import { HandoffTable } from "@/features/order-assistant/handoff-table";
@@ -23,7 +22,7 @@ function Stat({ label, value, note }: { label: string; value: string; note: stri
 }
 
 export default async function AssistantTickets() {
-  const staff = await requireModule(TICKETS_MODULE);
+  await requireModule(TICKETS_MODULE);
   const now = new Date();
   const data = await Promise.resolve()
     .then(async () => {
@@ -70,8 +69,6 @@ export default async function AssistantTickets() {
         active="assistant"
         tabs={[
           ...TICKET_TABS.map((tab) => ({ key: tab as string, label: TAB_LABELS[tab], href: `/tickets?tab=${tab}` })),
-          { key: "assistant", label: "From order assistant", count: rows.length, href: "/tickets/assistant" },
-          ...(mayReadResults(staff.role) ? [{ key: "results", label: "Results", href: "/tickets/assistant/results" }] : []),
         ]}
       />
       <HandoffTable

@@ -82,16 +82,17 @@ export function ProductList({ rows, metric, limit, start = 0, rankOf }: {
  * "Top products": every product sold in the period, ranked by units, sales value, Orders or Customer rating. From the
  * stored morning run; nothing is worked out on the server again and no model is asked.
  */
-export function ProductRanking({ products, view, onView, canSeeRatings, days, enoughData }: {
+export function ProductRanking({ products, view, onView, canSeeRatings, days, hasData }: {
   products: ProductFigures[] | null; view: ProductView; onView: (view: ProductView) => void; canSeeRatings: boolean;
-  days: PeriodDays; enoughData: boolean;
+  /** Any orders in the period: even a few are ranked. */
+  days: PeriodDays; hasData: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [size, setSize] = useState<string | undefined>(undefined);
   const [lowestFirst, setLowestFirst] = useState(false);
   const ranked = useMemo(
-    () => (products && enoughData ? rankProducts(products, { scope: "all", bySize: view.bySize, metric: view.metric }) : []),
-    [products, enoughData, view.bySize, view.metric],
+    () => (products && hasData ? rankProducts(products, { scope: "all", bySize: view.bySize, metric: view.metric }) : []),
+    [products, hasData, view.bySize, view.metric],
   );
   const rank = useMemo(() => new Map(ranked.map((row, i) => [row, i + 1])), [ranked]);
   const sizes = useMemo(
@@ -124,7 +125,7 @@ export function ProductRanking({ products, view, onView, canSeeRatings, days, en
       {!products ? (
         <EmptyState bare title="No product rankings yet." description="Product rankings show after the next morning run at 6:00 am." />
       ) : ranked.length === 0 ? (
-        <EmptyState bare title="No products to rank yet." description="Rankings appear once there are enough orders." />
+        <EmptyState bare title="No products to rank yet." description="Rankings appear with the first order in the period." />
       ) : (
         <>
           <p className="shrink-0 text-xs text-[#71717a]">

@@ -279,9 +279,16 @@ describe("the map", () => {
     expect(screen.getByText(/Product rankings show after the next morning run/)).toBeTruthy();
   });
 
-  it("with too little data says so on the map and ranks nothing", () => {
-    render(<AreaSection areas={areas} unmapped={0} orders={12} days={7} enoughData={false} />);
-    expect(screen.getByText("Not enough orders to draw the map")).toBeTruthy();
+  it("with a few orders still draws the map and ranks the areas and products", () => {
+    render(<AreaSection areas={areas} unmapped={0} orders={12} days={7} enoughData={false} products={products} />);
+    expect(screen.queryByText("No orders to draw the map yet")).toBeNull();
+    expect(screen.queryByText(/No areas to rank yet/)).toBeNull();
+    expect(screen.queryByText(/No products to rank yet/)).toBeNull();
+  });
+
+  it("with no orders says so on the map and ranks nothing", () => {
+    render(<AreaSection areas={areas} unmapped={0} orders={0} days={7} enoughData={false} />);
+    expect(screen.getByText("No orders to draw the map yet")).toBeTruthy();
     expect(document.querySelectorAll("[data-bubble]")).toHaveLength(0);
     expect(screen.getByText(/No areas to rank yet/)).toBeTruthy();
   });

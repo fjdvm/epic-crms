@@ -66,6 +66,7 @@ export function TicketListView({
   // Staff only ever see their own work, so the Staffs tab is for everyone else.
   const tabs = TICKET_TABS.filter((t) => t !== "staffs" || viewer.role !== "staff");
   const staffsOverview = params.tab === "staffs" && !params.claimedBy;
+  // The Staffs tab counts the people listed on it, not the Tickets they hold.
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
@@ -73,8 +74,7 @@ export function TicketListView({
         label="Ticket tabs"
         active={params.tab}
         tabs={[
-          ...tabs.map((tab) => ({ key: tab as string, label: TAB_LABELS[tab], count: list.counts[tab], href: href(params, { tab, page: 1 }) })),
-          { key: "assistant", label: "From order assistant", href: "/tickets/assistant" },
+          ...tabs.map((tab) => ({ key: tab as string, label: TAB_LABELS[tab], count: tab === "staffs" ? staffs.length : list.counts[tab], href: href(params, { tab, page: 1 }) })),
         ]}
       />
 
@@ -149,7 +149,6 @@ export function TicketListSkeleton({
             {TAB_LABELS[tab]} <Skeleton className="h-4 w-5" />
           </span>
         ))}
-        <Link href="/tickets/assistant" prefetch className="rounded-lg px-[14px] py-2 text-sm font-medium leading-[normal] text-[#6e6680]">From order assistant</Link>
       </nav>
 
       <div className="flex min-h-0 flex-1 flex-col gap-[14px] rounded-xl border border-[#e6e1ee] bg-white p-5">
