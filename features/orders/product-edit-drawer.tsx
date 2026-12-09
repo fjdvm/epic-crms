@@ -96,7 +96,7 @@ interface Chosen { reference: string; preview: string }
 export const IMAGE_REQUIRED = "Add an image before publishing. The shop shows a product only once it has one.";
 
 /** What the success message says: when the product is not yet complete, what it still waits for. */
-function publishedMessage(price: number | null, removed: boolean): string {
+export function publishedMessage(price: number | null, removed: boolean): string {
   if (price === null) return "Published. It shows on the shop once a Manager sets the price.";
   return removed ? "Back on the store." : "Published to the store.";
 }

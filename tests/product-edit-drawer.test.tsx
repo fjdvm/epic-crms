@@ -182,13 +182,46 @@ it("labels a removed product on the stock list", () => {
 
 const page = { hasStock: true, summary: { sizes: 1, soldOut: 0, reserved: 4, low: 0 }, rows: [row] };
 
-it("opens from the row's edit button for Staff, and shows no edit button to a read-only Role", () => {
+const openMenu = async (name = "Actions for Ube Jam Extreme · 250g Container") => {
+  const trigger = screen.getByRole("button", { name });
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  return screen.findByRole("menu");
+};
+
+it("opens Edit from the row's ⋮ menu for Staff, and shows no menu to a read-only Role", async () => {
   const { unmount } = render(<StockView page={page} canEdit />);
-  fireEvent.click(screen.getByRole("button", { name: "Edit Ube Jam Extreme · 250g Container" }));
-  expect(screen.getByLabelText("Description")).toBeTruthy();
+  fireEvent.click(within(await openMenu()).getByRole("menuitem", { name: "Edit" }));
+  expect(screen.getByRole("dialog", { name: "Edit product" })).toBeTruthy();
   unmount();
   render(<StockView page={page} canEdit={false} />);
-  expect(screen.queryByRole("button", { name: /^Edit / })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Actions for / })).toBeNull();
+});
+
+it("publishes from the ⋮ menu after a confirm, waiting for the server, without opening the row", async () => {
+  render(<StockView page={{ ...page, rows: [{ ...row, product: "Ube Jam Deluxe" }] }} canEdit />);
+  fireEvent.click(within(await openMenu("Actions for Ube Jam Deluxe · 250g Container")).getByRole("menuitem", { name: "Publish to store" }));
+  const confirm = await screen.findByRole("alertdialog", { name: "Publish to the store?" });
+  expect(publish).not.toHaveBeenCalled();
+  fireEvent.click(within(confirm).getByRole("button", { name: "Publish" }));
+  await waitFor(() => expect(publish).toHaveBeenCalledWith(12, "Sweet ube.", null, "Ube Jam Deluxe"));
+  expect(screen.queryByRole("dialog", { name: "Edit product" })).toBeNull();
+});
+
+it("removes from the ⋮ menu after a confirm, and refuses with the server's reason", async () => {
+  remove.mockResolvedValue({ ok: false, reason: "The shop could not be reached." });
+  render(<StockView page={page} canEdit />);
+  fireEvent.click(within(await openMenu()).getByRole("menuitem", { name: "Remove from store" }));
+  fireEvent.click(within(await screen.findByRole("alertdialog", { name: "Remove from the store?" })).getByRole("button", { name: "Remove" }));
+  await waitFor(() => expect(remove).toHaveBeenCalledWith(12));
+  await waitFor(() => expect(toastError).toHaveBeenCalledWith("The shop could not be reached."));
+});
+
+it("offers Publish only once the product has a shop image, and Remove only while it is on the shop", async () => {
+  render(<StockView page={{ ...page, rows: [{ ...row, hasShopImage: false, marker: { kind: "removed" } }] }} canEdit />);
+  fireEvent.click(screen.getByRole("tab", { name: /All sizes/ }));
+  const menu = await openMenu();
+  expect(within(menu).getByRole("menuitem", { name: /Put back on store/ }).getAttribute("aria-disabled")).toBe("true");
+  expect(within(menu).queryByRole("menuitem", { name: "Remove from store" })).toBeNull();
 });
 
 it("publishes CREOMS's own shop name, and starts from it when one is set", async () => {
