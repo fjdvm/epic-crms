@@ -50,7 +50,7 @@ export function OrdersSkeleton({ params }: { params: OrderListParams }) {
 function BoardSkeleton({ params }: { params: OrderListParams }) {
   return (
     <div role="status" aria-label="Loading Orders" className="flex min-h-0 flex-1 flex-col gap-5">
-      <ListToolbarSkeleton search={false} menus={7} />
+      <ListToolbarSkeleton menus={7} />
       <div className="flex shrink-0 items-center gap-2">
         <StatusTabs
           label="Order board tabs"

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useOptimistic, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
-import { ListToolbar } from "@/components/shared/table-controls/table-toolbar";
+import { ListToolbar, SearchBox } from "@/components/shared/table-controls/table-toolbar";
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
 import { Label } from "@/components/ui/label";
@@ -15,7 +15,7 @@ import { OrderActionDialog } from "@/features/orders/action-dialog";
 
 import { decideApproval } from "./actions";
 import {
-  actionLabel, ago, APPROVAL_SORT_OPTIONS, sortApprovals, inTab, isMoneyDecision, kindOf, KINDS, KIND_LABELS, pesos, stepFor, summarize, targetOf, waitingLabel, WAITING,
+  actionLabel, ago, APPROVAL_SORT_OPTIONS, matchesApprovalSearch, sortApprovals, inTab, isMoneyDecision, kindOf, KINDS, KIND_LABELS, pesos, stepFor, summarize, targetOf, waitingLabel, WAITING,
   type ApprovalKind, type ApprovalTab, type ApprovalView, type KindFilter,
 } from "./view";
 
@@ -59,11 +59,12 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
   const [tab, setTab] = useState<ApprovalTab>("waiting");
   const [kinds, setKinds] = useState<string[]>(initialKind === "all" ? [] : [initialKind]);
   const [requesters, setRequesters] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
   const { sort, setSort, defaultSort } = useSortState(PRIORITY_SORT);
   const [shown, setStatus] = useOptimistic(requests, (current, change: { id: string; status: string }) =>
     current.map(r => (r.id === change.id ? { ...r, status: change.status } : r)));
   const stats = summarize(shown, now);
-  const inStatus = shown.filter(r => inTab(r.status, tab));
+  const inStatus = shown.filter(r => inTab(r.status, tab) && matchesApprovalSearch(r, query));
   const visible = sortApprovals(inStatus, sort).filter(r =>
     (kinds.length === 0 || kinds.includes(kindOf(r.action))) && (requesters.length === 0 || requesters.includes(r.requesterName)));
   const requesterNames = [...new Set(shown.map(r => r.requesterName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -88,7 +89,10 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
           </div>
         ))}
       </div>
-      <ListToolbar label="Filter and sort requests">
+      <ListToolbar
+        label="Search, filter and sort requests"
+        search={<SearchBox label="Search requests" placeholder="Ticket, Order or Return no., requester or reason" value={query} onChange={setQuery} />}
+      >
         <FilterMenu
           groups={[
             { key: "kind", label: "Type", options: KINDS.map(k => ({ value: k, label: `${KIND_LABELS[k]} (${countOf(k)})` })), selected: kinds },
@@ -102,7 +106,7 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
       <StatusTabs label="Request status" active={tab} onSelect={setTab}
         tabs={TABS.map(([key, label]) => ({ key, label, count: key === "waiting" && stats.waiting > 0 ? stats.waiting : undefined }))}
       />
-      {groups.length === 0 && <EmptyState title="No requests here." description="Nothing in this view. Try another status or fewer filters." />}
+      {groups.length === 0 && <EmptyState title="No requests here." description="Nothing in this view. Try another status, another search or fewer filters." />}
       {groups.map(([group, rows]) => (
         <section key={group} aria-label={KIND_LABELS[group]} className="space-y-2.5">
           <h2 className="text-[13px] font-semibold uppercase tracking-wide text-[#71717a]">{KIND_LABELS[group]} · {rows.length}</h2>

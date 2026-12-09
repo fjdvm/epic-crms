@@ -23,7 +23,7 @@ const now = new Date("2026-10-25T12:00:00Z");
 
 describe("Transactions with Cash on Delivery", () => {
   it("has the COD payments card and a subtitle naming Cash on Delivery", () => {
-    expect(MONEY_CARDS).toEqual(["COD payments", "Online payments", "Balance"]);
+    expect(MONEY_CARDS).toEqual(["Balance from Payment Gateway", "Online payments", "COD payments", "Total payments"]);
     expect(PAYMENTS_SUBTITLE).toMatch(/Cash on Delivery/);
     render(<TransactionsView />);
     expect(screen.getAllByText(/COD payments/).length).toBeGreaterThan(0);

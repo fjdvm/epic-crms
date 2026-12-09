@@ -54,6 +54,11 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
   const balanceNote = ledger.xendit
     ? `As of ${formatWhen(ledger.xendit.syncedAt)}, synced by ${ledger.xendit.syncedByName}${movement ? ", plus the shop's log since" : ""}${ledger.xendit.testMode ? " · test mode" : ""}`
     : movement === null ? notSynced : "From the shop's log, before Xendit fees · not synced with Xendit yet";
+  const withCod = codEnabled && ledger.codRead;
+  const total = withCod ? money.total : money.online;
+  const totalNote = !codEnabled
+    ? `${plural(total.count, "payment")} through Xendit`
+    : withCod ? `${plural(total.count, "payment")} · COD and online` : `${plural(total.count, "payment")} online only · COD could not be read`;
   const inTab = (key: TransactionsTab) => (key === "all" ? ledger.entries : ledger.entries.filter((e) => ledgerTab(e) === key));
 
   const aside = (
@@ -86,6 +91,18 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
       <div className="flex shrink-0 gap-4">
+        <Stat
+          label="Balance from Payment Gateway"
+          value={balance === null ? "—" : formatPesos(balance)}
+          note={balanceNote}
+          noteClassName="text-[#5b2a86]"
+        />
+        <Stat
+          label={`Online payments · ${period}`}
+          value={formatWholePesos(money.online.centavos)}
+          note={`${plural(money.online.count, "payment")} through Xendit`}
+          noteClassName="text-[#15803d]"
+        />
         {codEnabled ? (
           <Stat
             label={`COD payments · ${period}`}
@@ -95,16 +112,10 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
           />
         ) : null}
         <Stat
-          label={`Online payments · ${period}`}
-          value={formatWholePesos(money.online.centavos)}
-          note={`${plural(money.online.count, "payment")} through Xendit`}
-          noteClassName="text-[#15803d]"
-        />
-        <Stat
-          label="Balance"
-          value={balance === null ? "—" : formatPesos(balance)}
-          note={balanceNote}
-          noteClassName="text-[#5b2a86]"
+          label={`Total payments · ${period}`}
+          value={formatWholePesos(total.centavos)}
+          note={totalNote}
+          noteClassName="text-[#18181b]"
         />
       </div>
 

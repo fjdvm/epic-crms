@@ -111,10 +111,23 @@ describe("Manager approvals list", () => {
 
   it("puts the Type, Requested by and Sort menus above the status tabs, as on Customers", () => {
     list([request({})]);
-    const toolbar = screen.getByRole("search", { name: "Filter and sort requests" });
+    const toolbar = screen.getByRole("search", { name: "Search, filter and sort requests" });
     expect(toolbar.compareDocumentPosition(screen.getByRole("tablist", { name: "Request status" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(toolbar).getByRole("button", { name: /^Sort:/ })).toBeTruthy();
   });
+  it("narrows the requests with the search box: target, requester or reason", () => {
+    list([request(), request({ id: "r2", action: "escalation", targetId: "259", requesterName: "Fitz Martin", reason: "Food safety" })]);
+    const search = screen.getByRole("searchbox", { name: "Search requests" });
+    fireEvent.change(search, { target: { value: "tkt-259" } });
+    expect(screen.getByRole("link", { name: "TKT-259" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "RMA-15" })).toBeNull();
+    fireEvent.change(search, { target: { value: "too late" } });
+    expect(screen.getByRole("link", { name: "RMA-15" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "TKT-259" })).toBeNull();
+    fireEvent.change(search, { target: { value: "nothing like this" } });
+    expect(screen.getByText("No requests here.")).toBeTruthy();
+  });
+
   it("shows waiting requests with a stats strip", () => {
     list([request(), request({ id: "r2", action: "return.replace", amountInCentavos: 10_000 })]);
     expect(screen.getByText("Refund ·", { exact: false })).toBeTruthy();

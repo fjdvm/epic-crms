@@ -65,6 +65,7 @@ describe("the Transactions ledger", () => {
     expect(summarizeLedger(entries)).toEqual({
       cod: { count: 1, centavos: 52_000 },
       online: { count: 2, centavos: 70_900 },
+      total: { count: 3, centavos: 122_900 },
     });
     // Either source can be missing; the other still lists.
     expect(buildLedger(null, [{ orderId: 1, collectedAt: new Date(), amount: 1 }])).toHaveLength(1);
