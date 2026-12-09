@@ -4,7 +4,7 @@ import { PILL } from "@/features/tickets/pill";
 import { cn } from "@/lib/utils";
 
 import { readyToPrepare } from "./fulfilment";
-import { FulfilmentMove, type MoveStatus } from "./fulfilment-moves";
+import { FulfilmentMove, MOVE_COLOUR, type MoveStatus } from "./fulfilment-moves";
 import { LalamoveSteps } from "./lalamove-steps";
 import { PHASE_PILLS, phaseOf, phaseWord } from "./order-phase";
 import { StatusPill } from "./status-pill";
@@ -79,8 +79,10 @@ export function StatusMoveButton({
     );
   }
 
-  // The ghost button's hover would grey it out; it keeps the pill's own colours and only darkens a little.
-  const colours = cn(pill, HOVER[pill]);
+  // A board card's button is solid in the next move's colour, as on the Delivery board; a table row keeps the pill's own
+  // colours (the ghost button's hover would grey it out, so it only darkens a little).
+  const card = size === "card";
+  const colours = card ? cn(MOVE_COLOUR[next], "text-white") : cn(pill, HOVER[pill], "hover:brightness-95");
 
   const button = (
     <span title={saving ? `Saving Order #${order.id}…` : `${NEXT_WORDS[next]} (Order #${order.id})`} className={size === "card" ? "block w-full" : "inline-flex"}>
@@ -95,11 +97,11 @@ export function StatusMoveButton({
             {saving ? spinner : <ChevronRight aria-hidden className="size-3.5" />}
           </>
         }
-        triggerVariant="ghost"
+        triggerVariant={card ? "default" : "ghost"}
         triggerClassName={cn(
           colours,
-          "gap-1 hover:brightness-95",
-          size === "card"
+          "gap-1",
+          card
             ? "w-full px-2 py-1.5 text-[13px] font-semibold"
             : "rounded-full px-[10px] py-[3px] text-xs font-medium [&_svg]:size-3",
         )}
