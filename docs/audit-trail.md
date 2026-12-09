@@ -409,7 +409,7 @@ Known limit: two real downloads of the same export by the same person within one
 ## Commerce Settings (#753)
 
 Every Commerce Settings change records one Audit Event with the before and after values (`free_delivery_threshold.changed`,
-`payment_window.changed`, `senior_pwd_discount.changed`, `automatic_checks.changed`, `service_levels.changed`, and the
+`payment_window.changed`, `cart_limit.changed`, `senior_pwd_discount.changed`, `automatic_checks.changed`, `service_levels.changed`, and the
 `payment_account.*` and `payment_method.*` events). A refused Role, a value that did not validate, a clash or a save that
 threw records the same action with outcome `failure` (`features/management/settings-audit.ts`). Failure metadata is the
 setting id and a fixed reason; never what was typed. A throw is recorded as `unavailable` and still reaches the Server Action.

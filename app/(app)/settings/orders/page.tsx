@@ -1,3 +1,5 @@
+import { CartLimitForm } from "@/features/management/cart-limit-form";
+import { loadCartLimit } from "@/features/management/cart-limit";
 import { FreeDeliveryForm } from "@/features/management/free-delivery-form";
 import { loadFreeDeliveryThreshold } from "@/features/management/free-delivery-threshold";
 import { PaymentWindowForm } from "@/features/management/payment-window-form";
@@ -12,17 +14,19 @@ import { requireManagement } from "@/lib/portal/staff";
 export default async function OrderSettingsPage() {
   await requireManagement();
   const db = crmsDatabase();
-  const [threshold, paymentWindow] = await Promise.all([
+  const [threshold, paymentWindow, cartLimit] = await Promise.all([
     loadFreeDeliveryThreshold(db).catch(() => null),
     loadPaymentWindow(db).catch(() => null),
+    loadCartLimit(db).catch(() => null),
   ]);
 
   return (
-    <SettingsSection title="Orders" description="When delivery is free, and how long a Customer has to pay an Online payment Order.">
-      {/* Two equal-height cards, so their Save buttons sit level. */}
-      <div className="grid grid-cols-2 gap-5">
+    <SettingsSection title="Orders" description="When delivery is free, how long a Customer has to pay an Online payment Order, and the most of one item a Cart can hold.">
+      {/* Equal-height cards, so their Save buttons sit level. */}
+      <div className="grid grid-cols-3 gap-5">
         <FreeDeliveryForm currentInCentavos={threshold} />
         <PaymentWindowForm currentHours={paymentWindow} />
+        <CartLimitForm currentLimit={cartLimit} />
       </div>
     </SettingsSection>
   );

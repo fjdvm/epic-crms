@@ -54,7 +54,7 @@ export const crmsActionsByModule = {
   ],
   Management: [
     "approval.requested", "approval.claimed", "approval.granted", "approval.declined", "approval_limit.changed",
-    "ai_suggestion.accepted", "free_delivery_threshold.changed", "payment_window.changed",
+    "ai_suggestion.accepted", "free_delivery_threshold.changed", "payment_window.changed", "cart_limit.changed",
     "payment_account.added", "payment_account.edited", "payment_account.deleted", "payment_account.activated",
     "payment_account.deactivated", "payment_account.qr_set", "payment_account.qr_removed",
     "payment_method.enabled", "payment_method.disabled", "service_levels.changed", "automatic_checks.changed",
