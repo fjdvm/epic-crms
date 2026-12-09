@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 
-import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { CustomerListView } from "@/features/customer-profiles/customer-list";
 import { loadCustomers, SORT_KEYS, STAGES, type SortKey } from "@/features/customer-profiles/customers";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -27,7 +26,6 @@ export default async function CustomerProfilesPage({
 
   return (
     <>
-      <BackgroundRefresh topics={["customers"]} />
       <Suspense key={searchParamsKey(raw)} fallback={<Loading />}>
         <CustomerProfilesData raw={raw} />
       </Suspense>

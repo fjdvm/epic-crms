@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { ReturnListView, type ReturnListParams } from "@/features/returns/return-list";
 import { ReturnsSkeleton } from "@/features/returns/returns-skeleton";
 import { PageHeader } from "./page-header";
@@ -32,7 +31,6 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Sear
 
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
-      <BackgroundRefresh />
       <PageHeader />
       {/* Keyed so switching tab or page shows the skeleton at once instead of holding the old tab until the data lands. */}
       <Suspense key={`${tab}:${page}`} fallback={<ReturnsSkeleton params={params} />}>

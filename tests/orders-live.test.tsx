@@ -88,3 +88,12 @@ it("refreshes the Tickets or Customers list only on its own signal", async () =>
   await elapse(120_000);
   expect(refresh).toHaveBeenCalledTimes(1);
 });
+it("refreshes at once when another tab of this browser changed something, with no extra request", async () => {
+  const { announceStaffChange } = await import("@/lib/live/tab-sync");
+  render(<BackgroundRefresh />); await elapse();
+  refresh.mockClear();
+  announceStaffChange();
+  await elapse(10);
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  expect(liveUrl).toHaveBeenCalledTimes(1);
+});

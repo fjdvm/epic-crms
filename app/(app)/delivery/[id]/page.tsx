@@ -3,7 +3,6 @@ import { Suspense } from "react";
 
 import { BackButton } from "@/components/shared/back-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { loadDelivery, type DeliveryDetail } from "@/features/orders/delivery-detail";
 import { DeliveryDetailView } from "@/features/orders/delivery-detail-view";
 import { transactionOrder, type TransactionOrder } from "@/features/orders/transaction-detail";
@@ -60,7 +59,6 @@ export default async function DeliveryPage({ params }: PageProps<"/delivery/[id]
     console.error(`The Delivery of Order #${id} could not be read`, error);
     return (
       <div className={FRAME}>
-        <BackgroundRefresh />
         <BackButton href="/delivery" label="Delivery" />
         <Alert variant="destructive">
           <AlertTitle>This delivery is temporarily unavailable</AlertTitle>
@@ -82,7 +80,6 @@ export default async function DeliveryPage({ params }: PageProps<"/delivery/[id]
 
   return (
     <div className={FRAME}>
-      <BackgroundRefresh />
       <div className="shrink-0 space-y-2">
         <BackButton href="/delivery" label="Delivery" />
         <div className="flex flex-wrap items-center gap-3">

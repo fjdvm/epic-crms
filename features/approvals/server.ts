@@ -8,7 +8,8 @@ import { shopRole } from "@/lib/portal/roles";
 import { appUrl } from "@/lib/portal/config";
 import { applyProductPrice } from "@/features/orders/product-content";
 import { approvalEmailKind, emailApprovalNotice } from "./approval-emails";
-import { approvalWorkflow, type ApprovalRequest } from "./workflow";
+import { approvalWorkflow, type ApprovalNotice, type ApprovalRequest } from "./workflow";
+import { postStaffListChanged } from "@/features/live/staff-signal";
 
 /** A Manager approved a Staff request for a shop price: the price is set under that Manager's name, then the request is done. */
 async function settleProductPrice(request: ApprovalRequest) {
@@ -72,7 +73,7 @@ async function emailManagers(request: ApprovalRequest, people: { id: string; ema
 }
 
 export function approvals() {
-  return approvalWorkflow(crmsDatabase(), gatewayAuditTrail, async ({ request, audience, text, key }) => {
+  const deliver: ApprovalNotice = async ({ request, audience, text, key }) => {
     if (audience === "requester" && request.action === "order.cancel-after-dispatch" && ["approved", "declined"].includes(request.status)) {
       const [row] = await crmsDatabase()`select decline_reason from crms.approval_requests where id = ${request.id}`;
       const result = await changeDispatchedCancellation(Number(request.target_id), { action: "decide", requestId: request.id,
@@ -111,5 +112,11 @@ export function approvals() {
       const { sendAppEmail } = await import("@/lib/gateway");
       await emailApprovalNotice(crmsDatabase(), sendAppEmail, { request, kind, key, people: recipients, appUrl: appUrl() });
     }
+  };
+  // Every delivered notice is a step of an approval (asked, decided): every open CREOMS tab rereads, so none offers it again.
+  return approvalWorkflow(crmsDatabase(), gatewayAuditTrail, async (notice) => {
+    await deliver(notice);
+    // Notices are delivered after the response already, so the signal is posted here rather than scheduled.
+    await postStaffListChanged("orders").catch(error => console.error("Staff orders signal could not be sent", error));
   }, after);
 }

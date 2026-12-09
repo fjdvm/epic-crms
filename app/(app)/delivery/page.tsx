@@ -2,7 +2,6 @@ import { cookies } from "next/headers";
 import { after } from "next/server";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { deliveryBoard, loadFulfilmentBoard } from "@/features/orders/fulfilment";
 import { FulfilmentBoardView } from "@/features/orders/fulfilment-board";
 import { DeliveryListView } from "@/features/orders/delivery-list";
@@ -27,7 +26,6 @@ export default async function DeliveryPage({ searchParams }: { searchParams: Sea
 
   return (
     <div className={PAGE_FRAME}>
-      <BackgroundRefresh />
       <div className="flex items-start gap-2">
        <div className="flex-1 space-y-1">
         <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Delivery</h1>

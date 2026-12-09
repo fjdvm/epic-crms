@@ -8,7 +8,6 @@ import { mayReadTicketReport } from "@/features/reports/ticket-report";
 import { shopRole } from "@/lib/portal/roles";
 import { loadAssignableStaff } from "@/features/tickets/staffs";
 import { NewTicketDialog } from "@/features/tickets/new-ticket-dialog";
-import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import {
   TicketListSkeleton,
   TicketListView,
@@ -46,7 +45,6 @@ export default async function TicketsPage({
 
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
-      <BackgroundRefresh topics={["tickets"]} />
       <div className="flex shrink-0 items-center gap-2">
         <div className="min-w-0 flex-1 space-y-1">
           <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">

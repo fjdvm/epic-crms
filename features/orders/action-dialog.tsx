@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { announceStaffChange } from "@/lib/live/tab-sync";
 
 /** What any storefront change answers with; Order and Return changes both fit. */
 export type ChangeResult = { ok: true } | { ok: false; reason: string };
@@ -114,6 +115,8 @@ export function OrderActionDialog({
       if (outcome.ok) toast.success(successMessage);
       else if (outcome.reason === "Waiting for approval") toast.info("Sent for approval. You will be told when it is decided.");
       else toast.error(outcome.reason);
+      // A change made here, or sent for approval, makes the other tabs of this browser reread at once.
+      if (outcome.ok || outcome.reason === "Waiting for approval") announceStaffChange();
       // Either way the page catches up with the server, so a refusal also shows what is really there.
       router.refresh();
     });

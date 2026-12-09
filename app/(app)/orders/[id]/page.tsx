@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { OrderDetailView } from "@/features/orders/order-detail";
 import { loadLossWriteOffs } from "@/features/orders/loss-write-offs";
 import { loadCodFlags } from "@/features/orders/cod-actions";
@@ -35,7 +34,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (!result.ok) {
     return (
       <div className="p-md sm:p-lg">
-        <BackgroundRefresh />
         <Alert variant="destructive">
           <AlertTitle>This Order is temporarily unavailable</AlertTitle>
           <AlertDescription>
@@ -88,7 +86,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
   return (
     <>
-      <BackgroundRefresh />
       <OrderDetailView
         role={role}
         cancellation={cancellation}

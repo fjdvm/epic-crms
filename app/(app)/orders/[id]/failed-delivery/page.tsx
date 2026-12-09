@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { approvals } from "@/features/approvals/server";
 import { toView, WAITING } from "@/features/approvals/view";
-import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { openAttempt, toAttempts } from "@/features/orders/failed-delivery";
 import { loadCancellationState } from "@/features/orders/cancellation-state";
 import { loadFailedDeliveryExtras, loadFailedDeliveryHistory } from "@/features/orders/failed-delivery-actions";
@@ -26,7 +25,6 @@ export default async function FailedDeliveryPage({ params }: { params: Promise<{
   if (!result.ok || !result.order || !history.ok) {
     return (
       <div className="p-md sm:p-lg">
-        <BackgroundRefresh />
         <Alert variant="destructive">
           <AlertTitle>Failed delivery is temporarily unavailable</AlertTitle>
           <AlertDescription>CREOMS could not read this Order. Reload to try again.</AlertDescription>
@@ -48,7 +46,6 @@ export default async function FailedDeliveryPage({ params }: { params: Promise<{
 
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
-      <BackgroundRefresh />
       <div className="shrink-0 space-y-1">
         <BackButton href={`/orders/${id}`} label={`Order #${id}`} />
       </div>

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { onStaffTabChange } from "@/lib/live/tab-sync";
 import { offerRefreshIfStale } from "@/lib/stale-build";
 
 import { staffOrdersLiveUrl } from "./live-actions";
@@ -11,12 +12,17 @@ export type StaffTopic = "orders" | "tickets" | "customers";
 /**
  * A page catches up on connect and refreshes only when the Staff socket signals a change to one of its lists:
  * Orders and Returns by default, or the Tickets or Customers list. Signals carry no data; the page rereads its own.
+ * Mounted once in the app layout for every list, so every module (approvals and the dashboard included) stays current,
+ * and another tab of the same browser that changed something refreshes this one at once.
  */
+export const ALL_STAFF_TOPICS: StaffTopic[] = ["orders", "tickets", "customers"];
+
 export function BackgroundRefresh({ topics = ["orders"] }: { topics?: StaffTopic[] }) {
   const wanted = topics.map((topic) => `${topic}.changed`).sort().join(" ");
   const router = useRouter();
   const refresh = useRef(router.refresh);
   useEffect(() => { refresh.current = router.refresh; });
+  useEffect(() => onStaffTabChange(() => refresh.current()), []);
 
   useEffect(() => {
     let stopped = false;

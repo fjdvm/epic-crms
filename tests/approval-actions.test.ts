@@ -137,6 +137,20 @@ it("lets a Manager save the limit, and records a Manager's write-off approval an
   expect(audit.mock.calls).toContainEqual([expect.objectContaining({ action: "approval.declined" })]);
 });
 
+it("keeps one waiting request per action: a second tab or teammate asking again is told and nothing is duplicated", async () => {
+  const id = await returned(1000);
+  await signIn("ana");
+  const first = await requestWriteOff(id, "Damaged stock");
+  expect(first).toMatchObject({ reason: "Waiting for approval", status: "waiting-manager" });
+  const sentBefore = notices.length;
+  const again = await requestWriteOff(id, "Damaged stock");
+  expect(again).toMatchObject({ ok: false, approvalId: first.approvalId, status: "waiting-manager" });
+  expect(again.reason).toMatch(/already asked/);
+  expect(notices).toHaveLength(sentBefore);
+  const rows = await db.sql`select id from crms.approval_requests where target_id = ${String(id)} and action = 'write-off'`;
+  expect(rows).toHaveLength(1);
+});
+
 it("keeps Modules as the page and action gate even for a Manager", async () => {
   await signIn("mario"); portal.revoke("mario", "Returns");
   await expect(getApprovalRequests()).rejects.toThrow();
@@ -592,7 +606,8 @@ describe("Manager emails for approvals (#918)", () => {
     const id = await returned(1000);
     await signIn("ana");
     const old = await requestWriteOff(id, "Damaged stock");
-    const fresh = await requestWriteOff(id, "Second look");
+    // A second request on the same Return would only find the first (one waiting request per action), so use another.
+    const fresh = await requestWriteOff(await returned(1000), "Second look");
     await db.sql`update crms.approval_requests set requested_at = now() - interval '5 hours' where id = ${old.approvalId!}`;
     emails.mockClear();
     const { approvals } = await import("@/features/approvals/server");
