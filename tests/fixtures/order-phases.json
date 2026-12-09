@@ -1,5 +1,5 @@
 {
- "_comment": "One Order phase table for the storefront and CREOMS (owner's decision, 2026-12-06). Identical copies live in brenraphaels-ecommerce __tests__/fixtures/order-phases.json and creoms tests/fixtures/order-phases.json: change both together. failedOpen = a failed delivery not yet rebooked. completedAgoHours = hours since delivered/collected (null = no time recorded, reads as completed); extended = a Manager extended the Return window to 48 h. Delivered while the Return window is open, Completed once received or it closes.",
+ "_comment": "One Order phase table for the storefront and CREOMS (owner's decision, 2026-12-06). Identical copies live in brenraphaels-ecommerce __tests__/fixtures/order-phases.json and creoms tests/fixtures/order-phases.json: change both together. failedOpen = a failed delivery not yet rebooked. completedAgoHours = hours since delivered/collected (null = no time recorded, reads as completed); extended = a Manager extended the Return window to 48 h. Delivered while the Return window is open, Completed once received or it closes. returnState (owner's decision, 2026-12-09) = where the Order's Returns stand: open (requested, approved, goods received) keeps a delivered or collected Order Delivered past the window; closed (declined, refunded, replaced) makes it Completed at once; absent = none or only cancelled ones, so the window decides.",
  "cases": [
   {
    "status": "placed",
@@ -575,6 +575,70 @@
    "failedOpen": false,
    "completedAgoHours": null,
    "extended": false,
+   "phase": "completed"
+  },
+  {
+   "status": "delivered",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "completedAgoHours": 2,
+   "returnState": "closed",
+   "phase": "completed"
+  },
+  {
+   "status": "delivered",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "completedAgoHours": 2,
+   "returnState": "open",
+   "phase": "delivered"
+  },
+  {
+   "status": "delivered",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "completedAgoHours": 30,
+   "returnState": "open",
+   "phase": "delivered"
+  },
+  {
+   "status": "delivered",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "completedAgoHours": 30,
+   "returnState": "closed",
+   "phase": "completed"
+  },
+  {
+   "status": "delivered",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "completedAgoHours": null,
+   "returnState": "open",
+   "phase": "delivered"
+  },
+  {
+   "status": "collected",
+   "paymentMethod": "maya",
+   "failedOpen": false,
+   "completedAgoHours": 30,
+   "returnState": "open",
+   "phase": "delivered"
+  },
+  {
+   "status": "collected",
+   "paymentMethod": "maya",
+   "failedOpen": false,
+   "completedAgoHours": 2,
+   "returnState": "closed",
+   "phase": "completed"
+  },
+  {
+   "status": "received",
+   "paymentMethod": "gcash",
+   "failedOpen": false,
+   "completedAgoHours": 2,
+   "returnState": "open",
    "phase": "completed"
   }
  ]

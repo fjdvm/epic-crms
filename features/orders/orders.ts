@@ -6,7 +6,7 @@ import { paymentStatusOf } from "@/features/customer-profiles/rules";
 import { safeReason } from "./placement-audit";
 import { isOccurrence, isStatusEmailKind, type FailedEmail, type StatusEmailKind } from "./status-emails";
 import { freeDeliveryRule, type FreeDeliveryRule } from "./free-delivery";
-import { ORDER_PHASES, PHASE_SQL, type OrderPhase } from "./order-phase";
+import { ORDER_PHASES, PHASE_SQL, RETURN_STATE_SQL, type OrderPhase, type ReturnState } from "./order-phase";
 import { isHiddenPayment, shownOrdersSql } from "./payment-methods";
 import { lalamoveLiveSql } from "./lalamove-live";
 
@@ -83,6 +83,8 @@ export interface OrderRow {
   completedAt?: Date | null;
   /** A Manager extended the Return window to 48 hours. */
   windowExtended?: boolean;
+  /** Where its Returns stand: an open one keeps it Delivered, one that ended completes it (2026-12-09). */
+  returnState?: ReturnState;
   /** Centavos the Customer owes: the cash a Cash on Delivery delivery must collect. */
   amountDue?: number;
 }
@@ -141,7 +143,7 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
       (select f.reason from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null order by f.created_at desc limit 1) as failed_reason,
       ${sql.unsafe(lalamoveLiveSql("o"))} as lalamove_live, o.courier_tracking_url,
       o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0) as total,
-      o.payment_method, coalesce(o.delivered_at, o.collected_at) as completed_at, o.refund_window_extended_at is not null as window_extended,
+      o.payment_method, coalesce(o.delivered_at, o.collected_at) as completed_at, o.refund_window_extended_at is not null as window_extended, ${sql.unsafe(RETURN_STATE_SQL)} as return_state,
       coalesce(o.total_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0)) as amount_due
     from public.orders o
     join public.customers c on c.id = o.customer_id
@@ -185,6 +187,7 @@ export async function listOrders(sql: postgres.Sql, query: OrderQuery = {}): Pro
       paymentMethod: o.payment_method as string | undefined,
       completedAt: o.completed_at as Date | null,
       windowExtended: o.window_extended as boolean,
+      returnState: (o.return_state ?? null) as ReturnState,
       amountDue: o.amount_due as number | undefined,
     })),
     counts,
@@ -236,6 +239,8 @@ export interface OrderDetail extends CustomerOrder {
   /** When it was delivered or collected, and whether the Return window was extended: they tell Delivered from Completed. */
   completedAt?: Date | null;
   windowExtended?: boolean;
+  /** Where its Returns stand: an open one keeps it Delivered, one that ended completes it (2026-12-09). */
+  returnState?: ReturnState;
   /** Lalamove's own booking is still out: Lalamove marks it delivered, so Staff do not. */
   lalamoveLive?: boolean;
   /** The courier's delivery page Staff gave when marking a manual booking delivered (owner's decision, 2026-12-06). */
@@ -333,7 +338,7 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
     // A Cash on Delivery Order is hidden while COD_ENABLED is off (on since 2026-12-08): it opens as no such Order.
     if (!order || isHiddenPayment(order.paymentMethod)) return { ok: true, order: null };
 
-    const [customer] = await sql<{ id: string; full_name: string; deleted: boolean; paid_by_id: string | null; paid_by_name: string | null; paid_at: Date | null; packed_by_id: string | null; packed_by_name: string | null; packed_at: string | null; delivery_photo_file_id: string | null; delivery_photo_removed_at: string | null; cod_amount: string | null; cod_at: string | null; cod_by_name: string | null; free_delivery: boolean; free_delivery_threshold: number | null; lalamove_quote: number | null; failed_open: boolean; failed_reason: string | null; lalamove_live: boolean; delivery_proof_url: string | null; completed_at: Date | null; window_extended: boolean }[]>`
+    const [customer] = await sql<{ id: string; full_name: string; deleted: boolean; paid_by_id: string | null; paid_by_name: string | null; paid_at: Date | null; packed_by_id: string | null; packed_by_name: string | null; packed_at: string | null; delivery_photo_file_id: string | null; delivery_photo_removed_at: string | null; cod_amount: string | null; cod_at: string | null; cod_by_name: string | null; free_delivery: boolean; free_delivery_threshold: number | null; lalamove_quote: number | null; failed_open: boolean; failed_reason: string | null; lalamove_live: boolean; delivery_proof_url: string | null; completed_at: Date | null; window_extended: boolean; return_state: ReturnState }[]>`
       select c.id, ${sql.unsafe(customerNameSql('c'))} as full_name, (to_jsonb(c)->>'deleted_at' is not null) as deleted, o.paid_by_id, o.paid_by_name, o.paid_at,
         to_jsonb(o)->>'packed_by_id' as packed_by_id, to_jsonb(o)->>'packed_by_name' as packed_by_name,
         to_jsonb(o)->>'packed_at' as packed_at,
@@ -347,7 +352,7 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
         (select f.reason from public.failed_deliveries f where f.order_id = o.id and f.rebooked_at is null order by f.created_at desc limit 1) as failed_reason,
         ${sql.unsafe(lalamoveLiveSql("o"))} as lalamove_live,
         to_jsonb(o)->>'delivery_proof_url' as delivery_proof_url,
-        coalesce(o.delivered_at, o.collected_at) as completed_at, o.refund_window_extended_at is not null as window_extended
+        coalesce(o.delivered_at, o.collected_at) as completed_at, o.refund_window_extended_at is not null as window_extended, ${sql.unsafe(RETURN_STATE_SQL)} as return_state
       from public.orders o
       join public.customers c on c.id = o.customer_id
       where o.id = ${orderId}`;
@@ -369,6 +374,7 @@ export async function loadOrder(connect: () => postgres.Sql, orderId: number): P
         failedReason: customer.failed_reason,
         completedAt: customer.completed_at,
         windowExtended: customer.window_extended,
+        returnState: customer.return_state,
         lalamoveLive: customer.lalamove_live,
         deliveryProofUrl: customer.delivery_proof_url?.startsWith("https://") ? customer.delivery_proof_url : null,
         onlinePayment: await onlinePaymentOf(sql, orderId),

@@ -82,7 +82,9 @@ describe("the Orders list", () => {
     expect(returned.rows.map((r) => r.id).sort()).toEqual([delivered, received].sort());
     expect(returned.counts.returns).toBe(2);
     expect(returned.counts.all).toBe(3);
-    expect(returned.counts.completed).toBe(3);
+    // The delivered Order's Requested Return holds it Delivered (2026-12-09); the withdrawn one changes nothing.
+    expect(returned.counts.delivered).toBe(1);
+    expect(returned.counts.completed).toBe(2);
   });
 
   it("counts every phase, and All is the sum", async () => {
@@ -122,6 +124,13 @@ describe("the Orders list", () => {
       await db.sql`update orders set delivered_at = ${status === "collected" ? null : hoursAgo(ago)}, collected_at = ${status === "collected" ? hoursAgo(ago) : null},
         refund_window_extended_at = ${extended ? hoursAgo(1) : null} where id = ${id}`;
       expected.set(id, phaseOf({ status, paymentMethod: "gcash", completedAt: hoursAgo(ago), windowExtended: extended }));
+    }
+    // A Return still open holds the Order Delivered past the window; one that ended completes it (2026-12-09).
+    for (const [ago, returnStatus, returnState] of [[30, "requested", "open"], [30, "goods received", "open"], [2, "declined", "closed"], [2, "refunded", "closed"], [2, "cancelled", null]] as const) {
+      const id = await order({ status: "delivered", payment: "gcash" });
+      await db.sql`update orders set delivered_at = ${hoursAgo(ago)} where id = ${id}`;
+      await db.sql`insert into order_returns (order_id, reason, amount_in_centavos, status) values (${id}, 'damaged', 1000, ${returnStatus})`;
+      expected.set(id, phaseOf({ status: "delivered", paymentMethod: "gcash", completedAt: hoursAgo(ago), returnState }));
     }
     for (const status of statuses) {
       for (const payment of ["cash-on-delivery", "gcash", "maya", "bank-transfer"]) {
