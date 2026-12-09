@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { ReturnDetailView } from "@/features/returns/return-detail";
 import { loadReturnDetail } from "@/features/returns/returns";
 import { fetchReturnPhoto } from "@/features/returns/photo-bytes";
@@ -40,7 +39,6 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
   if (!result.ok) {
     return (
       <div className="p-md sm:p-lg">
-        <BackgroundRefresh />
         <Alert variant="destructive">
           <AlertTitle>This Return is temporarily unavailable</AlertTitle>
           <AlertDescription>
@@ -89,7 +87,6 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
 
   return (
     <>
-      <BackgroundRefresh />
       <ReturnDetailView
         flags={flags}
         flagExplanations={flagExplanations}

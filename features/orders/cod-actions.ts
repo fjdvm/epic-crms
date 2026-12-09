@@ -71,7 +71,7 @@ export async function recordAskGcashFirst(orderId: number): Promise<{ ok: true }
     module: ORDERS_MODULE, action: "cod_flag.ask_gcash", outcome: "success", actor: staffAuditActor(staff),
     target: { type: "order", id: String(orderId), display_name: `Order #${orderId}` },
     description: `${staff.name} chose to ask for GCash first on flagged Order #${orderId} (${COD_CHOICE_LABELS["ask-gcash"]}).`,
-    occurred_at: new Date().toISOString(), metadata: { choice: "ask-gcash" }, operationId: `cod-ask-gcash:${orderId}:${crypto.randomUUID()}`,
+    occurred_at: new Date().toISOString(), metadata: { choice: "ask-gcash" }, operationId: `cod-ask-gcash:${orderId}:${staff.id}`, // One fact per person and Order: a second tab or click records it once.
   });
   return { ok: true };
 }

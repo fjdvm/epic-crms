@@ -150,6 +150,13 @@ export function approvalWorkflow(sql: postgres.Sql, audit: AuditTrail, notify: A
     if (reason.length > REQUEST_REASON_MAX) return refuse(staff, "approval.requested", null, failure("Keep the reason to 1,000 characters or fewer."), meta);
     const [settings] = await sql`select limit_in_centavos from crms.approval_settings where singleton`;
     const result = await sql.begin(async tx => {
+      // One waiting request per action on a target: a second tab, a double click or a teammate asking again finds the
+      // first one instead of sending Managers a duplicate. The lock serialises two requests arriving at the same moment.
+      await tx`select pg_advisory_xact_lock(hashtext(${`approval:${input.module}:${input.action}:${input.targetId}`}))`;
+      const [waiting] = await tx<ApprovalRequest[]>`select * from crms.approval_requests
+        where module = ${input.module} and action = ${input.action} and target_id = ${input.targetId}
+          and status in ('waiting-manager', 'waiting-ceo') order by requested_at desc limit 1`;
+      if (waiting) return { request: waiting, events: [], existing: true };
       const id = randomUUID();
       const [request] = await tx<ApprovalRequest[]>`insert into crms.approval_requests
         (id, module, action, target_id, payload, amount_in_centavos, limit_in_centavos, reason, requester_id, requester_name,
@@ -159,8 +166,12 @@ export function approvalWorkflow(sql: postgres.Sql, audit: AuditTrail, notify: A
       const events = [await event(tx, staff, "approval.requested", id, { action: input.action, reason })];
       if (input.action === "write-off") events.push(await event(tx, staff, "writeoff.requested", id, { targetId: input.targetId, reason }));
       await queueNotice(tx, request, "manager", `${staff.name} requested approval: ${reason}`);
-      return { request, events };
+      return { request, events, existing: false };
     });
+    if (result.existing) {
+      const by = result.request.requester_id === staff.id ? "You already asked" : `${result.request.requester_name} already asked`;
+      return { ok: false, reason: `${by} for this approval; it is still waiting for a Manager, so it was not sent again.`, approvalId: result.request.id, status: result.request.status };
+    }
     await defer(async () => { for (const e of result.events) await publish(e); await deliverNotices(); });
     return { ok: false, reason: "Waiting for approval", approvalId: result.request.id, status: result.request.status };
   }

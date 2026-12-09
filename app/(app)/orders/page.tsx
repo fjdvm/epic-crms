@@ -3,7 +3,6 @@ import { after } from "next/server";
 import { Suspense } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { loadFulfilmentBoard } from "@/features/orders/fulfilment";
 import { OrderBoardView } from "@/features/orders/order-board";
 import { OrderListView, type OrderListParams } from "@/features/orders/order-list";
@@ -44,7 +43,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
 
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
-      <BackgroundRefresh />
       {/* Keyed so switching tab or page shows the skeleton at once instead of holding the old tab until the data lands. */}
       <Suspense
         key={`${view}:${tab}:${page}`}

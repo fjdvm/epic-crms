@@ -2,6 +2,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { toast } from "sonner";
+import { announceStaffChange } from "@/lib/live/tab-sync";
 
 /** What every Server Action hands back: done, or refused with a reason. */
 type Outcome = { ok: boolean };
@@ -48,6 +49,9 @@ export function useOptimisticAction<S>(server: S) {
       if (!outcome.ok) {
         setGuess(null);
         toast.error(handlers.refusal(outcome as Exclude<R, { ok: true }>));
+      } else {
+        // The other tabs of this browser reread at once, so none of them offers this again.
+        announceStaffChange();
       }
 
       // Either way the page catches up with the server, so a refusal also shows what is really there.

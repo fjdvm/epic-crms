@@ -1,5 +1,4 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { BackgroundRefresh } from "@/features/orders/background-refresh";
 import { TransactionsView } from "@/features/orders/payment-queue";
 import { PAYMENTS_MODULE, RETURNS_MODULE } from "@/lib/portal/config";
 import { shopRole } from "@/lib/portal/roles";
@@ -25,7 +24,6 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   if (!loaded.ok) {
     return (
       <div className="p-md sm:p-lg space-y-md">
-        <BackgroundRefresh />
         <h1 className="text-2xl font-semibold leading-[normal] text-foreground">Transactions</h1>
         <Alert variant="destructive">
           <AlertTitle>Payments are temporarily unavailable</AlertTitle>
@@ -40,7 +38,6 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
 
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
-      <BackgroundRefresh />
       <div className="flex shrink-0 items-center justify-between gap-6">
         <div className="min-w-0 flex-1 space-y-1">
           <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Transactions</h1>
