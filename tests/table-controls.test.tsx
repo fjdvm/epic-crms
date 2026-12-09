@@ -8,6 +8,7 @@ import {
   TableToolbar,
   useTableState,
 } from "@/components/shared/table-controls/use-table-state";
+import { ListToolbar } from "@/components/shared/table-controls/table-toolbar";
 import type { ColumnDef } from "@/lib/table/sort-filter";
 import { dropdownButton } from "./filter-menu-helper";
 
@@ -99,5 +100,27 @@ describe("a table held in memory", () => {
   it("offers a dropdown filter for a column with fixed values", () => {
     render(<Table />);
     expect(dropdownButton("Payment", "All")).toBeTruthy();
+  });
+});
+
+describe("the list pages' toolbar", () => {
+  it("puts the search on the left and the filters on the right", () => {
+    function Split() {
+      const table = useTableState(ROWS, COLUMNS);
+      return <TableToolbar state={table} label="Search and filter" searchLabel="Search" placeholder="Search" split />;
+    }
+    const { container } = render(<Split />);
+    const search = container.querySelector("[data-toolbar-search]")!;
+    const menus = container.querySelector("[data-toolbar-menus]")!;
+    expect(search.querySelector('input[type="search"]')).toBeTruthy();
+    expect(search.compareDocumentPosition(menus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(menus.textContent).toContain("Payment:");
+    expect(screen.getByRole("search", { name: "Search and filter" }).className).toContain("justify-between");
+  });
+
+  it("keeps the menus on the right when the page has no search", () => {
+    const { container } = render(<ListToolbar label="Filter"><button type="button">Sort: Newest</button></ListToolbar>);
+    expect(container.querySelector("[data-toolbar-search]")).toBeNull();
+    expect(container.querySelector("[data-toolbar-menus]")!.className).toContain("justify-end");
   });
 });

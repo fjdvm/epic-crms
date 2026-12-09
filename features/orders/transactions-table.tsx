@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { ABOVE_ROW_LINK, RowLink } from "@/components/shared/row-link";
@@ -148,7 +149,7 @@ const HINT: Record<TransactionsTab, string> = {
 };
 
 /** One tab of the Transactions page: its lines, in the shared table look, with search, status and method filters. */
-export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenReturns, canManage, aside }: {
+export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenReturns, canManage, aside, tabs }: {
   tab: TransactionsTab;
   entries: LedgerEntry[];
   ledger: LedgerView;
@@ -157,9 +158,18 @@ export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenRe
   canOpenReturns: boolean;
   canManage: boolean;
   aside: React.ReactNode;
+  /** The tab bar, shown under the search and filters as on Customers. */
+  tabs?: React.ReactNode;
 }) {
-  const defs = columns(tab);
+  const defs = useMemo(() => columns(tab), [tab]);
   const table = useTableState(entries, defs, { sorts: TRANSACTION_SORTS, initialSort: NEWEST_FIRST, dateKey: "created" });
+  // Each tab has its own columns, so a new tab drops the filters and sort; the search, above the tabs, stays.
+  const [tableTab, setTableTab] = useState(tab);
+  if (tableTab !== tab) {
+    setTableTab(tab);
+    for (const key of Object.keys(table.filters)) table.setFilter(key, []);
+    table.setSort(table.defaultSort);
+  }
   const shown = table.rows;
 
   const notices = (
@@ -191,7 +201,8 @@ export function TransactionsTable({ tab, entries, ledger, refundsRead, canOpenRe
 
   return (
     <>
-      <TableToolbar state={table} label="Search and filter transactions" searchLabel="Search transactions" placeholder="Reference, Order no., channel or customer" />
+      <TableToolbar state={table} label="Search and filter transactions" searchLabel="Search transactions" placeholder="Reference, Order no., channel or customer" split />
+      {tabs}
       <div className="flex min-h-0 flex-1 gap-4">
         <TableCard notice={notices}>
           {entries.length === 0 ? (

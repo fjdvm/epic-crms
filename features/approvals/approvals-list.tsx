@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useOptimistic, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { ListToolbar } from "@/components/shared/table-controls/table-toolbar";
 import { StatusTabs } from "@/components/shared/status-tabs";
 import { ABOVE_ROW_LINK, CLICKABLE_ROW, RowLink } from "@/components/shared/row-link";
 import { Label } from "@/components/ui/label";
@@ -87,19 +88,19 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
           </div>
         ))}
       </div>
+      <ListToolbar label="Filter and sort requests">
+        <FilterMenu
+          groups={[
+            { key: "kind", label: "Type", options: KINDS.map(k => ({ value: k, label: `${KIND_LABELS[k]} (${countOf(k)})` })), selected: kinds },
+            { key: "requester", label: "Requested by", options: requesterNames.map(n => ({ value: n, label: n })), selected: requesters },
+          ]}
+          onChange={(key, values) => (key === "kind" ? setKinds(values) : setRequesters(values))}
+          onClear={() => { setKinds([]); setRequesters([]); }}
+        />
+        <SortMenu options={APPROVAL_SORT_OPTIONS} value={sort} defaultSort={defaultSort} onChange={setSort} />
+      </ListToolbar>
       <StatusTabs label="Request status" active={tab} onSelect={setTab}
         tabs={TABS.map(([key, label]) => ({ key, label, count: key === "waiting" && stats.waiting > 0 ? stats.waiting : undefined }))}
-        actions={<>
-          <FilterMenu
-            groups={[
-              { key: "kind", label: "Type", options: KINDS.map(k => ({ value: k, label: `${KIND_LABELS[k]} (${countOf(k)})` })), selected: kinds },
-              { key: "requester", label: "Requested by", options: requesterNames.map(n => ({ value: n, label: n })), selected: requesters },
-            ]}
-            onChange={(key, values) => (key === "kind" ? setKinds(values) : setRequesters(values))}
-            onClear={() => { setKinds([]); setRequesters([]); }}
-          />
-          <SortMenu options={APPROVAL_SORT_OPTIONS} value={sort} defaultSort={defaultSort} onChange={setSort} />
-        </>}
       />
       {groups.length === 0 && <EmptyState title="No requests here." description="Nothing in this view. Try another status or fewer filters." />}
       {groups.map(([group, rows]) => (

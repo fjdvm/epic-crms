@@ -91,15 +91,12 @@ export function ReturnListView({
     <div className="flex min-h-0 flex-1 flex-col gap-5">
       <Stats stats={stats} />
 
-      <TabNav params={params} count={(tab) => tabCount(list.counts, tab)} />
-
-      <div className="flex min-h-0 flex-1 flex-col gap-[14px] rounded-xl border border-[#e6e1ee] bg-white p-5">
-        {list.rows.length === 0 ? (
-          <EmptyState bare title={`No ${TAB_LABELS[params.tab]} Returns.`} description="Nothing in this tab right now. Try another tab." />
-        ) : (
-          <ReturnTable rows={list.rows} flags={flags} />
-        )}
-        {list.totalPages > 1 && (
+      <ReturnTable
+        rows={list.rows}
+        flags={flags}
+        tabs={<TabNav params={params} count={(tab) => tabCount(list.counts, tab)} />}
+        empty={<EmptyState bare title={`No ${TAB_LABELS[params.tab]} Returns.`} description="Nothing in this tab right now. Try another tab." />}
+        footer={list.totalPages > 1 && (
           <div className="flex shrink-0 items-center justify-between text-sm text-muted-foreground">
             <span>
               Page {list.page} of {list.totalPages}
@@ -122,7 +119,7 @@ export function ReturnListView({
             </div>
           </div>
         )}
-      </div>
+      />
     </div>
   );
 }

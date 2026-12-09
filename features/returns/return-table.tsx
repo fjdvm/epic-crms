@@ -52,7 +52,16 @@ const COLUMN_DEFS: ColumnDef<ReturnRow>[] = [
 ];
 
 /** The Returns on this page, sorted and filtered in the browser. Starts in the order the server sent. */
-export function ReturnTable({ rows, flags }: { rows: ReturnRow[]; flags?: Map<number, ReturnFlag[]> }) {
+export function ReturnTable({ rows, flags, tabs, empty, footer }: {
+  rows: ReturnRow[];
+  flags?: Map<number, ReturnFlag[]>;
+  /** The tab bar, shown under the search and filters as on Customers. */
+  tabs?: React.ReactNode;
+  /** Shown in the card when the tab has no Returns at all. */
+  empty?: React.ReactNode;
+  /** Under the table, inside its card (the pages). */
+  footer?: React.ReactNode;
+}) {
   const table = useTableState(rows, COLUMN_DEFS, { sorts: RETURN_SORTS, initialSort: PRIORITY_SORT });
 
   return (
@@ -62,8 +71,13 @@ export function ReturnTable({ rows, flags }: { rows: ReturnRow[]; flags?: Map<nu
         label="Search and filter Returns"
         searchLabel="Search Returns"
         placeholder="Return no., customer, order or product"
+        split
       />
-      {table.rows.length === 0 ? (
+      {tabs}
+      <div className="flex min-h-0 flex-1 flex-col gap-[14px] rounded-xl border border-[#e6e1ee] bg-white p-5">
+      {rows.length === 0 && empty ? (
+        empty
+      ) : table.rows.length === 0 ? (
         <NoMatches noun="Returns" onClear={table.clear} />
       ) : (
         <div className="min-h-0 flex-1 overflow-auto">
@@ -125,7 +139,9 @@ export function ReturnTable({ rows, flags }: { rows: ReturnRow[]; flags?: Map<nu
           </div>
         </div>
       )}
-      <ReturnFlagLegend />
+      {rows.length > 0 && <ReturnFlagLegend />}
+      {footer}
+      </div>
     </>
   );
 }

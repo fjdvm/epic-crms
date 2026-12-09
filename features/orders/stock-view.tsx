@@ -8,6 +8,7 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusTabs } from "@/components/shared/status-tabs";
+import { ListToolbarSkeleton } from "@/components/shared/table-controls/table-toolbar";
 import { PRIORITY, PRIORITY_SORT } from "@/components/shared/table-controls/sort-menu";
 import { CLICKABLE_ROW, RowLink, rowButton } from "@/components/shared/row-link";
 import { ProductThumbnail } from "@/components/product-thumbnail";
@@ -202,12 +203,10 @@ export function StockView({ page, canEdit = false, canPrice = false, initialQuer
           </>
         )}
       </div>
+      <TableToolbar state={table} label="Search and filter products" searchLabel="Search product" placeholder="Search product" split />
       <StatusTabs label="Stock filter" active={tab} onSelect={setTab} tabs={tabs.map(({ id, label, count }) => ({ key: id, label, count }))} />
       <div className="overflow-x-auto rounded-xl border border-[#e6e1ee] bg-white">
         <div className="min-w-[920px]">
-          <div className="p-3">
-            <TableToolbar state={table} label="Search and filter products" searchLabel="Search product" placeholder="Search product" />
-          </div>
           <div role="row" className={cn(GRID, "justify-between", TABLE_HEAD_ROW)}>
             {heading("product", COLUMN.product)}
             {heading("price", COLUMN.price, "right")}
@@ -271,9 +270,9 @@ export function StockSkeleton() {
   return (
     <div role="status" aria-label="Loading Stock" className="flex flex-col gap-4">
       <div className="flex gap-4">{[0, 1, 2, 3].map((i) => <div key={i} data-skeleton-tile className="h-[92px] flex-1 animate-pulse rounded-xl bg-[#efebf4]" />)}</div>
+      <ListToolbarSkeleton menus={2} />
       <div className="h-8 w-72 animate-pulse rounded-lg bg-[#efebf4]" />
       <div className="rounded-xl border border-[#e6e1ee] bg-white">
-        <div className="p-3"><div className="h-8 w-[260px] animate-pulse rounded-lg bg-[#efebf4]" /></div>
         {[0, 1, 2, 3, 4, 5, 6].map((i) => <div key={i} data-skeleton-row className={cn(TABLE_ROW, "px-5")}><div className="h-4 animate-pulse rounded bg-[#efebf4]" /></div>)}
       </div>
     </div>

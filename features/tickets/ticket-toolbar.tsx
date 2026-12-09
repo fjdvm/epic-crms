@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { Toggle } from "@/components/ui/toggle";
 import { FilterMenu } from "@/components/shared/table-controls/filter-menu";
-import { ClearFilters, UrlSearchInput } from "@/components/shared/table-controls/table-toolbar";
+import { ClearFilters, ListToolbar, UrlSearchInput } from "@/components/shared/table-controls/table-toolbar";
 
 import { PRIORITY_LABELS } from "./pill";
 import {
@@ -46,16 +46,15 @@ export function TicketToolbar({ options }: { options: TicketFilterOptions }) {
   const go = (change: Partial<TicketParams>) =>
     router.replace(ticketsHref({ ...params, ...change, page: 1 }));
   return (
-    <div
-      role="search"
-      aria-label="Search and filter Tickets"
-      className="flex shrink-0 flex-wrap items-center gap-2"
+    <ListToolbar
+      label="Search and filter Tickets"
+      search={
+        <ChatSearchInput
+          label="Search Tickets"
+          placeholder="Ticket no., customer, email or order"
+        />
+      }
     >
-      <ChatSearchInput
-        label="Search Tickets"
-        placeholder="Ticket no., customer, email or order"
-      />
-
       <FilterMenu
         clear={false}
         groups={[
@@ -109,6 +108,6 @@ export function TicketToolbar({ options }: { options: TicketFilterOptions }) {
       {hasTicketFilters(params) && (
         <ClearFilters onClear={() => router.replace(ticketsHref({ tab: params.tab, page: 1 }))} />
       )}
-    </div>
+    </ListToolbar>
   );
 }

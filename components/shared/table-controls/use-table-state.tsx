@@ -18,7 +18,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ariaSort, SortHeader } from "./sort-header";
 import { FilterMenu } from "./filter-menu";
 import { SortMenu } from "./sort-menu";
-import { ClearFilters, SearchBox, ToolbarRow } from "./table-toolbar";
+import { ClearFilters, ListToolbar, SearchBox, ToolbarRow } from "./table-toolbar";
 
 const NO_SORTS: readonly never[] = [];
 
@@ -146,6 +146,7 @@ export function TableToolbar<Row>({
   searchLabel,
   placeholder,
   menu = true,
+  split = false,
   children,
 }: {
   state: TableState<Row>;
@@ -153,10 +154,28 @@ export function TableToolbar<Row>({
   searchLabel: string;
   placeholder: string;
   menu?: boolean;
+  /** The list pages' layout (`ListToolbar`): search on the left, filters and Sort on the right, above the tabs. */
+  split?: boolean;
   /** Extra controls placed after the filters. */
   children?: React.ReactNode;
 }) {
   const searchable = state.columns.some((c) => c.searchText);
+
+  if (split) {
+    return (
+      <ListToolbar
+        label={label}
+        search={searchable && (
+          <SearchBox label={searchLabel} placeholder={placeholder} value={state.query} onChange={state.setQuery} className="max-w-none" />
+        )}
+      >
+        {menu && <TableFilterMenu state={state} clear={false} />}
+        {menu && <TableSortMenu state={state} />}
+        {children}
+        {state.filtered && <ClearFilters onClear={state.clear} />}
+      </ListToolbar>
+    );
+  }
 
   return (
     <ToolbarRow label={label}>

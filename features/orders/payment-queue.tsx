@@ -108,18 +108,19 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
         />
       </div>
 
-      <StatusTabs
-        label="Transaction tabs"
-        active={tab}
-        onSelect={setTab}
-        tabs={[
-          { key: "all" as TransactionsTab, label: "All", count: ledger.entries.length },
-          ...LEDGER_TABS.map(({ key, label }) => ({ key: key as TransactionsTab, label, count: inTab(key).length })),
-        ]}
-      />
-
-      <TransactionsTable key={tab} tab={tab} entries={inTab(tab)} ledger={ledger} refundsRead={refundsRead}
-        canOpenReturns={canOpenReturns} canManage={canManage} aside={aside} />
+      <TransactionsTable tab={tab} entries={inTab(tab)} ledger={ledger} refundsRead={refundsRead}
+        canOpenReturns={canOpenReturns} canManage={canManage} aside={aside}
+        tabs={
+          <StatusTabs
+            label="Transaction tabs"
+            active={tab}
+            onSelect={setTab}
+            tabs={[
+              { key: "all" as TransactionsTab, label: "All", count: ledger.entries.length },
+              ...LEDGER_TABS.map(({ key, label }) => ({ key: key as TransactionsTab, label, count: inTab(key).length })),
+            ]}
+          />
+        } />
     </div>
   );
 }
