@@ -39,12 +39,6 @@ export default function Loading() {
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-5">
         <div data-testid="loading-column" className="min-h-0 space-y-5 overflow-hidden pr-1 [scrollbar-gutter:stable]">
           <section className={CARD}>
-            <h2 className={CARD_TITLE}>Reason</h2>
-            <Rows labels={["Reason", "Resolution", "Goods", "Refund window"]} />
-            <Skeleton className="h-10 w-full rounded-lg" />
-          </section>
-
-          <section className={CARD}>
             <h2 className={CARD_TITLE}>Items</h2>
             <Table>
               <TableHeader>
@@ -77,14 +71,9 @@ export default function Loading() {
           </section>
 
           <section className={CARD}>
-            <h2 className={CARD_TITLE}>Lot codes</h2>
-            {[0, 1].map((row) => (
-              <div key={row} className="flex items-center justify-between gap-3">
-                <Skeleton className="h-4 w-40" />
-                <Skeleton className="h-4 w-28" />
-                <Skeleton className="h-5 w-24 rounded-full" />
-              </div>
-            ))}
+            <h2 className={CARD_TITLE}>Reason</h2>
+            <Rows labels={["Reason", "Resolution", "Goods", "Refund window"]} />
+            <Skeleton className="h-10 w-full rounded-lg" />
           </section>
 
           <section className={CARD}>
@@ -101,6 +90,18 @@ export default function Loading() {
         </div>
 
         <div data-testid="loading-column" className="min-h-0 space-y-5 overflow-hidden pr-1 [scrollbar-gutter:stable]">
+          <section className={CARD}>
+            <h2 className={CARD_TITLE}>Lot codes</h2>
+            {[0, 1].map((row) => (
+              <div key={row} className="space-y-2 rounded-lg border border-[#e6e1ee] p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="h-5 w-24 rounded-full" />
+                </div>
+                <Skeleton className="h-6 w-32 rounded-md" />
+              </div>
+            ))}
+          </section>
           <section className={CARD}>
             <h2 className={CARD_TITLE}>Order</h2>
             <Rows labels={["Payment method", "Customer"]} />
