@@ -148,7 +148,7 @@ function EditForm({ row, canPrice, onClose }: { row: StockRow; canPrice: boolean
           <div className="flex flex-col gap-2">
             <Label required htmlFor="product-image" className="text-[13px] font-medium text-[#52525b]">Image</Label>
             <div className="size-[200px] overflow-hidden rounded-lg border border-[#e6e1ee] bg-[#f5f2f9]">
-              <ProductThumbnail src={shown} alt={chosen ? "New image preview" : "Current image"} className="size-[200px]" />
+              <ProductThumbnail src={shown} alt={chosen ? "New image preview" : "Current image"} spinner className="size-[200px]" />
             </div>
             <Button ref={imageButton} type="button" variant="outline" disabled={uploading} onClick={() => picker.current?.click()} className="h-auto w-full gap-2 rounded-lg px-3.5 py-[9px] shadow-none">
               {uploading ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <ImagePlus aria-hidden className="size-4" />}

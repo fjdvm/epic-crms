@@ -2,7 +2,6 @@
 
 import { TABLE_HEAD_ROW, TABLE_ROW, TABLE_CLICKABLE_ROW } from "@/components/ui/table";
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
 import { useMemo, useOptimistic } from "react";
 
 import {
@@ -19,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 import { CELL, COLUMNS, HEAD, ROW } from "./order-layout";
 import type { ListCodFlags, ListFailedDeliveryFlags } from "./order-list";
-import { flagText } from "./failed-delivery";
+import { OrderFlagsIcon } from "./order-flags-icon";
 import type { OrderRow } from "./orders";
 import { ABOVE_ROW_LINK } from "@/components/shared/row-link";
 
@@ -152,26 +151,15 @@ export function OrderTable({
                 data-order-row
                 className={cn(ROW, TABLE_CLICKABLE_ROW, TABLE_ROW)}
               >
-                <div className={cn(CELL, COLUMNS[0].className, "font-medium text-[#5b2a86]")}>
+                <div className={cn(CELL, COLUMNS[0].className, "items-center gap-1.5 font-medium text-[#5b2a86]")}>
                   <Link href={`/orders/${row.id}`} className="after:absolute after:inset-0">
                     #{row.id}
                   </Link>
+                  <OrderFlagsIcon orderId={row.id} failedDelivery={failedDeliveryFlags[row.id]} codFlags={codFlags[row.id]} />
                 </div>
                 <div className={cn(CELL, COLUMNS[1].className)}>{formatDate(row.createdAt)}</div>
                 <div className={cn(CELL, COLUMNS[2].className)}>
-                  <div className="flex min-w-0 flex-col items-start gap-1 pr-3">
-                    <span className="max-w-full truncate">{row.customerName}</span>
-                    {failedDeliveryFlags[row.id] && (
-                      <span
-                        data-testid={`failed-delivery-flag-${row.id}`}
-                        title={flagText(failedDeliveryFlags[row.id])}
-                        className="flex max-w-full items-start gap-1 text-[11px] leading-tight text-[#8a5a00]"
-                      >
-                        <AlertTriangle aria-hidden className="mt-px size-3 shrink-0" />
-                        <span className="truncate">{flagText(failedDeliveryFlags[row.id])}</span>
-                      </span>
-                    )}
-                  </div>
+                  <span className="max-w-full truncate pr-3">{row.customerName}</span>
                 </div>
                 <div className={cn(CELL, COLUMNS[3].className)}>
                   <span className="truncate pr-3">{itemsText(row)}</span>
@@ -181,20 +169,6 @@ export function OrderTable({
                   <div className="flex min-w-0 flex-col items-start gap-1">
                     <PaymentPill label={row.paymentLabel} />
                     <UnreachableBadge order={row} />
-                    {(codFlags[row.id] ?? []).length > 0 && (
-                      <ul
-                        data-testid={`cod-flags-${row.id}`}
-                        aria-label={`Cash on Delivery flags for Order #${row.id}`}
-                        className="space-y-0.5 text-[11px] leading-tight text-[#8a5a00]"
-                      >
-                        {codFlags[row.id].map((f) => (
-                          <li key={f.rule} className="flex items-start gap-1">
-                            <AlertTriangle aria-hidden className="mt-px size-3 shrink-0" />
-                            {f.label}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
                   </div>
                 </div>
                 <div className={cn(CELL, COLUMNS[6].className)}>

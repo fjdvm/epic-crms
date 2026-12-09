@@ -89,4 +89,22 @@ describe("Orders list COD flags", () => {
     expect(screen.queryByTestId("cod-flags-2")).toBeNull();
     expect(document.body.textContent).not.toMatch(/\d%|score|stuck/i);
   });
+
+  it("puts every flag behind one icon beside the Order number, explained on focus", async () => {
+    render(
+      <OrderListView
+        list={list}
+        params={{ tab: "all", page: 1 }}
+        codFlags={{ 1: [{ rule: "first-order", label: "First order" }] }}
+        failedDeliveryFlags={{ 1: { orderId: 9, reason: "Customer not home", at: "2026-12-01" } }}
+      />,
+    );
+    const icon = screen.getByTestId("order-flags-1");
+    expect(icon.closest("[data-order-row]")?.firstElementChild?.contains(icon)).toBe(true);
+    expect(screen.queryByTestId("order-flags-2")).toBeNull();
+    fireEvent.focus(icon);
+    const tip = await screen.findByRole("tooltip");
+    expect(tip.textContent).toContain("Customer not home on Order #9");
+    expect(tip.textContent).toContain("First order");
+  });
 });
