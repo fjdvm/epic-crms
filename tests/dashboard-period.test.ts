@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PERIOD_PRESETS, resolvePeriod } from "@/features/dashboard/period";
+import { ALL_TIME_START, DASHBOARD_PRESETS, isAllTime, PERIOD_PRESETS, resolvePeriod } from "@/features/dashboard/period";
 
 // 2026-10-25 15:00 in Philippine Time.
 const now = new Date("2026-10-25T07:00:00Z");
@@ -10,6 +10,20 @@ const iso = (p: { start: Date; end: Date }) => [p.start.toISOString(), p.end.toI
 describe("Dashboard periods", () => {
   it("offers the five presets", () => {
     expect(PERIOD_PRESETS).toEqual(["today", "7-days", "this-month", "last-month", "90-days"]);
+  });
+
+  it("adds All time on the Summary only", () => {
+    expect(DASHBOARD_PRESETS).toEqual([...PERIOD_PRESETS, "all-time"]);
+  });
+
+  it("runs All time from before the first Order to the end of today, with nothing before it", () => {
+    const p = resolvePeriod("all-time", now);
+
+    expect(p.start).toEqual(ALL_TIME_START);
+    expect(p.end.toISOString()).toBe("2026-10-25T16:00:00.000Z");
+    expect(p.previous.end.getTime() - p.previous.start.getTime()).toBe(0);
+    expect(isAllTime(p)).toBe(true);
+    expect(isAllTime(resolvePeriod("90-days", now))).toBe(false);
   });
 
   it("runs Today from Philippine midnight to the next one, previous is yesterday", () => {

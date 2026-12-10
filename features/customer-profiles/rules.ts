@@ -1,17 +1,29 @@
-/** Order statuses whose totals count toward a Customer's Total spent. */
-export const PAID_OR_FULFILLED = ["paid", "preparing", "dispatched", "delivered", "received"];
+import type postgres from "postgres";
+
+/**
+ * Order statuses whose totals count toward a Customer's Total spent and the Dashboard's Sales. Pickup's
+ * `ready for pickup` and `collected` are the same milestones as Delivery's `dispatched` and `delivered`.
+ */
+export const PAID_OR_FULFILLED = ["paid", "preparing", "dispatched", "ready for pickup", "delivered", "collected", "received"];
 
 export interface OrderAmounts {
   status: string;
   subtotalInCentavos: number;
   deliveryFeeInCentavos: number | null;
+  /** The total Staff confirmed (after any discount), saved once at confirmation; null before then. */
+  totalInCentavos?: number | null;
 }
+
+/** What the Customer is charged: the total saved at confirmation, or subtotal plus Delivery fee before then. */
+export const orderTotal = (o: OrderAmounts): number => o.totalInCentavos ?? o.subtotalInCentavos + (o.deliveryFeeInCentavos ?? 0);
+
+/** The same Order total in SQL, for the orders table (or its alias) named `table`. */
+export const orderTotalSql = (sql: postgres.Sql, table: string) =>
+  sql`coalesce(${sql(table)}.total_in_centavos, ${sql(table)}.subtotal_in_centavos + coalesce(${sql(table)}.delivery_fee_in_centavos, 0))`;
 
 /** Gross Order contribution to Total spent; profile reads additionally subtract Refunded Returns. */
 export function totalSpent(orders: OrderAmounts[]): number {
-  return orders
-    .filter((o) => PAID_OR_FULFILLED.includes(o.status))
-    .reduce((sum, o) => sum + o.subtotalInCentavos + (o.deliveryFeeInCentavos ?? 0), 0);
+  return orders.filter((o) => PAID_OR_FULFILLED.includes(o.status)).reduce((sum, o) => sum + orderTotal(o), 0);
 }
 
 /** A Customer is a person whose auth user has a verified email; everyone else is a Lead. */

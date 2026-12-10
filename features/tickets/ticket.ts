@@ -1,7 +1,8 @@
 import type postgres from "postgres";
 import { customerNameSql } from "@/lib/deleted-customer";
 
-import { PAID_OR_FULFILLED, stageOf, type Stage } from "@/features/customer-profiles/rules";
+import { orderTotalSql, PAID_OR_FULFILLED, stageOf, type Stage } from "@/features/customer-profiles/rules";
+import { notReplacement } from "@/lib/replacement-order";
 
 import type { FileStorage } from "./attachments";
 import { DEFAULT_HISTORY, type ServiceLevel } from "./service-level";
@@ -141,10 +142,12 @@ export async function getTicket(
     select
       count(*)::int as orders,
       coalesce(sum(case when status = any(${PAID_OR_FULFILLED})
-                        then subtotal_in_centavos + coalesce(delivery_fee_in_centavos, 0) end), 0)::bigint as total_spent,
+                        then ${orderTotalSql(sql, "customer_order")}
+                          - coalesce((select sum(r.amount_in_centavos) from order_returns r
+                              where r.order_id = customer_order.id and r.status = 'refunded'), 0) end), 0)::bigint as total_spent,
       (count(*) filter (where status <> 'cancelled'))::int as stage_orders,
       max(created_at) filter (where status <> 'cancelled') as last_order
-    from orders where customer_id = ${customerId}`;
+    from orders customer_order where customer_id = ${customerId} and ${notReplacement(sql, "customer_order")}`;
 
   let order: TicketOrder | null = null;
 

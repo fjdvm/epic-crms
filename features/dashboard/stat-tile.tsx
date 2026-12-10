@@ -7,6 +7,13 @@ import type { BuyersFigure, OrdersFigure, RatingFigure, Widget } from "./figures
 const CARD =
   "flex min-w-0 flex-col items-start gap-1.5 rounded-xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]";
 
+/** All time has no earlier period to compare with, so its tiles say so instead. */
+export const ALL_TIME_NOTE = "Since the shop opened";
+
+function AllTimeNote() {
+  return <p className="text-xs font-medium text-[#71717a]">{ALL_TIME_NOTE}</p>;
+}
+
 function Title({ children }: { children: string }) {
   return <h2 className="text-[13px] font-medium text-[#71717a]">{children}</h2>;
 }
@@ -50,7 +57,7 @@ function Moved({ delta, unit, absent }: { delta: number | null; unit: string; ab
   );
 }
 
-export function BuyersTile({ widget }: { widget: Widget<BuyersFigure> }) {
+export function BuyersTile({ widget, allTime = false }: { widget: Widget<BuyersFigure>; allTime?: boolean }) {
   if (!widget.ok) return <FailedTile title="Returning Buyers" />;
 
   const { current, previous } = widget;
@@ -72,12 +79,12 @@ export function BuyersTile({ widget }: { widget: Widget<BuyersFigure> }) {
       <Title>Returning Buyers</Title>
       <p className="text-[26px] font-bold text-[#18181b]">{Math.round(current.share * 100)}%</p>
       <p className="text-xs text-[#71717a]">of {buyersCounted(current.buyers)}</p>
-      <Moved delta={points} unit=" pts" absent="No Buyers last period" />
+      {allTime ? <AllTimeNote /> : <Moved delta={points} unit=" pts" absent="No Buyers last period" />}
     </section>
   );
 }
 
-export function OrdersTile({ widget }: { widget: Widget<OrdersFigure> }) {
+export function OrdersTile({ widget, allTime = false }: { widget: Widget<OrdersFigure>; allTime?: boolean }) {
   if (!widget.ok) return <FailedTile title="Orders" />;
 
   const { current, previous } = widget;
@@ -88,12 +95,12 @@ export function OrdersTile({ widget }: { widget: Widget<OrdersFigure> }) {
       <Title>Orders</Title>
       <p className="text-[26px] font-bold text-[#18181b]">{current.placed}</p>
       {note && <p className="text-xs text-[#71717a]">{note}</p>}
-      <PeriodComparison current={current.placed} previous={previous.placed} absent="No Orders last period" />
+      {allTime ? <AllTimeNote /> : <PeriodComparison current={current.placed} previous={previous.placed} absent="No Orders last period" />}
     </section>
   );
 }
 
-export function RatingTile({ widget }: { widget: Widget<RatingFigure> }) {
+export function RatingTile({ widget, allTime = false }: { widget: Widget<RatingFigure>; allTime?: boolean }) {
   if (!widget.ok) return <FailedTile title="Average rating" />;
 
   const { current, previous } = widget;
@@ -116,7 +123,7 @@ export function RatingTile({ widget }: { widget: Widget<RatingFigure> }) {
       <Title>Average rating</Title>
       <p className="text-[26px] font-bold text-[#18181b]">{current.average.toFixed(1)} ★</p>
       <p className="text-xs text-[#71717a]">From {current.count} Feedback</p>
-      <Moved delta={delta} unit="" absent="No Feedback last period" />
+      {allTime ? <AllTimeNote /> : <Moved delta={delta} unit="" absent="No Feedback last period" />}
     </section>
   );
 }
@@ -126,14 +133,16 @@ export function PeriodComparison({ current, previous, absent }: { current: numbe
   return <p className={cn("text-xs font-medium", tone)}>{text}</p>;
 }
 
-export function StatTile({ title, widget, format }: { title: string; widget: Widget; format: (n: number) => string }) {
+export function StatTile({ title, widget, format, allTime = false }: {
+  title: string; widget: Widget; format: (n: number) => string; allTime?: boolean;
+}) {
   if (!widget.ok) return <FailedTile title={title} />;
 
   return (
     <section className={CARD}>
       <Title>{title}</Title>
       <p className="text-[26px] font-bold text-[#18181b]">{format(widget.current)}</p>
-      <PeriodComparison current={widget.current} previous={widget.previous} absent="No Orders last period" />
+      {allTime ? <AllTimeNote /> : <PeriodComparison current={widget.current} previous={widget.previous} absent="No Orders last period" />}
     </section>
   );
 }

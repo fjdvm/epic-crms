@@ -52,11 +52,11 @@ _Avoid_: Reactivated customer, new customer
 The date a Customer first signed up. It is the sign-up date, not the date they verified their email. Signing up creates the login and exactly one linked Customer Profile (unique per login and per email, safe to retry) and records one "registration" audit event with no email address. Every sign-up field blocks characters it never allows (typed or pasted) and shows its message as the Customer leaves it, using the same rules as the server.
 
 **Total spent**:
-The sum of a Customer's Order totals (subtotal plus delivery fee) for Orders that have been paid for or fulfilled: `paid`, `preparing`, `dispatched`, `delivered`, `ready for pickup`, `collected` and `received`, minus Refunded Return amounts. Returns still in progress, Replaced Returns, Declined Returns and Customer-cancelled Returns do not reduce it. Cancelled and merely placed or confirmed Orders do not count.
+The sum of a Customer's Order totals for Orders that have been paid for or fulfilled: `paid`, `preparing`, `dispatched`, `delivered`, `ready for pickup`, `collected` and `received`, minus Refunded Return amounts. Returns still in progress, Replaced Returns, Declined Returns and Customer-cancelled Returns do not reduce it. Cancelled and merely placed or confirmed Orders do not count. An Order's total is the total Staff confirmed, saved once at confirmation after any discount (what the Customer pays and what a COD collection must equal); before confirmation it is the subtotal plus delivery fee.
 _Avoid_: Revenue, lifetime value
 
 **Sales**:
-The Dashboard's money figure for a period: the sum of Order totals for Orders placed in that period that count toward Total spent, minus Refunded Return amounts. Uses the same rule as Total spent, but across all Customers and bucketed by the date the Order was placed, in Philippine Time.
+The Dashboard's money figure for a period: the sum of Order totals for Orders placed in that period that count toward Total spent, minus Refunded Return amounts. Uses the same rule as Total spent, but across all Customers and bucketed by the date the Order was placed, in Philippine Time. The Summary's periods are Today, 7 days, This month, Last month, 90 days and All time; All time has no earlier period, so its tiles say "Since the shop opened" instead of comparing. Sales is net of refunds and dated by when the Order was placed, so it does not equal the Transactions page's payments, which are gross and dated by when the money came in.
 _Avoid_: Revenue
 
 **Online sales feed**:
@@ -64,7 +64,7 @@ What the POS reads from CREOMS: the online Sales for a range of Philippine days,
 _Avoid_: POS sync, export
 
 **Buyer**:
-A Customer with at least one Order counted in Sales in a period. A Buyer is Returning if they had an Order counted in Sales before the period began, and New if their first such Order falls inside it. A Buyer who orders twice in the period is counted once, as New or Returning by their first.
+A Customer with at least one Order counted in Sales in a period. A Buyer is Returning if they had an Order counted in Sales before the period began, and New if their first such Order falls inside it. A Buyer who orders twice in the period is counted once, as New or Returning by their first. For All time, which has nothing before it, a Buyer is Returning if they have more than one Order counted in Sales.
 _Avoid_: Shopper, repeat customer (Stage already uses Repeat)
 
 **Dashboard**:

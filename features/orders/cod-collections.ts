@@ -1,5 +1,7 @@
 import type postgres from "postgres";
 
+import { orderTotalSql } from "@/features/customer-profiles/rules";
+
 import type { CodCollection } from "./transactions-ledger";
 
 /** The most COD lines the ledger lists at once. */
@@ -14,7 +16,7 @@ export async function codCollections(sql: postgres.Sql, range: { from?: Date; to
     select * from (
       select o.id,
         coalesce(o.cod_collected_at, o.delivered_at, o.collected_at) as collected_at,
-        coalesce(o.cod_collected_amount_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0)) as amount
+        coalesce(o.cod_collected_amount_in_centavos, ${orderTotalSql(sql, "o")}) as amount
       from public.orders o
       where o.payment_method = 'cash-on-delivery' and o.status in ('delivered', 'received', 'collected')
     ) c

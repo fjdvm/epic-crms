@@ -36,6 +36,13 @@ describe("a Dashboard stat tile", () => {
     expect(screen.queryByText(/%/)).toBeNull();
   });
 
+  it("says Since the shop opened instead of a comparison for All time", () => {
+    render(<StatTile title="Sales" widget={{ ok: true, current: 50_000, previous: 0 }} format={pesos} allTime />);
+
+    expect(screen.getByText("Since the shop opened")).toBeTruthy();
+    expect(screen.queryByText(/previous period|last period/)).toBeNull();
+  });
+
   it("shows zeros for an empty period", () => {
     render(<StatTile title="Orders" widget={{ ok: true, current: 0, previous: 0 }} format={String} />);
 

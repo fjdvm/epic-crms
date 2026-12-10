@@ -1,4 +1,5 @@
 import { customerNameSql } from "@/lib/deleted-customer";
+import { orderTotalSql } from "@/features/customer-profiles/rules";
 import type postgres from "postgres";
 
 import { isPrepaid, PREPAID_METHODS, type PaymentMethod } from "./payment-methods";
@@ -36,8 +37,7 @@ export async function paymentRows(sql: postgres.Sql, now: Date = new Date()): Pr
     paid_by_id: string | null; paid_at: Date | null; created_at: Date;
   }[]>`
     select o.id, o.customer_id, ${sql.unsafe(customerNameSql('c'))} as full_name, o.payment_method, o.status,
-      case when o.paid_by_id = 'xendit' then coalesce(o.total_in_centavos, o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0))
-        else o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0) end as total,
+      ${orderTotalSql(sql, "o")} as total,
       o.paid_by_id, o.paid_at, o.created_at
     from public.orders o join public.customers c on c.id = o.customer_id
     where ((o.payment_method in ${sql(PREPAID_METHODS)} and o.paid_at is not null) or o.payment_method = 'cash-on-delivery')

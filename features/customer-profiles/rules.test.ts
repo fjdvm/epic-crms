@@ -9,11 +9,15 @@ const order = (status: string, subtotal: number, fee: number | null) => ({
 });
 
 describe("totalSpent", () => {
-  it("counts paid, preparing, dispatched, delivered and received orders", () => {
-    const orders = ["paid", "preparing", "dispatched", "delivered", "received"].map((s) =>
+  it("counts paid, preparing, dispatched, ready for pickup, delivered, collected and received orders", () => {
+    const orders = ["paid", "preparing", "dispatched", "ready for pickup", "delivered", "collected", "received"].map((s) =>
       order(s, 1000, 0),
     );
-    expect(totalSpent(orders)).toBe(5000);
+    expect(totalSpent(orders)).toBe(7000);
+  });
+
+  it("uses the total Staff confirmed, after any discount, once there is one", () => {
+    expect(totalSpent([{ ...order("received", 105600, 15700), totalInCentavos: 116020 }])).toBe(116020);
   });
 
   it("adds the delivery fee to the subtotal", () => {

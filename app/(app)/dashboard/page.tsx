@@ -10,7 +10,7 @@ import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navi
 import { hasAttentionQueue, type Attention } from "@/features/dashboard/attention";
 import { NeedsAttention, NeedsAttentionFailed, NeedsAttentionSkeleton } from "@/features/dashboard/needs-attention";
 import { loadDashboardFigures, visibleWidgets, type DashboardWidgets } from "@/features/dashboard/figures";
-import { PERIOD_LABELS, PERIOD_PRESETS, resolvePeriod } from "@/features/dashboard/period";
+import { DASHBOARD_PRESETS, PERIOD_LABELS, resolvePeriod } from "@/features/dashboard/period";
 import { SalesChart, SalesChartSkeleton } from "@/features/dashboard/sales-chart";
 import { BuyersTile, OrdersTile, RatingTile, StatTile, StatTileSkeleton } from "@/features/dashboard/stat-tile";
 import { DASHBOARD_DATA_MODULES, DASHBOARD_MODULE, TICKETS_MODULE } from "@/lib/portal/config";
@@ -29,37 +29,39 @@ import { formatPesos } from "@/features/customer-profiles/format";
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 type FigureProps = { figures: Promise<DashboardWidgets> };
+/** All time has no earlier period, so its tiles show a note instead of a comparison. */
+type TileProps = FigureProps & { allTime: boolean };
 
 /** Each widget awaits its own result from the same cached generation as the PDF. */
-async function SalesTile({ figures }: FigureProps) {
+async function SalesTile({ figures, allTime }: TileProps) {
   const widget = await (await figures).sales;
   if (!widget) return null;
 
-  return <StatTile title="Sales" widget={widget} format={formatPesos} />;
+  return <StatTile title="Sales" widget={widget} format={formatPesos} allTime={allTime} />;
 }
 
-async function OrdersFigureTile({ figures }: FigureProps) {
+async function OrdersFigureTile({ figures, allTime }: TileProps) {
   const widget = await (await figures).orders;
   if (!widget) return null;
 
-  return <OrdersTile widget={widget} />;
+  return <OrdersTile widget={widget} allTime={allTime} />;
 }
 
-async function AverageOrderTile({ figures }: FigureProps) {
+async function AverageOrderTile({ figures, allTime }: TileProps) {
   const widget = await (await figures).averageOrder;
   if (!widget) return null;
 
-  return <StatTile title="Average order" widget={widget} format={formatPesos} />;
+  return <StatTile title="Average order" widget={widget} format={formatPesos} allTime={allTime} />;
 }
 
-async function ReturningBuyersTile({ figures }: FigureProps) {
+async function ReturningBuyersTile({ figures, allTime }: TileProps) {
   const widget = await (await figures).returningBuyers;
-  return widget ? <BuyersTile widget={widget} /> : null;
+  return widget ? <BuyersTile widget={widget} allTime={allTime} /> : null;
 }
 
-async function AverageRatingTile({ figures }: FigureProps) {
+async function AverageRatingTile({ figures, allTime }: TileProps) {
   const widget = await (await figures).averageRating;
-  return widget ? <RatingTile widget={widget} /> : null;
+  return widget ? <RatingTile widget={widget} allTime={allTime} /> : null;
 }
 
 async function MonthlySalesChart({ figures }: FigureProps) {
@@ -74,10 +76,10 @@ async function CustomersByStage({ figures }: FigureProps) {
   return widget ? <CustomersByStageCard widget={widget} /> : null;
 }
 
-async function NewCustomers({ figures, periodLabel }: FigureProps & { periodLabel: string }) {
+async function NewCustomers({ figures, periodLabel, allTime }: TileProps & { periodLabel: string }) {
   const widgets = await figures;
   const [widget, leads] = await Promise.all([widgets.newCustomers, widgets.unverifiedLeads]);
-  return widget && leads ? <NewCustomersCard widget={widget} leads={leads} periodLabel={periodLabel} /> : null;
+  return widget && leads ? <NewCustomersCard widget={widget} leads={leads} periodLabel={periodLabel} allTime={allTime} /> : null;
 }
 
 async function BestSellersSection({ figures }: FigureProps) {
@@ -114,7 +116,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const requests = (await approvals().list(staff, RETURNS_MODULE).catch(() => [])).map((row) => toView(row as unknown as Record<string, unknown>));
 
   const raw = (await searchParams).period;
-  const preset = PERIOD_PRESETS.find((p) => p === (Array.isArray(raw) ? raw[0] : raw)) ?? "7-days";
+  const preset = DASHBOARD_PRESETS.find((p) => p === (Array.isArray(raw) ? raw[0] : raw)) ?? "7-days";
+  const allTime = preset === "all-time";
   const now = new Date();
   const period = resolvePeriod(preset, now);
   const modules = await heldModules(DASHBOARD_DATA_MODULES);
@@ -133,7 +136,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           <h1 className="text-2xl font-semibold text-[#18181b]">Summary</h1>
           <p className="text-sm text-[#71717a]">How the business is doing, at a glance</p>
         </div>
-        <PeriodPicker />
+        <PeriodPicker presets={DASHBOARD_PRESETS} />
       </div>
       <RoleStrip role={role} requests={requests} now={now.getTime()} />
       {Object.values(show).some(Boolean) || attention ? (
@@ -141,27 +144,27 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {show.sales && (
               <Suspense fallback={<StatTileSkeleton title="Sales" />}>
-                <SalesTile figures={figures} />
+                <SalesTile figures={figures} allTime={allTime} />
               </Suspense>
             )}
             {show.orders && (
               <Suspense fallback={<StatTileSkeleton title="Orders" />}>
-                <OrdersFigureTile figures={figures} />
+                <OrdersFigureTile figures={figures} allTime={allTime} />
               </Suspense>
             )}
             {show.averageOrder && (
               <Suspense fallback={<StatTileSkeleton title="Average order" />}>
-                <AverageOrderTile figures={figures} />
+                <AverageOrderTile figures={figures} allTime={allTime} />
               </Suspense>
             )}
             {show.returningBuyers && (
               <Suspense fallback={<StatTileSkeleton title="Returning Buyers" />}>
-                <ReturningBuyersTile figures={figures} />
+                <ReturningBuyersTile figures={figures} allTime={allTime} />
               </Suspense>
             )}
             {show.averageRating && (
               <Suspense fallback={<StatTileSkeleton title="Average rating" />}>
-                <AverageRatingTile figures={figures} />
+                <AverageRatingTile figures={figures} allTime={allTime} />
               </Suspense>
             )}
           </div>
@@ -198,7 +201,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
                 <CustomersByStage figures={figures} />
               </Suspense>
               <Suspense fallback={<NewCustomersSkeleton periodLabel={PERIOD_LABELS[preset]} />}>
-                <NewCustomers figures={figures} periodLabel={PERIOD_LABELS[preset]} />
+                <NewCustomers figures={figures} periodLabel={PERIOD_LABELS[preset]} allTime={allTime} />
               </Suspense>
             </div>
           )}

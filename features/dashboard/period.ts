@@ -1,9 +1,13 @@
 /** The Dashboard's periods are whole Philippine days: UTC+8, no daylight saving. */
 const OFFSET_MS = 8 * 60 * 60 * 1000;
 
+/** The periods every page with a period picker offers. */
 export const PERIOD_PRESETS = ["today", "7-days", "this-month", "last-month", "90-days"] as const;
 
-export type PeriodPreset = (typeof PERIOD_PRESETS)[number];
+/** The Summary's periods: the same, plus All time. */
+export const DASHBOARD_PRESETS = [...PERIOD_PRESETS, "all-time"] as const;
+
+export type PeriodPreset = (typeof DASHBOARD_PRESETS)[number];
 
 export const PERIOD_LABELS: Record<PeriodPreset, string> = {
   today: "Today",
@@ -11,7 +15,14 @@ export const PERIOD_LABELS: Record<PeriodPreset, string> = {
   "this-month": "This month",
   "last-month": "Last month",
   "90-days": "90 days",
+  "all-time": "All time",
 };
+
+/** All time starts before the shop's first Order; there is no period before it to compare with. */
+export const ALL_TIME_START = new Date(0);
+
+/** Whether a span is All time, whose previous period is empty. */
+export const isAllTime = (span: Span): boolean => span.start.getTime() === ALL_TIME_START.getTime();
 
 /** Half-open: includes `start`, excludes `end`. */
 export interface Span {
@@ -56,6 +67,8 @@ export function resolvePeriod(preset: PeriodPreset, now: Date): Period {
       start = manilaMidnight(year, month - 1, 1);
       end = manilaMidnight(year, month, 1);
       break;
+    case "all-time":
+      return { start: ALL_TIME_START, end, previous: { start: ALL_TIME_START, end: ALL_TIME_START } };
   }
 
   const length = end.getTime() - start.getTime();
