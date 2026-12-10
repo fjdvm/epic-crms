@@ -180,7 +180,7 @@ export const systems: SystemItem[] = [
     desc: "Staff directory & payroll",
     icon: Users2,
     active: false,
-    url: process.env.NEXT_PUBLIC_HRMS_URL ?? "https://hrms.buildwrite.me/",
+    url: process.env.NEXT_PUBLIC_HRMS_URL ?? "https://hrms.brenraphaels.tech/",
   },
   {
     fullName: "Point of Sale System",
