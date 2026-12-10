@@ -296,10 +296,10 @@ export function Composer({
           {pending && (
             <span
               role="status"
-              className="absolute inset-0 flex items-center justify-center gap-1.5 rounded-lg bg-white/75 px-2 text-xs leading-[normal] font-medium text-[#5b2a86]"
+              className="absolute inset-0 flex items-center justify-center rounded-lg bg-white/75 text-[#5b2a86]"
             >
-              <Loader2 aria-hidden className="size-4 shrink-0 animate-spin" />
-              Uploading…
+              <Loader2 aria-hidden className="size-5 animate-spin" />
+              <span className="sr-only">Uploading…</span>
             </span>
           )}
           <button
