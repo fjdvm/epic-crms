@@ -52,3 +52,21 @@ it("shows each IMS write-off, and offers Retry only to a Manager when IMS refuse
   expect(screen.queryByRole("button", { name: "Retry write-off" })).toBeNull();
   expect(screen.getByText("A Manager can retry the write-off.")).toBeTruthy();
 });
+
+it("shows when the Customer's expiry date does not match IMS, and says so when it matches (owner's decision, 2026-12-11)", () => {
+  const one = [items[0]];
+  const { rerender } = render(<ReturnLots id={7} status="declined" items={one} role="staff"
+    checks={[{ orderLineId: 1, lotCode: "UBE-261205-02", result: "expiry-mismatch", expiryDate: "2028-03-01", customerExpiryDate: "2026-12-15" }]} />);
+  const mismatch = screen.getByText(/Expiry does not match IMS/).textContent!;
+  expect(mismatch).toMatch(/Customer .*15.*2026/);
+  expect(mismatch).toMatch(/IMS .*2028/);
+  rerender(<ReturnLots id={7} status="requested" items={one} role="staff"
+    checks={[{ orderLineId: 1, lotCode: "UBE-261205-02", result: "found", expiryDate: "2028-03-01", customerExpiryDate: "2028-03-01" }]} />);
+  expect(screen.getByText(/Found in IMS · exp .* · matches/)).toBeTruthy();
+});
+
+it("reads a result it does not know as IMS not reachable, never as found", () => {
+  render(<ReturnLots id={7} status="requested" items={[items[0]]} role="staff"
+    checks={[{ orderLineId: 1, lotCode: "UBE-261205-02", result: "something-new" as ReturnLotCheck["result"] }]} />);
+  expect(screen.getByText("IMS not reachable")).toBeTruthy();
+});
