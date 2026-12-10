@@ -12,7 +12,12 @@ async function call<T>(path: string, method = "GET", body?: object): Promise<T> 
     method, headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000),
   });
-  if (!response.ok) throw Object.assign(new Error("File storage refused the request"), { status: response.status });
+  if (!response.ok) {
+    // file-storage names why it refused a file (`reason`, such as unreadable-image or malware); nothing else is kept.
+    const body = await response.json().catch(() => null) as { reason?: unknown } | null;
+    const reason = typeof body?.reason === "string" ? body.reason : undefined;
+    throw Object.assign(new Error(`File storage refused the request: ${response.status}${reason ? ` ${reason}` : ""}`), { status: response.status, reason });
+  }
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 export const directFileStorage = {

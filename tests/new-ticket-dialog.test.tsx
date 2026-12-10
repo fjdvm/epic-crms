@@ -14,6 +14,7 @@ vi.mock("@/features/tickets/actions", () => ({
   findCustomerOrders: vi.fn(),
   openNewTicket: vi.fn(),
 }));
+vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn() }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
@@ -31,6 +32,7 @@ function setup(overrides: Partial<NewTicketActions> = {}) {
       { id: 1033, status: "delivered", createdAt: new Date("2026-10-15T04:00:00Z") },
     ]),
     openNewTicket: vi.fn(async () => ({ ok: true as const, id: 209, emailed: true })),
+    uploadImage: vi.fn(async (file: File) => ({ ok: true as const, reference: "ready-ref", filename: file.name, contentType: "image/png" as const, size: file.size })),
     ...overrides,
   };
   render(<NewTicketDialog actions={actions} />);
@@ -241,7 +243,7 @@ describe("creating the Ticket", () => {
     expect(toast.error).toHaveBeenCalledWith("Only JPG or PNG images can be attached.");
   });
 
-  it("attaches a picked image to the form", async () => {
+  it("stores a picked image first and sends only its reference with the Ticket", async () => {
     const actions = setup();
     type(/Subject/, "Something");
     type(/Description/, "Customer called.");
@@ -251,7 +253,24 @@ describe("creating the Ticket", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
 
     await waitFor(() => expect(actions.openNewTicket).toHaveBeenCalled());
-    expect((vi.mocked(actions.openNewTicket).mock.calls[0][0].get("image") as File).name).toBe("lid.png");
+    expect(actions.uploadImage).toHaveBeenCalledWith(file);
+    const form = vi.mocked(actions.openNewTicket).mock.calls[0][0];
+    expect(form.get("attachment")).toBe("ready-ref");
+    expect(form.get("image")).toBeNull();
+  });
+
+  it("keeps the dialog open and says why when the image cannot be stored", async () => {
+    const actions = setup({ uploadImage: vi.fn(async () => ({ ok: false as const, reason: "File storage is busy right now. Wait a minute and try again." })) });
+    type(/Subject/, "Something");
+    type(/Description/, "Customer called.");
+    await chooseMark();
+    fireEvent.change(screen.getByLabelText("Attach an image"), { target: { files: [new File([new Uint8Array([1])], "lid.png", { type: "image/png" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("File storage is busy right now. Wait a minute and try again."));
+    expect(actions.openNewTicket).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: "Create ticket" })).toBeTruthy();
   });
 });
 
@@ -336,7 +355,8 @@ describe("lookup caching and pending saves", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("could not open")));
     expect((screen.getByLabelText(/Subject/) as HTMLInputElement).value).toBe("Cracked lid");
-    expect((screen.getByRole("button", { name: "Create ticket" }) as HTMLButtonElement).disabled).toBe(false);
+    // The button reads "Creating ticket…" until the transition settles.
+    expect((await screen.findByRole("button", { name: "Create ticket" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
 

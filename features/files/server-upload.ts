@@ -3,8 +3,7 @@ import { fileTypeFromBuffer } from "file-type";
 import { checkFileInfo, filePolicy, type FileContentType, type FileFailure, type ReadyFile, type UploadModule } from "./policy";
 import { sealUpload } from "./reference";
 import { directFileStorage, storageUrl } from "./storage";
-
-const unavailable = (): FileFailure => ({ ok: false, reason: "File storage is temporarily unavailable. Please try again." });
+import { confirmMismatch, storageFailure } from "./confirmed";
 const CONTENTS_REASON = "The file's contents do not match its claimed type. Choose the correct file.";
 
 /**
@@ -37,16 +36,17 @@ export async function storeImageBytes(
     });
     if (!sent.ok) throw new Error(`Storage refused the upload: ${sent.status}`);
     const confirmed = await directFileStorage.confirm(pending.id);
-    const matches = confirmed.id === pending.id && confirmed.status === "active" && confirmed.contentType === info.contentType &&
-      confirmed.size === info.size && confirmed.visibility === policy.visibility && confirmed.retentionType === policy.retentionType;
-    if (!matches) throw new Error("The stored file does not match what was sent");
+    const wrong = confirmMismatch(confirmed, { id: pending.id, ...info, ...policy });
+    if (wrong.length) throw new Error(`The stored file does not match what was sent: ${wrong.join(", ")}`);
+    // The stored size is the cleaned picture's, which later checks of this reference compare with.
+    const stored = { ...info, size: confirmed.size };
     return {
-      ok: true, ...info,
-      reference: sealUpload({ ...info, module, staffId, context: { ticketId: null }, fileId: pending.id, phase: "ready", expires: Date.now() + 60 * 60_000 }),
+      ok: true, ...stored,
+      reference: sealUpload({ ...stored, module, staffId, context: { ticketId: null }, fileId: pending.id, phase: "ready", expires: Date.now() + 60 * 60_000 }),
     };
   } catch (error) {
     console.error(`File storage could not store an image for ${module}`, error);
     if (fileId) await directFileStorage.remove(fileId).catch(() => undefined);
-    return unavailable();
+    return storageFailure(error);
   }
 }
