@@ -12,7 +12,7 @@ import type { ReturnLotCheck } from "@/lib/storefront";
 import { retryReturnWriteOff } from "./lot-actions";
 import type { ReturnItem, ReturnStatus } from "./returns";
 
-const IMS_URL = (process.env.NEXT_PUBLIC_IMS_URL ?? "https://br-sims.vercel.app/").replace(/\/?$/, "/");
+const IMS_URL = (process.env.NEXT_PUBLIC_IMS_URL ?? "https://ims.brenraphaels.tech/").replace(/\/?$/, "/");
 
 /** What IMS says about one lot code, in plain words. `undefined` while it is still being checked. */
 export function LotCheckBadge({ check }: { check: ReturnLotCheck | undefined | null }) {
