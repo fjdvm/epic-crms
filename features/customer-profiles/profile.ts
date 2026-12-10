@@ -10,7 +10,7 @@ import { getCustomerOrders, type CustomerOrder } from "./orders";
 import { loadEmbeddedReturns, type ReturnRow } from "@/features/returns/returns";
 import { crmsDatabase } from "@/lib/crms-db";
 
-import { PAID_OR_FULFILLED, stageOf, type Stage } from "./rules";
+import { orderTotalSql, PAID_OR_FULFILLED, stageOf, type Stage } from "./rules";
 import { notReplacement } from "@/lib/replacement-order";
 
 export interface CustomerAddress {
@@ -76,7 +76,7 @@ export async function getCustomerProfile(
       select
         count(*)::int as orders,
         coalesce(sum(case when status = any(${PAID_OR_FULFILLED})
-                          then subtotal_in_centavos + coalesce(delivery_fee_in_centavos, 0)
+                          then ${orderTotalSql(sql, "customer_order")}
                             - coalesce((select sum(r.amount_in_centavos) from public.order_returns r
                                 where r.order_id = customer_order.id and r.status = 'refunded'), 0) end), 0)::bigint as total_spent,
         (count(*) filter (where status = any(${PAID_OR_FULFILLED})))::int as paid_orders,

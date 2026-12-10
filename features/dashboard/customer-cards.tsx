@@ -7,7 +7,7 @@ import type { Breakdown } from "./breakdowns";
 import { NO_ORDERS_STAGE_LABEL, STAGES_NOTE } from "./count-notes";
 import type { CustomersByStage } from "./customers";
 import type { Widget } from "./figures";
-import { PeriodComparison } from "./stat-tile";
+import { ALL_TIME_NOTE, PeriodComparison } from "./stat-tile";
 
 const CARD =
   "flex min-w-0 flex-col gap-3 rounded-xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]";
@@ -42,10 +42,11 @@ export function CustomersByStageCard({ widget }: { widget: Breakdown<CustomersBy
   );
 }
 
-export function NewCustomersCard({ widget, leads, periodLabel }: {
+export function NewCustomersCard({ widget, leads, periodLabel, allTime = false }: {
   widget: Widget;
   leads: Breakdown<{ count: number }>;
   periodLabel: string;
+  allTime?: boolean;
 }) {
   return (
     <section className={CARD}>
@@ -56,7 +57,9 @@ export function NewCustomersCard({ widget, leads, periodLabel }: {
       {widget.ok ? (
         <>
           <p className="text-[26px] font-bold tabular-nums text-[#18181b]">{count(widget.current)}</p>
-          <PeriodComparison current={widget.current} previous={widget.previous} absent="No Customers last period" />
+          {allTime
+            ? <p className="text-xs font-medium text-[#71717a]">{ALL_TIME_NOTE}</p>
+            : <PeriodComparison current={widget.current} previous={widget.previous} absent="No Customers last period" />}
         </>
       ) : <p className="text-sm text-[#71717a]">Couldn&apos;t load</p>}
       <p className="mt-auto border-t border-[#e6e1ee] pt-3 text-xs text-[#71717a]">

@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 
-import { PAID_OR_FULFILLED } from "@/features/customer-profiles/rules";
+import { orderTotalSql, PAID_OR_FULFILLED } from "@/features/customer-profiles/rules";
 import { CUSTOMER_PROFILES_MODULE, FEEDBACK_MODULE, ORDERS_MODULE, PAYMENTS_MODULE } from "@/lib/portal/config";
 
 import type { TargetHistory } from "@/features/tickets/service-level";
@@ -10,7 +10,7 @@ import {
   type BestSellers, type Breakdown, type MonthlyBuyers, type PaymentAndReceiving,
 } from "./breakdowns";
 import { customersByStageAt, newCustomersIn, unverifiedLeads, type CustomersByStage } from "./customers";
-import { lastSixMonths, type Period, type SalesMonth, type Span } from "./period";
+import { isAllTime, lastSixMonths, type Period, type SalesMonth, type Span } from "./period";
 import { notReplacement } from "@/lib/replacement-order";
 
 /** One widget's figure for the period and the one before it, or the fact that it could not be read. */
@@ -79,7 +79,7 @@ interface FigureOptions {
 export async function salesIn(sql: postgres.Sql, span: Span): Promise<number> {
   const [row] = await sql<{ sales: string }[]>`
     select coalesce(sum(
-      o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0)
+      ${orderTotalSql(sql, "o")}
         - coalesce((select sum(r.amount_in_centavos) from public.order_returns r
             where r.order_id = o.id and r.status = 'refunded'), 0)
     ), 0)::bigint as sales
@@ -114,15 +114,21 @@ export async function averageRatingIn(sql: postgres.Sql, span: Span): Promise<Ra
   return { average: row.average, count: row.count };
 }
 
-/** A Buyer is Returning if they had an Order counted in Sales before the period; each is counted once. */
+/**
+ * A Buyer is Returning if they had an Order counted in Sales before the period; each is counted once. All time has
+ * nothing before it, so there a Buyer is Returning when they have more than one Order counted in Sales.
+ */
 export async function returningBuyersIn(sql: postgres.Sql, span: Span): Promise<BuyersFigure> {
+  const returning = isAllTime(span)
+    ? sql`count(*) > 1`
+    : sql`exists (
+        select 1 from public.orders p
+        where p.customer_id = o.customer_id and p.status = any(${PAID_OR_FULFILLED}) and ${notReplacement(sql, "p")} and p.created_at < ${span.start}
+      )`;
   const [row] = await sql<{ buyers: number; returning: number }[]>`
     select count(*)::int as buyers, (count(*) filter (where b.returning))::int as returning
     from (
-      select o.customer_id, exists (
-        select 1 from public.orders p
-        where p.customer_id = o.customer_id and p.status = any(${PAID_OR_FULFILLED}) and ${notReplacement(sql, "p")} and p.created_at < ${span.start}
-      ) as returning
+      select o.customer_id, ${returning} as returning
       from public.orders o
       where o.status = any(${PAID_OR_FULFILLED}) and ${notReplacement(sql, "o")} and o.created_at >= ${span.start} and o.created_at < ${span.end}
       group by o.customer_id

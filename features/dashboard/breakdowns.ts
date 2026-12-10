@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 
-import { PAID_OR_FULFILLED } from "@/features/customer-profiles/rules";
+import { orderTotalSql, PAID_OR_FULFILLED } from "@/features/customer-profiles/rules";
 import type { Span } from "./period";
 import { notReplacement } from "@/lib/replacement-order";
 import { shownOrdersSql } from "@/features/orders/payment-methods";
@@ -54,7 +54,7 @@ export async function bestSellersIn(sql: postgres.Sql, span: Span, sales: number
 export async function paymentAndReceivingIn(sql: postgres.Sql, span: Span): Promise<PaymentAndReceiving> {
   const rows = await sql<{ payment_method: string; orders: number; sales: string }[]>`
     select o.payment_method, count(*)::int as orders,
-      sum(o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0)
+      sum(${orderTotalSql(sql, "o")}
         - coalesce((select sum(r.amount_in_centavos) from public.order_returns r
             where r.order_id = o.id and r.status = 'refunded'), 0))::bigint as sales
     from public.orders o

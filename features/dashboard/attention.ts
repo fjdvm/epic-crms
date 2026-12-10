@@ -5,6 +5,7 @@ import {
 } from "@/lib/portal/config";
 import { DEFAULT_HISTORY, firstReplyHoursSql, type TargetHistory } from "@/features/tickets/service-level";
 import { COD_ENABLED, shownOrdersSql } from "@/features/orders/payment-methods";
+import { orderTotalSql } from "@/features/customer-profiles/rules";
 
 // Cash on Delivery Orders are hidden while COD_ENABLED is off (on since 2026-12-08): no queue counts them.
 const SHOWN = shownOrdersSql("orders");
@@ -68,7 +69,7 @@ const queues: { key: keyof Attention; module: string; managerOnly?: boolean; rea
     read: async (sql) => {
       const [row] = await sql<(Row & { centavos: string })[]>`
         select count(*)::int as count, min(created_at) as oldest,
-          coalesce(sum(subtotal_in_centavos + coalesce(delivery_fee_in_centavos, 0)), 0)::bigint as centavos
+          coalesce(sum(${orderTotalSql(sql, "orders")}), 0)::bigint as centavos
         from public.orders
         where payment_method = 'cash-on-delivery' and status in ('confirmed', 'preparing', 'dispatched')`;
 

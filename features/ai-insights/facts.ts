@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 
-import { PAID_OR_FULFILLED } from "@/features/customer-profiles/rules";
+import { orderTotalSql, PAID_OR_FULFILLED } from "@/features/customer-profiles/rules";
 import { openComplaintThemes } from "@/features/feedback/complaint-themes";
 import { serviceLevel, targetsAt, type TargetHistory } from "@/features/tickets/service-level";
 import { loadTargetHistory } from "@/features/tickets/service-level-store";
@@ -279,7 +279,7 @@ export async function stockFactsAt({ source, crms }: Sources, now: Date): Promis
 export async function expiringFactsAt(sql: postgres.Sql, now: Date): Promise<ExpiringFigures> {
   const deadline = sql`coalesce((to_jsonb(o)->>'payment_deadline_at')::timestamptz, (to_jsonb(o)->>'confirmed_at')::timestamptz + interval '24 hours')`;
   const rows = await sql<{ id: number; value: number; deadline: Date }[]>`
-    select o.id, (o.subtotal_in_centavos + coalesce(o.delivery_fee_in_centavos, 0))::int as value, ${deadline} as deadline
+    select o.id, (${orderTotalSql(sql, "o")})::int as value, ${deadline} as deadline
     from public.orders o
     where o.payment_method <> 'cash-on-delivery' and o.paid_at is null and ${notReplacement(sql, "o")}
       and (o.status = 'confirmed' or (o.status = 'awaiting payment'

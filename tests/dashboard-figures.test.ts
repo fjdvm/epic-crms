@@ -21,10 +21,10 @@ beforeEach(async () => {
     ('c2', 'Jose Reyes', 'jose@example.com')`;
 });
 
-async function order(status: string, at: string, subtotal = 100000, fee: number | null = null, customer = "c1") {
+async function order(status: string, at: string, subtotal = 100000, fee: number | null = null, customer = "c1", total: number | null = null) {
   const [row] = await db.sql<{ id: number }[]>`insert into orders
-    (customer_id, status, subtotal_in_centavos, delivery_fee_in_centavos, created_at)
-    values (${customer}, ${status}, ${subtotal}, ${fee}, ${new Date(at)}) returning id`;
+    (customer_id, status, subtotal_in_centavos, delivery_fee_in_centavos, total_in_centavos, created_at)
+    values (${customer}, ${status}, ${subtotal}, ${fee}, ${total}, ${new Date(at)}) returning id`;
   return row.id;
 }
 
@@ -58,6 +58,19 @@ describe("Dashboard Sales", () => {
     await order("received", "2026-10-25T03:00:00Z", 50000);
 
     expect((await figures(ALL)).sales).toEqual({ ok: true, current: 165000, previous: 0 });
+  });
+
+  it.each(["ready for pickup", "collected"])("counts %s Pickup Orders, like their Delivery twins", async (status) => {
+    await order(status, "2026-10-25T02:00:00Z", 100000);
+
+    expect((await figures(ALL)).sales).toMatchObject({ current: 100000 });
+  });
+
+  it("uses the total Staff confirmed, after any discount, not subtotal plus Delivery fee", async () => {
+    await order("received", "2026-10-25T02:00:00Z", 105600, 15700, "c1", 116020);
+    await order("paid", "2026-10-25T03:00:00Z", 50000, 10000);
+
+    expect((await figures(ALL)).sales).toMatchObject({ current: 116020 + 60000 });
   });
 
   it.each(["placed", "confirmed", "awaiting payment", "cancelled"])("leaves out %s Orders", async (status) => {
@@ -212,6 +225,18 @@ describe("Dashboard Returning Buyers", () => {
     await db.sql`insert into customers (id, full_name, email) values ('w1', 'No Account', 'walk@example.com')`;
 
     expect((await figures(ALL)).returningBuyers).toMatchObject({ current: { share: 0, buyers: 1 } });
+  });
+
+  it("for All time, counts a Buyer with more than one counted Order as Returning", async () => {
+    await order("received", "2025-01-10T02:00:00Z", 1, null, "c1");
+    await order("paid", "2026-10-25T02:00:00Z", 1, null, "c1");
+    await order("paid", "2026-10-25T03:00:00Z", 1, null, "c2");
+    await order("cancelled", "2026-10-25T04:00:00Z", 1, null, "c2");
+
+    const allTime = resolvePeriod("all-time", now);
+    const widgets = await figures(ALL, allTime);
+    expect(widgets.returningBuyers).toMatchObject({ current: { share: 0.5, buyers: 2 }, previous: { share: null, buyers: 0 } });
+    expect(widgets.sales).toMatchObject({ current: 3, previous: 0 });
   });
 
   it("has no share when there are no Buyers", async () => {
