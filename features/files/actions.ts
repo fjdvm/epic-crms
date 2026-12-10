@@ -10,9 +10,10 @@ import { checkFileInfo, filePolicy, isUploadModule, type FileFailure, type FileI
 import { openUpload, sealUpload } from "./reference";
 import { directFileStorage, storageUrl } from "./storage";
 import { validateStoredFile } from "./validation";
+import { confirmMismatch, storageFailure } from "./confirmed";
 import { downloadLinkImage, LINK_INVALID_REASON } from "./link-download";
 
-const unavailable = (): FileFailure => ({ ok: false, reason: "File storage is temporarily unavailable. Please try again." });
+const unavailable = (): FileFailure => storageFailure();
 const MANAGE_REASON = "Only a Manager can manage Payment accounts.";
 const invalid = (): FileFailure => ({ ok: false, reason: "That upload reference is invalid or expired. Attach the file again." });
 
@@ -64,7 +65,7 @@ export async function requestFileUpload(module: UploadModule, file: FileInfo, co
     await auditFile(staff, "file.upload_started", module, { id: pending.id, ...file });
     return { ok: true, uploadUrl: storageUrl(pending.uploadUrl), reference: sealUpload({ ...file, module, staffId: staff.username,
       context: { ticketId: context.ticketId }, fileId: pending.id, phase: "pending", expires: Date.now() + 30 * 60_000 }) };
-  } catch { return unavailable(); }
+  } catch (error) { return storageFailure(error); }
 }
 
 export async function confirmFileUpload(module: UploadModule, reference: string): Promise<ReadyFile | FileFailure> {
@@ -81,23 +82,23 @@ export async function confirmFileUpload(module: UploadModule, reference: string)
     if (!upload || upload.module !== module || upload.staffId !== staff.username || upload.phase !== "pending") return invalid();
     const confirmed = await directFileStorage.confirm(upload.fileId);
     const policy = filePolicy(module);
-    const matches = confirmed.id === upload.fileId && confirmed.status === "active" && confirmed.contentType === upload.contentType &&
-      confirmed.size === upload.size && confirmed.visibility === policy.visibility && confirmed.retentionType === policy.retentionType;
-    const reason = matches ? await validateStoredFile((await directFileStorage.view(upload.fileId)).url, upload, module) : "The uploaded file does not match its declared size or type.";
+    const wrong = confirmMismatch(confirmed, { id: upload.fileId, contentType: upload.contentType, size: upload.size, ...policy });
+    if (wrong.length) console.error(`File storage confirmed a file for ${module} that does not match the upload: ${wrong.join(", ")}`);
+    // A picture's stored size is its cleaned copy's (file-storage strips metadata), and later checks of this reference compare with it.
+    const stored = { ...upload, size: confirmed.size };
+    const reason = wrong.length ? "The uploaded file does not match its declared size or type." : await validateStoredFile((await directFileStorage.view(upload.fileId)).url, stored, module);
     if (reason) {
       await auditFile(staff, "file.uploaded", module, { id: upload.fileId, contentType: upload.contentType, size: upload.size }, { ok: false, reason });
       try { await directFileStorage.remove(upload.fileId); }
       catch { return { ok: false, reason: `${reason} It could not be removed; try confirmation again.`, cleanupFailed: true }; }
       return { ok: false, reason };
     }
-    await auditFile(staff, "file.uploaded", module, { id: upload.fileId, contentType: upload.contentType, size: upload.size });
-    return { ok: true, filename: upload.filename, contentType: upload.contentType, size: upload.size,
-      reference: sealUpload({ ...upload, phase: "ready", expires: Date.now() + 60 * 60_000 }) };
+    await auditFile(staff, "file.uploaded", module, { id: upload.fileId, contentType: upload.contentType, size: stored.size });
+    return { ok: true, filename: upload.filename, contentType: upload.contentType, size: stored.size,
+      reference: sealUpload({ ...stored, phase: "ready", expires: Date.now() + 60 * 60_000 }) };
   } catch (error) {
-    if (error && typeof error === "object" && "status" in error && error.status === 422) {
-      return { ok: false, reason: "The uploaded file does not match its declared size or type. Upload it again." };
-    }
-    return unavailable();
+    console.error(`File storage could not confirm a file for ${module}`, error);
+    return storageFailure(error);
   }
 }
 
@@ -145,5 +146,5 @@ export async function getFileView(module: UploadModule, reference: string): Prom
     if (file.id !== upload.fileId || file.status !== "active") return invalid();
     await auditFile(staff, "file.viewed", module, { id: file.id, contentType: file.contentType, size: file.size });
     return { ok: true, url: storageUrl(file.url), filename: file.filename, contentType: file.contentType, size: file.size };
-  } catch { return unavailable(); }
+  } catch (error) { return storageFailure(error); }
 }

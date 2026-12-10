@@ -15,6 +15,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { requiredMark } from "@/lib/required";
 import { cn } from "@/lib/utils";
 
+import { uploadFile } from "@/features/files/client";
+import type { FileFailure, ReadyFile } from "@/features/files/policy";
 import { openNewTicket, type OpenTicketOutcome } from "./actions";
 import { findCustomerOrders, findCustomers } from "./ticket-choices-client";
 import { IMAGE_REFUSALS, MAX_IMAGE_BYTES } from "./attachments";
@@ -54,9 +56,14 @@ export interface NewTicketActions {
   findCustomers: (term: string, signal?: AbortSignal) => Promise<CustomerChoice[]>;
   findCustomerOrders: (customerId: string, signal?: AbortSignal) => Promise<OrderChoice[]>;
   openNewTicket: (form: FormData) => Promise<OpenTicketOutcome>;
+  /** Stores the image first, as a Ticket reply does; the Ticket then takes only its reference. */
+  uploadImage: (file: File) => Promise<ReadyFile | FileFailure>;
 }
 
-const REAL_ACTIONS: NewTicketActions = { findCustomers, findCustomerOrders, openNewTicket };
+const REAL_ACTIONS: NewTicketActions = {
+  findCustomers, findCustomerOrders, openNewTicket,
+  uploadImage: (file) => uploadFile("Tickets", file, { ticketId: null }),
+};
 
 const CACHE_TTL = 30_000;
 type ChoiceCache<T> = Map<string, { at: number; value: T[] }>;
@@ -103,6 +110,7 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
   const category: TicketCategory = pickedCategory ?? (orderId ? "Order Issue" : "Other");
   const [description, setDescription] = useState("");
   const [image, setImage] = useState<File | null>(null);
+  const uploaded = useRef<{ file: File; reference: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const sending = useRef(false);
   const customerCache = useRef<ChoiceCache<CustomerChoice>>(new Map());
@@ -205,11 +213,19 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
     form.set("priority", priority);
     form.set("category", category);
     form.set("description", description);
-    if (image) form.set("image", image);
 
     sending.current = true;
     startTransition(async () => {
       try {
+        if (image) {
+          // One upload per chosen image: a retry after a refused Ticket reuses it.
+          if (uploaded.current?.file !== image) {
+            const stored = await actions.uploadImage(image);
+            if (!stored.ok) return void toast.error(stored.reason);
+            uploaded.current = { file: image, reference: stored.reference };
+          }
+          form.set("attachment", uploaded.current.reference);
+        }
         const result = await actions.openNewTicket(form);
 
         if (!result.ok) {

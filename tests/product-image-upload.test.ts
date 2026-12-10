@@ -64,6 +64,55 @@ describe("storeImageBytes (product images, uploaded by CREOMS itself)", () => {
   });
 });
 
+describe("storeImageBytes after file-storage cleans the picture (file-storage#39)", () => {
+  /** Rewrites file-storage's confirm answer, as the live service does when it re-encodes a picture without its metadata. */
+  const confirmAnswer = (change: (body: Record<string, unknown>) => Record<string, unknown>) => {
+    const handle = storage.handle;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const response = await handle(request);
+      if (!request.url.endsWith("/confirm") || !response.ok) return response;
+      return Response.json(change(await response.json()));
+    });
+  };
+
+  it("accepts the cleaned picture's smaller size and keeps it in the reference", async () => {
+    confirmAnswer((body) => ({ ...body, size: (body.size as number) - 7 }));
+    const bytes = await png();
+    const result = await storeImageBytes("Orders", "ana", { filename: "jam.png", contentType: "image/png", bytes });
+    expect(result).toMatchObject({ ok: true, size: bytes.length - 7 });
+    if (result.ok) expect(openUpload(result.reference)).toMatchObject({ size: bytes.length - 7 });
+  });
+
+  it("still refuses a File stored with the wrong visibility, and the log names the field", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    confirmAnswer((body) => ({ ...body, visibility: "private" }));
+    const result = await storeImageBytes("Orders", "ana", { filename: "jam.png", contentType: "image/png", bytes: await png() });
+    expect(result.ok).toBe(false);
+    expect(String(error.mock.calls[0][1])).toContain("visibility (expected public, got private)");
+    expect(storage.files.size).toBe(0);
+  });
+
+  it("says storage is busy when the gateway's budget ran out (429)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", async () => Response.json({ error: "rate limit exceeded" }, { status: 429 }));
+    expect(await storeImageBytes("Orders", "ana", { filename: "jam.png", contentType: "image/png", bytes: await png() }))
+      .toEqual({ ok: false, reason: "File storage is busy right now. Wait a minute and try again." });
+  });
+
+  it("names file-storage's own refusal of a picture", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const handle = storage.handle;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      return request.url.endsWith("/confirm")
+        ? Promise.resolve(Response.json({ error: "Unreadable picture", reason: "unreadable-image" }, { status: 422 })) : handle(request);
+    });
+    expect(await storeImageBytes("Orders", "ana", { filename: "jam.png", contentType: "image/png", bytes: await png() }))
+      .toEqual({ ok: false, reason: "This picture could not be read. Save it again as JPG or PNG and try again." });
+  });
+});
+
 describe("POST /api/orders/product-image", () => {
   const post = async (body: FormData | string) => {
     const { POST } = await import("@/app/api/orders/product-image/route");
