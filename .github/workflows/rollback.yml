@@ -24,7 +24,7 @@ jobs:
     env:
       RESOURCE_GROUP: rg-brenraphaels
       CONTAINER_APP: ca-creoms
-      CREOMS_PUBLIC_URL: https://creoms.buildwrite.me
+      CREOMS_PUBLIC_URL: https://creoms.brenraphaels.tech
       AZURE_CORE_ONLY_SHOW_ERRORS: 'true'
     steps:
       - uses: actions/checkout@v4

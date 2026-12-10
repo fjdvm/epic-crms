@@ -9,7 +9,7 @@ const repoRoot = path.resolve(import.meta.dirname, "../..");
 const script = path.join(repoRoot, "scripts/deploy/render-container-app.py");
 
 // Set at deploy time by the workflow, so they are not read from GitHub secrets.
-const fixedKeys = ["PORTAL_URL", "PORTAL_SYSTEM_NAME", "CREOMS_APP_URL", "CREOMS_STOREFRONT_URL", "CREOMS_GATEWAY_URL"];
+const fixedKeys = ["PORTAL_URL", "PORTAL_SYSTEM_NAME", "CREOMS_APP_URL", "CREOMS_LEGACY_HOSTS", "CREOMS_STOREFRONT_URL", "CREOMS_GATEWAY_URL"];
 
 function exampleKeys() {
   const example = readFileSync(path.join(repoRoot, ".env.example"), "utf8");
@@ -77,7 +77,8 @@ describe("render-container-app.py", () => {
       expect(secretNames).toContain(env[key].secretRef);
     }
     expect(env.CREOMS_APP_URL.value).toBe("https://creoms.buildwrite.me");
-    expect(env.PORTAL_URL.value).toBe("https://portal.buildwrite.me");
+    expect(env.PORTAL_URL.value).toBe("https://portal.brenraphaels.tech");
+    expect(env.CREOMS_LEGACY_HOSTS.value).toBe("creoms.buildwrite.me");
     expect(env.CREOMS_STOREFRONT_URL.value).toBe("https://shop.buildwrite.me");
     expect(env.CREOMS_GATEWAY_URL.value).toBe("https://api.buildwrite.me");
   });

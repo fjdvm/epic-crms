@@ -11,9 +11,11 @@ keys = re.findall(r'^([A-Z_]+)=', Path('.env.example').read_text(), re.M)
 # Public values: fixed here, not read from GitHub secrets (the local .env holds localhost ones).
 public_url = os.environ['CREOMS_PUBLIC_URL']
 fixed = {
-    'PORTAL_URL': 'https://portal.buildwrite.me',
+    'PORTAL_URL': 'https://portal.brenraphaels.tech',
     'PORTAL_SYSTEM_NAME': 'CRMS',
     'CREOMS_APP_URL': public_url,
+    # Pages and sign-in on the old host move to CREOMS_APP_URL; its API calls keep working (lib/portal/legacy-host.ts).
+    'CREOMS_LEGACY_HOSTS': 'creoms.buildwrite.me',
     'CREOMS_STOREFRONT_URL': 'https://shop.buildwrite.me',
     'CREOMS_GATEWAY_URL': 'https://api.buildwrite.me',
 }
