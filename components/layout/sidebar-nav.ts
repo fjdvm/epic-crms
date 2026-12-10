@@ -196,7 +196,7 @@ export const systems: SystemItem[] = [
     desc: "Inventory & stock management",
     icon: Package,
     active: false,
-    url: process.env.NEXT_PUBLIC_IMS_URL ?? "https://br-sims.vercel.app/",
+    url: process.env.NEXT_PUBLIC_IMS_URL ?? "https://ims.brenraphaels.tech/",
   },
 ];
 

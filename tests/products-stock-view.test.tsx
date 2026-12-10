@@ -239,6 +239,6 @@ it("never says the IMS could not be reached while it shows the copy", () => {
 it("opens the IMS Finished Products page from Open IMS, in a new tab", () => {
   render(<StockHeader />);
   const link = screen.getByRole("link", { name: "Open IMS" }) as HTMLAnchorElement;
-  expect(link.href).toBe("https://br-sims.vercel.app/inventory/finished-products");
+  expect(link.href).toBe("https://ims.brenraphaels.tech/inventory/finished-products");
   expect(link.target).toBe("_blank");
 });

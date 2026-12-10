@@ -11,7 +11,7 @@ import type { LossWriteOffItem } from "@/lib/storefront";
 
 import { retryLossWriteOff } from "./loss-write-off-actions";
 
-const IMS_URL = (process.env.NEXT_PUBLIC_IMS_URL ?? "https://br-sims.vercel.app/").replace(/\/?$/, "/");
+const IMS_URL = (process.env.NEXT_PUBLIC_IMS_URL ?? "https://ims.brenraphaels.tech/").replace(/\/?$/, "/");
 
 function State({ item }: { item: LossWriteOffItem }) {
   if (item.state === "sent") {

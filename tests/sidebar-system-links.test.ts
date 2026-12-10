@@ -5,7 +5,7 @@ const links = [
   ["Customer Relation and Ecommerce Ordering Management System", "NEXT_PUBLIC_CRMS_URL", "https://creoms.buildwrite.me/"],
   ["Human Resource Management System", "NEXT_PUBLIC_HRMS_URL", "https://hrms.brenraphaels.tech/"],
   ["Point of Sale System", "NEXT_PUBLIC_POS_URL", "https://web-pos-alpha-vert.vercel.app/"],
-  ["Inventory Management System", "NEXT_PUBLIC_IMS_URL", "https://br-sims.vercel.app/"],
+  ["Inventory Management System", "NEXT_PUBLIC_IMS_URL", "https://ims.brenraphaels.tech/"],
 ] as const;
 
 afterEach(() => {

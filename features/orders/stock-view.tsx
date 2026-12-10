@@ -125,7 +125,7 @@ const peso = (value: number | null) => (value === null ? "–" : `₱${value.toL
 
 /** "Open IMS" goes straight to the IMS Finished Products page, where products and their stock are changed. */
 export const IMS_FINISHED_PRODUCTS_URL = new URL("inventory/finished-products",
-  (process.env.NEXT_PUBLIC_IMS_URL ?? "https://br-sims.vercel.app/").replace(/\/?$/, "/")).toString();
+  (process.env.NEXT_PUBLIC_IMS_URL ?? "https://ims.brenraphaels.tech/").replace(/\/?$/, "/")).toString();
 
 /** Shared by the page and its loading state, so the Open IMS button never pops in after load. */
 export function StockHeader() {

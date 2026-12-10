@@ -12,7 +12,7 @@ env:
     NEXT_PUBLIC_CRMS_URL=https://creoms.brenraphaels.tech/
     NEXT_PUBLIC_HRMS_URL=https://hrms.brenraphaels.tech/
     NEXT_PUBLIC_POS_URL=https://web-pos-alpha-vert.vercel.app/
-    NEXT_PUBLIC_IMS_URL=https://br-sims.vercel.app/
+    NEXT_PUBLIC_IMS_URL=https://ims.brenraphaels.tech/
     NEXT_DEPLOYMENT_ID=${{ github.sha }}
 jobs:
   changes:
