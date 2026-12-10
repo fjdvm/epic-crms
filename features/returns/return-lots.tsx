@@ -14,6 +14,8 @@ import type { ReturnItem, ReturnStatus } from "./returns";
 
 const IMS_URL = (process.env.NEXT_PUBLIC_IMS_URL ?? "https://ims.brenraphaels.tech/").replace(/\/?$/, "/");
 
+const labelDate = (day: string) => formatDate(new Date(`${day.slice(0, 10)}T00:00:00+08:00`));
+
 /** What IMS says about one lot code, in plain words. `undefined` while it is still being checked. */
 export function LotCheckBadge({ check }: { check: ReturnLotCheck | undefined | null }) {
   if (check === undefined) return <span className="inline-flex items-center gap-1 text-xs text-[#6e6680]"><Loader2 className="size-3 animate-spin" aria-hidden />Checking IMS…</span>;
@@ -21,9 +23,18 @@ export function LotCheckBadge({ check }: { check: ReturnLotCheck | undefined | n
   if (check.result === "missing") return <Badge variant="outline">No lot code</Badge>;
   if (check.result === "not-found") return <Badge variant="destructive">Not found in IMS</Badge>;
   if (check.result === "other-product") return <Badge variant="destructive">Different product</Badge>;
+  if (check.result === "expiry-mismatch") {
+    return (
+      <Badge variant="destructive">
+        Expiry does not match IMS{check.customerExpiryDate ? ` · Customer ${labelDate(check.customerExpiryDate)}` : ""}{check.expiryDate ? ` · IMS ${labelDate(check.expiryDate)}` : ""}
+      </Badge>
+    );
+  }
+  if (check.result !== "found") return <Badge variant="outline">IMS not reachable</Badge>;
+  const matches = Boolean(check.expiryDate && check.customerExpiryDate);
   return (
     <Badge variant="secondary" className="bg-[#e8f5ec] text-[#166534]">
-      Found in IMS{check.expiryDate ? ` · exp ${formatDate(new Date(`${check.expiryDate}T00:00:00+08:00`))}` : ""}
+      Found in IMS{check.expiryDate ? ` · exp ${labelDate(check.expiryDate)}` : ""}{matches ? " · matches" : ""}
     </Badge>
   );
 }
@@ -44,7 +55,8 @@ function WriteOffStatus({ item }: { item: ReturnItem }) {
 /**
  * Each returned item's lot code (owner's decision, 2026-12-06): whether it exists in IMS, and the IMS Stock Write-Off opened
  * after the refund. Only the Customer enters lot codes; nobody in CREOMS changes them, and a code IMS does not know has
- * already rejected the Return automatically (owner's decision, 2026-12-08). Retrying the write-off is a Manager's and waits for IMS.
+ * already rejected the Return automatically (owner's decision, 2026-12-08), as has an expiry date matching none of the
+ * Return's lots in IMS (owner's decision, 2026-12-11). Retrying the write-off is a Manager's and waits for IMS.
  */
 export function ReturnLots({ id, items, checks, role }: {
   id: number; status: ReturnStatus; items: ReturnItem[]; checks: ReturnLotCheck[] | null | undefined; role?: ShopRole | null;
@@ -99,7 +111,7 @@ export function ReturnLots({ id, items, checks, role }: {
       )}
       {retryMessage && <p role="alert" className="text-sm text-[#9a3412]">{retryMessage}</p>}
       <p className="text-xs text-[#6e6680]">
-        Only the Customer enters lot codes, read off the label. A code IMS does not have rejects the request automatically; an approved refund opens a Stock Write-Off in IMS.
+        Only the Customer enters lot codes and the expiry date, read off the label. A code IMS does not have, or an expiry date that matches none of the lots in IMS, rejects the request automatically; an approved refund opens a Stock Write-Off in IMS.
       </p>
     </div>
   );

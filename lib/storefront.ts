@@ -826,11 +826,15 @@ export async function inspectStorefrontReturn(id: number, update: ReturnInspecti
   } catch { return { ok: false, reason: uncertain }; }
 }
 
-/** Whether a returned item's lot code is in IMS and holds that product (owner's decision, 2026-12-06). */
+/**
+ * Whether a returned item's lot code is in IMS and holds that product (owner's decision, 2026-12-06), and whether IMS's
+ * expiry for the lot matches the date the Customer entered (`expiry-mismatch`, owner's decision, 2026-12-11).
+ */
 export type ReturnLotCheck = {
   orderLineId: number; lotCode: string | null;
-  result: "found" | "other-product" | "not-found" | "missing" | "unavailable";
-  expiryDate?: string | null; productionDate?: string | null; quantityRemaining?: number;
+  result: "found" | "expiry-mismatch" | "other-product" | "not-found" | "missing" | "unavailable";
+  /** IMS's expiry for the lot; `customerExpiryDate` is the one date the Customer entered for the Return. */
+  expiryDate?: string | null; customerExpiryDate?: string | null; productionDate?: string | null; quantityRemaining?: number;
 };
 export type ReturnWriteOffItem = { orderLineId: number; state: "sent" | "failed"; number: string | null; error: string | null };
 
