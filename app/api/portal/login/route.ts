@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { HANDOFF_COOKIE, CALLBACK_PATH, portalConfig } from "@/lib/portal/config";
+import { legacyHostRedirect } from "@/lib/portal/legacy-host";
 import { challengeFor, newState, newVerifier } from "@/lib/portal/pkce";
 import { safeReturnTo } from "@/lib/portal/return-to";
 
@@ -7,6 +8,10 @@ export const dynamic = "force-dynamic";
 
 /** Starts the handoff: remembers the page asked for and sends the browser to the Portal. */
 export function GET(request: NextRequest) {
+  // Start on the public host: the handoff cookie must be set where the Portal calls back.
+  const moved = legacyHostRedirect(request);
+  if (moved) return moved;
+
   const { portalUrl, systemName, callbackUrl } = portalConfig();
   const returnTo = safeReturnTo(request.nextUrl.searchParams.get("returnTo"));
   const state = newState();

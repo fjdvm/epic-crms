@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { devBypassEnabled } from "@/lib/portal/dev-bypass";
 import { SESSION_COOKIE, SIGNING_IN_PATH } from "@/lib/portal/config";
+import { legacyHostRedirect } from "@/lib/portal/legacy-host";
 import { checkBurst, isRateLimitTarget } from "@/lib/rate-limit/burst";
 import { getLimiter } from "@/lib/rate-limit/limiter";
 
@@ -16,6 +17,9 @@ async function burstLimited(request: NextRequest): Promise<Response | null> {
 }
 
 export async function proxy(request: NextRequest) {
+  const moved = legacyHostRedirect(request);
+  if (moved) return moved;
+
   const { pathname, search } = request.nextUrl;
   const returnTo = `${pathname}${search}`;
 

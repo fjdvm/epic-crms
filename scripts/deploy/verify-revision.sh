@@ -25,8 +25,8 @@ fqdn=$(az containerapp show -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" --query pro
 curl --fail --silent --show-error --retry 8 --retry-delay 5 --retry-all-errors "https://$fqdn/api/health" \
   || fail "https://$fqdn/api/health did not return success"
 bound=$(az containerapp show -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
-  --query "properties.configuration.ingress.customDomains[?name=='creoms.buildwrite.me' && bindingType=='SniEnabled'] | length(@)" -o tsv)
-[ "$bound" = 1 ] || fail 'creoms.buildwrite.me is not bound with SniEnabled'
+  --query "properties.configuration.ingress.customDomains[?name=='${CREOMS_PUBLIC_URL#https://}' && bindingType=='SniEnabled'] | length(@)" -o tsv)
+[ "$bound" = 1 ] || fail "${CREOMS_PUBLIC_URL#https://} is not bound with SniEnabled"
 curl --fail --silent --show-error --retry 8 --retry-delay 5 --retry-all-errors "$CREOMS_PUBLIC_URL/api/health" \
   || fail "$CREOMS_PUBLIC_URL/api/health did not return success"
 echo "Healthy revision: $revision ($CREOMS_IMAGE)" >> "$GITHUB_STEP_SUMMARY"

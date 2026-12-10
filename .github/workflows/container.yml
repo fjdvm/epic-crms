@@ -8,8 +8,8 @@ permissions:
   contents: read
 env:
   SYSTEM_BUILD_ARGS: |
-    NEXT_PUBLIC_HOST_URL=https://portal.buildwrite.me/
-    NEXT_PUBLIC_CRMS_URL=https://creoms.buildwrite.me/
+    NEXT_PUBLIC_HOST_URL=https://portal.brenraphaels.tech/
+    NEXT_PUBLIC_CRMS_URL=https://creoms.brenraphaels.tech/
     NEXT_PUBLIC_HRMS_URL=https://hrms.buildwrite.me/
     NEXT_PUBLIC_POS_URL=https://web-pos-alpha-vert.vercel.app/
     NEXT_PUBLIC_IMS_URL=https://br-sims.vercel.app/
@@ -217,7 +217,7 @@ jobs:
     env:
       RESOURCE_GROUP: rg-brenraphaels
       CONTAINER_APP: ca-creoms
-      CREOMS_PUBLIC_URL: https://creoms.buildwrite.me
+      CREOMS_PUBLIC_URL: https://creoms.brenraphaels.tech
     steps:
       - uses: actions/checkout@v4
       - uses: azure/login@v2
