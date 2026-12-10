@@ -4,7 +4,7 @@ const links = [
   ["Enterprise Portal", "NEXT_PUBLIC_HOST_URL", "https://portal.buildwrite.me/"],
   ["Customer Relation and Ecommerce Ordering Management System", "NEXT_PUBLIC_CRMS_URL", "https://creoms.buildwrite.me/"],
   ["Human Resource Management System", "NEXT_PUBLIC_HRMS_URL", "https://hrms.brenraphaels.tech/"],
-  ["Point of Sale System", "NEXT_PUBLIC_POS_URL", "https://web-pos-alpha-vert.vercel.app/"],
+  ["Point of Sale System", "NEXT_PUBLIC_POS_URL", "https://pos.brenraphaels.tech/"],
   ["Inventory Management System", "NEXT_PUBLIC_IMS_URL", "https://ims.brenraphaels.tech/"],
 ] as const;
 

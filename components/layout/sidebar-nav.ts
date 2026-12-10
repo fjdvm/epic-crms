@@ -188,7 +188,7 @@ export const systems: SystemItem[] = [
     desc: "Retail & register checkout",
     icon: CreditCard,
     active: false,
-    url: process.env.NEXT_PUBLIC_POS_URL ?? "https://web-pos-alpha-vert.vercel.app/",
+    url: process.env.NEXT_PUBLIC_POS_URL ?? "https://pos.brenraphaels.tech/",
   },
   {
     fullName: "Inventory Management System",
