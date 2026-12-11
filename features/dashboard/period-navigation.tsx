@@ -8,12 +8,14 @@ import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { toggleVariants } from "@/components/ui/toggle-variants";
 import { cn } from "@/lib/utils";
 
-import { PERIOD_LABELS, PERIOD_PRESETS, type PeriodPreset } from "./period";
+import { PERIOD_LABELS, PERIOD_PRESETS } from "./period";
 
 interface PeriodState {
   preset: string;
   select: (preset: string) => void;
   basePath: string;
+  /** The caller switches periods on the client, so the chips need no server prefetch. */
+  client: boolean;
 }
 
 /** Period links look like the shadcn chip toggles but stay links, so they prefetch and open in a new tab. */
@@ -28,10 +30,13 @@ function usePeriod() {
   return state;
 }
 
-/** Highlight the chosen period immediately; let navigation reuse cached figures without forcing skeletons. */
+/**
+ * Highlight the chosen period immediately. With `onSelect` the caller switches the period on the client (the Summary
+ * and Delivery reports); without it, navigation reuses cached figures without forcing skeletons.
+ */
 export function PeriodNavigation({
-  preset, basePath = "/dashboard", children,
-}: { preset: string; basePath?: string; children: React.ReactNode }) {
+  preset, basePath = "/dashboard", onSelect, children,
+}: { preset: string; basePath?: string; onSelect?: (preset: string) => void; children: React.ReactNode }) {
   const router = useRouter();
   const [, startTransition] = useTrackedTransition();
   const [optimistic, setOptimistic] = useOptimistic(preset);
@@ -43,7 +48,11 @@ export function PeriodNavigation({
     });
   };
 
-  return <PeriodContext.Provider value={{ preset: optimistic, select, basePath }}>{children}</PeriodContext.Provider>;
+  const value = onSelect
+    ? { preset, select: onSelect, basePath, client: true }
+    : { preset: optimistic, select, basePath, client: false };
+
+  return <PeriodContext.Provider value={value}>{children}</PeriodContext.Provider>;
 }
 
 /**
@@ -57,7 +66,7 @@ export function PeriodPicker({
 }: {
   presets?: readonly string[]; labels?: Record<string, string>; prefetch?: boolean;
 } = {}) {
-  const { preset, select, basePath } = usePeriod();
+  const { preset, select, basePath, client } = usePeriod();
 
   return (
     <>
@@ -66,7 +75,7 @@ export function PeriodPicker({
           <Link
             key={p}
             href={`${basePath}?period=${p}`}
-            prefetch={prefetch || undefined}
+            prefetch={client ? false : prefetch || undefined}
             aria-current={p === preset ? "true" : undefined}
             data-state={p === preset ? "on" : "off"}
             onClick={(event) => {

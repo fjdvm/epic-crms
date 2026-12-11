@@ -1,28 +1,30 @@
 import { BackButton } from "@/components/shared/back-button";
 import { redirect } from "next/navigation";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { PERIOD_PRESETS, resolvePeriod } from "@/features/dashboard/period";
-import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navigation";
+import { PeriodPicker } from "@/features/dashboard/period-navigation";
+import { DeliveryReportFigures, DeliveryReportPeriods } from "@/features/reports/delivery-report-periods";
 import { loadFulfilmentReport, mayReadFulfilmentReport } from "@/features/reports/fulfilment-report";
-import { FulfilmentReportView } from "@/features/reports/fulfilment-report-view";
 import { FULFILMENT_MODULE, NO_ACCESS_PATH } from "@/lib/portal/config";
 import { requireModule } from "@/lib/portal/staff";
 import { ticketsDatabase } from "@/lib/tickets-db";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-/** Access: CREOMS Manager (CEO and VP included), Admin (view). Staff are sent to the no-access page. */
+/**
+ * Access: CREOMS Manager (CEO and VP included), Admin (view). Staff are sent to the no-access page.
+ * The figures stream in and later period clicks switch on the client, so the page never re-renders for a period.
+ */
 export default async function FulfilmentReportsPage({ searchParams }: { searchParams: SearchParams }) {
   const staff = await requireModule(FULFILMENT_MODULE);
   if (!mayReadFulfilmentReport(staff.role)) redirect(NO_ACCESS_PATH);
 
   const raw = (await searchParams).period;
   const preset = PERIOD_PRESETS.find((p) => p === (Array.isArray(raw) ? raw[0] : raw)) ?? "7-days";
-  const result = await loadFulfilmentReport(ticketsDatabase, { role: staff.role, period: resolvePeriod(preset, new Date()) });
+  const report = loadFulfilmentReport(ticketsDatabase, { role: staff.role, period: resolvePeriod(preset, new Date()) });
 
   return (
-    <PeriodNavigation preset={preset} basePath="/delivery/reports">
+    <DeliveryReportPeriods preset={preset} report={report}>
       <div className="flex flex-col gap-4 px-4 py-5 sm:px-8">
         <BackButton href="/delivery" label="Delivery" />
         <div className="space-y-1">
@@ -30,15 +32,8 @@ export default async function FulfilmentReportsPage({ searchParams }: { searchPa
           <p className="text-sm leading-[normal] text-[#71717a]">How fast and how reliably Orders reach Customers.</p>
         </div>
         <PeriodPicker />
-        {result.ok ? (
-          <FulfilmentReportView figures={result.figures} />
-        ) : (
-          <Alert variant="destructive">
-            <AlertTitle>Delivery reports are temporarily unavailable</AlertTitle>
-            <AlertDescription>CREOMS could not read the store&apos;s Orders. Reload to try again.</AlertDescription>
-          </Alert>
-        )}
+        <DeliveryReportFigures />
       </div>
-    </PeriodNavigation>
+    </DeliveryReportPeriods>
   );
 }
