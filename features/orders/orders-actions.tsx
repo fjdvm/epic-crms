@@ -14,26 +14,9 @@ import type { ShopRole } from "@/lib/portal/roles";
 import { OrderActionDialog, type ChangeResult } from "./action-dialog";
 import { cancelOrder, quoteDeliveryFee, rejectOrder } from "./actions";
 import { restartCancelledOrderRefund } from "./refund-actions";
-import { recordAskGcashFirst } from "./cod-actions";
 import { CodConfirmPanel, type CodFlagLine } from "./cod-confirm";
-import type { CodChoice } from "./cod-flags";
 import { CancelReasonField, useCancelReason } from "./cancel-reason-field";
 import { CANCELLABLE_STATUSES, type OrderDetail } from "./orders";
-
-/** With flags, Staff must pick what to do first; "ask for GCash" leaves the Order as it is and only logs the choice. */
-function useCodChoice(order: OrderDetail, flags: readonly CodFlagLine[], confirmRun: (choice?: CodChoice) => Promise<ChangeResult>, confirmed: string) {
-  const [choice, setChoice] = useState<CodChoice | null>(null);
-  const flagged = flags.length > 0;
-  const asking = choice === "ask-gcash";
-  return {
-    disabled: flagged && choice === null,
-    run: () => (asking ? recordAskGcashFirst(order.id) : confirmRun(flagged ? choice ?? undefined : undefined)),
-    successMessage: asking ? `Order #${order.id} left as it is. Ask the Customer to pay by GCash first.` : confirmed,
-    panel: flagged ? <CodConfirmPanel flags={flags} choice={choice} onChoose={setChoice} /> : null,
-    flagged,
-    asking,
-  };
-}
 
 /** Subtotal + Delivery Fee = Total, shown before Confirm Order; the Delivery fee is "—" until Staff enter it. */
 function TotalFormula({ order, fee }: { order: OrderDetail; fee: number | null }) {
@@ -127,7 +110,6 @@ export function QuoteFee({ order, flags, open, onOpenChange }: {
   const accountId = picked || (accounts.length === 1 ? accounts[0].id : "");
   const free = order.freeDelivery?.qualifies === true;
   const fee = free ? 0 : parsePesos(text);
-  const cod = useCodChoice(order, flags, (choice) => quoteDeliveryFee(order.id, fee as number, order.subtotal + (fee as number), choice, accountId || undefined), `Order #${order.id} confirmed with a ${formatPesos(fee ?? 0)} Delivery fee.`);
 
   return (
     <OrderActionDialog
@@ -136,14 +118,14 @@ export function QuoteFee({ order, flags, open, onOpenChange }: {
       onOpenChange={onOpenChange}
       title={`Confirm Order #${order.id}?`}
       description={free ? "This Order qualifies for free delivery. Confirming it charges no Delivery fee." : quoted !== null ? "The Delivery fee is the Lalamove quote the Customer saw at checkout. Confirming sends the Customer an email with the total to pay." : "Enter the Delivery fee. Confirming sends the Customer an email with the total to pay."}
-      confirm={cod.asking ? "Save" : cod.flagged ? "Save & continue" : "Confirm order"}
-      busy={cod.asking ? "Saving…" : "Confirming…"}
-      disabled={cod.disabled || (!cod.asking && (fee === null || (accounts.length > 0 && !accountId)))}
-      run={cod.run}
-      successMessage={cod.successMessage}
+      confirm="Confirm order"
+      busy="Confirming…"
+      disabled={fee === null || (accounts.length > 0 && !accountId)}
+      run={() => quoteDeliveryFee(order.id, fee as number, order.subtotal + (fee as number), undefined, accountId || undefined)}
+      successMessage={`Order #${order.id} confirmed with a ${formatPesos(fee ?? 0)} Delivery fee.`}
     >
       <OrderSummary order={order} />
-      {cod.panel}
+      {flags.length > 0 && <CodConfirmPanel flags={flags} />}
       {accounts.length > 0 && (
         <div className="space-y-1.5">
           <Label required htmlFor="payment-account" className="text-[13px] font-medium text-foreground">Payment account</Label>

@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { quoteDeliveryFee } from "@/features/orders/actions";
-import { recordAskGcashFirst } from "@/features/orders/cod-actions";
 import { OrderListView } from "@/features/orders/order-list";
 import { OrdersActions } from "@/features/orders/orders-actions";
 import type { OrderDetail, OrderList } from "@/features/orders/orders";
@@ -30,42 +29,32 @@ function openQuote() {
 }
 
 describe("COD confirm dialog", () => {
-  it("shows which rule fired, no scores, and needs a choice before saving", () => {
+  it("shows which rule fired, no scores, and asks nothing before confirming", () => {
     render(<OrdersActions order={order} codFlags={flags} />);
     openQuote();
     const panel = screen.getByTestId("cod-confirm");
     expect(panel.textContent).toContain("First order over the set amount");
     expect(panel.textContent).toContain("No earlier Orders on this account");
     expect(panel.textContent).not.toMatch(/%|score|risk/i);
-    expect(screen.getByRole("button", { name: "Save & continue" })).toHaveProperty("disabled", true);
+    expect(screen.queryByText("What do you want to do?")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getByRole("button", { name: "Confirm order" })).toHaveProperty("disabled", false);
   });
 
-  it("confirms with the chosen option", async () => {
+  it("confirms a flagged Order without a choice", async () => {
     vi.mocked(quoteDeliveryFee).mockResolvedValue({ ok: true, order: { id: 1058, status: "confirmed", deliveryFeeInCentavos: 15000 } });
     render(<OrdersActions order={order} codFlags={flags} />);
     openQuote();
-    fireEvent.click(screen.getByLabelText("Call to confirm, then confirm the order"));
-    fireEvent.click(screen.getByRole("button", { name: "Save & continue" }));
-    await waitFor(() => expect(quoteDeliveryFee).toHaveBeenCalledWith(1058, 15000, 234000, "call-first", undefined));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm order" }));
+    await waitFor(() => expect(quoteDeliveryFee).toHaveBeenCalledWith(1058, 15000, 234000, undefined, undefined));
     expect(toast.success).toHaveBeenCalledWith("Order #1058 confirmed with a ₱150.00 Delivery fee.");
-  });
-
-  it("asking for GCash first logs the choice and does not confirm", async () => {
-    vi.mocked(recordAskGcashFirst).mockResolvedValue({ ok: true });
-    render(<OrdersActions order={order} codFlags={flags} />);
-    openQuote();
-    fireEvent.click(screen.getByLabelText("Ask the customer to pay by GCash first"));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(recordAskGcashFirst).toHaveBeenCalledWith(1058));
-    expect(quoteDeliveryFee).not.toHaveBeenCalled();
   });
 
   it("says why when the server refuses", async () => {
     vi.mocked(quoteDeliveryFee).mockResolvedValue({ ok: false, reason: "Order already changed; refresh it before trying again." });
     render(<OrdersActions order={order} codFlags={flags} />);
     openQuote();
-    fireEvent.click(screen.getByLabelText("Confirm as is"));
-    fireEvent.click(screen.getByRole("button", { name: "Save & continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm order" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Order already changed; refresh it before trying again."));
   });
 
