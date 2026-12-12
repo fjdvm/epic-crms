@@ -238,7 +238,7 @@ export function buildInsights(facts: InsightFacts): Insight[] {
       key: "payments:expiring", category: "payments", module: PAYMENTS_MODULE,
       priority: expiring.orders >= 3 ? "high" : "watch", confidence: "high", confidenceReason: "High because it comes from each Order's saved payment deadline.",
       headline: `${plural(expiring.orders, "unpaid Order")} will auto-cancel within ${RULES.expiringHours} hours`,
-      basedOn: `GCash, Maya or bank transfer Orders not yet paid through Xendit, worth ${formatPesos(expiring.value)}`,
+      basedOn: `Online (QR Ph, or older GCash, Maya or bank) Orders not yet paid through Xendit, worth ${formatPesos(expiring.value)}`,
       steps: [
         "Listed the online-payment Orders that are still unpaid.",
         `Kept the ${plural(expiring.orders, "Order")} whose payment deadline falls within ${RULES.expiringHours} hours.`,

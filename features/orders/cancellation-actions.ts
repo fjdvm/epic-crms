@@ -77,7 +77,7 @@ export async function settleDispatchedCancellation(id: number, requestId: string
     if (!approved) return refused({ ok: false, reason: "A Manager must approve this cancellation first." });
     const [order] = await database()`select status, payment_method from public.orders where id = ${id}`;
     if (!order || order.status !== "dispatched") return refused({ ok: false, reason: "Only a dispatched Order can be cancelled here. Refresh the Order." });
-    const prepaid = ["gcash", "maya", "bank-transfer"].includes(order.payment_method);
+    const prepaid = ["qrph", "gcash", "maya", "bank-transfer"].includes(order.payment_method);
     if (!prepaid && order.payment_method !== "cash-on-delivery") return refused({ ok: false, reason: "This payment method needs reconciliation first." });
     if (!prepaid && form && form.getAll("proof").length) return refused({ ok: false, reason: "Cash on Delivery has no refund." });
     const [amount] = await database()`select coalesce(sum(quantity::bigint * price_in_centavos),0)::text as selling from public.order_lines where order_id = ${id}`;

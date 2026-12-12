@@ -45,7 +45,7 @@ describe("the dashboard with Cash on Delivery", () => {
   });
 
   it("names Cash on Delivery in How customers pay", () => {
-    expect(Object.keys(METHOD_LABELS)).toEqual(["gcash", "maya", "bank-transfer", "cash-on-delivery"]);
+    expect(Object.keys(METHOD_LABELS)).toEqual(["qrph", "gcash", "maya", "bank-transfer", "cash-on-delivery"]);
   });
 });
 

@@ -160,7 +160,7 @@ export function drawDashboard(
   const sideBySide: (TableSpec & { title: string; description?: string })[] = [];
   const payment = figures.paymentAndReceiving;
   if (!failed("How customers pay", payment) && payment?.ok) {
-    const labels: Record<string, string> = { gcash: "GCash", maya: "Maya", "bank-transfer": "Bank transfer", "cash-on-delivery": "Cash on Delivery" };
+    const labels: Record<string, string> = { qrph: "QR Ph", gcash: "GCash", maya: "Maya", "bank-transfer": "Bank transfer", "cash-on-delivery": "Cash on Delivery" };
     const rows = payment.payment;
     sideBySide.push({
       title: "How customers pay", description: PAYMENT_NOTE, head: ["Payment method", "Orders", "Sales"], widths: [0.44, 0.2, 0.36], right: [1, 2],
