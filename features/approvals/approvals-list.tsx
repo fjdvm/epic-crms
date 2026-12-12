@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import Link from "next/link";
 import { useOptimistic, useState } from "react";
 
@@ -39,7 +40,8 @@ function Decide({ request, onOptimistic }: { request: ApprovalView; onOptimistic
       >
         <div className="space-y-1.5">
           <Label required htmlFor={`decline-${request.id}`} className="text-[13px] font-medium">Reason</Label>
-          <Textarea id={`decline-${request.id}`} aria-required value={reason} onChange={e => setReason(e.target.value)} placeholder="Why this is declined" />
+          <Textarea maxLength={1000} id={`decline-${request.id}`} aria-required value={reason} onChange={e => setReason(e.target.value)} placeholder="Why this is declined" />
+          <CharCount value={reason} max={1000} />
         </div>
       </OrderActionDialog>
       <OrderActionDialog

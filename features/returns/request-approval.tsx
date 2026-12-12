@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { useState } from "react";
 
 import { Label } from "@/components/ui/label";
@@ -56,7 +57,8 @@ export function RequestApproval({ id, number, steps }: { id: number; number: str
       </fieldset>
       <div className="space-y-1.5">
         <Label required htmlFor={`request-note-${id}`} className="text-[13px] font-medium text-foreground">Note for the Manager</Label>
-        <Textarea id={`request-note-${id}`} aria-required value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why you suggest this" />
+        <Textarea maxLength={1000} id={`request-note-${id}`} aria-required value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why you suggest this" />
+        <CharCount value={note} max={1000} />
       </div>
     </OrderActionDialog>
   );
@@ -124,7 +126,8 @@ export function RequestDecision({ id, number, inWindow, reason, label }: { id: n
       </fieldset>
       <div className="space-y-1.5">
         <Label required htmlFor={`decide-note-${id}`} className="text-[13px] font-medium text-foreground">Note for the Manager</Label>
-        <Textarea id={`decide-note-${id}`} aria-required value={note} onChange={(e) => setNote(e.target.value)} placeholder="What you checked and what you suggest" />
+        <Textarea maxLength={1000} id={`decide-note-${id}`} aria-required value={note} onChange={(e) => setNote(e.target.value)} placeholder="What you checked and what you suggest" />
+        <CharCount value={note} max={1000} />
       </div>
     </OrderActionDialog>
   );
@@ -153,6 +156,7 @@ export function RequestLotCheckReview({ id, number }: { id: number; number: stri
         <Label required htmlFor={`review-note-${id}`} className="text-[13px] font-medium text-foreground">Note for the Manager</Label>
         <Textarea id={`review-note-${id}`} aria-required value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)}
           placeholder="Why it should be looked at again, e.g. the photo shows lot code 24A-118" />
+        <CharCount value={note} max={1000} />
       </div>
     </OrderActionDialog>
   );

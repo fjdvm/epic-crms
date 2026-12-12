@@ -285,18 +285,18 @@ describe("live Conversation", () => {
     expect(screen.getAllByText("Sorry for the wait")).toHaveLength(1);
   });
 
-  it("says under the box when a reply is too long and does not send it", async () => {
+  it("stops a reply at 5,000 characters and counts them under the box", async () => {
     vi.mocked(reply).mockReset();
     renderConversation(fakeRelay().connect);
     const box = screen.getByLabelText("Write a reply") as HTMLTextAreaElement;
+    expect(box.getAttribute("maxLength")).toBe("5000");
+    expect(screen.getByText("0/5,000")).toBeTruthy();
     await userEvent.click(box);
     await userEvent.paste("x".repeat(5001));
 
-    expect(box.getAttribute("aria-invalid")).toBe("true");
-    expect(document.getElementById(box.getAttribute("aria-describedby")!)?.textContent).toBe("That reply is too long. Keep it to 5,000 characters or fewer.");
-    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
-    await userEvent.keyboard("{Enter}");
-    expect(reply).not.toHaveBeenCalled();
+    expect(box.value).toHaveLength(5000);
+    expect(screen.getByText("5,000/5,000")).toBeTruthy();
+    expect(box.getAttribute("aria-invalid")).toBeNull();
   });
 
   it("sends on Enter and starts a new line on Shift+Enter", async () => {

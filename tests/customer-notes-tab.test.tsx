@@ -31,15 +31,13 @@ it("confirms before adding, shows saving immediately, and rolls back with the re
   expect(screen.getByText("No Customer notes yet")).toBeTruthy();
 });
 
-it("rejects blank and over-limit text and counts Unicode characters", () => {
+it("rejects blank text, and stops at 2,000 Unicode characters", () => {
   render(<View />);
   fireEvent.click(screen.getByRole("button", { name: "Save note" }));
   expect(screen.getByRole("alert").textContent).toContain("Write a Customer note before saving.");
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "😀".repeat(2001) } });
-  expect(screen.getByText("2,001 / 2,000")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Save note" }));
-  expect(screen.getByRole("alert").textContent).toContain("at most 2,000 characters");
-  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByText("2,000/2,000")).toBeTruthy();
+  expect(Array.from((screen.getByRole("textbox") as HTMLTextAreaElement).value)).toHaveLength(2000);
   expect(add).not.toHaveBeenCalled();
 });
 

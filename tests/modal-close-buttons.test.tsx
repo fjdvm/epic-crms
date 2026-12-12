@@ -12,7 +12,7 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.f
 afterEach(cleanup);
 
 // Owner's rule: no corner X on any modal or drawer; it closes through a Cancel or Close button (or Esc).
-// One exception (2026-12-04): the Copilot drawer closes from an X in its top-left corner (tests/ai-advisor-drawer.test.tsx).
+// Since 2026-12-12 there is no exception: the Copilot drawer and the image viewer close from a Close button too.
 describe("modals and drawers have no corner X", () => {
   it("a dialog draws no close button of its own", () => {
     render(

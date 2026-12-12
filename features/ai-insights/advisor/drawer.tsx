@@ -1,10 +1,11 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Sparkles, RotateCcw, SendHorizontal, X } from "lucide-react";
+import { Sparkles, RotateCcw, SendHorizontal } from "lucide-react";
 
 import { AiMark } from "@/components/ui/ai-mark";
 import { Button } from "@/components/ui/button";
@@ -183,12 +184,6 @@ export function CopilotDrawer({ permittedPages, initialLeft }: { permittedPages:
         <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-[28rem]">
           <div className="flex flex-col gap-1 border-b border-[#f0edf4] px-5 pb-4 pt-5">
             <div className="flex items-center gap-2">
-              <SheetClose asChild>
-                <button type="button" aria-label="Close copilot" title="Close"
-                  className="-ml-1 rounded-lg p-1 text-[#71717a] transition hover:bg-[#f5f0fa] hover:text-[#18181b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b794d6]">
-                  <X className="size-4" aria-hidden />
-                </button>
-              </SheetClose>
               <SheetTitle className="flex items-center gap-1.5 text-base font-semibold text-[#18181b]"><AiMark size="md" />Copilot</SheetTitle>
               <span className="inline-flex items-center gap-1 rounded-full bg-[#f5f0fa] px-2 py-0.5 text-[11px] font-medium text-[#5b2a86]"><AiMark size="xs" />Advice only</span>
             </div>
@@ -245,9 +240,13 @@ export function CopilotDrawer({ permittedPages, initialLeft }: { permittedPages:
                 <SendHorizontal className="size-4" aria-hidden />
               </Button>
             </div>
-            <div className="flex items-center justify-between text-[11px] text-[#a1a1aa]">
+            <div className="flex items-center gap-3 text-[11px] text-[#a1a1aa]">
               <span>{left} {left === 1 ? "question" : "questions"} left today</span>
+              <CharCount value={draft} max={2000} className="ml-auto text-[11px]" />
               <button type="button" onClick={newChat} disabled={turns.length === 0} className="font-medium text-[#5b2a86] hover:underline disabled:opacity-40">New chat</button>
+              <SheetClose asChild>
+                <button type="button" className="font-medium text-[#5b2a86] hover:underline">Close</button>
+              </SheetClose>
             </div>
           </div>
         </SheetContent>

@@ -1,4 +1,5 @@
 "use client";
+import { CharCount } from "@/components/ui/char-count";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -58,6 +59,7 @@ export function MarkWrong({
         value={reason}
         onChange={(e) => setReason(e.target.value)}
       />
+      <CharCount value={reason} max={500} />
       <Button size="sm" disabled={pending || !reason.trim()}>
         Save reason
       </Button>

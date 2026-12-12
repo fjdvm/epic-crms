@@ -148,6 +148,20 @@ describe("creating the Ticket", () => {
     expect(toast.success).toHaveBeenCalled();
   });
 
+  it("limits the subject and description, and counts what is typed", () => {
+    setup();
+    const subject = screen.getByLabelText(/Subject/);
+    const description = screen.getByLabelText("Description");
+    expect(subject.getAttribute("maxLength")).toBe("200");
+    expect(description.getAttribute("maxLength")).toBe("5000");
+    expect(screen.getByText("0/200")).toBeTruthy();
+    expect(screen.getByText("0/5,000")).toBeTruthy();
+    type(/Subject/, "Lid cracked");
+    type("Description", "Customer called.");
+    expect(screen.getByText("11/200")).toBeTruthy();
+    expect(screen.getByText("16/5,000")).toBeTruthy();
+  });
+
   it("sends the Category Staff picked, and Other when there is no Order and none was picked", async () => {
     const actions = setup();
     type(/Subject/, "Late reply");

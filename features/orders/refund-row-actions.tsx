@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { useState } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -57,6 +58,7 @@ export function RefundRowActions({ refundId, status, rail }: { refundId: string;
           <div className="space-y-1.5">
             <Label required htmlFor={`manual-ref-${refundId}`} className="text-[13px] font-medium text-foreground">Transfer reference</Label>
             <Input id={`manual-ref-${refundId}`} value={reference} maxLength={100} onChange={(event) => setReference(event.target.value)} />
+            <CharCount value={reference} max={100} />
           </div>
         </div>
       </OrderActionDialog>

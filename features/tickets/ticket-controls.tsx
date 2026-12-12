@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { FileText, Loader2, Paperclip, SendHorizontal, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -340,6 +341,7 @@ export function Composer({
           aria-label="Write a reply"
           placeholder="Write a reply…"
           value={text}
+          maxLength={MESSAGE_MAX}
           readOnly={pending}
           {...invalidProps("reply-error", tooLong)}
           onChange={(e) => setText(e.target.value)}
@@ -363,7 +365,10 @@ export function Composer({
           {pending ? <Loader2 aria-hidden className="size-[18px] animate-spin" /> : <SendHorizontal aria-hidden className="size-[18px]" />}
         </button>
       </div>
-      <FieldError id="reply-error" message={tooLong} />
+      <div className="flex items-start justify-between gap-2 px-3">
+        <FieldError id="reply-error" message={tooLong} />
+        <CharCount value={text} max={MESSAGE_MAX} className="ml-auto" />
+      </div>
     </div>
   );
 }

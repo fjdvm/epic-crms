@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { useState } from "react";
 
 import { Label } from "@/components/ui/label";
@@ -113,6 +114,7 @@ function RefundThroughXendit({ id, number, approvalId, context, canIncludeFee }:
             <div className="space-y-1.5">
               <Label required htmlFor={`xendit-fee-reason-${id}`} className="text-[13px] font-medium text-foreground">Why the Delivery fee comes back</Label>
               <Textarea id={`xendit-fee-reason-${id}`} aria-required value={feeReason} maxLength={500} rows={2} onChange={(event) => setFeeReason(event.target.value)} className="resize-none" />
+              <CharCount value={feeReason} max={500} />
             </div>
           )}
         </div>
@@ -213,6 +215,7 @@ function ReopenForReview({ id, number, request }: { id: number; number: string; 
         <Label required htmlFor={`reopen-note-${id}`} className="text-[13px] font-medium text-foreground">Note</Label>
         <Textarea id={`reopen-note-${id}`} aria-required value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)}
           placeholder="Why it is reviewed again. Saved in the Return's history." />
+        <CharCount value={note} max={1000} />
       </div>
     </OrderActionDialog>
   );
@@ -236,6 +239,7 @@ function KeepRejected({ id, number, request }: { id: number; number: string; req
       <div className="space-y-1.5">
         <Label required htmlFor={`keep-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason for {request.requesterName}</Label>
         <Textarea id={`keep-reason-${id}`} aria-required value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
+        <CharCount value={reason} max={1000} />
       </div>
     </OrderActionDialog>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { ImagePlus, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -80,6 +81,7 @@ function PriceField({ row, canPrice }: { row: StockRow; canPrice: boolean }) {
               <div className="space-y-1.5">
                 <Label required htmlFor="product-price-reason" className="text-[13px] font-medium text-foreground">Reason</Label>
                 <Textarea id="product-price-reason" aria-required value={reason} maxLength={1000} rows={3} onChange={(event) => setReason(event.target.value)} className="resize-none" />
+                <CharCount value={reason} max={1000} />
               </div>
             </div>
           </OrderActionDialog>
@@ -172,6 +174,7 @@ function EditForm({ row, canPrice, onClose }: { row: StockRow; canPrice: boolean
                 id="product-name" value={name} maxLength={MAX_NAME} placeholder={row.imsName}
                 onChange={(event) => setName(event.target.value)} className="text-[#18181b]"
               />
+              <CharCount value={name} max={MAX_NAME} />
               <p className="text-xs text-[#6e6680]">IMS name: {row.imsName}{row.size ? ` · ${row.size}` : ""}. Leave empty to use it. Only in CREOMS: the IMS keeps its own name.</p>
             </div>
             <div className="grid grid-cols-3 gap-3">

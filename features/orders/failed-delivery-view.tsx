@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
@@ -72,8 +73,9 @@ function RecordForm({ order }: { order: FailedDeliveryOrder }) {
       </p>
       <div className="space-y-1.5">
         <Label required htmlFor="failed-message" className="text-[13px] font-medium text-[#18181b]">Message to {first}</Label>
-        <Textarea id="failed-message" aria-required value={message} onChange={(e) => { setEdited(true); setMessage(e.target.value); }}
+        <Textarea maxLength={CUSTOMER_MESSAGE_MAX} id="failed-message" aria-required value={message} onChange={(e) => { setEdited(true); setMessage(e.target.value); }}
           {...invalidProps("failed-message-error", messageError)} />
+        <CharCount value={message} max={CUSTOMER_MESSAGE_MAX} />
         <FieldError id="failed-message-error" message={messageError} />
       </div>
       <OrderActionDialog
@@ -167,7 +169,8 @@ function WriteOff({ order, attempt, role, writeOff }: { order: FailedDeliveryOrd
       {!writeOff.approvalId && (
         <div className="space-y-1.5">
           <Label htmlFor="writeoff-reason" required={staff} className="text-[13px] font-medium text-foreground">Reason</Label>
-          <Textarea id="writeoff-reason" aria-required={staff} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why the goods cannot be sold" />
+          <Textarea maxLength={500} id="writeoff-reason" aria-required={staff} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why the goods cannot be sold" />
+          <CharCount value={reason} max={500} />
         </div>
       )}
     </OrderActionDialog>
