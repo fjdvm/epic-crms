@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { loadDashboardFigures } from "@/features/dashboard/figures";
+import { loadCachedAnalytics, loadDashboardFigures } from "@/features/dashboard/figures";
 import * as attention from "@/features/dashboard/attention";
 import { resolvePeriod } from "@/features/dashboard/period";
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
@@ -48,6 +48,21 @@ it("streams a tile before live attention finishes and reuses its analytics for t
     expect((await figures(ALL)).sales).toEqual(sales);
   } finally {
     queue.resolve({});
+    live.mockRestore();
+  }
+});
+
+it("serves a period switch from the page's cached analytics, without reading the live queue", async () => {
+  await order("paid", "2026-10-25T02:00:00Z", 123456);
+  const page = await figures(ALL);
+  const live = vi.spyOn(attention, "loadAttention");
+  try {
+    await order("paid", "2026-10-25T03:00:00Z", 50000);
+    const switched = await loadCachedAnalytics(connect, { period: today, modules: ALL, now });
+    expect(await switched.sales).toEqual(page.sales);
+    expect(switched).not.toHaveProperty("attention");
+    expect(live).not.toHaveBeenCalled();
+  } finally {
     live.mockRestore();
   }
 });

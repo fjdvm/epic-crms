@@ -202,6 +202,33 @@ export async function loadMonthlySales(connect: () => postgres.Sql, now: Date): 
   }
 }
 
+/** The widgets that change with the chosen period; the rest are as of now and never refetched on a switch. */
+export const PERIOD_WIDGETS = [
+  "sales", "orders", "averageOrder", "returningBuyers", "averageRating",
+  "bestSellers", "paymentAndReceiving", "newCustomers", "unverifiedLeads",
+] as const satisfies readonly (keyof DashboardFigures)[];
+
+export type PeriodWidgetKey = (typeof PERIOD_WIDGETS)[number];
+export type PeriodWidgets = Pick<DashboardFigures, PeriodWidgetKey>;
+
+/** The permitted analytics from one cached generation per period and Module set; never the live queue. */
+export async function loadCachedAnalytics(connect: () => postgres.Sql, { period, modules, now = new Date() }: FigureOptions): Promise<DashboardWidgets> {
+  const options = { period, modules, now };
+  if (!Object.values(visibleWidgets(modules)).some(Boolean)) return {};
+  let sql: postgres.Sql;
+  try { sql = connect(); } catch { return loadDashboardAnalytics(connect, options); }
+  const key = JSON.stringify([
+    visibleWidgets(modules), period, lastSixMonths(now)[5].label,
+    new Date(now.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10),
+  ]);
+  const result = await cachedAnalytics(sql, key, async () => loadDashboardAnalytics(connect, options));
+  // Cache the promises together, so each widget streams but all consumers reuse this generation.
+  void Promise.all(Object.values(result)).then((widgets) => {
+    if (widgets.some((widget) => widget && "ok" in widget && !widget.ok)) forgetAnalytics(sql, key);
+  });
+  return result;
+}
+
 /** Cache the permitted analytics together; a different Module set gets its own coherent snapshot. */
 export function loadDashboardFigures(connect: () => postgres.Sql, options: FigureOptions & { stream: true }): Promise<DashboardWidgets>;
 export function loadDashboardFigures(connect: () => postgres.Sql, options: FigureOptions): Promise<DashboardFigures>;
@@ -209,23 +236,7 @@ export async function loadDashboardFigures(
   connect: () => postgres.Sql,
   { period, modules, now = new Date(), stream = false }: FigureOptions & { stream?: boolean },
 ): Promise<DashboardFigures | DashboardWidgets> {
-  const options = { period, modules, now };
-  const analytics = async (): Promise<DashboardWidgets> => {
-    if (!Object.values(visibleWidgets(modules)).some(Boolean)) return {};
-    let sql: postgres.Sql;
-    try { sql = connect(); } catch { return loadDashboardAnalytics(connect, options); }
-    const key = JSON.stringify([
-      visibleWidgets(modules), period, lastSixMonths(now)[5].label,
-      new Date(now.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10),
-    ]);
-    const result = await cachedAnalytics(sql, key, async () => loadDashboardAnalytics(connect, options));
-    // Cache the promises together, so each widget streams but all consumers reuse this generation.
-    void Promise.all(Object.values(result)).then((widgets) => {
-      if (widgets.some((widget) => widget && "ok" in widget && !widget.ok)) forgetAnalytics(sql, key);
-    });
-    return result;
-  };
-  const pendingAnalytics = analytics();
+  const pendingAnalytics = loadCachedAnalytics(connect, { period, modules, now });
   const attention = loadAttention(connect, { modules, now });
   const widgets: DashboardWidgets = { ...await pendingAnalytics, attention };
   if (stream) return widgets;

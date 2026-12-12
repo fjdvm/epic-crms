@@ -11,6 +11,8 @@ interface PeriodState {
   preset: PeriodPreset;
   select: (preset: PeriodPreset) => void;
   basePath: string;
+  /** Prefetch the server page only when a click navigates to it. */
+  prefetch: boolean;
 }
 
 const PeriodContext = createContext<PeriodState | null>(null);
@@ -22,10 +24,13 @@ function usePeriod() {
   return state;
 }
 
-/** Highlight the chosen period immediately; let navigation reuse cached figures without forcing skeletons. */
+/**
+ * Highlight the chosen period immediately. With `onSelect` the caller switches the period on the client;
+ * without it, navigation reuses cached figures without forcing skeletons.
+ */
 export function PeriodNavigation({
-  preset, basePath = "/dashboard", children,
-}: { preset: PeriodPreset; basePath?: string; children: React.ReactNode }) {
+  preset, basePath = "/dashboard", onSelect, children,
+}: { preset: PeriodPreset; basePath?: string; onSelect?: (preset: PeriodPreset) => void; children: React.ReactNode }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [optimistic, setOptimistic] = useOptimistic(preset);
@@ -37,11 +42,15 @@ export function PeriodNavigation({
     });
   };
 
-  return <PeriodContext.Provider value={{ preset: optimistic, select, basePath }}>{children}</PeriodContext.Provider>;
+  const value = onSelect
+    ? { preset, select: onSelect, basePath, prefetch: false }
+    : { preset: optimistic, select, basePath, prefetch: true };
+
+  return <PeriodContext.Provider value={value}>{children}</PeriodContext.Provider>;
 }
 
 export function PeriodPicker({ exportable = true }: { exportable?: boolean } = {}) {
-  const { preset, select, basePath } = usePeriod();
+  const { preset, select, basePath, prefetch } = usePeriod();
 
   return (
     <>
@@ -50,7 +59,7 @@ export function PeriodPicker({ exportable = true }: { exportable?: boolean } = {
           <Link
             key={p}
             href={`${basePath}?period=${p}`}
-            prefetch
+            prefetch={prefetch}
             aria-current={p === preset ? "true" : undefined}
             onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
