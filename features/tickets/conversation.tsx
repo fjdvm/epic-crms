@@ -19,7 +19,7 @@ import { reply as replyAction } from "./actions";
 import { refusalMessage } from "./refusals";
 import { toast } from "sonner";
 import { DraftPanel } from "./draft-panel";
-import { StatusTabs } from "@/components/shared/status-tabs";
+import { useComposerMode } from "./composer-mode";
 import { LinkedText } from "@/components/shared/linked-text";
 
 const TIME = new Intl.DateTimeFormat("en-US", {
@@ -278,8 +278,6 @@ export function Conversation({
   const [reply, setReply] = useState("");
   const [draftId, setDraftId] = useState<number | null>(null);
 
-  const [mode, setMode] = useState<"reply" | "note" | "ai">("reply");
-
   /** Send an AI suggestion as the reply. Saved first, then shown and relayed; a refusal says why. */
   const sendDraft = async (text: string, id: number) => {
     try {
@@ -293,7 +291,6 @@ export function Conversation({
       }
       if ("messageId" in result) sent({ id: result.messageId, body: text.trim() });
       router.refresh();
-      setMode("reply");
     } catch (error) {
       console.error("Drafted reply could not be sent", error);
       toast.error("Could not send the reply. Please try again.");
@@ -307,7 +304,7 @@ export function Conversation({
       replyText={reply}
       canSend={canReply}
       onSend={sendDraft}
-      onUse={(text, id) => { setReply(text); setDraftId(id); setMode("reply"); }}
+      onUse={(text, id) => { setReply(text); setDraftId(id); }}
     />
   );
   const bubbles = <Bubbles messages={shown} chat={scrollable} />;
@@ -323,7 +320,9 @@ export function Conversation({
     </>
   );
 
-  const tabs = (["reply", ...(canNote ? ["note"] : []), ...(draftDisabledReason !== undefined ? ["ai"] : [])]) as ("reply" | "note" | "ai")[];
+  // In Conversations the ⋯ menu opens the Internal note; there is no AI suggestion there (owner's request, 2026-12-12).
+  const composer = useComposerMode();
+  const noting = Boolean(composer?.noting) && canNote;
 
   const footer = (
     <>
@@ -353,17 +352,27 @@ export function Conversation({
         </p>
       ) : (
       <div className="flex flex-col gap-3 border-t border-[#e6e1ee] bg-white px-3 pt-2 pb-3">
-        {tabs.length > 1 && (
-          <StatusTabs
-            plain
-            label="Reply, note or AI suggestion"
-            active={mode}
-            onSelect={setMode}
-            tabs={tabs.map((m) => ({ key: m, label: m === "reply" ? "Reply" : m === "note" ? "Internal note" : "AI suggestion" }))}
-          />
+        {noting ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between px-1">
+              <p className="text-[13px] font-semibold leading-[normal] text-[#1f1a2e]">Internal note</p>
+              <button type="button" onClick={() => composer?.setNoting(false)}
+                className="cursor-pointer text-[13px] font-medium leading-[normal] text-[#5b2a86]">
+                Back to reply
+              </button>
+            </div>
+            <NoteBox inline />
+          </div>
+        ) : (
+          <>
+            {canReply ? (
+              <Composer ticketId={ticketId} onSent={sent} value={reply} onValueChange={setReply} draftId={draftId} onDraftSent={() => setDraftId(null)} />
+            ) : (
+              <p className="text-sm leading-[normal] text-[#6e6680]">{note}</p>
+            )}
+          </>
         )}
-        {mode === "note" && canNote ? <NoteBox inline /> : mode === "ai" && draftPanel ? draftPanel : replyArea}
-        {mode === "reply" && (
+        {!noting && (
           <p className="px-2 text-xs leading-[normal] text-[#6e6680]">
             Only the claimer can reply. Nothing sends until you press Send. Images: JPG or PNG up to 5 MB.
           </p>

@@ -2,6 +2,8 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { splitPeriodKey } from "./period";
+
 /** Matches `staleTimes.dynamic`: older figures still show at once, then refresh behind them. */
 export const STALE_AFTER_MS = 180_000;
 
@@ -69,23 +71,14 @@ class PeriodStore<E> {
       }, () => { entry.refreshing = false; });
     }
   }
-
-  /** One background prefetch of the other periods once the first data is in. Not polling: it runs once. */
-  async prefetchAfter(preset: string, presets: readonly string[], live: () => boolean) {
-    await this.entries.get(preset)?.settled.catch(() => false);
-    if (!live()) return;
-    for (const other of presets) if (!this.entries.has(other)) this.keep(other, this.load(other));
-    this.changed();
-  }
 }
 
 /**
- * Switches a page's period on the client: the chosen period shows at once from the cache, the URL follows with
+ * Switches a page's period (a From–To range key) on the client: a period seen before shows at once from the cache, the URL follows with
  * pushState (so back, forward and links still work) and no page render or full-page skeleton runs.
  */
-export function usePeriodStore<E>({ preset: initial, presets, initialLoad, load }: {
+export function usePeriodStore<E>({ preset: initial, initialLoad, load }: {
   preset: string;
-  presets: readonly string[];
   /** The page's own data for its period, so the first visit still streams from the server. */
   initialLoad: () => PeriodLoad<E>;
   load: (preset: string) => PeriodLoad<E>;
@@ -96,19 +89,13 @@ export function usePeriodStore<E>({ preset: initial, presets, initialLoad, load 
 
   // Back and forward move the URL; follow it without a server render.
   const urlPeriod = useSearchParams()?.get("period");
-  const fromUrl = presets.find((p) => p === urlPeriod) ?? initial;
+  const fromUrl = splitPeriodKey(urlPeriod) ? urlPeriod! : initial;
   const [seenUrl, setSeenUrl] = useState(fromUrl);
   if (seenUrl !== fromUrl) {
     setSeenUrl(fromUrl);
     setPreset(fromUrl);
   }
   useEffect(() => store.ensure(fromUrl), [store, fromUrl]);
-
-  useEffect(() => {
-    let live = true;
-    void store.prefetchAfter(initial, presets, () => live);
-    return () => { live = false; };
-  }, [store, initial, presets]);
 
   const select = (next: string) => {
     store.ensure(next);

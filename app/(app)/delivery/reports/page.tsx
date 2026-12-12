@@ -1,7 +1,7 @@
 import { BackButton } from "@/components/shared/back-button";
 import { redirect } from "next/navigation";
 
-import { PERIOD_PRESETS, resolvePeriod } from "@/features/dashboard/period";
+import { parsePeriodKey } from "@/features/dashboard/period";
 import { PeriodPicker } from "@/features/dashboard/period-navigation";
 import { DeliveryReportFigures, DeliveryReportPeriods } from "@/features/reports/delivery-report-periods";
 import { loadFulfilmentReport, mayReadFulfilmentReport } from "@/features/reports/fulfilment-report";
@@ -20,8 +20,9 @@ export default async function FulfilmentReportsPage({ searchParams }: { searchPa
   if (!mayReadFulfilmentReport(staff.role)) redirect(NO_ACCESS_PATH);
 
   const raw = (await searchParams).period;
-  const preset = PERIOD_PRESETS.find((p) => p === (Array.isArray(raw) ? raw[0] : raw)) ?? "7-days";
-  const report = loadFulfilmentReport(ticketsDatabase, { role: staff.role, period: resolvePeriod(preset, new Date()) });
+  const period = parsePeriodKey(raw, new Date(), 7);
+  const preset = period.key;
+  const report = loadFulfilmentReport(ticketsDatabase, { role: staff.role, period });
 
   return (
     <DeliveryReportPeriods preset={preset} report={report}>

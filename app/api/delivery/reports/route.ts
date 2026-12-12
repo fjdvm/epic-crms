@@ -1,4 +1,4 @@
-import { PERIOD_PRESETS, resolvePeriod } from "@/features/dashboard/period";
+import { parsePeriodKey } from "@/features/dashboard/period";
 import { loadFulfilmentReport, mayReadFulfilmentReport } from "@/features/reports/fulfilment-report";
 import { FULFILMENT_MODULE } from "@/lib/portal/config";
 import { requireModule } from "@/lib/portal/staff";
@@ -12,8 +12,7 @@ export async function GET(request: Request) {
   if (!mayReadFulfilmentReport(staff.role)) return Response.json({ ok: false, reason: "forbidden" }, { status: 403 });
 
   const raw = new URL(request.url).searchParams.get("period");
-  const preset = PERIOD_PRESETS.find((preset) => preset === raw) ?? "7-days";
-  const report = await loadFulfilmentReport(ticketsDatabase, { role: staff.role, period: resolvePeriod(preset, new Date()) });
+  const report = await loadFulfilmentReport(ticketsDatabase, { role: staff.role, period: parsePeriodKey(raw, new Date(), 7) });
 
   return Response.json(report, { headers: { "Cache-Control": "private, no-store" } });
 }

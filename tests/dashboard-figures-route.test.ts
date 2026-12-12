@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolvePeriod } from "@/features/dashboard/period";
 
+const span = (p: { start: Date; end: Date }) => expect.objectContaining({ start: p.start, end: p.end });
+
 const mocks = vi.hoisted(() => ({
   requireModule: vi.fn(), heldModules: vi.fn(), analytics: vi.fn(), attention: vi.fn(),
   database: vi.fn(() => "reader"),
@@ -45,15 +47,22 @@ describe("Dashboard period figures", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(await response.json()).toEqual({ sales });
     expect(mocks.analytics).toHaveBeenCalledWith(mocks.database, {
-      period: resolvePeriod("last-month", now), modules: ["Orders"], now,
+      period: span(resolvePeriod("last-month", now)), modules: ["Orders"], now,
     });
     expect(mocks.attention).not.toHaveBeenCalled();
+  });
+
+  it("reads a From–To range, and opens an old preset link on its dates", async () => {
+    await GET(request("2026-10-01~2026-10-03"));
+    expect(mocks.analytics).toHaveBeenCalledWith(mocks.database, expect.objectContaining({
+      period: expect.objectContaining({ key: "2026-10-01~2026-10-03", start: new Date("2026-09-30T16:00:00Z"), end: new Date("2026-10-03T16:00:00Z") }),
+    }));
   });
 
   it("falls back to 7 days for an unknown period", async () => {
     await GET(request("forever"));
     expect(mocks.analytics).toHaveBeenCalledWith(mocks.database, expect.objectContaining({
-      period: resolvePeriod("7-days", now),
+      period: span(resolvePeriod("7-days", now)),
     }));
   });
 

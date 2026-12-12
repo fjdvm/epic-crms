@@ -6,7 +6,6 @@ import { EmptyState } from "@/components/shared/empty-state";
 
 import { Conversation } from "./conversation";
 import { ConversationInbox } from "./conversations-inbox";
-import { draftDisabledReason } from "./draft";
 import { NotesProvider } from "./notes";
 import type { ChatScope, Conversations } from "./conversations";
 import { ClaimedBy, ClaimProvider } from "./claim";
@@ -14,6 +13,7 @@ import { HoldProvider, HoldSummary } from "./hold";
 import { TicketActions } from "./ticket-controls";
 import { AutoReplyToggle } from "./auto-reply-toggle";
 import { AUTO_OFF, type AutoReplyState } from "./auto-reply-store";
+import { ComposerModeProvider } from "./composer-mode";
 import { TicketMoreMenu } from "./ticket-more-menu";
 
 export { ConversationInbox };
@@ -22,8 +22,6 @@ interface ChatProps {
   viewerId: string;
   viewerName: string;
   query?: string;
-  /** Staff and Managers only; Admin see no draft button. */
-  canDraft?: boolean;
   /** Admin: read the chats, no reply box, notes, AI or claim buttons. */
   readOnly?: boolean;
   /** Tickets a Manager has already been asked about, so the menu does not offer Escalate again. */
@@ -38,13 +36,12 @@ export function ConversationChat({
   viewerId,
   viewerName,
   query = "",
-  canDraft = false,
   readOnly = false,
   escalatedIds = [],
   autoReply = AUTO_OFF,
 }: ChatProps & { selected: Conversations["selected"] }) {
   return selected ? (
-    <SelectedChat ticket={selected} viewerId={viewerId} viewerName={viewerName} canDraft={canDraft} readOnly={readOnly} escalated={escalatedIds.includes(selected.id)} autoReply={autoReply} />
+    <SelectedChat ticket={selected} viewerId={viewerId} viewerName={viewerName} readOnly={readOnly} escalated={escalatedIds.includes(selected.id)} autoReply={autoReply} />
   ) : (
     <section className="flex h-[30vh] w-full min-w-0 items-center justify-center p-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-auto">
       {query !== ""
@@ -73,7 +70,6 @@ function SelectedChat({
   ticket,
   viewerId,
   viewerName,
-  canDraft,
   readOnly,
   escalated,
   autoReply,
@@ -81,7 +77,6 @@ function SelectedChat({
   ticket: NonNullable<Conversations["selected"]>;
   viewerId: string;
   viewerName: string;
-  canDraft: boolean;
   readOnly: boolean;
   escalated: boolean;
   autoReply: AutoReplyState;
@@ -97,6 +92,7 @@ function SelectedChat({
     >
       <HoldProvider ticketId={ticket.id} status={ticket.status} hold={ticket.hold}>
         <NotesProvider key={ticket.id} ticketId={ticket.id} viewerName={viewerName}>
+          <ComposerModeProvider key={ticket.id}>
           <section aria-label="Chat" className="flex h-[70vh] min-h-0 w-full min-w-0 flex-col lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-auto">
             <header className="flex h-[60px] shrink-0 items-center gap-2 border-b border-[#e6e1ee] px-3">
               <div className="min-w-0 flex-1">
@@ -130,7 +126,6 @@ function SelectedChat({
               scrollable
               canNote={!readOnly}
               readOnly={readOnly}
-              draftDisabledReason={canDraft ? draftDisabledReason(ticket.status, isClaimer) : undefined}
               canReply={ticket.status !== "completed" && isClaimer}
               note={
                 ticket.status === "completed"
@@ -141,6 +136,7 @@ function SelectedChat({
               }
             />
           </section>
+          </ComposerModeProvider>
         </NotesProvider>
       </HoldProvider>
     </ClaimProvider>

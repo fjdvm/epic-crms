@@ -7,11 +7,11 @@ import { formatPesos } from "@/features/customer-profiles/format";
 
 import { COD_ENABLED } from "./payment-methods";
 import {
-  currentBalance, DEFAULT_TRANSACTION_PERIOD, formatWhen, LEDGER_TABS, ledgerTab, summarizeLedger, TRANSACTION_PERIOD_LABELS, type LedgerView,
+  currentBalance, formatWhen, LEDGER_TABS, ledgerTab, parseTransactionPeriod, summarizeLedger, transactionPeriodLabel, type LedgerView,
 } from "./transactions-ledger";
 import { TransactionsTable, type TransactionsTab } from "./transactions-table";
 
-const NO_LEDGER: LedgerView = { entries: [], period: DEFAULT_TRANSACTION_PERIOD, xendit: null, xenditStale: true, canSync: false, codRead: true };
+const NO_LEDGER: LedgerView = { entries: [], period: parseTransactionPeriod(undefined), xendit: null, xenditStale: true, canSync: false, codRead: true };
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 function Stat({ label, value, note, noteClassName }: { label: string; value: string; note: string; noteClassName: string }) {
@@ -46,7 +46,7 @@ export function TransactionsView({ ledger = NO_LEDGER, toCollect = 0, refundsRea
 }) {
   const [tab, setTab] = useState<TransactionsTab>(initialTab);
   const money = summarizeLedger(ledger.entries);
-  const period = TRANSACTION_PERIOD_LABELS[ledger.period];
+  const period = transactionPeriodLabel(ledger.period);
   const notSynced = "Not synced with Xendit yet";
   const balance = currentBalance(ledger);
   const movement = ledger.shopMovement ?? null;

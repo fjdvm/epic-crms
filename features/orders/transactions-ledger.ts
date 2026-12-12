@@ -1,4 +1,4 @@
-import { resolvePeriod } from "@/features/dashboard/period";
+import { parsePeriodKey, periodKeyLabel, type PeriodKey } from "@/features/dashboard/period";
 import type { XenditTransaction } from "@/lib/storefront";
 
 import type { RefundRow } from "./refunds";
@@ -9,13 +9,12 @@ import type { RefundRow } from "./refunds";
  * one), newest first. Read-only; nothing here changes money.
  */
 
-export const TRANSACTION_PERIODS = ["today", "7-days", "30-days", "all"] as const;
-export type TransactionPeriod = (typeof TRANSACTION_PERIODS)[number];
-export const TRANSACTION_PERIOD_LABELS: Record<TransactionPeriod, string> = {
-  today: "Today", "7-days": "7 days", "30-days": "30 days", all: "All time",
-};
+/** The ledger's period: a From–To range key (owner's request, 2026-12-12). */
+export type TransactionPeriod = PeriodKey;
 /** The work tabs keep 30 days, so the ledger opens on the same span. */
-export const DEFAULT_TRANSACTION_PERIOD: TransactionPeriod = "30-days";
+const DEFAULT_TRANSACTION_DAYS = 30;
+/** The period's dates as words, for the stat captions and the PDF. */
+export const transactionPeriodLabel = (period: TransactionPeriod): string => periodKeyLabel(period);
 
 /** The tab a link opens on (`?tab=refund`, from Unusual activity's stale-refund card); anything else opens All. */
 export function parseTransactionTab(raw: unknown): "all" | LedgerTab {
@@ -23,22 +22,13 @@ export function parseTransactionTab(raw: unknown): "all" | LedgerTab {
   return ["payment", "payout", "refund", "other"].includes(value as string) ? (value as LedgerTab) : "all";
 }
 
-export function parseTransactionPeriod(raw: unknown): TransactionPeriod {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return (TRANSACTION_PERIODS as readonly unknown[]).includes(value) ? (value as TransactionPeriod) : DEFAULT_TRANSACTION_PERIOD;
+export function parseTransactionPeriod(raw: unknown, now: Date = new Date()): TransactionPeriod {
+  return parsePeriodKey(raw, now, DEFAULT_TRANSACTION_DAYS).key;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Whole Philippine days, half-open [from, to); All time has no bounds. */
+/** Whole Philippine days, half-open [from, to). */
 export function transactionRange(period: TransactionPeriod, now: Date): { from?: Date; to?: Date } {
-  if (period === "all") return {};
-  if (period === "30-days") {
-    // Manila keeps no daylight saving, so whole days are exact.
-    const today = resolvePeriod("today", now);
-    return { from: new Date(today.start.getTime() - 29 * DAY_MS), to: today.end };
-  }
-  const { start, end } = resolvePeriod(period, now);
+  const { start, end } = parsePeriodKey(period, now, DEFAULT_TRANSACTION_DAYS);
   return { from: start, to: end };
 }
 

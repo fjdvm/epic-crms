@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { FilterMenu, type FilterGroup } from "@/components/shared/table-controls/filter-menu";
 
-import { chooseFilter, dropdownButton, dropdownChoice, openDropdown } from "./filter-menu-helper";
+import { chooseFilter, dropdownButton, dropdownChoice, dropdownChoices, openDropdown } from "./filter-menu-helper";
 
 afterEach(cleanup);
 
@@ -27,25 +27,32 @@ function Menu({ initial = {} }: { initial?: Record<string, string[]> }) {
 const chosen = () => JSON.parse(screen.getByLabelText("chosen").textContent ?? "{}");
 
 describe("the filter dropdowns", () => {
-  it("shows one 'Field: All' dropdown per field with choices, and none for a field with nothing to choose", () => {
+  it("shows one Filter dropdown with a section per field with choices, and none for a field with nothing to choose", () => {
     render(<Menu />);
+    expect(screen.getByRole("button", { name: "Filter: All" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Courier/ })).toBeNull();
     expect(dropdownButton("Courier", "All")).toBeTruthy();
     expect(dropdownButton("Payment", "All")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Nothing here/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
     openDropdown("Courier");
-    expect(screen.getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual(["All", "Lalamove", "Grab"]);
+    expect(dropdownChoices().map((i) => i.textContent)).toEqual(["All", "Lalamove", "Grab"]);
+    expect(screen.queryByRole("group", { name: "Nothing here" })).toBeNull();
     expect(dropdownChoice("All").getAttribute("aria-checked")).toBe("true");
   });
 
   it("chooses one value per field, names it on the button and ticks it", () => {
     render(<Menu />);
-    chooseFilter("Courier", "Lalamove");
-    expect(screen.queryByRole("menu")).toBeNull();
+    openDropdown("Courier");
+    fireEvent.click(dropdownChoice("Lalamove"));
+    // The list stays open so several fields can be set at once.
+    expect(screen.getByRole("menu")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Filter: Lalamove" })).toBeTruthy();
     chooseFilter("Courier", "Grab");
     chooseFilter("Payment", "Cash on Delivery");
     expect(chosen()).toEqual({ courier: ["grab"], payment: ["cod"] });
     expect(dropdownButton("Courier", "Grab").className).toContain("border-[#5b2a86]");
+    expect(screen.getByRole("button", { name: "Filter: 2 applied" })).toBeTruthy();
     openDropdown("Courier");
     expect(dropdownChoice("Grab").getAttribute("aria-checked")).toBe("true");
     expect(dropdownChoice("Lalamove").getAttribute("aria-checked")).toBe("false");

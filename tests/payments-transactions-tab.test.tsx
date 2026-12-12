@@ -34,7 +34,7 @@ const xendit = {
 };
 const cod = [{ orderId: 4001, collectedAt: new Date("2026-11-29T03:00:00Z"), amount: 52_000 }];
 const view = (overrides: Partial<LedgerView> = {}): LedgerView => ({
-  entries: buildLedger(xendit.transactions, cod), period: "7-days", xendit: { balanceInCentavos: 100_070_900, testMode: true, truncated: false, syncedAt: new Date("2026-11-30T08:00:00Z"), syncedByName: "Mario Cruz", linesSyncedAt: new Date("2026-11-30T08:00:00Z") }, xenditStale: false, canSync: true, codRead: true, ...overrides,
+  entries: buildLedger(xendit.transactions, cod), period: "2026-11-24~2026-11-30", xendit: { balanceInCentavos: 100_070_900, testMode: true, truncated: false, syncedAt: new Date("2026-11-30T08:00:00Z"), syncedByName: "Mario Cruz", linesSyncedAt: new Date("2026-11-30T08:00:00Z") }, xenditStale: false, canSync: true, codRead: true, ...overrides,
 });
 const card = (label: RegExp) => screen.getByText(label).parentElement!;
 
@@ -44,16 +44,16 @@ it("opens on All: Xendit's lines and COD in one list, with the money cards for t
 
   // No Top up card; top-ups stay in the list.
   expect(screen.queryByText(/^Top up · /)).toBeNull();
-  expect(within(card(/^COD payments · 7 days$/)).getByText("₱520.00")).toBeTruthy();
-  expect(within(card(/^Online payments · 7 days$/)).getByText("₱709.00")).toBeTruthy();
-  expect(within(card(/^Online payments · 7 days$/)).getByText("2 payments through Xendit")).toBeTruthy();
+  expect(within(card(/^COD payments · Nov 24 – Nov 30, 2026$/)).getByText("₱520.00")).toBeTruthy();
+  expect(within(card(/^Online payments · Nov 24 – Nov 30, 2026$/)).getByText("₱709.00")).toBeTruthy();
+  expect(within(card(/^Online payments · Nov 24 – Nov 30, 2026$/)).getByText("2 payments through Xendit")).toBeTruthy();
   expect(within(card(/^Balance from Payment Gateway$/)).getByText("₱1,000,709.00")).toBeTruthy();
   // Total payments: COD collected plus online payments, successful lines only.
-  expect(within(card(/^Total payments · 7 days$/)).getByText("₱1,229.00")).toBeTruthy();
-  expect(within(card(/^Total payments · 7 days$/)).getByText("3 payments · COD and online")).toBeTruthy();
+  expect(within(card(/^Total payments · Nov 24 – Nov 30, 2026$/)).getByText("₱1,229.00")).toBeTruthy();
+  expect(within(card(/^Total payments · Nov 24 – Nov 30, 2026$/)).getByText("3 payments · COD and online")).toBeTruthy();
   // The cards read Balance from Payment Gateway, Online payments, COD payments, Total payments.
   expect([...document.querySelectorAll("p.text-\\[13px\\].font-medium")].map((p) => p.textContent)).toEqual([
-    "Balance from Payment Gateway", "Online payments · 7 days", "COD payments · 7 days", "Total payments · 7 days",
+    "Balance from Payment Gateway", "Online payments · Nov 24 – Nov 30, 2026", "COD payments · Nov 24 – Nov 30, 2026", "Total payments · Nov 24 – Nov 30, 2026",
   ]);
   // The balance is the shop's saved copy from the last Sync with Xendit, never a live read.
   expect(within(card(/^Balance from Payment Gateway$/)).getByText(/^As of .*2026.*, synced by Mario Cruz · test mode$/)).toBeTruthy();
@@ -108,7 +108,8 @@ it("filters payments by method and by Pending, with COD still to collect as Pend
   render(<TransactionsView ledger={view({ entries: buildLedger(xendit.transactions, cod, null, toCollect) })} initialTab="payment" />);
   expect(document.querySelectorAll("[data-ledger-row]")).toHaveLength(5);
   const filters = screen.getByRole("search", { name: "Search and filter transactions" });
-  expect(within(filters).getByRole("button", { name: "Method: All" })).toBeTruthy();
+  expect(within(filters).getByRole("button", { name: "Filter: All" })).toBeTruthy();
+  expect(dropdownButton("Method", "All")).toBeTruthy();
   chooseFilter("Status", "Pending");
   expect([...document.querySelectorAll("[data-ledger-row]")].map((r) => r.textContent)).toEqual([expect.stringMatching(/Pending.*₱300\.00.*Cash on delivery.*order-4002/)]);
   expect(dropdownButton("Status", "Pending")).toBeTruthy();

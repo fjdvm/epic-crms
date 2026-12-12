@@ -3,7 +3,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ListToolbarSkeleton } from "@/components/shared/table-controls/table-toolbar";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MONEY_CARDS, PAYMENTS_SUBTITLE } from "@/features/orders/payments-layout";
-import { LEDGER_TABS, TRANSACTION_PERIOD_LABELS } from "@/features/orders/transactions-ledger";
+import { PeriodPickerSkeleton } from "@/features/dashboard/period-navigation";
+import { LEDGER_TABS } from "@/features/orders/transactions-ledger";
 
 /** The All tab's columns, as the table will show them. */
 const HEADERS = ["Created", "Status", "Amount", "Type", "Method", "Reference"];
@@ -24,7 +25,7 @@ export default function Loading() {
           <p className="text-sm leading-[normal] text-[#6e6680]">{PAYMENTS_SUBTITLE}</p>
         </div>
         <div className="flex shrink-0 gap-2">
-          {Object.values(TRANSACTION_PERIOD_LABELS).map((label) => <Skeleton key={label} className="h-9 w-16 rounded-lg" />)}
+          <PeriodPickerSkeleton />
           <Skeleton className="h-9 w-24 rounded-lg" />
         </div>
       </div>

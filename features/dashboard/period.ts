@@ -123,3 +123,83 @@ export function manilaDays(from: string, to: string): Span | null {
   if ((end.getTime() - start.getTime()) / DAY_MS > MAX_DAYS) return null;
   return { start, end };
 }
+
+/**
+ * Pages pick their period as a From–To date range (owner's request, 2026-12-12): the key is "YYYY-MM-DD~YYYY-MM-DD",
+ * whole Philippine days with both ends included. An old preset link (`?period=7-days`) still opens its dates.
+ */
+export type PeriodKey = string;
+
+const KEY = /^(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/;
+
+export const rangeKey = (from: string, to: string): PeriodKey => `${from}~${to}`;
+
+/** The From and To dates in a key, or none when it is not shaped like one. */
+export function splitPeriodKey(key: unknown): { from: string; to: string } | null {
+  const match = typeof key === "string" ? KEY.exec(key) : null;
+  return match ? { from: match[1], to: match[2] } : null;
+}
+
+/** The Philippine date an instant falls on, as YYYY-MM-DD. */
+const manilaDay = (at: Date) => new Date(at.getTime() + OFFSET_MS).toISOString().slice(0, 10);
+
+/** The last `days` whole days, today included. */
+export function lastDaysKey(days: number, now: Date): PeriodKey {
+  const to = manilaDay(now);
+  return rangeKey(manilaDay(new Date(now.getTime() - (days - 1) * DAY_MS)), to);
+}
+
+function presetKey(value: string, now: Date): PeriodKey | null {
+  if (value === "30-days") return lastDaysKey(30, now);
+  const preset = PERIOD_PRESETS.find((p) => p === value);
+  if (!preset) return null;
+  const { start, end } = resolvePeriod(preset, now);
+  return rangeKey(manilaDay(start), manilaDay(new Date(end.getTime() - 1)));
+}
+
+export interface RangePeriod extends Period {
+  key: PeriodKey;
+  from: string;
+  to: string;
+}
+
+/** Why a From–To pick cannot be used, or none. Both dates included; To no later than today; at most 366 days. */
+export function rangeProblem(from: string, to: string, now: Date): string | null {
+  if (!manilaDate(from) || !manilaDate(to)) return "Pick a From and a To date.";
+  if (from > to) return "From must be on or before To.";
+  if (to > manilaDay(now)) return "To cannot be after today.";
+  if (!manilaDays(from, to)) return `Pick a range of up to ${MAX_DAYS} days.`;
+  return null;
+}
+
+function rangePeriod(key: PeriodKey, now: Date): RangePeriod | null {
+  const dates = splitPeriodKey(key);
+  if (!dates || rangeProblem(dates.from, dates.to, now)) return null;
+  const { start, end } = manilaDays(dates.from, dates.to)!;
+  const length = end.getTime() - start.getTime();
+  return { key, ...dates, start, end, previous: { start: new Date(start.getTime() - length), end: start } };
+}
+
+/** The period in a page address: a valid range, an old preset's dates, or else the last `defaultDays` days. */
+export function parsePeriodKey(raw: unknown, now: Date, defaultDays: number): RangePeriod {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof value === "string") {
+    const found = rangePeriod(value, now) ?? rangePeriod(presetKey(value, now) ?? "", now);
+    if (found) return found;
+  }
+  return rangePeriod(lastDaysKey(defaultDays, now), now)!;
+}
+
+const LABEL_DAY = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "UTC" });
+const LABEL_FULL = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+/** "Dec 6 – Dec 12, 2026", or one date when From and To are the same day. */
+export function periodKeyLabel(key: PeriodKey): string {
+  const dates = splitPeriodKey(key);
+  if (!dates) return "";
+  const from = new Date(`${dates.from}T00:00:00Z`);
+  const to = new Date(`${dates.to}T00:00:00Z`);
+  if (dates.from === dates.to) return LABEL_FULL.format(to);
+  const sameYear = dates.from.slice(0, 4) === dates.to.slice(0, 4);
+  return `${(sameYear ? LABEL_DAY : LABEL_FULL).format(from)} – ${LABEL_FULL.format(to)}`;
+}

@@ -121,14 +121,14 @@ describe("the Transactions ledger", () => {
 
   it("uses whole Philippine days for each period, and opens on 30 days", () => {
     const now = new Date("2026-11-30T08:00:00Z"); // 4 PM in Manila
-    expect(transactionRange("today", now)).toEqual({ from: new Date("2026-11-29T16:00:00Z"), to: new Date("2026-11-30T16:00:00Z") });
-    expect(transactionRange("7-days", now).from).toEqual(new Date("2026-11-23T16:00:00Z"));
-    expect(transactionRange("30-days", now)).toEqual({ from: new Date("2026-10-31T16:00:00Z"), to: new Date("2026-11-30T16:00:00Z") });
-    expect(transactionRange("all", now)).toEqual({});
-    expect(parseTransactionPeriod("7-days")).toBe("7-days");
-    expect(parseTransactionPeriod(["all"])).toBe("all");
-    expect(parseTransactionPeriod("90-days")).toBe("30-days");
-    expect(parseTransactionPeriod(undefined)).toBe("30-days");
+    expect(transactionRange("2026-11-30~2026-11-30", now)).toEqual({ from: new Date("2026-11-29T16:00:00Z"), to: new Date("2026-11-30T16:00:00Z") });
+    expect(transactionRange("2026-11-24~2026-11-30", now).from).toEqual(new Date("2026-11-23T16:00:00Z"));
+    expect(transactionRange(parseTransactionPeriod(undefined, now), now)).toEqual({ from: new Date("2026-10-31T16:00:00Z"), to: new Date("2026-11-30T16:00:00Z") });
+    expect(parseTransactionPeriod("2026-11-24~2026-11-30", now)).toBe("2026-11-24~2026-11-30");
+    // Old preset links open on their dates; anything else opens on 30 days.
+    expect(parseTransactionPeriod("7-days", now)).toBe("2026-11-24~2026-11-30");
+    expect(parseTransactionPeriod(["all"], now)).toBe("2026-11-01~2026-11-30");
+    expect(parseTransactionPeriod(undefined, now)).toBe("2026-11-01~2026-11-30");
   });
 });
 

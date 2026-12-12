@@ -73,20 +73,20 @@ describe("the Tickets toolbar", () => {
     expect(replace).toHaveBeenLastCalledWith("/tickets");
   });
 
-  it("toggles Overdue and keeps the rest of the filters", () => {
+  it("filters to Overdue only and keeps the rest of the filters", () => {
     search = "priority=high";
     render(<TicketToolbar options={OPTIONS} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Overdue" }));
+    chooseFilter("Overdue", "Overdue only");
 
     expect(replace).toHaveBeenCalledWith("/tickets?priority=high&overdue=1");
   });
 
-  it("toggles Escalated and keeps the rest of the filters", () => {
+  it("filters to Escalated only and keeps the rest of the filters", () => {
     search = "priority=high";
     render(<TicketToolbar options={OPTIONS} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Escalated" }));
+    chooseFilter("Escalated", "Escalated only");
 
     expect(replace).toHaveBeenCalledWith("/tickets?priority=high&escalated=1");
   });
@@ -104,14 +104,14 @@ describe("the Tickets toolbar", () => {
     expect(replace).toHaveBeenCalledWith("/tickets?tab=mine");
   });
 
-  it("has Priority, Category and Claimed by filters, the Escalated toggle, and no Channel", () => {
+  it("has one Filter dropdown with Priority, Category, Claimed by, Overdue and Escalated, and no Channel", () => {
     render(<TicketToolbar options={OPTIONS} />);
 
-    for (const name of ["Priority", "Category", "Claimed by"]) {
+    for (const name of ["Priority", "Category", "Claimed by", "Overdue", "Escalated"]) {
       expect(dropdownButton(name, "All")).toBeTruthy();
     }
     expect(screen.queryByText(/channel/i)).toBeNull();
-    expect(screen.getByRole("button", { name: "Escalated" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Escalated" })).toBeNull();
   });
 });
 
