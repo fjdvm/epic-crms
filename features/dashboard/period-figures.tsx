@@ -8,7 +8,7 @@ import { BestSellersCard, BestSellersSkeleton, PaymentCard, PaymentSkeleton } fr
 import { NewCustomersCard, NewCustomersSkeleton } from "./customer-cards";
 import type { PeriodWidgetKey, PeriodWidgets } from "./figures";
 import { PeriodNavigation } from "./period-navigation";
-import { DASHBOARD_PRESETS, PERIOD_LABELS, type PeriodPreset } from "./period";
+import { periodKeyLabel } from "./period";
 import { fetchPeriodJson, tracked, usePeriodStore, type PeriodLoad } from "./period-store";
 import { BuyersTile, OrdersTile, RatingTile, StatTile, StatTileSkeleton } from "./stat-tile";
 
@@ -26,7 +26,7 @@ function loadPeriod(preset: string, keys: readonly PeriodWidgetKey[]): PeriodLoa
   return { value: value as PeriodPromises, settled: response.then((json) => json !== null) };
 }
 
-const FiguresContext = createContext<{ preset: PeriodPreset; widgets: PeriodPromises } | null>(null);
+const FiguresContext = createContext<{ preset: string; widgets: PeriodPromises } | null>(null);
 
 function useFigures() {
   const state = useContext(FiguresContext);
@@ -40,10 +40,10 @@ function useWidget<K extends PeriodWidgetKey>(key: K): Promise<Figure<K>> | unde
 
 /**
  * The Summary's period widgets, switched on the client: the highlight and every cached figure change at once and
- * the other periods are prefetched once, so a period click never re-renders the page or shows its skeleton.
+ * a range picked before shows from the cache, so a period change never re-renders the page or shows its skeleton.
  */
 export function PeriodFiguresProvider({ preset: initial, initialWidgets, children }: {
-  preset: PeriodPreset;
+  preset: string;
   initialWidgets: PeriodPromises;
   children: React.ReactNode;
 }) {
@@ -51,7 +51,6 @@ export function PeriodFiguresProvider({ preset: initial, initialWidgets, childre
   const keys = useMemo(() => Object.keys(initialWidgets) as PeriodWidgetKey[], [initialWidgets]);
   const { preset, value, select } = usePeriodStore<PeriodPromises>({
     preset: initial,
-    presets: DASHBOARD_PRESETS,
     initialLoad: () => {
       const seeded: Record<string, Promise<unknown>> = {};
       for (const key of keys) seeded[key] = tracked(initialWidgets[key] as Promise<unknown>);
@@ -60,7 +59,7 @@ export function PeriodFiguresProvider({ preset: initial, initialWidgets, childre
     load: (next) => loadPeriod(next, keys),
   });
   // Without the React Compiler, a fresh object here would re-render every tile on any provider render.
-  const figures = useMemo(() => ({ preset: preset as PeriodPreset, widgets: value ?? NONE }), [preset, value]);
+  const figures = useMemo(() => ({ preset, widgets: value ?? NONE }), [preset, value]);
 
   return (
     <PeriodNavigation preset={preset} onSelect={select}>
@@ -77,12 +76,11 @@ function Stat({ promise, name, allTime }: { promise: Promise<Figure<StatKey>>; n
 }
 
 export function PeriodStatTile({ name }: { name: StatKey }) {
-  const { preset } = useFigures();
   const promise = useWidget(name);
   if (!promise) return null;
   return (
     <Suspense fallback={<StatTileSkeleton title={STATS[name]} />}>
-      <Stat promise={promise} name={name} allTime={preset === "all-time"} />
+      <Stat promise={promise} name={name} allTime={false} />
     </Suspense>
   );
 }
@@ -92,10 +90,9 @@ function Orders({ promise, allTime }: { promise: Promise<Figure<"orders">>; allT
 }
 
 export function PeriodOrdersTile() {
-  const { preset } = useFigures();
   const promise = useWidget("orders");
   if (!promise) return null;
-  return <Suspense fallback={<StatTileSkeleton title="Orders" />}><Orders promise={promise} allTime={preset === "all-time"} /></Suspense>;
+  return <Suspense fallback={<StatTileSkeleton title="Orders" />}><Orders promise={promise} allTime={false} /></Suspense>;
 }
 
 function Buyers({ promise, allTime }: { promise: Promise<Figure<"returningBuyers">>; allTime: boolean }) {
@@ -103,12 +100,11 @@ function Buyers({ promise, allTime }: { promise: Promise<Figure<"returningBuyers
 }
 
 export function PeriodBuyersTile() {
-  const { preset } = useFigures();
   const promise = useWidget("returningBuyers");
   if (!promise) return null;
   return (
     <Suspense fallback={<StatTileSkeleton title="Returning Buyers" />}>
-      <Buyers promise={promise} allTime={preset === "all-time"} />
+      <Buyers promise={promise} allTime={false} />
     </Suspense>
   );
 }
@@ -118,12 +114,11 @@ function Rating({ promise, allTime }: { promise: Promise<Figure<"averageRating">
 }
 
 export function PeriodRatingTile() {
-  const { preset } = useFigures();
   const promise = useWidget("averageRating");
   if (!promise) return null;
   return (
     <Suspense fallback={<StatTileSkeleton title="Average rating" />}>
-      <Rating promise={promise} allTime={preset === "all-time"} />
+      <Rating promise={promise} allTime={false} />
     </Suspense>
   );
 }
@@ -161,11 +156,12 @@ export function PeriodNewCustomers() {
   const { preset } = useFigures();
   const widget = useWidget("newCustomers");
   const leads = useWidget("unverifiedLeads");
-  const periodLabel = PERIOD_LABELS[preset];
+  const periodLabel = periodKeyLabel(preset);
   if (!widget || !leads) return null;
   return (
     <Suspense fallback={<NewCustomersSkeleton periodLabel={periodLabel} />}>
-      <NewCustomers widget={widget} leads={leads} periodLabel={periodLabel} allTime={preset === "all-time"} />
+      <NewCustomers widget={widget} leads={leads} periodLabel={periodLabel} allTime={false} />
     </Suspense>
   );
 }
+

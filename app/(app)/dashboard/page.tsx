@@ -12,7 +12,7 @@ import {
 import { hasAttentionQueue, type Attention } from "@/features/dashboard/attention";
 import { NeedsAttention, NeedsAttentionFailed, NeedsAttentionSkeleton } from "@/features/dashboard/needs-attention";
 import { loadDashboardFigures, PERIOD_WIDGETS, visibleWidgets, type DashboardWidgets } from "@/features/dashboard/figures";
-import { DASHBOARD_PRESETS, resolvePeriod } from "@/features/dashboard/period";
+import { parsePeriodKey } from "@/features/dashboard/period";
 import { SalesChart, SalesChartSkeleton } from "@/features/dashboard/sales-chart";
 import { DASHBOARD_DATA_MODULES, DASHBOARD_MODULE, TICKETS_MODULE } from "@/lib/portal/config";
 import { heldModules, requireModule } from "@/lib/portal/staff";
@@ -64,9 +64,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const requests = (await approvals().list(staff, RETURNS_MODULE).catch(() => [])).map((row) => toView(row as unknown as Record<string, unknown>));
 
   const raw = (await searchParams).period;
-  const preset = DASHBOARD_PRESETS.find((p) => p === (Array.isArray(raw) ? raw[0] : raw)) ?? "7-days";
   const now = new Date();
-  const period = resolvePeriod(preset, now);
+  const period = parsePeriodKey(raw, now, 7);
+  const preset = period.key;
   const modules = await heldModules(DASHBOARD_DATA_MODULES);
   const targets = (await readServiceLevels(crmsDatabase))?.history ?? null;
   const unconfirmedHours = await currentUnconfirmedHours();
@@ -93,7 +93,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           <h1 className="text-2xl font-semibold text-[#18181b]">Summary</h1>
           <p className="text-sm text-[#71717a]">How the business is doing, at a glance</p>
         </div>
-        <PeriodPicker presets={DASHBOARD_PRESETS} />
+        <PeriodPicker />
       </div>
       <RoleStrip role={role} requests={requests} now={now.getTime()} />
       {Object.values(show).some(Boolean) || attention ? (

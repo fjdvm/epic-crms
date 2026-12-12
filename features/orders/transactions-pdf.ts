@@ -2,7 +2,7 @@ import { createBrandedPdf, manilaDate, manilaTimestamp, pesos, type Kpi, type Ro
 
 import { COD_ENABLED } from "./payment-methods";
 import {
-  currentBalance, formatWhen, LEDGER_STATUS_LABELS, LEDGER_TYPE_LABELS, summarizeLedger, transactionRange, TRANSACTION_PERIOD_LABELS,
+  currentBalance, formatWhen, LEDGER_STATUS_LABELS, LEDGER_TYPE_LABELS, summarizeLedger, transactionRange, transactionPeriodLabel,
   type LedgerStatus, type LedgerType, type LedgerView,
 } from "./transactions-ledger";
 
@@ -22,7 +22,7 @@ export async function transactionsPdf(
     range?: { from: Date; to: Date };
   },
 ): Promise<Buffer> {
-  const period = chosen ? "Chosen dates" : TRANSACTION_PERIOD_LABELS[ledger.period];
+  const period = chosen ? "Chosen dates" : transactionPeriodLabel(ledger.period);
   const range = chosen ?? transactionRange(ledger.period, now);
   const dates = range.from && range.to
     ? `${manilaDate.format(range.from)} – ${manilaDate.format(new Date(range.to.getTime() - 1))}`

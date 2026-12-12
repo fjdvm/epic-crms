@@ -2,7 +2,6 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { Toggle } from "@/components/ui/toggle";
 import { FilterMenu } from "@/components/shared/table-controls/filter-menu";
 import { ClearFilters, ListToolbar, UrlSearchInput } from "@/components/shared/table-controls/table-toolbar";
 
@@ -79,31 +78,19 @@ export function TicketToolbar({ options }: { options: TicketFilterOptions }) {
             ],
             selected: params.claimedBy ? [params.claimedBy] : [],
           },
+          { key: "overdue", label: "Overdue", options: [{ value: "yes", label: "Overdue only" }], selected: params.overdue ? ["yes"] : [] },
+          { key: "escalated", label: "Escalated", options: [{ value: "yes", label: "Escalated only" }], selected: params.escalated ? ["yes"] : [] },
         ]}
         onChange={(key, values) => {
           const value = values[0];
           if (key === "priority") go({ priority: value as TicketPriority | undefined });
           else if (key === "category") go({ category: value });
+          else if (key === "overdue") go({ overdue: value ? true : undefined });
+          else if (key === "escalated") go({ escalated: value ? true : undefined });
           else go({ claimedBy: value });
         }}
-        onClear={() => go({ priority: undefined, category: undefined, claimedBy: undefined })}
+        onClear={() => go({ priority: undefined, category: undefined, claimedBy: undefined, overdue: undefined, escalated: undefined })}
       />
-
-      <Toggle
-        variant="chip"
-        pressed={Boolean(params.overdue)}
-        onPressedChange={(on) => go({ overdue: on || undefined })}
-      >
-        Overdue
-      </Toggle>
-
-      <Toggle
-        variant="chip"
-        pressed={Boolean(params.escalated)}
-        onPressedChange={(on) => go({ escalated: on || undefined })}
-      >
-        Escalated
-      </Toggle>
 
       {hasTicketFilters(params) && (
         <ClearFilters onClear={() => router.replace(ticketsHref({ tab: params.tab, page: 1 }))} />

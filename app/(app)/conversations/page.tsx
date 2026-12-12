@@ -106,7 +106,6 @@ async function ChatData({ raw }: { raw: Awaited<SearchParams> }) {
       viewerId={staff.username}
       viewerName={staff.name}
       query={query}
-      canDraft={canWork(staff)}
       readOnly={!canWork(staff)}
       escalatedIds={escalatedIds}
       autoReply={autoReply}

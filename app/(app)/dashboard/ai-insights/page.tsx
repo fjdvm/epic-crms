@@ -9,7 +9,7 @@ import { loadLatestRun } from "@/features/ai-insights/run";
 import { Brief, HowThisWorks, StatRow, StatRowSkeleton } from "@/features/ai-insights/sections";
 import { viewerState, visibleInsights } from "@/features/ai-insights/store";
 import { tabFor, updatedLabel, visibleStats, type Tab } from "@/features/ai-insights/view-model";
-import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navigation";
+import { PeriodChoices, PeriodNavigation } from "@/features/dashboard/period-navigation";
 import { SECTION as UNUSUAL_PANEL, UnusualActivityCards, UnusualActivitySkeleton } from "@/features/dashboard/unusual-activity-cards";
 import { crmsDatabase } from "@/lib/crms-db";
 import { DASHBOARD_MODULE, FEEDBACK_MODULE, ORDERS_MODULE } from "@/lib/portal/config";
@@ -136,7 +136,7 @@ export default async function AiInsightsPage({ searchParams }: { searchParams: S
             </p>
           </div>
           <div className="flex flex-wrap items-start gap-2">
-            <PeriodPicker presets={PRESETS} labels={LABELS} />
+            <PeriodChoices presets={PRESETS} labels={LABELS} />
           </div>
         </div>
         <Suspense key={preset} fallback={<><StatRowSkeleton /><AreaSectionSkeleton /><SkeletonRow /></>}>

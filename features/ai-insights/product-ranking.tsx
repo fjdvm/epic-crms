@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useClientPagination } from "@/components/shared/table-pagination";
 import { OptionFilter, SearchBox, ClearFilters, ToolbarRow } from "@/components/shared/table-controls/table-toolbar";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ViewDropdown } from "@/components/shared/table-controls/view-dropdown";
 
 import type { PeriodDays, ProductFigures } from "./insights";
 import { PanelPager } from "./panel-pager";
@@ -139,7 +140,8 @@ export function ProductRanking({ products, view, onView, canSeeRatings, days, ha
               {view.bySize && sizes.length > 0 && (
                 <OptionFilter label="Size" options={sizes} value={size} onChange={(v) => narrow(() => setSize(v))} />
               )}
-              <Toggle label="Order" value={lowestFirst ? "low" : "high"} onChange={(v) => narrow(() => setLowestFirst(v === "low"))}
+              <ViewDropdown label="Sort" align="end" value={lowestFirst ? "low" : "high"} changed={lowestFirst}
+                onChoose={(v) => narrow(() => setLowestFirst(v === "low"))}
                 options={[{ value: "high", label: "Highest first" }, { value: "low", label: "Lowest first" }]} />
               {filtered && <ClearFilters onClear={clear} />}
             </ToolbarRow>

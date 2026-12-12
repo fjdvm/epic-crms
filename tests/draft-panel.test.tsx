@@ -112,6 +112,7 @@ describe("server/client boundary", () => {
     const view = readFileSync("features/tickets/conversations-view.tsx", "utf8");
     const draft = readFileSync("features/tickets/draft.ts", "utf8");
     expect(draft).not.toMatch(/^["']use client["']/);
-    expect(view).toMatch(/import \{ draftDisabledReason \} from "\.\/draft";/);
+    // Conversations offers no AI suggestion since 2026-12-12, so the server view no longer asks for the reason.
+    expect(view).not.toMatch(/from "\.\/draft-panel"/);
   });
 });

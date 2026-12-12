@@ -2,7 +2,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PERIOD_PRESETS } from "@/features/dashboard/period";
 import { PeriodPicker } from "@/features/dashboard/period-navigation";
 import { DeliveryReportFigures, DeliveryReportPeriods } from "@/features/reports/delivery-report-periods";
 import type { FulfilmentReport } from "@/features/reports/fulfilment-report";
@@ -43,7 +42,7 @@ function serverThenable<T>(value: T): Promise<T> {
 async function mount() {
   await act(async () => {
     render(
-      <DeliveryReportPeriods preset="7-days" report={serverThenable(report(10))}>
+      <DeliveryReportPeriods preset="2026-01-01~2026-01-07" report={serverThenable(report(10))}>
         <PeriodPicker />
         <DeliveryReportFigures />
       </DeliveryReportPeriods>,
@@ -52,34 +51,47 @@ async function mount() {
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 }
 
-const current = () => screen.getAllByRole("link").find((link) => link.getAttribute("aria-current") === "true")?.textContent;
+const JAN = "2026-01-01~2026-01-07";
+const FEB = "2026-02-01~2026-02-28";
+
+/** Picks a later range: From first (briefly after To, so nothing loads), then To. */
+async function pickLater(key: string) {
+  const [from, to] = key.split("~");
+  await act(async () => { fireEvent.change(screen.getByLabelText("From"), { target: { value: from } }); });
+  await act(async () => { fireEvent.change(screen.getByLabelText("To"), { target: { value: to } }); });
+}
+async function pickEarlier(key: string) {
+  const [from, to] = key.split("~");
+  await act(async () => { fireEvent.change(screen.getByLabelText("To"), { target: { value: to } }); });
+  await act(async () => { fireEvent.change(screen.getByLabelText("From"), { target: { value: from } }); });
+}
 
 describe("Delivery reports period switch", () => {
-  it("prefetches each other period once, then switches the figures at once without a page navigation", async () => {
-    responses["90-days"] = () => Promise.resolve(Response.json(report(250)));
+  it("switches the figures at once for a picked range, without a page navigation", async () => {
+    responses[FEB] = () => Promise.resolve(Response.json(report(250)));
     await mount();
-    expect(fetchMock).toHaveBeenCalledTimes(PERIOD_PRESETS.length - 1);
+    expect(fetchMock).not.toHaveBeenCalled();
 
-    await act(async () => { fireEvent.click(screen.getByRole("link", { name: "90 days" })); });
+    await pickLater(FEB);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
-    expect(current()).toBe("90 days");
     expect(screen.getByText("Of 250 Orders placed")).toBeTruthy();
     expect(nav.push).not.toHaveBeenCalled();
-    expect(window.location.search).toBe("?period=90-days");
-    expect(fetchMock).toHaveBeenCalledTimes(PERIOD_PRESETS.length - 1);
+    expect(new URLSearchParams(window.location.search).get("period")).toBe(FEB);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the unavailable notice for a failed period, and reads it again on the next click", async () => {
-    responses.today = () => Promise.resolve(new Response("nope", { status: 500 }));
+  it("shows the unavailable notice for a failed period, and reads it again when picked again", async () => {
+    responses[FEB] = () => Promise.resolve(new Response("nope", { status: 500 }));
     await mount();
 
-    await act(async () => { fireEvent.click(screen.getByRole("link", { name: "Today" })); });
+    await pickLater(FEB);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(screen.getByText("Delivery reports are temporarily unavailable")).toBeTruthy();
 
-    responses.today = () => Promise.resolve(Response.json(report(3)));
-    await act(async () => { fireEvent.click(screen.getByRole("link", { name: "7 days" })); });
-    await act(async () => { fireEvent.click(screen.getByRole("link", { name: "Today" })); });
+    responses[FEB] = () => Promise.resolve(Response.json(report(3)));
+    await pickEarlier(JAN);
+    await pickLater(FEB);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(screen.getByText("Of 3 Orders placed")).toBeTruthy();
   });

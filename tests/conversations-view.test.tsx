@@ -52,7 +52,7 @@ const ticket = (overrides: Partial<TicketDetail> = {}): TicketDetail => ({
   ...overrides,
 });
 
-function view(selected: TicketDetail | null = ticket(), viewerId = "bernice", canDraft = false, escalatedIds: number[] = []) {
+function view(selected: TicketDetail | null = ticket(), viewerId = "bernice", escalatedIds: number[] = []) {
   const conversations: Conversations = {
     chats: [
       { ticketId: 208, customerName: "Maria Santos", customerEmail: "", orderId: null, claimedById: viewerId, active: true, preview: "Replacement please", lastActivity: new Date(NOW.getTime() - 5 * 60_000) },
@@ -61,7 +61,7 @@ function view(selected: TicketDetail | null = ticket(), viewerId = "bernice", ca
     selected,
   };
 
-  return render(<ConversationsView conversations={conversations} viewerId={viewerId} viewerName="Bernice" now={NOW} canDraft={canDraft} escalatedIds={escalatedIds} />);
+  return render(<ConversationsView conversations={conversations} viewerId={viewerId} viewerName="Bernice" now={NOW} escalatedIds={escalatedIds} />);
 }
 
 const openMore = () => fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
@@ -132,14 +132,19 @@ describe("the Conversations page as designed", () => {
     expect(within(tabs).getByRole("link", { name: "Mine" }).getAttribute("href")).toBe("/conversations?q=maria");
   });
 
-  it("offers Internal note as a tab beside Reply, not as a header button", () => {
+  it("opens Internal note from the vertical ⋯ menu, with no tabs, and goes back to the reply", async () => {
     view();
 
+    expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.queryByRole("button", { name: "Add internal note" })).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "Internal note" }));
+    openMore();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Internal note" }));
 
     expect(screen.getByPlaceholderText("Write a note for your teammates…")).toBeTruthy();
     expect(screen.queryByText(/Only the claimer can reply/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to reply" }));
+    expect(screen.queryByPlaceholderText("Write a note for your teammates…")).toBeNull();
+    expect(screen.getByText(/Only the claimer can reply/)).toBeTruthy();
   });
 
   it("keeps Release and Escalate inside More actions", async () => {
@@ -154,15 +159,16 @@ describe("the Conversations page as designed", () => {
     expect(await screen.findByRole("dialog", { name: "Escalate TKT-208?" })).toBeTruthy();
   });
 
-  it("offers no Escalate once the Ticket is escalated, and no More actions to a non-claimer", () => {
-    const escalated = view(ticket(), "bernice", false, [208]);
+  it("offers no Escalate once the Ticket is escalated, and only Internal note to a non-claimer", () => {
+    const escalated = view(ticket(), "bernice", [208]);
     openMore();
     expect(screen.getByRole("menuitem", { name: "Release" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "Escalate" })).toBeNull();
     escalated.unmount();
 
     view(ticket(), "carlo");
-    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    openMore();
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Internal note"]);
   });
 
   it("opens an image full screen, steps through the chat's images and closes it", () => {
@@ -232,14 +238,10 @@ describe("the read-only chat for Admin", () => {
 });
 
 describe("the draft panel on the chat", () => {
-  it("shows the panel to Staff and Managers, and none to Admin or CEO", () => {
-    const staff = view(ticket(), "bernice", true);
-    expect(screen.queryByRole("region", { name: "Draft reply" })).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "AI suggestion" }));
-    expect(screen.getByRole("region", { name: "Draft reply" })).toBeTruthy();
-    staff.unmount();
-    view(ticket(), "bernice", false);
+  it("offers no AI suggestion in Conversations (owner's request, 2026-12-12)", () => {
+    view(ticket(), "bernice");
     expect(screen.queryByRole("region", { name: "Draft reply" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "AI suggestion" })).toBeNull();
+    expect(screen.queryByText("AI suggestion")).toBeNull();
   });
 });

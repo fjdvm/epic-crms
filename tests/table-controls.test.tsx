@@ -114,7 +114,7 @@ describe("the list pages' toolbar", () => {
     const menus = container.querySelector("[data-toolbar-menus]")!;
     expect(search.querySelector('input[type="search"]')).toBeTruthy();
     expect(search.compareDocumentPosition(menus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(menus.textContent).toContain("Payment:");
+    expect(menus.textContent).toContain("Filter:");
     expect(screen.getByRole("search", { name: "Search and filter" }).className).toContain("justify-between");
   });
 

@@ -8,7 +8,7 @@ import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navi
 import { PAYMENTS_SUBTITLE } from "@/features/orders/payments-layout";
 import { loadTransactions } from "@/features/orders/transactions-load";
 import {
-  parseTransactionPeriod, parseTransactionTab, TRANSACTION_PERIOD_LABELS, TRANSACTION_PERIODS,
+  parseTransactionPeriod, parseTransactionTab,
 } from "@/features/orders/transactions-ledger";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -46,7 +46,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
         <div className="flex shrink-0 items-center gap-3">
           {loaded.ledger.canSync ? <XenditSyncButton period={period} /> : null}
           <PeriodNavigation preset={period} basePath="/transactions">
-            <PeriodPicker prefetch={false} presets={TRANSACTION_PERIODS} labels={TRANSACTION_PERIOD_LABELS} />
+            <PeriodPicker />
           </PeriodNavigation>
         </div>
       </div>

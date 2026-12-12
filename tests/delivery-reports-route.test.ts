@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolvePeriod } from "@/features/dashboard/period";
 
+const span = (p: { start: Date; end: Date }) => expect.objectContaining({ start: p.start, end: p.end });
+
 const mocks = vi.hoisted(() => ({ requireModule: vi.fn(), report: vi.fn(), database: vi.fn(() => "reader") }));
 vi.mock("@/lib/portal/staff", () => ({ requireModule: mocks.requireModule }));
 vi.mock("@/lib/tickets-db", () => ({ ticketsDatabase: mocks.database }));
@@ -31,12 +33,12 @@ describe("Delivery reports for one period", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(await response.json()).toEqual({ ok: true, figures });
-    expect(mocks.report).toHaveBeenCalledWith(mocks.database, { role: "CREOMS Manager", period: resolvePeriod("last-month", now) });
+    expect(mocks.report).toHaveBeenCalledWith(mocks.database, { role: "CREOMS Manager", period: span(resolvePeriod("last-month", now)) });
   });
 
   it("falls back to 7 days for an unknown period", async () => {
     await GET(request("all-time"));
-    expect(mocks.report).toHaveBeenCalledWith(mocks.database, expect.objectContaining({ period: resolvePeriod("7-days", now) }));
+    expect(mocks.report).toHaveBeenCalledWith(mocks.database, expect.objectContaining({ period: span(resolvePeriod("7-days", now)) }));
   });
 
   it("refuses Staff without reading any Order", async () => {

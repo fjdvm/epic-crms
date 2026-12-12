@@ -2,24 +2,20 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useOptimistic } from "react";
+import { createContext, useContext, useOptimistic, useState } from "react";
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
 
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { toggleVariants } from "@/components/ui/toggle-variants";
-import { cn } from "@/lib/utils";
 
-import { PERIOD_LABELS, PERIOD_PRESETS } from "./period";
+import { rangeKey, rangeProblem, splitPeriodKey } from "./period";
 
 interface PeriodState {
   preset: string;
   select: (preset: string) => void;
   basePath: string;
-  /** The caller switches periods on the client, so the chips need no server prefetch. */
-  client: boolean;
 }
-
-/** Period links look like the shadcn chip toggles but stay links, so they prefetch and open in a new tab. */
-const CHIP = cn(toggleVariants({ variant: "chip" }));
 
 const PeriodContext = createContext<PeriodState | null>(null);
 
@@ -49,46 +45,92 @@ export function PeriodNavigation({
   };
 
   const value = onSelect
-    ? { preset, select: onSelect, basePath, client: true }
-    : { preset: optimistic, select, basePath, client: false };
+    ? { preset, select: onSelect, basePath }
+    : { preset: optimistic, select, basePath };
 
   return <PeriodContext.Provider value={value}>{children}</PeriodContext.Provider>;
 }
 
 /**
- * Defaults to the Dashboard's periods; a page with its own set passes `presets` and `labels`. Printable reports live in
- * Settings › Reports (2026-12-08), so the pages have no Export button.
- * `prefetch={false}` leaves the chips on Next's default: only the loading skeleton is prefetched, so a page whose
- * data comes from a rate-limited service (Transactions reads Xendit) is read once per visit, not once per chip.
+ * The period as a From–To date range (owner's request, 2026-12-12), both dates included, in Philippine time. A
+ * complete, valid pick switches the period at once; a bad one says why and keeps the current figures. Printable
+ * reports live in Settings › Reports (2026-12-08), so the pages have no Export button.
  */
-export function PeriodPicker({
-  presets = PERIOD_PRESETS, labels = PERIOD_LABELS, prefetch = true,
-}: {
-  presets?: readonly string[]; labels?: Record<string, string>; prefetch?: boolean;
-} = {}) {
-  const { preset, select, basePath, client } = usePeriod();
+export function PeriodPicker() {
+  const { preset, select } = usePeriod();
+  const current = splitPeriodKey(preset);
+  const [shown, setShown] = useState(preset);
+  const [from, setFrom] = useState(current?.from ?? "");
+  const [to, setTo] = useState(current?.to ?? "");
+  // Back, forward or a link moved the period: show its dates.
+  if (shown !== preset) {
+    setShown(preset);
+    setFrom(current?.from ?? "");
+    setTo(current?.to ?? "");
+  }
+  const now = new Date();
+  const today = new Date(now.getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
+  const problem = from || to ? rangeProblem(from, to, now) : null;
+
+  const change = (nextFrom: string, nextTo: string) => {
+    setFrom(nextFrom);
+    setTo(nextTo);
+    const key = rangeKey(nextFrom, nextTo);
+    if (!rangeProblem(nextFrom, nextTo, new Date()) && key !== preset) select(key);
+  };
 
   return (
-    <>
-      <nav aria-label="Period" className="flex shrink-0 flex-nowrap gap-2">
-        {presets.map((p) => (
-          <Link
-            key={p}
-            href={`${basePath}?period=${p}`}
-            prefetch={client ? false : prefetch || undefined}
-            aria-current={p === preset ? "true" : undefined}
-            data-state={p === preset ? "on" : "off"}
-            onClick={(event) => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-              event.preventDefault();
-              select(p);
-            }}
-            className={CHIP}
-          >
-            {labels[p]}
-          </Link>
-        ))}
-      </nav>
-    </>
+    <div role="group" aria-label="Period" className="flex shrink-0 flex-col items-end gap-1">
+      <div className="flex items-center gap-2">
+        <Label htmlFor="period-from" className="text-[13px] font-medium text-[#6e6680]">From</Label>
+        <Input id="period-from" type="date" value={from} max={to || today} aria-invalid={problem ? true : undefined}
+          onChange={(event) => change(event.target.value, to)} className="h-9 w-40" />
+        <Label htmlFor="period-to" className="text-[13px] font-medium text-[#6e6680]">To</Label>
+        <Input id="period-to" type="date" value={to} min={from || undefined} max={today} aria-invalid={problem ? true : undefined}
+          onChange={(event) => change(from, event.target.value)} className="h-9 w-40" />
+      </div>
+      {problem ? <p role="alert" className="text-xs text-destructive">{problem}</p> : null}
+    </div>
+  );
+}
+
+/** The From–To picker's loading shape, sized to match so nothing shifts. */
+export function PeriodPickerSkeleton() {
+  return (
+    <div aria-hidden className="flex shrink-0 items-center gap-2">
+      <span className="text-[13px] font-medium text-[#6e6680]">From</span>
+      <span className="h-9 w-40 rounded-md border border-[#e4e4e7] bg-white" />
+      <span className="text-[13px] font-medium text-[#6e6680]">To</span>
+      <span className="h-9 w-40 rounded-md border border-[#e4e4e7] bg-white" />
+    </div>
+  );
+}
+
+/**
+ * Fixed choices for a page that cannot take any date range: AI insights reads the morning's stored 7- and 30-day
+ * runs, so it keeps two choices. Links, so they prefetch and open in a new tab.
+ */
+export function PeriodChoices({ presets, labels }: { presets: readonly string[]; labels: Record<string, string> }) {
+  const { preset, select, basePath } = usePeriod();
+
+  return (
+    <nav aria-label="Period" className="flex shrink-0 flex-nowrap gap-2">
+      {presets.map((p) => (
+        <Link
+          key={p}
+          href={`${basePath}?period=${p}`}
+          aria-current={p === preset ? "true" : undefined}
+          data-state={p === preset ? "on" : "off"}
+          onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+            event.preventDefault();
+            select(p);
+          }}
+          className={toggleVariants({ variant: "chip" })}
+        >
+          {labels[p]}
+        </Link>
+      ))}
+    </nav>
   );
 }

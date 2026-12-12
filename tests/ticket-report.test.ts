@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { loadTicketReport, mayReadTicketReport, parseReportPreset, resolveReportPeriod } from "@/features/reports/ticket-report";
+import { loadTicketReport, mayReadTicketReport, parseReportPeriod } from "@/features/reports/ticket-report";
 
 import { startTestDatabase, type TestDatabase } from "./ticket-database";
 
@@ -149,10 +149,16 @@ describe("Ticket reports", () => {
 
 describe("the report period", () => {
   it("defaults to the last 30 whole Philippine days", () => {
-    const { start, end } = resolveReportPeriod(parseReportPreset(undefined), new Date("2026-10-20T12:00:00Z"));
+    const now = new Date("2026-10-20T12:00:00Z");
+    const { start, end, key } = parseReportPeriod(undefined, now);
     expect(end.toISOString()).toBe("2026-10-20T16:00:00.000Z");
     expect(start.toISOString()).toBe("2026-09-20T16:00:00.000Z");
-    expect(parseReportPreset("bogus")).toBe("30-days");
-    expect(parseReportPreset("7-days")).toBe("7-days");
+    expect(key).toBe("2026-09-21~2026-10-20");
+    expect(parseReportPeriod("bogus", now).key).toBe("2026-09-21~2026-10-20");
+    expect(parseReportPeriod("7-days", now).key).toBe("2026-10-14~2026-10-20");
+    expect(parseReportPeriod("2026-10-01~2026-10-05", now).key).toBe("2026-10-01~2026-10-05");
+    // A To after today, or From after To, falls back to the default.
+    expect(parseReportPeriod("2026-10-01~2026-10-21", now).key).toBe("2026-09-21~2026-10-20");
+    expect(parseReportPeriod("2026-10-05~2026-10-01", now).key).toBe("2026-09-21~2026-10-20");
   });
 });

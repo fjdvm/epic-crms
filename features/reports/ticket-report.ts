@@ -4,34 +4,13 @@ import { loadTargetHistory } from "@/features/tickets/service-level-store";
 import { serviceLevel, targetsAt, type ServiceLevel, type ServiceTargets } from "@/features/tickets/service-level";
 import { shopRole } from "@/lib/portal/roles";
 
-import { resolvePeriod, type Period, type PeriodPreset } from "@/features/dashboard/period";
+import { parsePeriodKey, type RangePeriod } from "@/features/dashboard/period";
 
-/** Ticket reports use whole Philippine days; the default is the last 30 days. */
-export const TICKET_REPORT_PRESETS = ["30-days", "7-days", "this-month", "last-month", "90-days"] as const;
-export type TicketReportPreset = (typeof TICKET_REPORT_PRESETS)[number];
-export const TICKET_REPORT_DEFAULT: TicketReportPreset = "30-days";
+/** Ticket reports use a From–To range of whole Philippine days; the default is the last 30 days. */
+export const TICKET_REPORT_DEFAULT_DAYS = 30;
 
-export const TICKET_REPORT_LABELS: Record<TicketReportPreset, string> = {
-  "30-days": "30 days",
-  "7-days": "7 days",
-  "this-month": "This month",
-  "last-month": "Last month",
-  "90-days": "90 days",
-};
-
-export function parseReportPreset(raw: string | string[] | undefined): TicketReportPreset {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-
-  return TICKET_REPORT_PRESETS.find((p) => p === value) ?? TICKET_REPORT_DEFAULT;
-}
-
-/** The period, in whole Philippine days ending today (Philippine Time). */
-export function resolveReportPeriod(preset: TicketReportPreset, now: Date): Pick<Period, "start" | "end"> {
-  if (preset !== "30-days") return resolvePeriod(preset as PeriodPreset, now);
-
-  const ninety = resolvePeriod("90-days", now);
-
-  return { start: new Date(ninety.end.getTime() - 30 * 86_400_000), end: ninety.end };
+export function parseReportPeriod(raw: string | string[] | undefined, now: Date): RangePeriod {
+  return parsePeriodKey(raw, now, TICKET_REPORT_DEFAULT_DAYS);
 }
 
 export interface StaffLoad {
@@ -113,7 +92,7 @@ interface TicketRow {
  */
 export async function loadTicketReport(
   deps: { tickets: postgres.Sql; crms: postgres.Sql },
-  { role, period, now = new Date() }: { role: string; period: Pick<Period, "start" | "end">; now?: Date },
+  { role, period, now = new Date() }: { role: string; period: Pick<RangePeriod, "start" | "end">; now?: Date },
 ): Promise<TicketReportResult> {
   if (!mayReadTicketReport(role)) return { ok: false, reason: "forbidden" };
 

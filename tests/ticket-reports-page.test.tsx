@@ -20,10 +20,11 @@ const report: TicketReport = {
 };
 
 describe("Ticket reports page", () => {
-  it("shows the loading state with the page chrome and periods at once", () => {
+  it("shows the loading state with the page chrome and the From–To picker at once", () => {
     render(<Loading />);
     expect(screen.getByRole("heading", { name: "Ticket reports" })).toBeTruthy();
-    expect(screen.getByText("30 days")).toBeTruthy();
+    expect(screen.getByText("From")).toBeTruthy();
+    expect(screen.getByText("To")).toBeTruthy();
     expect(screen.getByRole("status", { name: "Loading Ticket reports" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Back to Tickets" }).getAttribute("href")).toBe("/tickets");
   });
