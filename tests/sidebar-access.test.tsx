@@ -57,11 +57,11 @@ describe("the sidebar", () => {
     expect(screen.queryByRole("link", { name: "Senior/PWD checks" })).toBeNull();
   });
 
-  it("groups Customers under BUSINESS and shows the system name", async () => {
+  it("groups Customers under Business and shows the system name", async () => {
     renderSidebar(["/customer-profiles"]);
 
-    expect(await screen.findByText("BUSINESS")).toBeTruthy();
-    expect(screen.getByText("Customer Relation & Ecommerce Ordering Management System")).toBeTruthy();
+    expect(await screen.findByText("Business")).toBeTruthy();
+    expect(screen.getByText("CREO Management System")).toBeTruthy();
     expect(pageLinks()).toHaveLength(1);
     // Settings is always there, whatever the Modules: Staff open their own Email notifications in it.
     expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings/email-notifications");
@@ -72,7 +72,7 @@ describe("the sidebar", () => {
     renderSidebar([]);
     await screen.findByText("Ada Okafor");
 
-    expect(screen.queryByText("BUSINESS")).toBeNull();
+    expect(screen.queryByText("Business")).toBeNull();
   });
 
   it("shows the Tickets and Conversations tabs only with the Tickets pages permitted", async () => {
@@ -93,8 +93,8 @@ describe("the sidebar", () => {
   it("puts Tickets and Conversations under their own SUPPORT label, after BUSINESS", async () => {
     renderSidebar(["/customer-profiles", "/tickets", "/conversations"]);
 
-    const business = await screen.findByText("BUSINESS");
-    const support = screen.getByText("SUPPORT");
+    const business = await screen.findByText("Business");
+    const support = screen.getByText("Support");
 
     expect(business.compareDocumentPosition(support) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(pageLinks().map((link) => link.textContent)).toEqual([
@@ -107,8 +107,8 @@ describe("the sidebar", () => {
   it("shows only the SUPPORT label with just the Tickets Module", async () => {
     renderSidebar(["/tickets", "/conversations"]);
 
-    expect(await screen.findByText("SUPPORT")).toBeTruthy();
-    expect(screen.queryByText("BUSINESS")).toBeNull();
+    expect(await screen.findByText("Support")).toBeTruthy();
+    expect(screen.queryByText("Business")).toBeNull();
   });
 
   it("lists Overview, Business, Support and Manage in order, with their renamed pages", async () => {
@@ -117,8 +117,8 @@ describe("the sidebar", () => {
       "/refund-requests", "/tickets", "/conversations", "/approvals", "/settings/orders",
     ]);
 
-    await screen.findByText("OVERVIEW");
-    const labels = ["OVERVIEW", "BUSINESS", "SUPPORT", "MANAGE"].map((label) => screen.getByText(label));
+    await screen.findByText("Overview");
+    const labels = ["Overview", "Business", "Support", "Manage"].map((label) => screen.getByText(label));
     labels.slice(1).forEach((label, i) => expect(labels[i].compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
     expect(screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Summary", "/dashboard"],
@@ -159,7 +159,7 @@ describe("the sidebar", () => {
     await screen.findByRole("link", { name: "Tickets" });
 
     expect(screen.queryByText("Products")).toBeNull();
-    expect(screen.queryByText("BUSINESS")).toBeNull();
+    expect(screen.queryByText("Business")).toBeNull();
   });
 
   it("links the Summary only for Staff who hold the Dashboard Module", async () => {
@@ -238,7 +238,7 @@ describe("the Manage label", () => {
   it("shows Settings under Manage, opening the shop's rules, for a Manager holding Management", async () => {
     renderSidebar(["/settings/orders"]);
 
-    expect(await screen.findByText("MANAGE")).toBeTruthy();
+    expect(await screen.findByText("Manage")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings/orders");
   });
 
@@ -246,7 +246,7 @@ describe("the Manage label", () => {
     renderSidebar(["/orders"]);
     await screen.findByText("Ada Okafor");
 
-    expect(screen.getByText("MANAGE")).toBeTruthy();
+    expect(screen.getByText("Manage")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings/email-notifications");
     expect(screen.queryByRole("link", { name: "Approvals" })).toBeNull();
   });
