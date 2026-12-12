@@ -6,7 +6,9 @@ name: AI auto-reply
 # and on holidays the AI answers then; during working hours a wake-up answers once the Message has waited 15 minutes.
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    # Hourly at :00, with the other backstops, so the free Neon database wakes once an hour and can sleep between
+    # (2026-12-12: every 5 and 15 minutes kept it awake all month and used up its compute).
+    - cron: "0 * * * *"
   workflow_dispatch:
 
 jobs:
