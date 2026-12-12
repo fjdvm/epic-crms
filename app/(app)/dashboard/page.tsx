@@ -2,17 +2,18 @@ import { Suspense } from "react";
 
 import { readServiceLevels } from "@/features/tickets/service-level-store";
 import { crmsDatabase } from "@/lib/crms-db";
-import { CustomersByStageCard, CustomersByStageSkeleton, NewCustomersCard, NewCustomersSkeleton } from "@/features/dashboard/customer-cards";
+import { CustomersByStageCard, CustomersByStageSkeleton } from "@/features/dashboard/customer-cards";
+import { BuyersCard, BuyersSkeleton } from "@/features/dashboard/breakdown-cards";
+import { PeriodPicker } from "@/features/dashboard/period-navigation";
 import {
-  BestSellersCard, BestSellersSkeleton, BuyersCard, BuyersSkeleton, PaymentCard, PaymentSkeleton,
-} from "@/features/dashboard/breakdown-cards";
-import { PeriodNavigation, PeriodPicker } from "@/features/dashboard/period-navigation";
+  PeriodBestSellers, PeriodBuyersTile, PeriodFiguresProvider, PeriodNewCustomers, PeriodOrdersTile, PeriodPayment,
+  PeriodRatingTile, PeriodStatTile, type PeriodPromises,
+} from "@/features/dashboard/period-figures";
 import { hasAttentionQueue, type Attention } from "@/features/dashboard/attention";
 import { NeedsAttention, NeedsAttentionFailed, NeedsAttentionSkeleton } from "@/features/dashboard/needs-attention";
-import { loadDashboardFigures, visibleWidgets, type DashboardWidgets } from "@/features/dashboard/figures";
-import { DASHBOARD_PRESETS, PERIOD_LABELS, resolvePeriod } from "@/features/dashboard/period";
+import { loadDashboardFigures, PERIOD_WIDGETS, visibleWidgets, type DashboardWidgets } from "@/features/dashboard/figures";
+import { DASHBOARD_PRESETS, resolvePeriod } from "@/features/dashboard/period";
 import { SalesChart, SalesChartSkeleton } from "@/features/dashboard/sales-chart";
-import { BuyersTile, OrdersTile, RatingTile, StatTile, StatTileSkeleton } from "@/features/dashboard/stat-tile";
 import { DASHBOARD_DATA_MODULES, DASHBOARD_MODULE, TICKETS_MODULE } from "@/lib/portal/config";
 import { heldModules, requireModule } from "@/lib/portal/staff";
 import { RoleStrip } from "@/features/dashboard/role-strip";
@@ -29,41 +30,6 @@ import { formatPesos } from "@/features/customer-profiles/format";
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 type FigureProps = { figures: Promise<DashboardWidgets> };
-/** All time has no earlier period, so its tiles show a note instead of a comparison. */
-type TileProps = FigureProps & { allTime: boolean };
-
-/** Each widget awaits its own result from the same cached generation as the PDF. */
-async function SalesTile({ figures, allTime }: TileProps) {
-  const widget = await (await figures).sales;
-  if (!widget) return null;
-
-  return <StatTile title="Sales" widget={widget} format={formatPesos} allTime={allTime} />;
-}
-
-async function OrdersFigureTile({ figures, allTime }: TileProps) {
-  const widget = await (await figures).orders;
-  if (!widget) return null;
-
-  return <OrdersTile widget={widget} allTime={allTime} />;
-}
-
-async function AverageOrderTile({ figures, allTime }: TileProps) {
-  const widget = await (await figures).averageOrder;
-  if (!widget) return null;
-
-  return <StatTile title="Average order" widget={widget} format={formatPesos} allTime={allTime} />;
-}
-
-async function ReturningBuyersTile({ figures, allTime }: TileProps) {
-  const widget = await (await figures).returningBuyers;
-  return widget ? <BuyersTile widget={widget} allTime={allTime} /> : null;
-}
-
-async function AverageRatingTile({ figures, allTime }: TileProps) {
-  const widget = await (await figures).averageRating;
-  return widget ? <RatingTile widget={widget} allTime={allTime} /> : null;
-}
-
 async function MonthlySalesChart({ figures }: FigureProps) {
   const widget = await (await figures).monthlySales;
   if (!widget) return null;
@@ -76,27 +42,9 @@ async function CustomersByStage({ figures }: FigureProps) {
   return widget ? <CustomersByStageCard widget={widget} /> : null;
 }
 
-async function NewCustomers({ figures, periodLabel, allTime }: TileProps & { periodLabel: string }) {
-  const widgets = await figures;
-  const [widget, leads] = await Promise.all([widgets.newCustomers, widgets.unverifiedLeads]);
-  return widget && leads ? <NewCustomersCard widget={widget} leads={leads} periodLabel={periodLabel} allTime={allTime} /> : null;
-}
-
-async function BestSellersSection({ figures }: FigureProps) {
-  const widget = await (await figures).bestSellers;
-  if (!widget) return null;
-
-  return <BestSellersCard widget={widget} format={formatPesos} />;
-}
-
 async function BuyersSection({ figures }: FigureProps) {
   const widget = await (await figures).monthlyBuyers;
   return widget ? <BuyersCard widget={widget} /> : null;
-}
-
-async function PaymentSection({ figures }: FigureProps) {
-  const widget = await (await figures).paymentAndReceiving;
-  return widget ? <PaymentCard widget={widget} /> : null;
 }
 
 /** Always live, and on its own boundary so the queue never waits on the analytics. */
@@ -117,7 +65,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
 
   const raw = (await searchParams).period;
   const preset = DASHBOARD_PRESETS.find((p) => p === (Array.isArray(raw) ? raw[0] : raw)) ?? "7-days";
-  const allTime = preset === "all-time";
   const now = new Date();
   const period = resolvePeriod(preset, now);
   const modules = await heldModules(DASHBOARD_DATA_MODULES);
@@ -127,9 +74,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const figures = loadDashboardFigures(ticketsDatabase, { period, modules, now, stream: true, targets, unconfirmedHours, manager: role === "manager" });
   const show = visibleWidgets(modules);
   const attention = hasAttentionQueue(modules, role === "manager");
+  // The period widgets go to the client as promises: they stream now, and a period click swaps them without a page render.
+  const shown: Record<(typeof PERIOD_WIDGETS)[number], boolean> = {
+    sales: show.sales, orders: show.orders, averageOrder: show.averageOrder,
+    returningBuyers: show.returningBuyers, averageRating: show.averageRating,
+    bestSellers: show.breakdowns, paymentAndReceiving: show.breakdowns,
+    newCustomers: show.customers, unverifiedLeads: show.customers,
+  };
+  const periodWidgets: PeriodPromises = Object.fromEntries(PERIOD_WIDGETS.filter((key) => shown[key]).map((key) => [
+    key, figures.then(async (widgets): Promise<unknown> => (await widgets[key]) ?? { ok: false }),
+  ]));
 
   return (
-    <PeriodNavigation preset={preset}>
+    <PeriodFiguresProvider preset={preset} initialWidgets={periodWidgets}>
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-7 sm:px-8">
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1 space-y-1 leading-[normal]">
@@ -142,31 +99,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       {Object.values(show).some(Boolean) || attention ? (
         <>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {show.sales && (
-              <Suspense fallback={<StatTileSkeleton title="Sales" />}>
-                <SalesTile figures={figures} allTime={allTime} />
-              </Suspense>
-            )}
-            {show.orders && (
-              <Suspense fallback={<StatTileSkeleton title="Orders" />}>
-                <OrdersFigureTile figures={figures} allTime={allTime} />
-              </Suspense>
-            )}
-            {show.averageOrder && (
-              <Suspense fallback={<StatTileSkeleton title="Average order" />}>
-                <AverageOrderTile figures={figures} allTime={allTime} />
-              </Suspense>
-            )}
-            {show.returningBuyers && (
-              <Suspense fallback={<StatTileSkeleton title="Returning Buyers" />}>
-                <ReturningBuyersTile figures={figures} allTime={allTime} />
-              </Suspense>
-            )}
-            {show.averageRating && (
-              <Suspense fallback={<StatTileSkeleton title="Average rating" />}>
-                <AverageRatingTile figures={figures} allTime={allTime} />
-              </Suspense>
-            )}
+            <PeriodStatTile name="sales" />
+            <PeriodOrdersTile />
+            <PeriodStatTile name="averageOrder" />
+            <PeriodBuyersTile />
+            <PeriodRatingTile />
           </div>
           {(show.monthlySales || attention) && (
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -184,15 +121,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           )}
           {show.breakdowns && (
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
-              <Suspense fallback={<BestSellersSkeleton />}>
-                <BestSellersSection figures={figures} />
-              </Suspense>
+              <PeriodBestSellers />
               <Suspense fallback={<BuyersSkeleton />}>
                 <BuyersSection figures={figures} />
               </Suspense>
-              <Suspense fallback={<PaymentSkeleton />}>
-                <PaymentSection figures={figures} />
-              </Suspense>
+              <PeriodPayment />
             </div>
           )}
           {show.customers && (
@@ -200,9 +133,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
               <Suspense fallback={<CustomersByStageSkeleton />}>
                 <CustomersByStage figures={figures} />
               </Suspense>
-              <Suspense fallback={<NewCustomersSkeleton periodLabel={PERIOD_LABELS[preset]} />}>
-                <NewCustomers figures={figures} periodLabel={PERIOD_LABELS[preset]} allTime={allTime} />
-              </Suspense>
+              <PeriodNewCustomers />
             </div>
           )}
         </>
@@ -210,6 +141,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         <EmptyState title="Nothing to show yet" description="Your Modules do not include any data the Summary shows." />
       )}
     </div>
-    </PeriodNavigation>
+    </PeriodFiguresProvider>
   );
 }
