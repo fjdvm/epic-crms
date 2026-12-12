@@ -14,7 +14,7 @@ import { MessageAttachment } from "./message-attachment";
 import type { TicketMessage } from "./ticket";
 import { AI_ASSISTANT_NAME } from "./assistant-name";
 import { NoteBox, Sending, useMessagesWithNotes } from "./notes";
-import { Composer } from "./ticket-controls";
+import { Composer, type OutgoingReply, type SavedReply } from "./ticket-controls";
 import { reply as replyAction } from "./actions";
 import { refusalMessage } from "./refusals";
 import { toast } from "sonner";
@@ -29,6 +29,18 @@ const TIME = new Intl.DateTimeFormat("en-US", {
 });
 
 const RECONNECT_MS = 3_000;
+
+/** A reply sent from this page, kept until the page's saved Messages hold it. */
+interface PendingReply {
+  key: string;
+  seq: number;
+  body: string;
+  at: Date;
+  /** The saved Message's id once the server confirms; null while it is still being saved. */
+  savedId: number | null;
+  /** The attached file, shown from a local preview while it uploads. */
+  file: { url: string; type: string; name: string; size: number } | null;
+}
 
 const sameDay = (a: Date, b: Date) => formatDate(a) === formatDate(b);
 
@@ -135,7 +147,13 @@ export function Bubbles({ messages: saved, chat = false }: { messages: TicketMes
               />
               <p className={cn("flex items-center gap-1 text-[13px] leading-[normal]", light ? "text-white/80" : fromAi ? "text-[#5b2a86]" : "text-[#6e6680]")}>
                 {fromAi && <Sparkles aria-hidden className="size-3" />}
-                {byline(message, messages[i - 1])}
+                {message.sending ? (
+                  <>
+                    {message.senderName} · <Sending />
+                  </>
+                ) : (
+                  byline(message, messages[i - 1])
+                )}
               </p>
             </div>
           </div>
@@ -190,11 +208,46 @@ export function Conversation({
     refresh.current = router.refresh;
   });
 
+  /** Replies sent from this page: shown the moment they leave the box, "sending…" until the server saves them. */
+  const [outgoing, setOutgoing] = useState<PendingReply[]>([]);
+  const counter = useRef(0);
+
   const shown = useMemo(() => {
     const saved = new Set(messages.map((m) => m.id));
+    const liveOnly = live.filter((m) => !saved.has(m.id));
+    const known = new Set([...saved, ...liveOnly.map((m) => m.id)]);
 
-    return [...messages, ...live.filter((m) => !saved.has(m.id))];
-  }, [messages, live]);
+    return [
+      ...messages,
+      ...liveOnly,
+      ...outgoing
+        .filter((r) => r.savedId === null || !known.has(r.savedId))
+        .map(
+          (r): TicketMessage => ({
+            id: r.savedId ?? -r.seq,
+            sender: "staff",
+            senderName: viewerName,
+            body: r.body,
+            hasAttachment: r.file !== null,
+            attachmentUrl: r.file?.url ?? null,
+            attachmentType: r.file?.type ?? null,
+            attachmentName: r.file?.name ?? null,
+            attachmentSize: r.file?.size ?? null,
+            sending: r.savedId === null,
+            createdAt: r.at,
+          }),
+        ),
+    ];
+  }, [messages, live, outgoing, viewerName]);
+
+  // Once the page's saved Messages hold a reply, its local copy (and its preview address) is let go.
+  useEffect(() => {
+    const saved = new Set(messages.map((m) => m.id));
+    const done = outgoing.filter((r) => r.savedId !== null && saved.has(r.savedId));
+    if (done.length === 0) return;
+    for (const r of done) if (r.file?.url.startsWith("blob:")) URL.revokeObjectURL(r.file.url);
+    setOutgoing((current) => current.filter((r) => !done.includes(r)));
+  }, [messages, outgoing]);
 
   const add = useCallback((message: TicketMessage) => {
     setLive((current) => (current.some((m) => m.id === message.id) ? current : [...current, message]));
@@ -247,17 +300,34 @@ export function Conversation({
     };
   }, [ticketId, connect, add, customerName, viewerName]);
 
-  /** After a reply is saved: show it and relay it. A reply with a file reloads the thread so the file shows. */
-  const sent = (message: { id: number; body: string; hasAttachment?: boolean }) => {
-    add({
-      id: message.id,
-      sender: "staff",
-      senderName: viewerName,
-      body: message.body,
-      hasAttachment: message.hasAttachment ?? false,
-      createdAt: new Date(),
+  /** A reply has left the box: it shows in the chat at once. */
+  const sending = (reply: OutgoingReply) => {
+    const seq = ++counter.current;
+    const file = reply.file
+      ? {
+          url: typeof URL.createObjectURL === "function" ? URL.createObjectURL(reply.file) : "",
+          type: reply.file.type,
+          name: reply.file.name,
+          size: reply.file.size,
+        }
+      : null;
+    setOutgoing((current) => [...current, { key: `reply-${seq}`, seq, body: reply.body, at: new Date(), savedId: null, file }]);
+
+    return `reply-${seq}`;
+  };
+
+  /** The server refused the reply: it leaves the chat (the Composer says why and puts the text back). */
+  const failed = (key: string) =>
+    setOutgoing((current) => {
+      const gone = current.find((r) => r.key === key);
+      if (gone?.file?.url.startsWith("blob:")) URL.revokeObjectURL(gone.file.url);
+      return current.filter((r) => r.key !== key);
     });
-    if (message.hasAttachment) refresh.current();
+
+  /** After a reply is saved: relay it to the Customer and reload the thread so the saved copy (and its file) takes over. */
+  const saved = (key: string, message: SavedReply) => {
+    setOutgoing((current) => current.map((r) => (r.key === key ? { ...r, savedId: message.id } : r)));
+    refresh.current();
 
     // Saved first; a line that is down or refuses the frame loses nothing, the Customer sees it on reload.
     try {
@@ -278,21 +348,23 @@ export function Conversation({
   const [reply, setReply] = useState("");
   const [draftId, setDraftId] = useState<number | null>(null);
 
-  /** Send an AI suggestion as the reply. Saved first, then shown and relayed; a refusal says why. */
+  /** Send an AI suggestion as the reply: shown at once, saved behind the scenes, taken back with the reason if refused. */
   const sendDraft = async (text: string, id: number) => {
+    const key = sending({ body: text.trim(), file: null });
     try {
       const form = new FormData();
       form.set("body", text);
       form.set("draftId", String(id));
       const result = await replyAction(ticketId, form);
       if (!result.ok) {
+        failed(key);
         toast.error(refusalMessage(result));
         return;
       }
-      if ("messageId" in result) sent({ id: result.messageId, body: text.trim() });
-      router.refresh();
+      saved(key, { id: result.messageId, body: text.trim(), hasAttachment: false });
     } catch (error) {
       console.error("Drafted reply could not be sent", error);
+      failed(key);
       toast.error("Could not send the reply. Please try again.");
     }
   };
@@ -313,7 +385,7 @@ export function Conversation({
     <>
       {!scrollable && draftPanel}
       {canReply ? (
-        <Composer ticketId={ticketId} onSent={sent} value={reply} onValueChange={setReply} draftId={draftId} onDraftSent={() => setDraftId(null)} />
+        <Composer ticketId={ticketId} onSending={sending} onSaved={saved} onFailed={failed} value={reply} onValueChange={setReply} draftId={draftId} onDraftSent={() => setDraftId(null)} />
       ) : (
         <p className="text-sm leading-[normal] text-[#6e6680]">{note}</p>
       )}
@@ -366,7 +438,7 @@ export function Conversation({
         ) : (
           <>
             {canReply ? (
-              <Composer ticketId={ticketId} onSent={sent} value={reply} onValueChange={setReply} draftId={draftId} onDraftSent={() => setDraftId(null)} />
+              <Composer ticketId={ticketId} onSending={sending} onSaved={saved} onFailed={failed} value={reply} onValueChange={setReply} draftId={draftId} onDraftSent={() => setDraftId(null)} />
             ) : (
               <p className="text-sm leading-[normal] text-[#6e6680]">{note}</p>
             )}
