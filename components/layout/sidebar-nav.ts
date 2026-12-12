@@ -50,7 +50,7 @@ export interface SystemItem {
 export type SystemChild = SystemItem;
 
 export const dashboardItem: NavItem = {
-  group: "OVERVIEW",
+  group: "Overview",
   name: "Summary",
   href: "/dashboard",
   icon: LayoutDashboard,
@@ -58,21 +58,21 @@ export const dashboardItem: NavItem = {
 
 /** The AI's Unusual activity cards. Manager and Admin only; the shell adds the page for them. */
 export const aiInsightsItem: NavItem = {
-  group: "OVERVIEW",
+  group: "Overview",
   name: "AI insights",
   href: "/dashboard/ai-insights",
   icon: Sparkles,
 };
 
 export const customerProfilesItem: NavItem = {
-  group: "BUSINESS",
+  group: "Business",
   name: "Customers",
   href: "/customer-profiles",
   icon: Users,
 };
 
 export const ordersItem: NavItem = {
-  group: "BUSINESS",
+  group: "Business",
   name: "Orders",
   href: "/orders",
   icon: ShoppingCart,
@@ -80,49 +80,49 @@ export const ordersItem: NavItem = {
 
 /** Read-only stock screen; the quantities come from the IMS. */
 export const productsStocksItem: NavItem = {
-  group: "BUSINESS",
+  group: "Business",
   name: "Products",
   href: "/orders/stock",
   icon: Package,
 };
 
 export const paymentsItem: NavItem = {
-  group: "BUSINESS",
+  group: "Business",
   name: "Transactions",
   href: "/transactions",
   icon: CreditCard,
 };
 
 export const fulfilmentItem: NavItem = {
-  group: "BUSINESS",
+  group: "Business",
   name: "Delivery",
   href: "/delivery",
   icon: Truck,
 };
 
 export const returnsItem: NavItem = {
-  group: "BUSINESS",
+  group: "Business",
   name: "Refund requests",
   href: "/refund-requests",
   icon: RotateCcw,
 };
 
 export const approvalsItem: NavItem = {
-  group: "MANAGE",
+  group: "Manage",
   name: "Approvals",
   href: "/approvals",
   icon: ClipboardCheck,
 };
 
 export const ticketsItem: NavItem = {
-  group: "SUPPORT",
+  group: "Support",
   name: "Tickets",
   href: "/tickets",
   icon: Ticket,
 };
 
 export const conversationsItem: NavItem = {
-  group: "SUPPORT",
+  group: "Support",
   name: "Conversations",
   href: "/conversations",
   icon: MessageCircle,
@@ -133,7 +133,7 @@ export const conversationsItem: NavItem = {
  * also the shop's rules, where the link lands them.
  */
 export const commerceSettingsItem: NavItem = {
-  group: "MANAGE",
+  group: "Manage",
   name: "Settings",
   href: "/settings",
   icon: Settings,

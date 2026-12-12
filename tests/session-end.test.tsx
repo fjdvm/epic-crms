@@ -180,7 +180,7 @@ describe("signing out", () => {
 
     expect(screen.getByText("Ada Okafor")).toBeTruthy();
     expect(screen.getByText("ada.okafor")).toBeTruthy();
-    expect(screen.getByText("ada@brenraphaels.test")).toBeTruthy();
+    expect(screen.queryByText("ada@brenraphaels.test")).toBeNull();
     expect(screen.getByText("Customer Support")).toBeTruthy();
 
     const form = document.querySelector('form[action="/api/portal/logout"]')!;

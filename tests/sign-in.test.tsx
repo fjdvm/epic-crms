@@ -249,7 +249,7 @@ describe("completing the handoff", () => {
 });
 
 describe("the profile footer", () => {
-  it("shows the real name, Username, email and Role of the signed-in Staff member", async () => {
+  it("shows the real name, Username and Role of the signed-in Staff member, with the email on hover", async () => {
     const browser = new Browser();
     const { authorizeUrl } = await startHandoff(browser, "/customer-profiles");
     portal.signIn("ada");
@@ -275,9 +275,7 @@ describe("the profile footer", () => {
 
     expect(screen.getAllByText("Ada Okafor").length).toBeGreaterThan(0);
     expect(screen.getAllByText("ada.okafor").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("ada@brenraphaels.test").length).toBeGreaterThan(
-      0,
-    );
+    expect(screen.getByText("Ada Okafor").getAttribute("title")).toBe("ada@brenraphaels.test");
     expect(screen.getAllByText("Customer Support").length).toBeGreaterThan(0);
     expect(screen.queryByText("Staff Member")).toBeNull();
   });
