@@ -5,7 +5,9 @@ name: Proof reader
 # The Customer's submit never waits for this.
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    # Hourly at :00, with the other backstops, so the free Neon database wakes once an hour and can sleep between
+    # (2026-12-12: every 5 and 15 minutes kept it awake all month and used up its compute).
+    - cron: "0 * * * *"
   workflow_dispatch:
 
 jobs:
