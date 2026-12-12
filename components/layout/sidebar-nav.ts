@@ -8,7 +8,7 @@ import {
   LayoutDashboard,
   Mail,
   MessageCircle,
-  RotateCcw,
+  HandCoins,
   Ticket,
   Users2,
   Package,
@@ -104,7 +104,7 @@ export const returnsItem: NavItem = {
   group: "Business",
   name: "Refund requests",
   href: "/refund-requests",
-  icon: RotateCcw,
+  icon: HandCoins,
 };
 
 export const approvalsItem: NavItem = {
