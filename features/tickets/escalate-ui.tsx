@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { useState } from "react";
 
 import {
@@ -110,6 +111,7 @@ export function EscalateDialog({ ticketId, controlled }: { ticketId: number; /**
               aria-invalid={tried && !note.trim()}
               placeholder="What do you need decided or done?"
             />
+            <CharCount value={note} max={ESCALATION_NOTE_MAX} />
             {tried && !note.trim() && (
               <span role="alert" className="block text-xs font-normal text-[#9a3412]">
                 Write a short note.
@@ -201,6 +203,7 @@ export function EscalationManagerButtons({ ticketId }: { ticketId: number }) {
               onChange={(e) => setNote(e.target.value)}
               aria-invalid={tried && !note.trim()}
             />
+            <CharCount value={note} max={ESCALATION_NOTE_MAX} />
             {tried && !note.trim() && (
               <span role="alert" className="block text-xs font-normal text-[#9a3412]">
                 Write a note.

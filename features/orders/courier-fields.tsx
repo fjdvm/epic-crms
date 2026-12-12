@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,6 +56,7 @@ export function CourierFields({ form, idPrefix = "" }: { form: ReturnType<typeof
       <div className="space-y-1.5">
         <Label required htmlFor={`${idPrefix}rider-name`} className="text-[13px] font-medium text-foreground">Rider name</Label>
         <Input id={`${idPrefix}rider-name`} autoComplete="off" maxLength={RIDER_NAME_MAX} value={input.riderName} onChange={e => set.riderName(riderNameInput(e.target.value))} onBlur={() => touch("name")} aria-required aria-invalid={riderErrors.name ? true : undefined} />
+        <CharCount value={input.riderName ?? ""} max={RIDER_NAME_MAX} />
         {riderErrors.name ? <p role="alert" className="text-xs text-[#dc2626]">{riderErrors.name}</p> : null}
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -66,6 +68,7 @@ export function CourierFields({ form, idPrefix = "" }: { form: ReturnType<typeof
         <div className="space-y-1.5">
           <Label required htmlFor={`${idPrefix}rider-plate`} className="text-[13px] font-medium text-foreground">Plate no.</Label>
           <Input id={`${idPrefix}rider-plate`} autoComplete="off" maxLength={RIDER_PLATE_MAX} value={input.riderPlate} onChange={e => set.riderPlate(e.target.value)} onBlur={() => touch("plate")} aria-required aria-invalid={riderErrors.plate ? true : undefined} />
+          <CharCount value={input.riderPlate ?? ""} max={RIDER_PLATE_MAX} />
           {riderErrors.plate ? <p role="alert" className="text-xs text-[#dc2626]">{riderErrors.plate}</p> : null}
         </div>
       </div>

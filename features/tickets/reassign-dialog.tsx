@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -98,6 +99,7 @@ function Reason({ value, onChange, tried, who }: { value: string; onChange: (v: 
         aria-invalid={tried && !value.trim()}
         placeholder="Liza is off today"
       />
+      <CharCount value={value} max={REASON_MAX} />
       {tried && !value.trim() ? (
         <span role="alert" className="block text-xs font-normal text-[#9a3412]">Write a reason.</span>
       ) : (

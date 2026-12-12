@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { toast } from "sonner";
 
+import { CharCount } from "@/components/ui/char-count";
 import { Combobox } from "@/components/ui/combobox";
 import { FieldError, invalidProps } from "@/components/ui/field-error";
 import { Dialog, DialogClose, DialogOverlay, DialogPortal, DialogTrigger } from "@/components/ui/dialog";
@@ -284,11 +285,15 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
                   id={`${ids}-subject`}
                   className={CONTROL}
                   value={subject}
+                  maxLength={SUBJECT_MAX}
                   onChange={(e) => { setSubject(e.target.value); clearError("subject"); }}
                   placeholder="Halaya tub lid cracked on arrival"
                   {...invalidProps(`${ids}-subject-error`, errors.subject)}
                 />
-                <FieldError id={`${ids}-subject-error`} message={errors.subject} />
+                <div className="flex items-start justify-between gap-2">
+                  <FieldError id={`${ids}-subject-error`} message={errors.subject} />
+                  <CharCount value={subject} max={SUBJECT_MAX} className="ml-auto" />
+                </div>
               </div>
 
               <div className="flex flex-col gap-3 sm:flex-row">
@@ -385,10 +390,14 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
                   aria-required
                   className={cn(CONTROL, "h-16 resize-none")}
                   value={description}
+                  maxLength={MESSAGE_MAX}
                   onChange={(e) => { setDescription(e.target.value); clearError("description"); }}
                   {...invalidProps(`${ids}-description-error`, errors.description)}
                 />
-                <FieldError id={`${ids}-description-error`} message={errors.description} />
+                <div className="flex items-start justify-between gap-2">
+                  <FieldError id={`${ids}-description-error`} message={errors.description} />
+                  <CharCount value={description} max={MESSAGE_MAX} className="ml-auto" />
+                </div>
               </div>
 
               <div className="flex flex-col gap-1.5">

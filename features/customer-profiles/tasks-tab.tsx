@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -149,7 +150,10 @@ export function TasksTab({ customerId, tasks, viewer, now, onTaskChange }: {
       {viewer && <form noValidate onSubmit={event => { event.preventDefault(); askToCreate(); }} className="shrink-0 space-y-2">
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-48 flex-1 space-y-1">
-            <Label required htmlFor={`${ids}-description`} className="text-xs text-muted-foreground">Task</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label required htmlFor={`${ids}-description`} className="text-xs text-muted-foreground">Task</Label>
+              <CharCount value={description} max={200} />
+            </div>
             <Input id={`${ids}-description`} aria-label="Task description" aria-required maxLength={200} placeholder="Add a Task… e.g. Check the replacement arrived sealed" value={description} onChange={event => setDescription(event.target.value)} />
           </div>
           <div className="space-y-1">

@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { useState } from "react";
 
 import { Label } from "@/components/ui/label";
@@ -117,7 +118,8 @@ function Decide({ id, state, paymentMethod, total }: { id: number; state: Cancel
       {decision === "decline" && (
         <div className="space-y-1.5">
           <Label required htmlFor={`decline-reason-${id}`} className="text-[13px] font-medium text-foreground">Reason</Label>
-          <Textarea id={`decline-reason-${id}`} aria-required value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Textarea maxLength={1000} id={`decline-reason-${id}`} aria-required value={reason} onChange={(e) => setReason(e.target.value)} />
+          <CharCount value={reason} max={1000} />
         </div>
       )}
     </OrderActionDialog>

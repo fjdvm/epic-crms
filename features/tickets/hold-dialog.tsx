@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { useState } from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -100,6 +101,7 @@ export function HoldDialog({ ticketId }: { ticketId: number }) {
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
+            <CharCount value={note} max={HOLD_NOTE_MAX} />
           </label>
 
           <label className="space-y-1 text-[13px] font-medium text-[#1f1a2e]">
@@ -130,6 +132,7 @@ export function HoldDialog({ ticketId }: { ticketId: number }) {
               value={message}
               onChange={(e) => setMessage(e.target.value)}
             />
+            <CharCount value={message} max={HOLD_MESSAGE_MAX} />
             <span className="block text-xs font-normal text-[#6e6680]">You send this yourself when you confirm. Leave it empty to send nothing.</span>
           </label>
 

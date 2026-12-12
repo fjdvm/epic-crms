@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,6 +12,9 @@ import { formatDate } from "./format";
 import { TabCard } from "./tab-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StickyNote } from "lucide-react";
+
+/** The most a Customer note holds, counted per character as `addCustomerNote` checks; typing stops there. */
+const NOTE_LIMIT = 2000;
 
 export type VisibleCustomerNote = CustomerNote & { saving?: boolean };
 
@@ -34,7 +38,7 @@ export function NotesTab({ customerId, notes, readFailed = false, author, onNote
 
   function askToSave() {
     if (!text.trim()) return setError("Write a Customer note before saving.");
-    if (count > 2000) return setError("A Customer note can have at most 2,000 characters.");
+    if (count > NOTE_LIMIT) return setError("A Customer note can have at most 2,000 characters.");
     setError("");
     setConfirm(true);
   }
@@ -72,10 +76,10 @@ export function NotesTab({ customerId, notes, readFailed = false, author, onNote
     <TabCard title="Customer notes" note="Only staff can see these">
       {author && <form onSubmit={event => { event.preventDefault(); askToSave(); }} className="shrink-0 space-y-2">
         <div className="flex items-start gap-2 rounded-lg border border-border p-2.5">
-          <Textarea aria-label="Customer note" aria-required aria-describedby="customer-note-counter" placeholder={'Add a note… e.g. "Prefers evening deliveries"'} value={text} disabled={saving} onChange={event => setText(event.target.value)} className="min-h-16 flex-1 resize-none border-0 shadow-none" />
+          <Textarea aria-label="Customer note" aria-required aria-describedby="customer-note-counter" placeholder={'Add a note… e.g. "Prefers evening deliveries"'} value={text} disabled={saving} onChange={event => setText(Array.from(event.target.value).slice(0, NOTE_LIMIT).join(""))} className="min-h-16 flex-1 resize-none border-0 shadow-none" />
           <Button type="submit" variant="secondary" size="sm" disabled={saving}>Save note</Button>
         </div>
-        <p id="customer-note-counter" className="text-right text-xs text-muted-foreground">{count.toLocaleString("en-US")} / 2,000</p>
+        <CharCount id="customer-note-counter" value={text} max={NOTE_LIMIT} unicode />
       </form>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {(readFailed || notes === null) && <p role="alert" className="text-sm text-muted-foreground">Customer notes are unavailable. Reload to try again.</p>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { useState } from "react";
 
 import { Label } from "@/components/ui/label";
@@ -122,7 +123,8 @@ export function InspectReturn({ id, number, status, items, role = "manager", req
               {!approved && (
                 <div className="space-y-1.5">
                   <Label required htmlFor={`writeoff-note-${id}`} className="text-[13px] font-medium text-foreground">Reason</Label>
-                  <Textarea id={`writeoff-note-${id}`} aria-required value={note} onChange={(e) => setNote(e.target.value)} placeholder="What is wrong with the goods" />
+                  <Textarea maxLength={1000} id={`writeoff-note-${id}`} aria-required value={note} onChange={(e) => setNote(e.target.value)} placeholder="What is wrong with the goods" />
+                  <CharCount value={note} max={1000} />
                 </div>
               )}
             </OrderActionDialog>

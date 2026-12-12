@@ -78,15 +78,13 @@ describe("Copilot", () => {
     expect(screen.getByText("39 questions left today")).toBeTruthy();
   });
 
-  it("closes from an X in the drawer's top-left corner, with no Close button below", async () => {
+  it("has no X; it closes from the Close button under the question box", async () => {
     open();
     const dialog = screen.getByRole("dialog", { name: "Copilot" });
-    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
-    const x = screen.getByRole("button", { name: "Close copilot" });
-    const title = screen.getByRole("heading", { name: "Copilot" });
-    expect(x.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(dialog.contains(x)).toBe(true);
-    fireEvent.click(x);
+    expect(screen.queryByRole("button", { name: "Close copilot" })).toBeNull();
+    const close = screen.getByRole("button", { name: "Close" });
+    expect(dialog.contains(close)).toBe(true);
+    fireEvent.click(close);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Copilot" })).toBeNull());
     expect(screen.getByRole("button", { name: "Copilot" })).toBeTruthy();
   });

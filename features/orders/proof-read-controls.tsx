@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { useState } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -43,10 +44,12 @@ export function ProofReadControls({ field, label, flagged, changes }: { field: F
         <div className="space-y-1.5">
           <Label required htmlFor={`fix-${field}`} className="text-[13px] font-medium text-foreground">Corrected {label.toLowerCase()}</Label>
           <Input id={`fix-${field}`} aria-required value={value} maxLength={200} onChange={e => setValue(e.target.value)} />
+          <CharCount value={value} max={200} />
         </div>
         <div className="space-y-1.5">
           <Label required htmlFor={`fix-reason-${field}`} className="text-[13px] font-medium text-foreground">Reason</Label>
           <Textarea id={`fix-reason-${field}`} aria-required value={reason} maxLength={500} onChange={e => setReason(e.target.value)} />
+          <CharCount value={reason} max={500} />
         </div>
       </OrderActionDialog>
       {flagged && (
@@ -65,6 +68,7 @@ export function ProofReadControls({ field, label, flagged, changes }: { field: F
           <div className="space-y-1.5">
             <Label required htmlFor={`go-${field}`} className="text-[13px] font-medium text-foreground">Reason</Label>
             <Textarea id={`go-${field}`} aria-required value={why} maxLength={500} onChange={e => setWhy(e.target.value)} />
+            <CharCount value={why} max={500} />
           </div>
         </OrderActionDialog>
       )}

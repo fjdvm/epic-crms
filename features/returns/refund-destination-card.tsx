@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { useState } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -96,12 +97,14 @@ export function RefundDestinationCard({ returnId, destination, locked, canChange
             {method === "bank-transfer" && (
               <div className="space-y-1.5">
                 <Label required htmlFor={`dest-bank-${returnId}`} className="text-[13px] font-medium text-foreground">Bank name</Label>
-                <Input id={`dest-bank-${returnId}`} aria-required value={bankName} onChange={(e) => setBankName(e.target.value)} />
+                <Input maxLength={100} id={`dest-bank-${returnId}`} aria-required value={bankName} onChange={(e) => setBankName(e.target.value)} />
+                <CharCount value={bankName} max={100} />
               </div>
             )}
             <div className="space-y-1.5">
               <Label required htmlFor={`dest-name-${returnId}`} className="text-[13px] font-medium text-foreground">Account name</Label>
-              <Input id={`dest-name-${returnId}`} aria-required value={accountName} onChange={(e) => setAccountName(e.target.value)} />
+              <Input maxLength={100} id={`dest-name-${returnId}`} aria-required value={accountName} onChange={(e) => setAccountName(e.target.value)} />
+              <CharCount value={accountName} max={100} />
             </div>
             <div className="space-y-1.5">
               <Label required htmlFor={`dest-number-${returnId}`} className="text-[13px] font-medium text-foreground">Account number</Label>
@@ -109,7 +112,8 @@ export function RefundDestinationCard({ returnId, destination, locked, canChange
             </div>
             <div className="space-y-1.5">
               <Label required htmlFor={`dest-reason-${returnId}`} className="text-[13px] font-medium text-foreground">Reason</Label>
-              <Textarea id={`dest-reason-${returnId}`} aria-required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why the destination is changing" />
+              <Textarea maxLength={1000} id={`dest-reason-${returnId}`} aria-required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why the destination is changing" />
+              <CharCount value={reason} max={1000} />
             </div>
             <label className="flex items-start gap-2 text-[#1f1a2e]">
               <input type="checkbox" aria-required checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1" />

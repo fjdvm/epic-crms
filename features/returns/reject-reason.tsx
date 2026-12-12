@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { FieldError, invalidProps } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,9 +55,10 @@ export function RejectReason({ id, value, onChange }: { id: string; value: Rejec
       {value.choice === OTHER_REASON && (
         <div className="space-y-1.5 pl-6">
           <Label required htmlFor={`reject-other-${id}`} className="text-[13px] font-medium text-foreground">What is the reason?</Label>
-          <Textarea id={`reject-other-${id}`} aria-required autoFocus value={value.other}
+          <Textarea maxLength={REJECT_REASON_MAX} id={`reject-other-${id}`} aria-required autoFocus value={value.other}
             onChange={(e) => onChange({ ...value, other: e.target.value })} placeholder="Why this Refund request is rejected"
             {...invalidProps(`reject-other-${id}-error`, problem)} />
+          <CharCount value={value.other} max={REJECT_REASON_MAX} />
           <FieldError id={`reject-other-${id}-error`} message={problem} />
         </div>
       )}

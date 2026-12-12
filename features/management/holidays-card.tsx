@@ -1,5 +1,6 @@
 "use client";
 
+import { CharCount } from "@/components/ui/char-count";
 import { Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -76,7 +77,10 @@ export function HolidaysCard({ holidays }: { holidays: Holiday[] | null }) {
             <Input id="holiday-day" type="date" required value={day} onChange={(e) => setDay(e.target.value)} />
           </div>
           <div className="flex-1 space-y-1">
-            <Label htmlFor="holiday-name">Name</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="holiday-name">Name</Label>
+              <CharCount value={name} max={120} />
+            </div>
             <Input id="holiday-name" required maxLength={120} placeholder="Special non-working day" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <button

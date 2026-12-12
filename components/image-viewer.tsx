@@ -5,7 +5,6 @@ import {
   ChevronRight,
   Download,
   RotateCw,
-  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -42,7 +41,7 @@ const ZOOMS = [25, 50, 75, 100, 150, 200, 300];
 const TOOL =
   "flex size-7 items-center justify-center rounded-md text-white/80 hover:bg-white/10 disabled:opacity-30";
 
-/** The image full screen: step through the chat's images, zoom, turn, download. Esc or the X closes it. */
+/** The image full screen: step through the chat's images, zoom, turn, download. Esc or its Close button closes it. */
 export function ImageViewer({
   images,
   start,
@@ -171,11 +170,10 @@ export function ImageViewer({
               <button
                 ref={closer}
                 type="button"
-                aria-label="Close"
-                className={TOOL}
+                className="ml-1 rounded-md px-2.5 py-1 text-xs font-medium text-white/90 hover:bg-white/10"
                 onClick={onClose}
               >
-                <X aria-hidden className="size-4" />
+                Close
               </button>
             </div>
           </div>
