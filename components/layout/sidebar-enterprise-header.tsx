@@ -42,7 +42,7 @@ export function SidebarEnterpriseHeader({
               </div>
             </DropdownMenuTrigger>
             <DropdownMenuContent
-              className="sidebar-purple w-80 border-0 z-[99999] p-3 space-y-1 shadow-2xl rounded-2xl"
+              className="sidebar-purple w-80 border border-white/20 z-[99999] p-3 space-y-1 shadow-2xl rounded-2xl"
               align="start"
               side="bottom"
               sideOffset={6}
