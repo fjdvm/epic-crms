@@ -1,10 +1,8 @@
 "use client";
 
 import { CharCount } from "@/components/ui/char-count";
-import { FileText, Loader2, Paperclip, SendHorizontal, X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { FileText, Paperclip, SendHorizontal, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
@@ -14,7 +12,7 @@ import { useOptimisticAction } from "@/hooks/use-optimistic-action";
 import { uploadFile } from "@/features/files/client";
 import { checkFileInfo, FILE_TYPES, type FileContentType } from "@/features/files/policy";
 
-import { claim, reply, type ReplyOutcome, type TicketActionOutcome } from "./actions";
+import { claim, reply } from "./actions";
 import { useClaim } from "./claim";
 import { refusalMessage } from "./refusals";
 import { HoldDialog } from "./hold-dialog";
@@ -30,30 +28,6 @@ const OUTLINE =
   "rounded-lg border border-[#e6e1ee] bg-white px-[14px] py-[9px] text-sm font-medium leading-[normal] whitespace-nowrap text-[#1f1a2e] disabled:opacity-50";
 const PRIMARY =
   "rounded-lg bg-[#5b2a86] px-[14px] py-[9px] text-sm font-medium leading-[normal] whitespace-nowrap text-white disabled:opacity-50";
-
-/** The file could not be attached, so no reply was sent; `message` says why, as the upload module worded it. */
-type UploadRefused = { ok: false; reason: "upload-refused"; message: string };
-
-/** Runs a Ticket action, then refreshes the page; a refusal is said out loud instead of swallowed. */
-function useTicketAction() {
-  const router = useRouter();
-  const [pending, startTransition] = useTrackedTransition();
-
-  const run = <R extends TicketActionOutcome | ReplyOutcome | UploadRefused>(
-    action: () => Promise<R>,
-    onDone?: (r: R) => void,
-  ) =>
-    startTransition(async () => {
-      const result = await action();
-
-      if (!result.ok) toast.error("message" in result ? result.message : refusalMessage(result));
-      else router.refresh();
-
-      onDone?.(result);
-    });
-
-  return { pending, run };
-}
 
 /** Claim from the Tickets list; the Ticket then leaves the list for the Claimer's Conversations inbox. */
 export function ClaimButton({ ticketId }: { ticketId: number }) {
@@ -139,34 +113,100 @@ export function TicketActions({
 
 const ACCEPT = FILE_TYPES.join(",");
 
+/** A reply that has just left the box: what the chat shows at once, before the server has saved it. */
+export interface OutgoingReply {
+  body: string;
+  file: File | null;
+}
+
+/** The reply was saved: its Message id, so the chat can relay it live and match the saved copy. */
+export interface SavedReply {
+  id: number;
+  body: string;
+  hasAttachment: boolean;
+}
+
+/**
+ * Sends one reply, file first when there is one. Never throws: a refusal comes back with the words to show.
+ * `uploaded` remembers a file already stored for a reply that was then refused, so a retry does not store it again.
+ */
+async function saveReply(
+  ticketId: number,
+  text: string,
+  file: File | null,
+  draftId: number | null,
+  uploaded: { current: { file: File; reference: string } | null },
+): Promise<{ ok: true; messageId: number } | { ok: false; message: string }> {
+  try {
+    const form = new FormData();
+    form.set("body", text);
+    if (draftId !== null) form.set("draftId", String(draftId));
+
+    if (file) {
+      if (uploaded.current?.file !== file) {
+        // Straight to file-storage; only the signed reference reaches the server action.
+        const result = await uploadFile("Tickets", file, { ticketId });
+        if (!result.ok) return { ok: false, message: result.reason };
+        uploaded.current = { file, reference: result.reference };
+      }
+      form.set("attachment", uploaded.current.reference);
+    }
+
+    const sent = await reply(ticketId, form);
+    if (!sent.ok) return { ok: false, message: refusalMessage(sent) };
+    uploaded.current = null;
+
+    return { ok: true, messageId: sent.messageId };
+  } catch (error) {
+    console.error("Reply could not be sent", error);
+
+    return { ok: false, message: refusalMessage({ ok: false, reason: "unavailable" }) };
+  }
+}
+
+/**
+ * The reply box. Sending is instant: the reply leaves the box at once (`onSending` shows it in the chat), the box
+ * stays free for the next one, and the replies are saved behind the scenes one after another, in the order sent.
+ * A refused reply is taken back (`onFailed`), said out loud, and its text and file return to the box.
+ */
 export function Composer({
   ticketId,
-  onSent,
+  onSending,
+  onSaved,
+  onFailed,
   value,
   onValueChange,
   draftId = null,
   onDraftSent,
 }: {
   ticketId: number;
-  /** Called once the reply is saved, so it can be relayed live. */
-  onSent?: (message: { id: number; body: string; hasAttachment: boolean }) => void;
+  /** The reply has left the box; returns a key that names it in `onSaved` or `onFailed`. */
+  onSending?: (reply: OutgoingReply) => string;
+  /** The server saved the reply. */
+  onSaved?: (key: string, saved: SavedReply) => void;
+  /** The server refused the reply, or it could not be sent; the reason has been shown. */
+  onFailed?: (key: string) => void;
   /** Optional controlled reply text, so a Drafted reply can be put in the box. */
   value?: string;
   onValueChange?: (text: string) => void;
   /** The saved Drafted reply this text came from, so the send is recorded as drafted or edited. */
   draftId?: number | null;
+  /** The Drafted reply has left the box, so the next reply is not recorded as drafted. */
   onDraftSent?: () => void;
 }) {
   const [ownText, setOwnText] = useState("");
   const text = value ?? ownText;
+  // Saves finish after later renders, so the text they put back is read from here, never from a stale render.
+  const current = useRef(text);
+  current.current = text;
   const setText = (next: string | ((current: string) => string)) => {
-    const resolved = typeof next === "function" ? next(text) : next;
+    const resolved = typeof next === "function" ? next(current.current) : next;
+    current.current = resolved;
     setOwnText(resolved);
     onValueChange?.(resolved);
   };
   const picker = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
-  const { pending, run } = useTicketAction();
   // The same limit the server holds, said under the box as Staff type, so a long reply never travels to be refused.
   const tooLong = text.trim().length > MESSAGE_MAX ? REPLY_TOO_LONG : null;
 
@@ -183,20 +223,20 @@ export function Composer({
   const file = picked?.file ?? null;
   const preview = picked?.url;
 
+  const pickedOf = (next: File) => ({
+    file: next,
+    url:
+      next.type.startsWith("image/") && typeof URL.createObjectURL === "function"
+        ? URL.createObjectURL(next)
+        : undefined,
+  });
+
   // The preview address is made when the file is picked, not in an effect, so it survives Strict Mode remounts.
   const setFile = (next: File | null) =>
     setPicked((current) => {
       if (current?.url) URL.revokeObjectURL(current.url);
 
-      return next
-        ? {
-            file: next,
-            url:
-              next.type.startsWith("image/") && typeof URL.createObjectURL === "function"
-                ? URL.createObjectURL(next)
-                : undefined,
-          }
-        : null;
+      return next ? pickedOf(next) : null;
     });
 
   const choose = (next: File | undefined) => {
@@ -215,72 +255,44 @@ export function Composer({
     if (picker.current) picker.current.value = "";
   };
 
-  const sending = useRef(false);
+  /** The replies still being saved, chained so they reach the server in the order they were sent. */
+  const queue = useRef<Promise<void>>(Promise.resolve());
   /** A file already uploaded for a reply that was then refused, so a retry does not store it again. */
   const uploaded = useRef<{ file: File; reference: string } | null>(null);
 
   const send = () => {
-    if (sending.current || pending || tooLong || (!text.trim() && !file)) return;
-    sending.current = true;
+    if (tooLong || (!text.trim() && !file)) return;
 
-    // The text clears as soon as the reply is on its way; a refused reply puts it back. The picked file stays,
-    // with a spinner over it, until it is uploaded and the reply is saved.
     const sentText = text;
     const sentFile = file;
+    const sentDraft = draftId;
+    const key = onSending?.({ body: sentText.trim(), file: sentFile }) ?? "";
+
+    // The box is empty and free at once; the reply is already in the chat.
     setText("");
+    if (sentFile) setFile(null);
+    if (sentDraft !== null) onDraftSent?.();
 
-    run(
-      async () => {
-        try {
-          const form = new FormData();
-          form.set("body", sentText);
-          if (draftId !== null) form.set("draftId", String(draftId));
+    queue.current = queue.current.then(async () => {
+      const result = await saveReply(ticketId, sentText, sentFile, sentDraft, uploaded);
 
-          if (sentFile) {
-            if (uploaded.current?.file !== sentFile) {
-              // Straight to file-storage; only the signed reference reaches the server action.
-              const result = await uploadFile("Tickets", sentFile, { ticketId });
-              if (!result.ok) return { ok: false as const, reason: "upload-refused" as const, message: result.reason };
-              uploaded.current = { file: sentFile, reference: result.reference };
-            }
-            form.set("attachment", uploaded.current.reference);
-          }
+      if (!result.ok) {
+        onFailed?.(key);
+        toast.error(result.message);
+        // The words and the file come back, unless something new has been started in the box since.
+        setText((now) => now || sentText);
+        if (sentFile) setPicked((now) => now ?? pickedOf(sentFile));
+        return;
+      }
 
-          const sent = await reply(ticketId, form);
-          if (sent.ok) uploaded.current = null;
-
-          return sent;
-        } catch (error) {
-          console.error("Reply could not be sent", error);
-
-          return { ok: false as const, reason: "unavailable" as const };
-        }
-      },
-      (r) => {
-        sending.current = false;
-        if (!r.ok) {
-          setText((current) => current || sentText);
-          return;
-        }
-
-        if (sentFile) setFile(null);
-
-        if ("messageId" in r) {
-          onDraftSent?.();
-          onSent?.({
-            id: r.messageId,
-            body: sentText.trim() || "Sent a file",
-            hasAttachment: sentFile !== null,
-          });
-        }
-      },
-    );
+      onSaved?.(key, { id: result.messageId, body: sentText.trim() || "Sent a file", hasAttachment: sentFile !== null });
+    });
   };
 
   return (
     <div className="space-y-2">
       {file && (
-        <div className="relative w-fit" aria-busy={pending}>
+        <div className="relative w-fit">
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element -- local preview of the picked file
             <img
@@ -294,20 +306,10 @@ export function Composer({
               {file.name}
             </span>
           )}
-          {pending && (
-            <span
-              role="status"
-              className="absolute inset-0 flex items-center justify-center rounded-lg bg-white/75 text-[#5b2a86]"
-            >
-              <Loader2 aria-hidden className="size-5 animate-spin" />
-              <span className="sr-only">Uploading…</span>
-            </span>
-          )}
           <button
             type="button"
-            disabled={pending}
             aria-label={`Remove ${file.name}`}
-            className="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full border border-[#e6e1ee] bg-white text-[#1f1a2e] shadow disabled:hidden"
+            className="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full border border-[#e6e1ee] bg-white text-[#1f1a2e] shadow"
             onClick={() => setFile(null)}
           >
             <X aria-hidden className="size-4" />
@@ -328,8 +330,7 @@ export function Composer({
           type="button"
           aria-label="Attach file"
           title="Attach file"
-          className="flex size-9 shrink-0 items-center justify-center rounded-full text-[#6e6680] transition-colors hover:bg-[#f3f1f6] hover:text-[#5b2a86] disabled:cursor-not-allowed disabled:opacity-60"
-          disabled={pending}
+          className="flex size-9 shrink-0 items-center justify-center rounded-full text-[#6e6680] transition-colors hover:bg-[#f3f1f6] hover:text-[#5b2a86]"
           onClick={() => picker.current?.click()}
         >
           <Paperclip aria-hidden className="size-[18px]" />
@@ -342,27 +343,25 @@ export function Composer({
           placeholder="Write a reply…"
           value={text}
           maxLength={MESSAGE_MAX}
-          readOnly={pending}
           {...invalidProps("reply-error", tooLong)}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             // Enter sends; Shift+Enter starts a new line. A key that ends an IME composition is left alone.
             if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
             e.preventDefault();
-            if (!pending && !tooLong && (text.trim() || file)) send();
+            send();
           }}
           className="my-1.5 max-h-40 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent text-sm leading-[1.6] text-[#1f1a2e] outline-none placeholder:text-[#9a93a8]"
         />
         <button
           type="button"
-          aria-label={pending ? "Sending…" : "Send"}
+          aria-label="Send"
           title="Send"
           className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#5b2a86] text-white transition-colors hover:bg-[#4a2270] disabled:cursor-not-allowed disabled:opacity-60"
-          disabled={pending || tooLong !== null || (!text.trim() && !file)}
-          aria-busy={pending}
+          disabled={tooLong !== null || (!text.trim() && !file)}
           onClick={send}
         >
-          {pending ? <Loader2 aria-hidden className="size-[18px] animate-spin" /> : <SendHorizontal aria-hidden className="size-[18px]" />}
+          <SendHorizontal aria-hidden className="size-[18px]" />
         </button>
       </div>
       <div className="flex items-start justify-between gap-2 px-3">

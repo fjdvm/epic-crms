@@ -215,29 +215,68 @@ describe("live Conversation", () => {
     expect(screen.getByText("fake.pdf")).toBeTruthy();
   });
 
-  it("shows the reply as sending and cannot be sent twice while it is on its way", async () => {
+  it("shows the reply in the chat at once as sending, with the box empty and free for the next one", async () => {
     vi.mocked(reply).mockClear();
+    const relay = fakeRelay();
     let finish!: (outcome: { ok: true; messageId: number }) => void;
     vi.mocked(reply).mockReturnValue(
       new Promise((resolve) => (finish = resolve)),
     );
-    renderConversation(fakeRelay().connect);
+    renderConversation(relay.connect);
 
-    await userEvent.type(screen.getByLabelText("Write a reply"), "Once only");
+    await userEvent.type(screen.getByLabelText("Write a reply"), "On its way");
     await send();
 
-    const sending = await screen.findByRole("button", { name: "Sending…" });
-    expect((sending as HTMLButtonElement).disabled).toBe(true);
-    await userEvent.click(sending);
-    expect(reply).toHaveBeenCalledTimes(1);
+    // Shown before the server has answered, marked as sending; the button never spins.
+    expect(screen.getByText("On its way")).toBeTruthy();
+    expect(screen.getByText(/sending…/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sending…" })).toBeNull();
+    const box = screen.getByLabelText("Write a reply") as HTMLTextAreaElement;
+    expect(box.value).toBe("");
+    expect(box.readOnly).toBe(false);
+    // Nothing reaches the Customer before it is saved.
+    expect(relay.sent).toEqual([]);
 
     await act(async () => finish({ ok: true, messageId: 11 }));
+    await waitFor(() => expect(screen.queryByText(/sending…/)).toBeNull());
+    expect(screen.getAllByText("On its way")).toHaveLength(1);
+    expect(relay.sent).toEqual([{ type: "message", id: "11", text: "On its way" }]);
+  });
+
+  it("takes a second reply while the first is saving and saves them in the order sent", async () => {
+    vi.mocked(reply).mockClear();
+    const relay = fakeRelay();
+    const finishes: ((outcome: { ok: true; messageId: number }) => void)[] = [];
+    vi.mocked(reply).mockImplementation(
+      () => new Promise((resolve) => void finishes.push(resolve)),
+    );
+    renderConversation(relay.connect);
+
+    await userEvent.type(screen.getByLabelText("Write a reply"), "First");
+    await send();
+    await userEvent.type(screen.getByLabelText("Write a reply"), "Second");
+    await send();
+
+    expect(screen.getByText("First")).toBeTruthy();
+    expect(screen.getByText("Second")).toBeTruthy();
+    // The second waits for the first, so the Customer reads them in order.
+    expect(reply).toHaveBeenCalledTimes(1);
+    expect((vi.mocked(reply).mock.calls[0][1] as FormData).get("body")).toBe("First");
+
+    await act(async () => finishes[0]({ ok: true, messageId: 21 }));
+    await waitFor(() => expect(reply).toHaveBeenCalledTimes(2));
+    expect((vi.mocked(reply).mock.calls[1][1] as FormData).get("body")).toBe("Second");
+    await act(async () => finishes[1]({ ok: true, messageId: 22 }));
+
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Send" })).toBeTruthy(),
+      expect(relay.sent).toEqual([
+        { type: "message", id: "21", text: "First" },
+        { type: "message", id: "22", text: "Second" },
+      ]),
     );
   });
 
-  it("clears the text once the reply is sending, keeps the file with an upload spinner, and puts the text back when refused", async () => {
+  it("clears the text and file at once, shows the file in the chat, and puts both back when refused", async () => {
     vi.mocked(reply).mockClear();
     let finish!: (outcome: { ok: false; reason: "unavailable" }) => void;
     vi.mocked(reply).mockReturnValue(
@@ -246,6 +285,8 @@ describe("live Conversation", () => {
     vi.mocked(uploadFile).mockResolvedValue({
       ok: true, reference: "ready-ref", filename: "box.jpg", contentType: "image/jpeg", size: 3,
     });
+    URL.createObjectURL ??= () => "blob:preview";
+    URL.revokeObjectURL ??= () => {};
     renderConversation(fakeRelay().connect);
 
     const photo = new File([new Uint8Array([0xff, 0xd8, 0xff])], "box.jpg", {
@@ -255,13 +296,12 @@ describe("live Conversation", () => {
     await userEvent.type(screen.getByLabelText("Write a reply"), "Try me");
     await send();
 
-    await screen.findByRole("button", { name: "Sending…" });
     expect(
       (screen.getByLabelText("Write a reply") as HTMLTextAreaElement).value,
     ).toBe("");
-    expect(screen.getByAltText("Selected image: box.jpg")).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toContain("Uploading…");
-    expect((screen.getByRole("button", { name: "Remove box.jpg" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByAltText("Selected image: box.jpg")).toBeNull();
+    expect(screen.getByText("Try me")).toBeTruthy();
+    expect(screen.getByText(/sending…/)).toBeTruthy();
 
     await act(async () => finish({ ok: false, reason: "unavailable" }));
     await waitFor(() =>
@@ -270,7 +310,8 @@ describe("live Conversation", () => {
       ).toBe("Try me"),
     );
     expect(screen.getByAltText("Selected image: box.jpg")).toBeTruthy();
-    expect(screen.queryByText("Uploading…")).toBeNull();
+    expect(screen.queryByText(/sending…/)).toBeNull();
+    expect(toast.error).toHaveBeenCalled();
   });
 
   it("rolls a refused reply back with the reason and gives the words back", async () => {
