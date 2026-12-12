@@ -57,9 +57,9 @@ const TAB_OF: Record<LedgerType, LedgerTab> = { payment: "payment", cod: "paymen
 export const ledgerTab = (entry: Pick<LedgerEntry, "type">): LedgerTab => TAB_OF[entry.type];
 
 /** How the money moved, for the method filter and the logo. */
-export type LedgerMethod = "gcash" | "maya" | "grabpay" | "shopeepay" | "bank" | "card" | "cod" | "xendit" | "other";
+export type LedgerMethod = "qrph" | "gcash" | "maya" | "grabpay" | "shopeepay" | "bank" | "card" | "cod" | "xendit" | "other";
 export const LEDGER_METHOD_LABELS: Record<LedgerMethod, string> = {
-  gcash: "GCash", maya: "Maya", grabpay: "GrabPay", shopeepay: "ShopeePay", bank: "Bank", card: "Card",
+  qrph: "QR Ph", gcash: "GCash", maya: "Maya", grabpay: "GrabPay", shopeepay: "ShopeePay", bank: "Bank", card: "Card",
   cod: "Cash on delivery", xendit: "Xendit", other: "Other",
 };
 
@@ -116,6 +116,7 @@ const SUCCESSFUL = ["SUCCESSFUL", "SUCCESS", "SUCCEEDED", "COMPLETED", "SETTLED"
 const PENDING = ["PENDING", "ACCEPTED", "REQUESTED"];
 /** Xendit channel codes (with or without `PH_` / `DD_`): label, method and logo. */
 const CHANNELS: Record<string, { label: string; method: LedgerMethod; logo: string | null }> = {
+  QRPH: { label: "QR Ph", method: "qrph", logo: null },
   GCASH: { label: "GCash", method: "gcash", logo: "gcash" },
   PAYMAYA: { label: "Maya", method: "maya", logo: "maya" },
   MAYA: { label: "Maya", method: "maya", logo: "maya" },

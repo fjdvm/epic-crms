@@ -59,7 +59,7 @@ async function orderFacts(sql: postgres.Sql, orderId: number | null): Promise<Re
       const value = key.endsWith("_at") ? iso(order[key]) : order[key];
       if (typeof value !== "string" || !value) continue;
       if (key === "status" && !(ORDER_STATUSES as readonly string[]).includes(value)) continue;
-      if (key === "payment_method" && !["gcash", "maya", "bank-transfer", "cash-on-delivery"].includes(value)) continue;
+      if (key === "payment_method" && !["qrph", "gcash", "maya", "bank-transfer", "cash-on-delivery"].includes(value)) continue;
       if (key === "courier" && !["Lalamove", "Grab", "J&T Express"].includes(value)) continue;
       facts[key] = value;
     }

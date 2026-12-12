@@ -1,11 +1,11 @@
-import { Banknote, CircleHelp, CreditCard, Landmark, type LucideIcon } from "lucide-react";
+import { Banknote, CircleHelp, CreditCard, Landmark, type LucideIcon, QrCode } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 import type { LedgerMethod } from "./transactions-ledger";
 
 /** For a method with no logo of its own: cash, an unlisted bank or card, or something unknown. */
-const ICONS: Partial<Record<LedgerMethod, LucideIcon>> = { cod: Banknote, bank: Landmark, card: CreditCard };
+const ICONS: Partial<Record<LedgerMethod, LucideIcon>> = { qrph: QrCode, cod: Banknote, bank: Landmark, card: CreditCard };
 
 /**
  * A payment method as a row shows it: the brand's own mark (from `public/assets/payment-methods/`) and its name.

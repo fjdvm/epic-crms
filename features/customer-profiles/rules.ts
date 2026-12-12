@@ -77,6 +77,7 @@ export function paymentStatusOf(status: string): "Paid" | "Unpaid" | "Cancelled"
 
 const ORDER_LABELS: Record<string, string> = {
   delivery: "Delivery",
+  qrph: "QR Ph",
   gcash: "GCash",
   maya: "Maya",
   "bank-transfer": "Bank transfer",

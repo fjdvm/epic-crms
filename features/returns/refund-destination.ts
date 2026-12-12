@@ -1,11 +1,13 @@
 import { hasRefusedCharacter } from "@/lib/validation/normalize";
 import { createHash } from "node:crypto";
 
-import { PREPAID_METHODS, type PrepaidMethod } from "@/features/orders/payment-methods";
+/** Where a refund can be paid out: a GCash or Maya number, or a bank account (QR Ph is a way to pay, not an account). */
+export const DESTINATION_METHODS = ["gcash", "maya", "bank-transfer"] as const;
+type DestinationMethod = (typeof DESTINATION_METHODS)[number];
 
 /** Where a refund goes, as the Customer confirmed it on their Return request. */
 export interface RefundDestination {
-  method: PrepaidMethod;
+  method: DestinationMethod;
   accountName: string;
   accountNumber: string;
   /** Only for a bank transfer. */
@@ -14,7 +16,7 @@ export interface RefundDestination {
 
 /** What screens may hold: the same destination with the number masked. The full number never travels to a browser by default. */
 export interface MaskedRefundDestination {
-  method: PrepaidMethod;
+  method: DestinationMethod;
   accountName: string;
   maskedNumber: string;
   bankName: string | null;
@@ -41,8 +43,8 @@ export type DestinationCheck = { ok: true; destination: RefundDestination } | { 
 
 /** The same shape the Customer is held to on the storefront: (lib/returns/refund-destination.ts there). */
 export function checkDestination(input: DestinationInput): DestinationCheck {
-  if (!input || typeof input.method !== "string" || !(PREPAID_METHODS as readonly string[]).includes(input.method)) return { ok: false, reason: "Choose GCash, Maya or bank transfer." };
-  const method = input.method as PrepaidMethod;
+  if (!input || typeof input.method !== "string" || !(DESTINATION_METHODS as readonly string[]).includes(input.method)) return { ok: false, reason: "Choose GCash, Maya or bank transfer." };
+  const method = input.method as DestinationMethod;
   const accountName = typeof input.accountName === "string" ? input.accountName.trim().replace(/\s+/g, " ") : "";
   if (!accountName || accountName.length > 100 || !/^[\p{L}\p{M}\s'.,-]+$/u.test(accountName)) return { ok: false, reason: "Enter the account name using letters only, up to 100 characters." };
   const accountNumber = typeof input.accountNumber === "string" ? input.accountNumber.replace(/[\s-]/g, "") : "";

@@ -12,6 +12,7 @@ const monthName = (label: string) =>
   new Date(`${label}-01T00:00:00Z`).toLocaleString("en-PH", { month: "long", timeZone: "UTC" });
 
 export const METHOD_LABELS: Record<string, string> = {
+  qrph: "QR Ph",
   gcash: "GCash",
   maya: "Maya",
   "bank-transfer": "Bank transfer",
