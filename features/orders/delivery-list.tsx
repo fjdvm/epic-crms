@@ -18,6 +18,7 @@ import { updatedAt, useDeliveryFilter } from "./delivery-filters";
 import { bookingLabel, DELIVERY_COLUMNS, deliveryHref } from "./delivery-layout";
 import type { MoveStatus } from "./fulfilment-moves";
 import { StatusMoveButton } from "./status-move";
+import { BulkCheckbox, BulkMoveBar, bulkOrder, useBulkSelection, type BulkSelection } from "./bulk-moves";
 
 const ROW = "flex w-full items-center justify-between gap-2";
 const CELL = "flex items-start overflow-clip text-sm leading-[normal] text-[#1f1a2e]";
@@ -26,11 +27,12 @@ function moved(board: FulfilmentBoard, { id, status }: { id: number; status: Mov
   return { orders: board.orders.map((o) => (o.id === id ? { ...o, status, saving: true, ...(status === "delivered" ? { deliveredAt: new Date(), completedAt: new Date() } : {}) } : o)) };
 }
 
-function Row({ order, onMove }: { order: FulfilmentOrder; onMove: (status: MoveStatus) => void }) {
+function Row({ order, onMove, selection }: { order: FulfilmentOrder; onMove: (status: MoveStatus) => void; selection: BulkSelection }) {
   const items = order.lines.map((l) => `${l.product} ×${l.quantity}`).join(", ");
   return (
     <li data-delivery-row className={cn(ROW, TABLE_CLICKABLE_ROW, TABLE_ROW)}>
-      <div className={cn(CELL, DELIVERY_COLUMNS[0].className, "font-medium text-[#5b2a86]")}>
+      <div className={cn(CELL, DELIVERY_COLUMNS[0].className, "items-center gap-1.5 font-medium text-[#5b2a86]")}>
+        {selection.selectable.length > 0 && <span className="flex w-4 shrink-0"><BulkCheckbox order={bulkOrder(order)} selection={selection} /></span>}
         <Link href={deliveryHref(order.id)} prefetch className="after:absolute after:inset-0" aria-label={`Delivery of Order #${order.id}`}>
           #{order.id}
         </Link>
@@ -82,6 +84,8 @@ export function DeliveryListView({ board: served }: { board: FulfilmentBoard }) 
   const [tab, setTab] = useState<FulfilmentTab>("all-active");
   const orders = sorted(ordersOnTab(board, tab));
   const pages = useClientPagination(orders, 25);
+  // Bulk moves (2026-12-13): Select all takes every movable delivery on this tab, on every page.
+  const selection = useBulkSelection(orders.map(bulkOrder));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
@@ -92,6 +96,7 @@ export function DeliveryListView({ board: served }: { board: FulfilmentBoard }) 
         onSelect={setTab}
         tabs={DELIVERY_TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
       />
+      <BulkMoveBar selection={selection} onMove={(id, status) => move({ id, status })} />
       <div role="tabpanel" aria-label={DELIVERY_TABS.find((t) => t.key === tab)?.label}
         className="flex min-h-0 flex-1 flex-col rounded-xl border border-[#e6e1ee] bg-white px-4 py-2">
         {orders.length === 0 && narrowed ? (
@@ -107,7 +112,7 @@ export function DeliveryListView({ board: served }: { board: FulfilmentBoard }) 
                 </div>
                 <ul aria-label="Deliveries">
                   {pages.pageItems.map((order) => (
-                    <Row key={order.id} order={order} onMove={(status) => move({ id: order.id, status })} />
+                    <Row key={order.id} order={order} selection={selection} onMove={(status) => move({ id: order.id, status })} />
                   ))}
                 </ul>
               </div>
