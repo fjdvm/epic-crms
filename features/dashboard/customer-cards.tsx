@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense, use, useState } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { useClientPagination } from "@/components/shared/table-pagination";
 import { StatusTabs, type StatusTab } from "@/components/shared/status-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -90,6 +91,7 @@ function CustomerList({ customers, total, joined, label, empty, viewAll }: {
   total: number;
   joined: boolean;
   label: string;
+  /** The helpful line under "No Customers match." */
   empty: string;
   viewAll?: string;
 }) {
@@ -97,7 +99,7 @@ function CustomerList({ customers, total, joined, label, empty, viewAll }: {
   return (
     <>
       {customers.length === 0 ? (
-        <p className="flex min-h-[260px] items-center justify-center text-sm text-[#71717a]">{empty}</p>
+        <EmptyState bare title="No Customers match." description={empty} className="min-h-[260px] justify-center" />
       ) : (
         <ul aria-label={label} className="min-h-[260px] divide-y divide-[#f0f0f2]">
           {pagination.pageItems.map((customer) => <Row key={customer.id} customer={customer} joined={joined} />)}
@@ -120,7 +122,7 @@ function StageBody({ stages, stage }: { stages: Promise<Breakdown<CustomersBySta
   const label = SUMMARY_STAGE_LABELS[stage];
   return (
     <CustomerList key={stage} customers={widget.customers[stage]} total={widget.counts[stage]} joined={false}
-      label={`${label} Customers`} empty={`No ${label === NO_ORDERS_STAGE_LABEL ? "Customers without Orders" : `${label} Customers`}`}
+      label={`${label} Customers`} empty="Try another stage."
       viewAll={`/customer-profiles?stage=${stage}`} />
   );
 }
@@ -135,7 +137,7 @@ function JoinedBody({ promises, allTime }: { promises: CustomersPromises; allTim
         : <PeriodComparison current={widget.current} previous={widget.previous} absent="No Customers last period" />)}
       {list.ok
         ? <CustomerList key="joined" customers={list.customers} total={widget.ok ? widget.current : list.customers.length}
-            joined label={NEW_CUSTOMERS} empty="No new Customers in this period" />
+            joined label={NEW_CUSTOMERS} empty="Try another period." />
         : <p className="text-sm text-[#71717a]">Couldn&apos;t load</p>}
     </>
   );
