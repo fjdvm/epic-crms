@@ -62,7 +62,7 @@ it("✨ writes the note, marks it AI-drafted, and Undo brings the typed note bac
   expect(latest.aiDrafted).toBe(true);
   expect(latest.text).toBe("Wrong or incomplete address: We're sorry, we can't deliver to your area.");
 
-  fireEvent.click(screen.getByRole("button", { name: "Undo AI draft" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Undo AI draft" }));
   expect(note().value).toBe("outside area");
   expect(latest.aiDrafted).toBe(false);
 });
