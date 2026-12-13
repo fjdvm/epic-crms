@@ -87,7 +87,7 @@ async function InboxData({ raw }: { raw: Awaited<SearchParams> }) {
 }
 
 async function ChatData({ raw }: { raw: Awaited<SearchParams> }) {
-  const { staff, query, result, openId } = await loadInbox(raw);
+  const { staff, role, query, result, openId } = await loadInbox(raw);
 
   // The inbox says the read failed, across both columns.
   if (!result.ok) return null;
@@ -109,6 +109,7 @@ async function ChatData({ raw }: { raw: Awaited<SearchParams> }) {
       readOnly={!canWork(staff)}
       escalatedIds={escalatedIds}
       autoReply={autoReply}
+      manager={role === "manager"}
     />
   );
 }

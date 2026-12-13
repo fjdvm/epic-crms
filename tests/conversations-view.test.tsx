@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Conversations } from "@/features/tickets/conversations";
 import { ConversationsView } from "@/features/tickets/conversations-view";
+import { takeOver } from "@/features/tickets/escalate-actions";
 import type { TicketDetail } from "@/features/tickets/ticket";
 
 vi.mock("@/features/tickets/actions", () => ({
@@ -14,6 +15,7 @@ vi.mock("@/features/tickets/actions", () => ({
   resolve: vi.fn(),
   liveUrl: vi.fn(async () => null),
 }));
+vi.mock("@/features/tickets/escalate-actions", () => ({ escalate: vi.fn(), takeEscalated: vi.fn(), sendBack: vi.fn(), takeOver: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -52,7 +54,7 @@ const ticket = (overrides: Partial<TicketDetail> = {}): TicketDetail => ({
   ...overrides,
 });
 
-function view(selected: TicketDetail | null = ticket(), viewerId = "bernice", escalatedIds: number[] = []) {
+function view(selected: TicketDetail | null = ticket(), viewerId = "bernice", escalatedIds: number[] = [], manager = false) {
   const conversations: Conversations = {
     chats: [
       { ticketId: 208, customerName: "Maria Santos", customerEmail: "", orderId: null, claimedById: viewerId, active: true, preview: "Replacement please", lastActivity: new Date(NOW.getTime() - 5 * 60_000) },
@@ -61,7 +63,7 @@ function view(selected: TicketDetail | null = ticket(), viewerId = "bernice", es
     selected,
   };
 
-  return render(<ConversationsView conversations={conversations} viewerId={viewerId} viewerName="Bernice" now={NOW} escalatedIds={escalatedIds} />);
+  return render(<ConversationsView conversations={conversations} viewerId={viewerId} viewerName="Bernice" now={NOW} escalatedIds={escalatedIds} manager={manager} />);
 }
 
 const openMore = () => fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
@@ -169,6 +171,38 @@ describe("the Conversations page as designed", () => {
     view(ticket(), "carlo");
     openMore();
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Internal note"]);
+  });
+
+  it("lets a Manager escalate a chat someone else holds from More actions, but not Release it", async () => {
+    view(ticket(), "mark", [], true);
+    openMore();
+
+    expect(screen.queryByRole("menuitem", { name: "Release" })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Escalate" }));
+    const dialog = await screen.findByRole("dialog", { name: "Escalate TKT-208?" });
+    expect(within(dialog).getByText(/the Claimer are alerted/)).toBeTruthy();
+  });
+
+  it("lets a Manager claim a chat someone else holds, after a confirm, and reply at once", () => {
+    vi.mocked(takeOver).mockReturnValue(new Promise(() => {}));
+    view(ticket(), "mark", [], true);
+    expect(screen.queryByRole("textbox", { name: "Write a reply" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Claim" }));
+    expect(takeOver).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Claim TKT-208 from Bernice?" })).getByRole("button", { name: "Claim" }));
+
+    expect(takeOver).toHaveBeenCalledWith(208, "bernice", expect.any(String));
+    expect(screen.getByText(/Claimed by you/)).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Write a reply" })).toBeTruthy();
+  });
+
+  it("offers Staff neither Claim nor Escalate on a chat someone else holds", () => {
+    view(ticket(), "carlo");
+
+    expect(screen.queryByRole("button", { name: "Claim" })).toBeNull();
+    openMore();
+    expect(screen.queryByRole("menuitem", { name: "Escalate" })).toBeNull();
   });
 
   it("opens an image full screen, steps through the chat's images and closes it", () => {
