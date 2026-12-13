@@ -16,8 +16,8 @@ import { canWork, shopRole, READ_ONLY_REASON } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
 import type { ApprovalResult } from "@/features/approvals/workflow";
 import { isOccurrence, isStatusEmailKind, RETURN_REFUNDED_EMAIL, STATUS_EMAILS } from "./status-emails";
-import { cancelStorefrontItems, decideCancelRequest, changeOrderCourier, changeOrderStatus, bookStorefrontLalamove, recordStorefrontCodCash, type LalamoveBooking, resendOrderEmail, type ConfirmedAmounts, type CodCollection, type CourierBooking, type OrderChangeResult } from "@/lib/storefront";
-import { checkBooking, linkProblem, RIDER_NOTE_MAX, type CourierInput, type DispatchRecord } from "./dispatch-record";
+import { cancelStorefrontItems, decideCancelRequest, changeOrderCourier, changeOrderStatus, recordStorefrontCodCash, resendOrderEmail, type ConfirmedAmounts, type CodCollection, type CourierBooking, type OrderChangeResult } from "@/lib/storefront";
+import { checkBooking, linkProblem, type CourierInput, type DispatchRecord } from "./dispatch-record";
 import { loadDispatchRecord } from "./dispatch-record-read";
 import { COD_CHOICES, COD_CHOICE_LABELS, type CodChoice } from "./cod-flags";
 import { accountFitsMethod } from "./payment-account-options";
@@ -432,40 +432,6 @@ export async function dispatchOrder(id: number, courier?: CourierInput): Promise
     attempt: "dispatch", action: "order.dispatched", description: staff => `${staff.name} dispatched Order #${id}${booking ? ` with ${booking.name}` : ""}.`,
     get metadata() { return { old: bookingAudit(undefined), new: bookingAudit(booking) }; },
   });
-}
-
-/**
- * Staff book a Lalamove rider and dispatch in one step. The storefront books from the Customer's pin and returns the share link,
- * which becomes the tracking link. Booking is an outside effect, so this is never optimistic; a repeat after a failed dispatch
- * reuses the same booking instead of booking a second rider.
- */
-export async function bookLalamoveAndDispatch(id: number, riderNote?: string): Promise<OrderChangeResult & { priceInCentavos?: number; checkoutQuoteInCentavos?: number | null }> {
-  let booking: LalamoveBooking | undefined;
-  const note = typeof riderNote === "string" ? riderNote.replace(/\s+/g, " ").trim() : "";
-  const result = await act(id, async (order, staff) => {
-    if (note.length > RIDER_NOTE_MAX) return { ok: false, reason: `Keep the note to the rider to ${RIDER_NOTE_MAX} characters or fewer.` };
-    if (/[<>]/.test(note)) return { ok: false, reason: "The note to the rider cannot contain angle brackets." };
-    if (order.status !== "preparing") {
-      return { ok: false, reason: "Only a preparing Order can be dispatched; it may have already changed. Refresh it before trying again." };
-    }
-    if (order.fulfillment_method !== "delivery") return { ok: false, reason: "A Pickup Order has no courier." };
-    const booked = await bookStorefrontLalamove(id, { staffId: staff.username, staffName: staff.name }, note || undefined);
-    if (!booked.ok) return booked;
-    booking = booked.booking;
-    return changeOrderStatus(id, { status: "dispatched", courier: { name: "Lalamove", ...(booking.shareLink ? { trackingUrl: booking.shareLink } : {}) } });
-  }, FULFILMENT_MODULE, {
-    attempt: "book Lalamove for", action: "order.dispatched",
-    description: staff => `${staff.name} booked Lalamove and dispatched Order #${id}${booking ? ` (${pesos(booking.priceInCentavos)})` : ""}.`,
-    get metadata() {
-      return {
-        old: bookingAudit(undefined), new: { courier: "Lalamove", tracking_url: booking?.shareLink ?? null },
-        lalamove_order_id: booking?.lalamoveOrderId ?? null, lalamove_price_in_centavos: booking?.priceInCentavos ?? null,
-        rider_note: note || null,
-        checkout_quote_in_centavos: booking?.checkoutQuoteInCentavos ?? null,
-      };
-    },
-  });
-  return result.ok && booking ? { ...result, priceInCentavos: booking.priceInCentavos, checkoutQuoteInCentavos: booking.checkoutQuoteInCentavos } : result;
 }
 
 /** Staff add or fix the courier, link or rider details while the Order is still dispatched. Audited with the old and new values. */

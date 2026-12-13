@@ -5,17 +5,15 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { NumericInput } from "@/components/ui/numeric-input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { requiredMark } from "@/lib/required";
 import { cn } from "@/lib/utils";
 
 import { OrderActionDialog } from "./action-dialog";
 import { LalamoveSteps } from "./lalamove-steps";
-import { bookLalamoveAndDispatch, deliverOrder, dispatchOrder, startPreparing } from "./actions";
+import { deliverOrder, dispatchOrder, startPreparing } from "./actions";
 import { CourierFields, useCourierForm } from "./courier-fields";
-import { LINK_MAX, linkProblem, RIDER_NOTE_MAX } from "./dispatch-record";
+import { LINK_MAX, linkProblem } from "./dispatch-record";
 import { formatPesos } from "@/features/customer-profiles/format";
 import { readyToPrepare } from "./fulfilment";
 
@@ -125,16 +123,12 @@ function MarkDelivered({ id, cod, total, savedLink, triggerClassName, triggerLab
 }
 
 /**
- * A Delivery Order booked by hand needs the courier, the booking's https share link and the rider's name, contact and plate no.
+ * Every Delivery Order is booked outside CREOMS (owner's decision, 2026-12-13: Book Lalamove now is removed). Staff record
+ * the courier, the booking's https share link and the rider's name, contact and plate no.
  * Dispatching shows the move at once and rolls back with the reason if the server refuses.
  */
-type BookingMode = "lalamove" | "manual";
-
 function DispatchDelivery({ id, triggerClassName, triggerLabel, triggerVariant, onMove, ...control }: DialogControl & Trigger & { id: number; onMove?: (status: MoveStatus) => void }) {
   const form = useCourierForm();
-  const [mode, setMode] = useState<BookingMode>("lalamove");
-  const [note, setNote] = useState("");
-  const booking = mode === "lalamove";
 
   return (
     <OrderActionDialog
@@ -143,43 +137,15 @@ function DispatchDelivery({ id, triggerClassName, triggerLabel, triggerVariant, 
       triggerVariant={triggerVariant}
       triggerClassName={cn(triggerLabel === undefined && DISPATCH_COLOUR, triggerClassName)}
       title={`Mark Order #${id} as dispatched?`}
-      description="Book Lalamove here, or record a booking you made yourself. The Customer is emailed once, with the tracking link. After dispatch, only a Manager can cancel it."
-      confirm={booking ? "Book Lalamove and dispatch" : "Mark as dispatched"}
-      busy={booking ? "Booking Lalamove…" : "Dispatching…"}
-      disabled={!booking && !form.valid}
-      run={() => booking ? bookLalamoveAndDispatch(id, note.trim() || undefined) : dispatchOrder(id, form.input)}
-      // Booking a rider is an outside effect: it waits for Lalamove instead of showing the move at once.
-      onOptimistic={booking ? undefined : onMove && (() => onMove("dispatched"))}
-      successMessage={booking ? `Lalamove booked. Order #${id} dispatched.` : `Order #${id} dispatched.`}
+      description="Record the booking you made with the courier. The Customer is emailed once, with the tracking link. After dispatch, only a Manager can cancel it."
+      confirm="Mark as dispatched"
+      busy="Dispatching…"
+      disabled={!form.valid}
+      run={() => dispatchOrder(id, form.input)}
+      onOptimistic={onMove && (() => onMove("dispatched"))}
+      successMessage={`Order #${id} dispatched.`}
     >
-      <p id="booking-mode" className="text-[13px] font-medium text-foreground">How is the rider booked?</p>
-      <ToggleGroup type="single" variant="chip" aria-labelledby="booking-mode" value={mode} onValueChange={(value) => { if (value) setMode(value as BookingMode); }} className="gap-2">
-        <ToggleGroupItem value="lalamove" className="flex-1 text-[13px]">Book Lalamove now</ToggleGroupItem>
-        <ToggleGroupItem value="manual" className="flex-1 text-[13px]">I booked it myself</ToggleGroupItem>
-      </ToggleGroup>
-      {booking ? (
-        <p className="text-xs text-[#71717a]" data-testid="lalamove-booking-note">
-          CREOMS books Lalamove for the Customer&apos;s pin now, and the tracking link goes to the Customer by itself. The shop pays any difference from the fee quoted at checkout. The rider details fill in by themselves. Test keys: no real rider comes.
-        </p>
-      ) : <CourierFields form={form} />}
-      {booking ? (
-        <div className="space-y-1.5">
-          <Label htmlFor={`rider-note-${id}`}>Note to the rider (optional)</Label>
-          <Textarea
-            id={`rider-note-${id}`}
-            rows={2}
-            maxLength={RIDER_NOTE_MAX}
-            placeholder="Call on arrival, gate code 1234"
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            aria-describedby={`rider-note-${id}-hint`}
-          />
-          <p id={`rider-note-${id}-hint`} className="flex justify-between text-xs text-[#71717a]">
-            <span>Lalamove shows it to the rider under Note to drivers, after the Order number.</span>
-            <span>{note.length}/{RIDER_NOTE_MAX}</span>
-          </p>
-        </div>
-      ) : null}
+      <CourierFields form={form} />
     </OrderActionDialog>
   );
 }

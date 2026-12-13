@@ -57,7 +57,7 @@ flowchart TD
   PD -->|"Staff pack"| PR[Preparing]
   CF -->|"Staff pack"| PR
   PR -. "✉ Preparing your Order" .-> C1
-  PR -->|"Staff dispatch: Book Lalamove now,<br/>or Lalamove / Grab booked by hand"| DS[Out for delivery<br/>IMS deducts stock]
+  PR -->|"Staff dispatch: Lalamove / Grab<br/>booked by hand outside CREOMS"| DS[Out for delivery<br/>IMS deducts stock]
   DS -. "✉ Out for delivery + Track Your Order" .-> C1
   DS -->|"Lalamove: no rider (Expired, Rejected,<br/>Cancelled before pickup)<br/>bell + email to Fulfilment"| PR
   DS -->|"failed delivery, with reason<br/>(Lalamove or Staff)"| FD[Failed tab<br/>stays Out for delivery<br/>cancellation waits for a Manager]

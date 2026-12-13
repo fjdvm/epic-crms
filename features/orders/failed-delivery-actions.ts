@@ -1,5 +1,4 @@
 "use server";
-import { formatPesos } from "@/features/customer-profiles/format";
 
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
@@ -7,7 +6,7 @@ import { requireModule } from "@/lib/portal/staff";
 import { FULFILMENT_MODULE, ORDERS_MODULE } from "@/lib/portal/config";
 import { canWork, READ_ONLY_REASON } from "@/lib/portal/roles";
 import {
-  bookStorefrontLalamove, changeFailedDelivery as changeStorefrontFailedDelivery,
+  changeFailedDelivery as changeStorefrontFailedDelivery,
   type FailedDeliveryUpdate, type FailedDeliveryResult,
 } from "@/lib/storefront";
 import { ticketsDatabase } from "@/lib/tickets-db";
@@ -93,43 +92,6 @@ export async function loadFailedDeliveryHistory(id: number) {
       where o.customer_id = (select customer_id from public.orders where id = ${id}) order by f.created_at, f.id`;
     return { ok: true as const, history };
   } catch { return { ok: false as const, reason: "Failed delivery history is temporarily unavailable." }; }
-}
-
-const pesos = formatPesos;
-
-/** The open failed delivery of a dispatched Delivery Order, as the storefront saved it; null when there is none. */
-async function openFailure(id: number) {
-  const [order] = await database()`select status, fulfillment_method from public.orders where id = ${id}`;
-  if (!order || order.status !== "dispatched" || order.fulfillment_method !== "delivery") return null;
-  const [attempt] = await database()<{ id: string; next_step: string; disposition: string | null }[]>`
-    select id, next_step, disposition from public.failed_deliveries where order_id = ${id} and rebooked_at is null order by created_at desc limit 1`;
-  return attempt && !attempt.disposition ? attempt : null;
-}
-
-/** For an older attempt set to rebook (before 2026-12-07), Staff or a Manager book Lalamove again for the Customer's pin. An outside effect: never optimistic. */
-export async function rebookLalamove(id: number): Promise<{ ok: true; shareLink: string | null; priceInCentavos: number } | { ok: false; reason: string }> {
-  const staff = await requireModule(FULFILMENT_MODULE);
-  const refused = async (reason: string) => {
-    if (Number.isSafeInteger(id) && id >= 1) await auditFulfilmentDenied(id, staff, "failed_delivery.rebooked", "book Lalamove again for", reason);
-    return { ok: false as const, reason };
-  };
-  if (!canWork(staff)) return refused(READ_ONLY_REASON);
-  if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "Invalid Order number." };
-  try {
-    const attempt = await openFailure(id);
-    if (!attempt) return refused("This Order has no failed delivery to book again. Refresh it before trying again.");
-    if (attempt.next_step !== "rebook") return refused("There is no redelivery: this failed delivery is being cancelled and refunded.");
-    const booked = await bookStorefrontLalamove(id, { staffId: staff.username, staffName: staff.name });
-    if (!booked.ok) return refused(booked.reason);
-    await auditFulfilment(id, staff, "failed_delivery.rebooked", `${staff.name} booked Lalamove again for Order #${id} (${pesos(booked.booking.priceInCentavos)}).`,
-      { attempt_id: attempt.id, courier: "Lalamove", lalamove_order_id: booked.booking.lalamoveOrderId, price_in_centavos: booked.booking.priceInCentavos }, attempt.id);
-    revalidatePath(`/orders/${id}/failed-delivery`);
-    revalidatePath(`/orders/${id}`);
-    revalidatePath("/delivery");
-    return { ok: true, shareLink: booked.booking.shareLink, priceInCentavos: booked.booking.priceInCentavos };
-  } catch {
-    return refused("Lalamove booking is temporarily unavailable. Refresh the Order before trying again.");
-  }
 }
 
 /**

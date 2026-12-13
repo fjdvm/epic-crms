@@ -248,7 +248,6 @@ describe("the Fulfilment board", () => {
     }
     fireEvent.click(within(cardFor(3)).getByRole("button", { name: "Mark as dispatched" }));
     const dialog = screen.getByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("radio", { name: "I booked it myself" }));
     expect(within(dialog).getByRole("radio", { name: "Lalamove" })).toBeTruthy();
     // The link and every rider detail are required, with the red asterisk on the label.
     for (const label of ["Booking share link", "Rider name", "Rider contact", "Plate no."]) {
@@ -708,7 +707,6 @@ describe("the Fulfilment Module's moves on an Order's detail", () => {
     render(<OrderDetailView order={detail({ status: "preparing" })} modules={FULFILMENT} />);
     fireEvent.click(screen.getByRole("button", { name: "Mark as dispatched" }));
     const dialog = screen.getByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("radio", { name: "I booked it myself" }));
     const confirm = within(dialog).getByRole("button", { name: "Mark as dispatched" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     fireEvent.click(within(dialog).getByRole("radio", { name: "Grab" }));
@@ -735,7 +733,6 @@ describe("the Fulfilment Module's moves on an Order's detail", () => {
     render(<OrderDetailView order={detail({ status: "preparing" })} modules={FULFILMENT} />);
     fireEvent.click(screen.getByRole("button", { name: "Mark as dispatched" }));
     const dialog = screen.getByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("radio", { name: "I booked it myself" }));
     fireEvent.click(within(dialog).getByRole("radio", { name: "Lalamove" }));
     fireEvent.change(within(dialog).getByLabelText("Booking share link"), { target: { value: "https://x.test/1" } });
     fireEvent.change(within(dialog).getByLabelText("Rider name"), { target: { value: "Juan" } });

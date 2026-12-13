@@ -22,7 +22,6 @@ vi.mock("@/features/orders/actions", () => ({
   startPreparing: vi.fn(),
   dispatchOrder: vi.fn(),
   deliverOrder: vi.fn(),
-  bookLalamoveAndDispatch: vi.fn(),
 }));
 vi.mock("@/features/orders/remember-view", () => ({ rememberView: vi.fn(async () => {}) }));
 const loadOrderToConfirm = vi.hoisted(() => vi.fn());
