@@ -41,6 +41,16 @@ describe("who a Ticket can be moved to", () => {
     }
   });
 
+  it("hands a Ticket down to Staff only: a CREOMS Manager or General Manager is never a target (owner's decision, 2026-12-13)", async () => {
+    requireModule.mockResolvedValue({ id: "a", name: "Ada", username: "ada", role: "Admin" });
+    recipients.mockResolvedValue(["CREOMS Manager", "General Manager"].map((role, i) => ({ id: `p${i}`, username: `m${i}`, name: `Manager ${i}`, role, modules: ["Tickets"] })));
+
+    for (const toId of ["m0", "m1"]) {
+      expect(await reassignOne(1, "ada", toId, "why", `op-${toId}`)).toEqual({ ok: false, reason: "invalid-recipient" });
+      expect(await reassignAll([1], "liza", toId, "why", `op-all-${toId}`)).toEqual({ ok: false, reason: "invalid-recipient" });
+    }
+  });
+
   it("lets an Admin move Tickets as a Manager does", async () => {
     requireModule.mockResolvedValue({ id: "a", name: "Ada", username: "ada", role: "Admin" });
     recipients.mockResolvedValue([]);

@@ -93,6 +93,17 @@ describe("Reassign on the Ticket page", () => {
     expect(toast.error).toHaveBeenCalledWith("CREOMS could not save that. Try again in a moment.");
   });
 
+  it("lists only Staff to reassign to, never a Manager, and lets a Manager reassign their own Ticket", async () => {
+    vi.mocked(reassignOptions).mockResolvedValue({ ok: true, teammates: [...teammates, { id: "noel", name: "Noel", role: "manager", open: 1 }] });
+    const user = userEvent.setup();
+    render(<TicketDetailView ticket={{ ...ticket, claimerId: "mara", claimerName: "Mara" }} viewerId="mara" canReassign />);
+
+    await user.click(screen.getByRole("button", { name: "Reassign" }));
+    expect(await screen.findByLabelText(/Rhea/)).toBeTruthy();
+    expect(screen.getByLabelText(/Liza/)).toBeTruthy();
+    expect(screen.queryByLabelText(/Noel/)).toBeNull();
+  });
+
   it("shows a loading skeleton the moment the dialog opens", async () => {
     vi.mocked(reassignOptions).mockReturnValue(new Promise(() => {}));
     const user = userEvent.setup();
@@ -116,7 +127,7 @@ describe("Reassign on the Ticket page", () => {
 
 describe("Reassign all", () => {
   it("shows the Tickets and the new workload before confirming, then moves them to one person", async () => {
-    vi.mocked(reassignOptions).mockResolvedValue({ ok: true, teammates: [{ ...teammates[0], open: 2 }, teammates[1]] });
+    vi.mocked(reassignOptions).mockResolvedValue({ ok: true, teammates: [{ ...teammates[0], open: 2 }, teammates[1], { id: "noel", name: "Noel", role: "manager", open: 1 }] });
     vi.mocked(absentTickets).mockResolvedValue({ ok: true, tickets: [
       { id: 198, subject: "Pickup change", customerName: "Joy Ramos", status: "open" },
       { id: 201, subject: "Bulk order", customerName: "Pia Santos", status: "on_hold" },
@@ -131,6 +142,8 @@ describe("Reassign all", () => {
     expect(within(list).getByText(/TKT-198/)).toBeTruthy();
     expect(within(list).getByText(/TKT-201/)).toBeTruthy();
 
+    // A Manager can be the absent teammate but never the one who takes the Tickets.
+    expect(screen.getAllByLabelText(/Noel/)).toHaveLength(1);
     await user.click(screen.getAllByLabelText(/Rhea/)[1]);
     expect(screen.getByText("Rhea: 3 open → 5 open")).toBeTruthy();
     await user.type(screen.getByLabelText(/^Reason/), "Liza is off today");

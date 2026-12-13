@@ -145,7 +145,9 @@ function TicketDrawerBody({ row, viewer, staffs, now }: { row: TicketRow; viewer
 }
 
 /** Who holds the Ticket, the buttons to take or hand it on, and (for a Manager) Assign with an optional suggestion. */
-function AssignmentCard({ row, viewer, staffs }: { row: TicketRow; viewer: RowsViewer; staffs: AssignableStaff[] }) {
+function AssignmentCard({ row, viewer, staffs: everyone }: { row: TicketRow; viewer: RowsViewer; staffs: AssignableStaff[] }) {
+  // Assign goes down to Staff only; a Manager reaches other Managers by Escalate (owner's decision, 2026-12-13).
+  const staffs = everyone.filter((s) => s.role === "staff");
   const claim = useClaim();
   const manager = viewer.role === "manager";
   const open = row.status !== "completed";
