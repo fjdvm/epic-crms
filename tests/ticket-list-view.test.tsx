@@ -3,14 +3,14 @@ import { someServiceLevel } from "./service-level-fixture";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { assignTicket, suggestTicketAssignee } from "@/features/tickets/reassign-actions";
+import { assignTicket, reassignOptions, suggestTicketAssignee } from "@/features/tickets/reassign-actions";
 import { takeOver } from "@/features/tickets/escalate-actions";
 import { resetAssignSuggestions } from "@/features/tickets/assign-suggestion";
 import { TicketListView } from "@/features/tickets/ticket-list";
 import type { TicketList, TicketRow } from "@/features/tickets/tickets";
 
 
-vi.mock("@/features/tickets/reassign-actions", () => ({ assignTicket: vi.fn(), suggestTicketAssignee: vi.fn() }));
+vi.mock("@/features/tickets/reassign-actions", () => ({ assignTicket: vi.fn(), suggestTicketAssignee: vi.fn(), reassignOptions: vi.fn(), reassignAll: vi.fn(), absentTickets: vi.fn() }));
 vi.mock("@/features/tickets/actions", () => ({ claim: vi.fn(), release: vi.fn(), reply: vi.fn(), resolve: vi.fn(), addNote: vi.fn(), listTicketNotes: vi.fn().mockResolvedValue({ ok: true, notes: [{ id: 1, authorName: "Bea", body: "Called the courier", at: "2026-10-20T01:00:00Z" }] }) }));
 vi.mock("@/features/tickets/escalate-actions", () => ({ escalate: vi.fn(), sendBack: vi.fn(), takeEscalated: vi.fn(), takeOver: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -172,7 +172,7 @@ describe("the Tickets list as designed", () => {
   it("offers only Staff in the drawer's Assign picker, never a Manager", async () => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
     const staffs = [{ id: "rhea", name: "Rhea", role: "staff" as const, open: 3 }, { id: "noel", name: "Noel", role: "manager" as const, open: 1 }];
-    const list = { rows: [row({ id: 207, claimedById: "m", claimedByName: "M" })], counts: { open: 1, waiting: 0, on_hold: 0, resolved: 0, completed: 0, all: 1, mine: 1, staffs: 0 }, totalOpen: 1, overdue: 0, page: 1, pageSize: 25, totalPages: 1 };
+    const list = { rows: [row({ id: 207 })], counts: { open: 1, waiting: 0, on_hold: 0, resolved: 0, completed: 0, all: 1, mine: 1, staffs: 0 }, totalOpen: 1, overdue: 0, page: 1, pageSize: 25, totalPages: 1 };
 
     render(<TicketListView list={list} params={{ tab: "open", page: 1 }} viewer={{ id: "m", name: "M", role: "manager" }} staffs={staffs} />);
     fireEvent.click(screen.getByRole("button", { name: "Open TKT-207" }));
@@ -182,14 +182,15 @@ describe("the Tickets list as designed", () => {
     expect(screen.queryByRole("option", { name: /Noel/ })).toBeNull();
   });
 
-  it("lets a Manager assign from the drawer, and tells Staff to request approval", () => {
+  it("offers a Manager Reassign (not the Assign picker) on a held Ticket, and tells Staff to request approval", () => {
     const staffs = [{ id: "rhea", name: "Rhea", role: "staff" as const, open: 3 }];
     const held = row({ id: 207, claimedById: "staff-2", claimedByName: "Bea" });
     const list = { rows: [held], counts: { open: 0, waiting: 0, on_hold: 0, resolved: 0, completed: 0, all: 0, mine: 0, staffs: 1 }, totalOpen: 1, overdue: 0, page: 1, pageSize: 25, totalPages: 1 };
 
     render(<TicketListView list={list} params={{ tab: "all", page: 1 }} viewer={{ id: "m", name: "M", role: "manager" }} staffs={staffs} />);
     fireEvent.click(screen.getByRole("button", { name: "Open TKT-207" }));
-    expect(screen.getByRole("combobox", { name: "Assign to" })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Assignment" })).getByRole("button", { name: "Reassign" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "Assign to" })).toBeNull();
     cleanup();
 
     render(<TicketListView list={list} params={{ tab: "all", page: 1 }} viewer={{ id: "s", name: "S", role: "staff" }} staffs={[]} />);
@@ -221,6 +222,42 @@ describe("the Tickets list as designed", () => {
 
     expect(takeOver).toHaveBeenCalledWith(207, "staff-2", expect.any(String));
     expect(within(card).getByText("Ada")).toBeTruthy();
+  });
+
+  it("lets a Manager reassign their own Ticket down to a Staff member from the drawer, with a reason", async () => {
+    vi.mocked(reassignOptions).mockResolvedValue({ ok: true, teammates: [{ id: "rhea", name: "Rhea", role: "staff", open: 3 }, { id: "noel", name: "Noel", role: "manager", open: 1 }] });
+    vi.mocked(assignTicket).mockReturnValue(new Promise(() => {}));
+    const list = { rows: [row({ id: 207, claimedById: "m", claimedByName: "M" })], counts: { open: 1, waiting: 0, on_hold: 0, resolved: 0, completed: 0, all: 1, mine: 1, staffs: 0 }, totalOpen: 1, overdue: 0, page: 1, pageSize: 25, totalPages: 1 };
+
+    render(<TicketListView list={list} params={{ tab: "mine", page: 1 }} viewer={{ id: "m", name: "M", role: "manager" }} staffs={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open TKT-207" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Assignment" })).getByRole("button", { name: "Reassign" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reassign TKT-207" });
+    fireEvent.click(await within(dialog).findByLabelText(/Rhea/));
+    expect(within(dialog).queryByLabelText(/Noel/)).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: "Rhea knows this Customer" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reassign to Rhea" }));
+
+    expect(assignTicket).toHaveBeenCalledWith(207, "m", "rhea", "Rhea knows this Customer", expect.any(String), null);
+    expect(within(screen.getByRole("region", { name: "Assignment" })).getByText("Rhea")).toBeTruthy();
+  });
+
+  it("offers a Manager Take ticket and Send back on an escalated Ticket, and no second Escalate or Claim", () => {
+    const list = { rows: [row({ id: 207, claimedById: "staff-2", claimedByName: "Bea", escalated: true })], counts: { open: 1, waiting: 0, on_hold: 0, resolved: 0, completed: 0, all: 1, mine: 0, staffs: 0 }, totalOpen: 1, overdue: 0, page: 1, pageSize: 25, totalPages: 1 };
+
+    render(<TicketListView list={list} params={{ tab: "all", page: 1 }} viewer={{ id: "m", name: "M", role: "manager" }} staffs={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open TKT-207" }));
+    const card = screen.getByRole("region", { name: "Assignment" });
+
+    expect(within(card).getByRole("button", { name: "Take ticket" })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "Send back" })).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Escalate" })).toBeNull();
+    expect(within(card).queryByRole("button", { name: "Claim" })).toBeNull();
+    cleanup();
+
+    render(<TicketListView list={list} params={{ tab: "all", page: 1 }} viewer={{ id: "s", name: "S", role: "staff" }} staffs={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open TKT-207" }));
+    expect(screen.queryByRole("button", { name: "Take ticket" })).toBeNull();
   });
 
   it("confirms before assigning from the drawer, and rolls back with the reason when refused", async () => {

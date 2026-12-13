@@ -15,7 +15,8 @@ import { PRIORITY_SORT } from "@/components/shared/table-controls/sort-menu";
 import type { ColumnDef } from "@/lib/table/sort-filter";
 import { ClaimProvider, useClaim } from "./claim";
 import { listTicketNotes, type TicketNote } from "./actions";
-import { ClaimFromButton, EscalateDialog } from "./escalate-ui";
+import { ClaimFromButton, EscalateDialog, EscalationManagerButtons } from "./escalate-ui";
+import { ReassignTicketDialog } from "./reassign-dialog";
 import { NoteBox, NotesProvider } from "./notes";
 import { PILL, Pill, PRIORITY_LABELS, PRIORITY_PILLS } from "./pill";
 import { describeClock, type Clock } from "./service-level";
@@ -130,13 +131,19 @@ const SECTION_HEADING = "flex items-center text-xs font-semibold uppercase track
 const OUTLINE_BUTTON = "rounded-lg border border-[#e6e1ee] bg-white px-3 py-1.5 text-sm font-medium text-[#1f1a2e] disabled:opacity-50";
 const PRIMARY_BUTTON = "rounded-lg bg-[#5b2a86] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50";
 
+/**
+ * The list knows only that a Ticket is escalated, not why: enough for the drawer to offer Take ticket and Send back and
+ * hide Escalate. The reason and note are on the Ticket page.
+ */
+const LISTED_ESCALATION = { reason: "service_level" as const, note: "", byName: "", at: "" };
+
 function TicketDrawerBody({ row, viewer, staffs, now }: { row: TicketRow; viewer: RowsViewer; staffs: AssignableStaff[]; now: number }) {
   const server = row.claimedById === null ? null : { id: row.claimedById, name: row.claimedByName ?? row.claimedById };
   const [saved, setSaved] = useState(0);
   const bump = useCallback(() => setSaved((n) => n + 1), []);
 
   return (
-    <ClaimProvider ticketId={row.id} claimer={server} viewer={{ id: viewer.id, name: viewer.name }}>
+    <ClaimProvider ticketId={row.id} claimer={server} viewer={{ id: viewer.id, name: viewer.name }} escalation={row.escalated ? LISTED_ESCALATION : null}>
       <NotesProvider ticketId={row.id} viewerName={viewer.name} onSaved={bump}>
         <TicketDrawerContent row={row} viewer={viewer} staffs={staffs} now={now} savedNotes={saved} />
       </NotesProvider>
@@ -171,24 +178,30 @@ function AssignmentCard({ row, viewer, staffs: everyone }: { row: TicketRow; vie
             <p className="truncate font-medium text-[#1f1a2e]">{name ?? "Unassigned"}</p>
           </div>
         </div>
-        {open && (
-          <div className="flex shrink-0 gap-2">
-            {claim.claimer === null && viewer.role !== null && (
-              <button type="button" disabled={claim.pending} onClick={claim.claim} className={PRIMARY_BUTTON}>Claim</button>
-            )}
-            {manager && <ClaimFromButton ticketId={row.id} className={PRIMARY_BUTTON} />}
-            {(claim.isClaimer || (manager && claim.claimer !== null)) && !claim.escalation && !row.escalated && <EscalateDialog ticketId={row.id} />}
-            {claim.isClaimer && (
-              <button type="button" disabled={claim.pending} onClick={claim.release} className={OUTLINE_BUTTON}>Release</button>
-            )}
-          </div>
-        )}
       </div>
+
+      {open && (
+        <div className="flex flex-wrap gap-2">
+          {claim.claimer === null && viewer.role !== null && (
+            <button type="button" disabled={claim.pending} onClick={claim.claim} className={PRIMARY_BUTTON}>Claim</button>
+          )}
+          {manager && !claim.escalation && <ClaimFromButton ticketId={row.id} className={PRIMARY_BUTTON} />}
+          {/* An escalated Ticket: a Manager takes it or sends it back, as on the Ticket page. */}
+          {manager && <EscalationManagerButtons ticketId={row.id} />}
+          {/* Reassign goes down to a Staff member, any held Ticket, a Manager's own included. */}
+          {manager && claim.claimer !== null && <ReassignTicketDialog ticketId={row.id} />}
+          {(claim.isClaimer || (manager && claim.claimer !== null)) && !claim.escalation && <EscalateDialog ticketId={row.id} />}
+          {claim.isClaimer && !claim.escalation && (
+            <button type="button" disabled={claim.pending} onClick={claim.release} className={OUTLINE_BUTTON}>Release</button>
+          )}
+        </div>
+      )}
 
       {open && manager && (
         <div className="flex flex-col gap-2 border-t border-[#f0edf4] pt-3">
           {staffs.length === 0 && <p className="text-sm text-[#6e6680]">No one is available to assign.</p>}
-          {staffs.length > 0 && (
+          {/* An Unclaimed Ticket is assigned here; a held one is moved with Reassign above, which asks for a reason. */}
+          {staffs.length > 0 && claim.claimer === null && (
             <Select
               value=""
               disabled={claim.pending}
