@@ -65,7 +65,8 @@ describe("Customers card", () => {
     expect(screen.getByText(/Last Order Dec 10, 2026/)).toBeTruthy();
 
     fireEvent.click(tab(/At risk/));
-    expect(screen.getByText("No At risk Customers")).toBeTruthy();
+    expect(screen.getByText("No Customers match.")).toBeTruthy();
+    expect(screen.getByText("Try another stage.")).toBeTruthy();
     expect(screen.getByText("0 of 0")).toBeTruthy();
     expect(screen.getByRole("link", { name: "View in Customers →" }).getAttribute("href")).toBe("/customer-profiles?stage=at-risk");
   });
@@ -79,6 +80,15 @@ describe("Customers card", () => {
     expect(within(screen.getByRole("list", { name: "New Customers" })).getAllByRole("link")).toHaveLength(2);
     expect(screen.getAllByText("Joined Dec 8, 2026")).toHaveLength(2);
     expect(screen.getByText("Unverified Leads (as of today): 1")).toBeTruthy();
+  });
+
+  it("shows the empty state on a period with no sign-ups", async () => {
+    await show(promises({ newCustomers: { ok: true, current: 0, previous: 0 }, newCustomerList: { ok: true, customers: [] } }));
+    await act(async () => { fireEvent.click(tab(/New Customers/)); });
+
+    expect(screen.getByText("No Customers match.")).toBeTruthy();
+    expect(screen.getByText("Try another period.")).toBeTruthy();
+    expect(screen.getByText("0 of 0")).toBeTruthy();
   });
 
   it("says when only the most recent Customers are listed", async () => {
