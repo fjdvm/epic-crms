@@ -16,7 +16,7 @@ import { claim, reply } from "./actions";
 import { useClaim } from "./claim";
 import { refusalMessage } from "./refusals";
 import { HoldDialog } from "./hold-dialog";
-import { EscalateDialog, EscalationManagerButtons } from "./escalate-ui";
+import { ClaimFromButton, EscalateDialog, EscalationManagerButtons } from "./escalate-ui";
 import { ReassignTicketDialog } from "./reassign-dialog";
 import { useHold } from "./hold";
 import { FieldError, invalidProps } from "@/components/ui/field-error";
@@ -57,7 +57,7 @@ export function TicketActions({
   className,
 }: {
   ticketId: number;
-  /** A CREOMS Manager sees Reassign, Take ticket and Send back; everyone else sees no button. */
+  /** A Manager-level viewer sees Claim (from someone else), Escalate on any held Ticket, Reassign, Take ticket and Send back. */
   canReassign?: boolean;
   /** The Ticket page knows the escalation; the Conversations page does not offer Escalate. */
   canEscalate?: boolean;
@@ -93,7 +93,8 @@ export function TicketActions({
           Release
         </button>
       )}
-      {status !== "completed" && canEscalate && isClaimer && !escalation && <EscalateDialog ticketId={ticketId} />}
+      {status !== "completed" && claimed && !isClaimer && canReassign && !escalation && <ClaimFromButton ticketId={ticketId} />}
+      {status !== "completed" && canEscalate && (isClaimer || (claimed && canReassign)) && !escalation && <EscalateDialog ticketId={ticketId} />}
       {status !== "completed" && canReassign && <EscalationManagerButtons ticketId={ticketId} />}
       {status !== "completed" && claimed && canReassign && <ReassignTicketDialog ticketId={ticketId} />}
       {status === "open" && isClaimer && <HoldDialog ticketId={ticketId} />}

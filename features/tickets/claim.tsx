@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useOptimisticAction } from "@/hooks/use-optimistic-action";
 
 import { claim as claimAction, release as releaseAction } from "./actions";
-import { escalate as escalateAction, sendBack as sendBackAction, takeEscalated, type EscalateOutcome } from "./escalate-actions";
+import { escalate as escalateAction, sendBack as sendBackAction, takeEscalated, takeOver as takeOverAction, type EscalateOutcome } from "./escalate-actions";
 import { ESCALATE_REFUSALS, type EscalationReason } from "./escalate-reasons";
 import { assignTicket, type ReassignOutcome } from "./reassign-actions";
 import { REASSIGN_REFUSALS } from "./reassign-refusals";
@@ -45,6 +45,8 @@ interface ClaimState {
   escalate: (reason: EscalationReason, note: string, onDone?: () => void) => void;
   /** A Manager takes the escalated Ticket and becomes its Claimer. */
   take: () => void;
+  /** A Manager-level person claims the Ticket for themselves from whoever holds it now. */
+  takeOver: () => void;
   /** A Manager sends it back to the Claimer with a note. */
   sendBack: (note: string, onDone?: () => void) => void;
 }
@@ -99,6 +101,10 @@ export function useClaimer(
       ),
     take: () =>
       run({ claimer: viewer, escalation: null }, () => takeEscalated(ticketId, crypto.randomUUID()), { refusal: escalateRefusal }),
+    takeOver: () => {
+      if (!state.claimer) return;
+      run({ claimer: viewer, escalation: null }, () => takeOverAction(ticketId, state.claimer!.id, crypto.randomUUID()), { refusal: escalateRefusal });
+    },
     sendBack: (note, onDone) =>
       run({ ...state, escalation: null }, () => sendBackAction(ticketId, note, crypto.randomUUID()), {
         refusal: escalateRefusal,

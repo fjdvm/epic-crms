@@ -105,9 +105,10 @@ function validNote(raw: string | undefined): { note: string } | { failure: Escal
 }
 
 /**
- * The Claimer asks a Manager for help with one reason and a short note. Every Manager with the Tickets
- * Module gets an alert (never the person escalating); the Claimer stays on the Ticket. Nothing escalates
- * by itself, and a retry of the same operation replays.
+ * The Claimer, or any Manager-level person (Admin, CEO and VP included) on a Ticket someone holds, asks the
+ * Managers for help with one reason and a short note. Every Manager with the Tickets Module gets an alert (never
+ * the person escalating), and so does the Claimer when someone else escalated their Ticket; the Claimer stays on
+ * the Ticket. Nothing escalates by itself, and a retry of the same operation replays.
  */
 export async function escalateTicket(
   deps: EscalateDeps,
@@ -127,9 +128,16 @@ export async function escalateTicket(
     from tickets t join customers c on c.id = t.customer_id where t.id = ${ticketId}`;
   if (!ticket) return { ok: false, reason: "not-found" };
   if (ticket.status === "completed") return { ok: false, reason: "completed" };
-  if (ticket.claimed_by_id !== actor.username) return { ok: false, reason: "not-claimer" };
+  if (ticket.claimed_by_id !== actor.username) {
+    if (shopRole(actor.role) !== "manager") return { ok: false, reason: "not-claimer" };
+    // A Manager escalates a Ticket someone holds; an Unclaimed one is claimed first.
+    if (!ticket.claimed_by_id) return { ok: false, reason: "claim-first" };
+  }
 
   const recipients = managers.filter((m) => m.username !== actor.username);
+  const claimerId = ticket.claimed_by_id;
+  // The Claimer hears that someone else escalated their Ticket; a Manager Claimer is already among the recipients.
+  const claimerAlert = claimerId !== actor.username && !recipients.some((m) => m.username === claimerId) ? claimerId : null;
   const detail = { reason: input.reason, note, by: actor.name };
 
   const alerted = await deps.crms.begin(async (tx) => {
@@ -147,6 +155,11 @@ export async function escalateTicket(
         insert into crms.notifications (kind, customer_id, customer_name, ticket_id, recipient_id, detail)
         values ('ticket-escalated', ${ticket.customer_id}, ${ticket.full_name}, ${ticketId}, ${m.username}, ${tx.json(detail)})`;
     }
+    if (claimerAlert) {
+      await tx`
+        insert into crms.notifications (kind, customer_id, customer_name, ticket_id, recipient_id, detail)
+        values ('ticket-escalated', ${ticket.customer_id}, ${ticket.full_name}, ${ticketId}, ${claimerAlert}, ${tx.json(detail)})`;
+    }
 
     return recipients.length;
   });
@@ -162,7 +175,7 @@ export async function escalateTicket(
     target: { type: "ticket", id: String(ticketId), display_name: `TKT-${ticketId}` },
     description: `${actor.name} escalated TKT-${ticketId} to the Managers (${escalationReasonLabel(input.reason)}). Note: ${note}`,
     occurred_at: new Date().toISOString(),
-    metadata: { reason: input.reason, note, alerted: recipients.length },
+    metadata: { reason: input.reason, note, alerted: recipients.length, claimerId },
     operationId: JSON.stringify([actor.id, operationId, ticketId]),
   });
 
