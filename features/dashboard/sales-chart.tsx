@@ -3,10 +3,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { salesHeadline, soFarNote, type Month } from "./sales-headline";
 import { CHART, DASHBOARD_CARD } from "./chart-colors";
 
-const CARD = `${DASHBOARD_CARD} items-start gap-3`;
-const PLOT = "min-h-44 w-full flex-1";
-/** Line and dots share this height, so the dots sit on the line. */
-const PLOT_HEIGHT = "h-48";
+const CARD = `${DASHBOARD_CARD} gap-3`;
+/** The plot grows with its card, so the chart fills the row it shares with Needs attention. */
+const PLOT = "min-h-56 w-full flex-1";
 
 const shortMonth = (label: string) =>
   new Date(`${label}-01T00:00:00Z`).toLocaleString("en-PH", {
@@ -14,14 +13,9 @@ const shortMonth = (label: string) =>
     timeZone: "UTC",
   });
 
-/** The plot's height in viewBox units; x runs 0..100 so each month sits at the centre of its column. */
-const H = 100;
-const TOP = 0.82;
-
 /**
- * Six months of Sales as one line with a soft area under it. The month still running is drawn dashed and its dot
- * open, so it never reads as a fall. Each column carries its month and amount (the table view), and hovering a
- * column lifts its value above the dot.
+ * Six months of Sales as rounded columns on light gridlines. The month still running is lighter, so it never reads
+ * as a fall. Each column carries its month and amount (the table view), and hovering one shows its amount on top.
  */
 export function SalesChart({
   widget,
@@ -42,82 +36,50 @@ export function SalesChart({
   const { months } = widget;
   const tallest = Math.max(...months.map((m) => m.sales), 1);
   const note = soFarNote(months, format);
-  const count = Math.max(months.length, 1);
-  const points = months.map((m, i) => ({
-    x: ((i + 0.5) / count) * 100,
-    y: H - (m.sales / tallest) * H * TOP,
-    month: m,
-  }));
-  const finished = points.filter((p) => !p.month.soFar);
-  const running = points.find((p) => p.month.soFar);
-  const path = (list: typeof points) => list.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
-  const line = path(finished);
-  const area = finished.length > 1
-    ? `${line} L${finished.at(-1)!.x},${H} L${finished[0].x},${H} Z`
-    : "";
-  const tail = running && finished.length > 0 ? path([finished.at(-1)!, running]) : "";
 
   return (
     <section className={CARD}>
       <div className="flex w-full items-start justify-between gap-3">
         <h2 className="text-base font-semibold text-[#18181b]">{salesHeadline(months)}</h2>
-        <span className="flex shrink-0 items-center gap-1.5 text-xs text-[#71717a]">
-          <span className="size-2 rounded-full" style={{ background: CHART.primary }} aria-hidden />
-          Sales
+        <span className="flex shrink-0 items-center gap-3 text-xs text-[#71717a]" aria-hidden>
+          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[3px]" style={{ background: CHART.primary }} />Sales</span>
+          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[3px] opacity-40" style={{ background: CHART.primary }} />So far</span>
         </span>
       </div>
-      <div className="relative w-full">
-        <svg
-          aria-hidden
-          viewBox={`0 0 100 ${H}`}
-          preserveAspectRatio="none"
-          className={`pointer-events-none absolute inset-x-0 top-0 ${PLOT_HEIGHT} w-full overflow-visible`}
-        >
-          <defs>
-            <linearGradient id="sales-area" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor={CHART.primary} stopOpacity="0.22" />
-              <stop offset="100%" stopColor={CHART.primary} stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          {[0.25, 0.5, 0.75, 1].map((f) => (
-            <line key={f} x1="0" x2="100" y1={H * f} y2={H * f} stroke={CHART.grid} strokeWidth="1" vectorEffect="non-scaling-stroke" />
-          ))}
-          {area && <path d={area} fill="url(#sales-area)" />}
-          {line && <path d={line} fill="none" stroke={CHART.primary} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
-          {tail && (
-            <path d={tail} fill="none" stroke={CHART.primary} strokeWidth="2" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
-          )}
-        </svg>
-        <ol className="relative grid" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
-          {points.map(({ month: m, y }) => (
-            <li key={m.label} className="group relative flex min-w-0 flex-col items-center justify-end">
-              <div className={`relative w-full ${PLOT_HEIGHT}`}>
-                <span
-                  className="absolute left-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-white transition-transform group-hover:scale-125"
-                  style={{
-                    top: `${y}%`,
-                    borderColor: CHART.primary,
-                    background: m.soFar ? "#ffffff" : CHART.primary,
-                    boxShadow: "0 0 0 2px #ffffff",
-                  }}
-                  aria-hidden
+      <div className={`${PLOT} flex flex-col`}>
+        <div className="relative flex-1">
+          <div className="pointer-events-none absolute inset-0 flex flex-col justify-between" aria-hidden>
+            {[0, 1, 2, 3].map((i) => <div key={i} className="border-t" style={{ borderColor: CHART.grid }} />)}
+          </div>
+          <ol
+            className="absolute inset-0 grid border-b border-[#d4d4d8]"
+            style={{ gridTemplateColumns: `repeat(${Math.max(months.length, 1)}, minmax(0, 1fr))` }}
+          >
+            {months.map((m) => (
+              <li key={m.label} className="group relative flex min-w-0 flex-col items-center justify-end">
+                <div
+                  className={`relative w-3/5 rounded-t-[6px] rounded-b-[2px] transition-[filter] group-hover:brightness-110 ${m.soFar ? "opacity-40" : ""}`}
+                  style={{ height: `${Math.max((m.sales / tallest) * 92, m.sales > 0 ? 2 : 0.5)}%`, maxWidth: 64, background: CHART.primary }}
                 />
                 <span
-                  className="pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-[calc(100%+10px)] whitespace-nowrap rounded-md bg-[#18181b] px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
-                  style={{ top: `${y}%` }}
+                  className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#18181b] px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
+                  style={{ bottom: `calc(${Math.max((m.sales / tallest) * 92, 0.5)}% + 6px)` }}
                   aria-hidden
                 >
                   {format(m.sales)}
                 </span>
-              </div>
-              <span className="mt-2 text-xs text-[#71717a]">
-                {shortMonth(m.label)}
-                {m.soFar && <span className="ml-1 text-[11px] text-[#a1a1aa]">so far</span>}
-              </span>
-              <span className="text-xs font-medium tabular-nums text-[#18181b]">{format(m.sales)}</span>
-            </li>
-          ))}
-        </ol>
+                <span className="absolute top-full mt-2 flex flex-col items-center">
+                  <span className="text-xs text-[#71717a]">
+                    {shortMonth(m.label)}
+                    {m.soFar && <span className="ml-1 text-[11px] text-[#a1a1aa]">so far</span>}
+                  </span>
+                  <span className="whitespace-nowrap text-xs font-medium tabular-nums text-[#18181b]">{format(m.sales)}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="h-11 shrink-0" aria-hidden />
       </div>
       {note && <p className="text-xs font-medium text-[#71717a]">{note}</p>}
     </section>

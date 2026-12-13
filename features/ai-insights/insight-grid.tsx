@@ -28,7 +28,7 @@ const ENDPOINT = "/api/dashboard/ai-insights";
 /** Insight cards per page. */
 export const INSIGHT_PAGE_SIZE = 4;
 /** Fixed height shared by Insights to look at and Unusual activity, so neither panel grows or shrinks the page. */
-export const INSIGHT_PANEL = "flex h-[560px] min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]";
+export const INSIGHT_PANEL = "flex h-[560px] min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-[#e4e4e7] bg-white px-5 py-4 leading-[normal]";
 const ICONS: Record<Category, typeof Package> = {
   stock: Package, payments: CreditCard, support: LifeBuoy, returns: RotateCcw, delivery: Truck, feedback: Star,
 };
@@ -37,7 +37,7 @@ const PRIORITY_STYLE: Record<Priority, string> = {
 };
 
 export function ConfidenceBadge({ confidence }: { confidence: Confidence }) {
-  return <span className="shrink-0 rounded-full border border-[#e6dcf2] bg-white px-2 py-0.5 text-[11px] font-medium text-[#5b2a86]">{CONFIDENCE_LABELS[confidence]}</span>;
+  return <span className="shrink-0 rounded-full border border-[#e4e4e7] bg-white px-2 py-0.5 text-[11px] font-medium text-[#1d4ed8]">{CONFIDENCE_LABELS[confidence]}</span>;
 }
 function PriorityBadge({ priority }: { priority: Priority }) {
   return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${PRIORITY_STYLE[priority]}`}>{PRIORITY_LABELS[priority]}</span>;
@@ -117,7 +117,7 @@ export function InsightGrid({ initial, days, answers: initialAnswers, enoughData
             ? "Insights are worked out each morning at 6:00 am. Until the first run, the Dashboard shows what needs attention today."
             : "Insights start once there are at least 30 orders in the period. Until then, the Dashboard shows what needs attention today."}
           action={
-            <Link href="/dashboard" prefetch className="flex items-center gap-1.5 rounded-lg bg-[#5b2a86] px-3 py-2 text-sm font-medium text-white">
+            <Link href="/dashboard" prefetch className="flex items-center gap-1.5 rounded-lg bg-[#18181b] px-3 py-2 text-sm font-medium text-white">
               <LayoutDashboard className="size-4" aria-hidden /> Open Dashboard
             </Link>
           }
@@ -152,17 +152,17 @@ export function InsightGrid({ initial, days, answers: initialAnswers, enoughData
 function InsightCard({ card, onEvidence, onDismiss }: { card: Insight; onEvidence: () => void; onDismiss: () => void }) {
   const Icon = ICONS[card.category];
   return (
-    <li className="flex min-w-0 flex-col gap-3 rounded-xl border border-[#e6e1ee] bg-white px-4 py-4" data-insight={card.key}>
+    <li className="flex min-w-0 flex-col gap-3 rounded-xl border border-[#e4e4e7] bg-white px-4 py-4" data-insight={card.key}>
       <div className="flex items-start gap-2.5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#f5f0fa] text-[#5b2a86]"><Icon className="size-4" aria-hidden /></span>
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#eff6ff] text-[#1d4ed8]"><Icon className="size-4" aria-hidden /></span>
         <h3 className="min-w-0 flex-1 text-sm font-semibold text-[#18181b]">{card.headline}</h3>
         <PriorityBadge priority={card.priority} />
       </div>
       <p className="text-xs text-[#52525b]"><span className="font-medium text-[#18181b]">Based on:</span> {card.basedOn}</p>
-      <div className="flex flex-1 flex-col gap-1.5 rounded-xl bg-[#f8f5fc] px-3 py-2.5">
+      <div className="flex flex-1 flex-col gap-1.5 rounded-xl bg-[#f5f8fd] px-3 py-2.5">
         <div className="flex items-center gap-2">
           <AiMark />
-          <span className="min-w-0 flex-1 text-xs font-semibold text-[#5b2a86]">Why and what to do</span>
+          <span className="min-w-0 flex-1 text-xs font-semibold text-[#1d4ed8]">Why and what to do</span>
           <ConfidenceBadge confidence={card.confidence} />
         </div>
         <p className="text-xs text-[#3f3f46]">{card.ai ?? card.nextStep}</p>
@@ -172,7 +172,7 @@ function InsightCard({ card, onEvidence, onDismiss }: { card: Insight; onEvidenc
         <button type="button" onClick={onEvidence} className="rounded-lg border border-[#e4e4e7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#18181b] hover:bg-[#fafafa]">
           See evidence
         </button>
-        <Link href={card.action.href} prefetch className="flex items-center gap-1 rounded-lg bg-[#5b2a86] px-2.5 py-1.5 text-xs font-medium text-white">
+        <Link href={card.action.href} prefetch className="flex items-center gap-1 rounded-lg bg-[#18181b] px-2.5 py-1.5 text-xs font-medium text-white">
           <ArrowRight className="size-3" aria-hidden /> {card.action.label}
         </Link>
         <button type="button" onClick={onDismiss} aria-label={`Dismiss for me: ${card.headline}`}
@@ -215,7 +215,7 @@ function EvidenceDrawer({ insight, days, answer, error, onClose, onAnswer, onDis
       <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-[28rem]">
         {insight && (
           <>
-            <div className="flex flex-col gap-2 border-b border-[#f0edf4] px-5 pb-4 pt-5">
+            <div className="flex flex-col gap-2 border-b border-[#f0f0f2] px-5 pb-4 pt-5">
               <p className="text-xs font-medium text-[#71717a]">Evidence</p>
               <SheetTitle className="text-base font-semibold leading-snug text-[#18181b]">{insight.headline}</SheetTitle>
               <SheetDescription className="sr-only">How this insight was worked out and the records behind it.</SheetDescription>
@@ -231,7 +231,7 @@ function EvidenceDrawer({ insight, days, answer, error, onClose, onAnswer, onDis
                 <ol className="flex flex-col gap-1.5">
                   {insight.steps.map((step, i) => (
                     <li key={i} className="flex gap-2 text-xs text-[#3f3f46]">
-                      <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-[#efe7f7] text-[10px] font-semibold text-[#5b2a86]">{i + 1}</span>
+                      <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-[#dbeafe] text-[10px] font-semibold text-[#1d4ed8]">{i + 1}</span>
                       <span>{step}</span>
                     </li>
                   ))}
@@ -253,12 +253,12 @@ function EvidenceDrawer({ insight, days, answer, error, onClose, onAnswer, onDis
                 {records.state === "ready" && (records.records.length === 0
                   ? <EmptyState bare compact title="These records are no longer available." />
                   : (
-                    <ul className="flex flex-col divide-y divide-[#f0edf4] rounded-xl border border-[#ece8f1]">
+                    <ul className="flex flex-col divide-y divide-[#f0f0f2] rounded-xl border border-[#e4e4e7]">
                       {records.records.map((r) => (
                         <li key={`${r.type}:${r.id}`}>
-                          <Link href={r.href} prefetch={false} className="flex items-center gap-2 px-3 py-2 hover:bg-[#faf8fc]">
+                          <Link href={r.href} prefetch={false} className="flex items-center gap-2 px-3 py-2 hover:bg-[#fafafa]">
                             <span className="min-w-0 flex-1">
-                              <span className="block text-xs font-semibold text-[#5b2a86]">{r.label}</span>
+                              <span className="block text-xs font-semibold text-[#1d4ed8]">{r.label}</span>
                               <span className="block truncate text-[11px] text-[#71717a]">{r.detail}</span>
                             </span>
                             <span className="shrink-0 rounded-full bg-[#f4f4f5] px-2 py-0.5 text-[11px] text-[#52525b]">{r.status}</span>
@@ -269,36 +269,36 @@ function EvidenceDrawer({ insight, days, answer, error, onClose, onAnswer, onDis
                   ))}
               </div>
 
-              <div className="flex flex-col gap-2 rounded-xl bg-[#f8f5fc] px-3 py-3">
+              <div className="flex flex-col gap-2 rounded-xl bg-[#f5f8fd] px-3 py-3">
                 <div className="flex items-center gap-2">
                   <AiMark />
-                  <span className="min-w-0 flex-1 text-xs font-semibold text-[#5b2a86]">Suggested next step</span>
+                  <span className="min-w-0 flex-1 text-xs font-semibold text-[#1d4ed8]">Suggested next step</span>
                   <ConfidenceBadge confidence={insight.confidence} />
                 </div>
                 <p className="text-xs text-[#3f3f46]">{insight.ai ?? insight.nextStep}</p>
                 {insight.ai && <p className="text-xs text-[#3f3f46]">{insight.nextStep}</p>}
                 <p className="text-[11px] text-[#a1a1aa]">The AI only suggests. A person opens the screen and decides.</p>
-                <Link href={insight.action.href} prefetch className="flex w-fit items-center gap-1 rounded-lg bg-[#5b2a86] px-2.5 py-1.5 text-xs font-medium text-white">
+                <Link href={insight.action.href} prefetch className="flex w-fit items-center gap-1 rounded-lg bg-[#18181b] px-2.5 py-1.5 text-xs font-medium text-white">
                   <ArrowRight className="size-3" aria-hidden /> {insight.action.label}
                 </Link>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 border-t border-[#f0edf4] px-5 py-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#f0f0f2] px-5 py-3 text-xs">
               {error && <p role="alert" className="w-full text-[#b91c1c]">{error}</p>}
               <span className="text-[#71717a]">Was this useful?</span>
               <button type="button" aria-pressed={answer === true} onClick={() => onAnswer(true)}
-                className="flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-[#52525b] hover:bg-[#f4f4f5] aria-pressed:bg-[#efe7f7] aria-pressed:text-[#5b2a86]">
+                className="flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-[#52525b] hover:bg-[#f4f4f5] aria-pressed:bg-[#dbeafe] aria-pressed:text-[#1d4ed8]">
                 <ThumbsUp className="size-3.5" aria-hidden /> Helpful
               </button>
               <button type="button" aria-pressed={answer === false} onClick={() => onAnswer(false)}
-                className="flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-[#52525b] hover:bg-[#f4f4f5] aria-pressed:bg-[#efe7f7] aria-pressed:text-[#5b2a86]">
+                className="flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-[#52525b] hover:bg-[#f4f4f5] aria-pressed:bg-[#dbeafe] aria-pressed:text-[#1d4ed8]">
                 <ThumbsDown className="size-3.5" aria-hidden /> Not helpful
               </button>
               <button type="button" onClick={onDismiss} className="ml-auto flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-[#71717a] hover:bg-[#f4f4f5]">
                 <X className="size-3.5" aria-hidden /> Dismiss for me
               </button>
             </div>
-            <div className="flex shrink-0 justify-end border-t border-[#f0edf4] px-5 py-3">
+            <div className="flex shrink-0 justify-end border-t border-[#f0f0f2] px-5 py-3">
               <SheetClose asChild>
                 <Button type="button" variant="outline" className="h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">Close</Button>
               </SheetClose>

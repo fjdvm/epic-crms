@@ -8,7 +8,8 @@ import { ViewDropdown } from "@/components/shared/table-controls/view-dropdown";
 
 import type { PeriodDays, ProductFigures } from "./insights";
 import { PanelPager } from "./panel-pager";
-import { formatMetric, METRIC_LABELS, METRICS, MIN_RATINGS, productChange, productName, rankProducts, type Metric } from "./products";
+import { formatMetric, METRIC_LABELS, METRICS, metricValue, MIN_RATINGS, productChange, productName, rankProducts, type Metric } from "./products";
+import { RowBar } from "./row-bar";
 import { EmptyState } from "@/components/shared/empty-state";
 import { NoMatches } from "@/components/shared/table-controls/use-table-state";
 
@@ -65,12 +66,16 @@ export function ProductList({ rows, metric, limit, start = 0, rankOf }: {
   /** The row's place in the full ranking, when the list is searched, filtered or reversed. */
   rankOf?: (row: ProductFigures) => number;
 }) {
+  const top = Math.max(...rows.map((row) => metricValue(row, metric) ?? 0), 0);
   return (
     <ol className="flex flex-col" start={start + 1}>
       {rows.slice(start, limit === undefined ? undefined : start + limit).map((row, index) => (
         <li key={productName(row)} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-sm">
           <span className="w-5 text-xs text-[#a1a1aa]">{rankOf ? rankOf(row) : start + index + 1}</span>
-          <span className="min-w-0 flex-1 truncate text-[#18181b]">{productName(row)}</span>
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="truncate text-[#18181b]">{productName(row)}</span>
+            <RowBar share={top > 0 ? (metricValue(row, metric) ?? 0) / top : 0} />
+          </span>
           <span className="tabular-nums font-medium text-[#18181b]">{formatMetric(row, metric)}</span>
           <span className="w-12 text-right"><Change row={row} metric={metric} /></span>
         </li>
@@ -117,7 +122,7 @@ export function ProductRanking({ products, view, onView, canSeeRatings, days, ha
   const clear = () => narrow(() => { setQuery(""); setSize(undefined); });
 
   return (
-    <section aria-label="Top products" className={`flex ${PANEL_HEIGHT} min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]`}>
+    <section aria-label="Top products" className={`flex ${PANEL_HEIGHT} min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-[#e4e4e7] bg-white px-5 py-4 leading-[normal]`}>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <h2 className="min-w-0 flex-1 text-[15px] font-semibold text-[#18181b]">Top products</h2>
         <span className="rounded-full bg-[#f4f4f5] px-2.5 py-1 text-xs text-[#52525b]">Last {days} days</span>

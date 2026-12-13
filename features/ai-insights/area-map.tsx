@@ -10,6 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import type { AreaFigures, CityFigures, PeriodDays, PlaceFigures, ProductFigures } from "./insights";
 import { PanelPager } from "./panel-pager";
+import { RowBar } from "./row-bar";
 import { DEFAULT_PRODUCT_VIEW, PANEL_HEIGHT, ProductList, ProductRanking, type ProductView } from "./product-ranking";
 
 /** Areas per page in Top areas. */
@@ -56,7 +57,7 @@ export function orderChange(place: Pick<PlaceFigures, "orders" | "previousOrders
 }
 
 /** One hue, light to dark; no data stays neutral. */
-const STEPS = ["#ebe2f5", "#d5c2ea", "#b597d8", "#8f63bf", "#6b3a99"];
+const STEPS = ["#dbeafe", "#a9cbf3", "#6aa7ea", "#257de0", "#1659a8"];
 const LAND = "#f3f1f6";
 
 type AreaLevel = "city" | "province";
@@ -225,7 +226,7 @@ export function AreaSection({ areas, unmapped, orders, days, products = null, ca
 
   return (
     <div className="flex flex-col gap-4">
-      <section aria-label="Where it's happening" className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]">
+      <section aria-label="Where it's happening" className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[#e4e4e7] bg-white px-5 py-4 leading-[normal]">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="min-w-0 flex-1 text-[15px] font-semibold text-[#18181b]">Where it&apos;s happening</h2>
           <span className="rounded-full bg-[#f4f4f5] px-2.5 py-1 text-xs text-[#52525b]">{orders.toLocaleString("en-PH")} orders · {period}</span>
@@ -237,7 +238,7 @@ export function AreaSection({ areas, unmapped, orders, days, products = null, ca
           ))}
         </ToggleGroup>
 
-        <div ref={frameRef} className="relative h-[420px] shrink-0 overflow-hidden rounded-xl border border-[#ece8f1]" style={{ background: SEA }}
+        <div ref={frameRef} className="relative h-[420px] shrink-0 overflow-hidden rounded-xl border border-[#e4e4e7]" style={{ background: SEA }}
           onMouseLeave={() => setHover(null)}>
           <svg
             ref={svgRef}
@@ -262,7 +263,7 @@ export function AreaSection({ areas, unmapped, orders, days, products = null, ca
                 <text x={160.4} y={277.6} fontSize={11 * px} fill="#7c93ad" fontStyle="italic" textAnchor="middle" pointerEvents="none">Manila Bay</text>
                 <text x={175} y={286.5} fontSize={11 * px} fill="#7c93ad" fontStyle="italic" textAnchor="middle" pointerEvents="none">Laguna de Bay</text>
                 {citiesMap.cities.map((c) => (
-                  <path key={`${c.province}|${c.key}`} d={c.d} fill="#ffffff" fillOpacity={0.35} stroke="#d9d2e4" strokeWidth={0.75}
+                  <path key={`${c.province}|${c.key}`} d={c.d} fill="#ffffff" fillOpacity={0.35} stroke="#cbd5e1" strokeWidth={0.75}
                     vectorEffect="non-scaling-stroke" pointerEvents="none" />
                 ))}
                 {bubbles.map(({ city, point, count }) => {
@@ -270,9 +271,9 @@ export function AreaSection({ areas, unmapped, orders, days, products = null, ca
                   const active = city.key === selected;
                   return (
                     <g key={city.key} data-bubble={city.key} className="cursor-pointer" onClick={() => pick(city.key)}>
-                      <circle cx={point.x} cy={point.y} r={r} data-place={city.key} fill="#8f63bf" fillOpacity={active ? 0.55 : 0.28}
-                        stroke="#5b2a86" strokeWidth={active ? 2 : 1} vectorEffect="non-scaling-stroke" />
-                      <circle cx={point.x} cy={point.y} r={2.2 * px} fill="#5b2a86" pointerEvents="none" />
+                      <circle cx={point.x} cy={point.y} r={r} data-place={city.key} fill="#257de0" fillOpacity={active ? 0.5 : 0.25}
+                        stroke="#1659a8" strokeWidth={active ? 2 : 1} vectorEffect="non-scaling-stroke" />
+                      <circle cx={point.x} cy={point.y} r={2.2 * px} fill="#1659a8" pointerEvents="none" />
                       <text x={point.x} y={point.y - r - 4 * px} fontSize={11 * px} fontWeight={600} fill="#18181b" textAnchor="middle"
                         paintOrder="stroke" stroke="#ffffff" strokeWidth={3 * px} pointerEvents="none">
                         {city.name} · {count}
@@ -295,16 +296,16 @@ export function AreaSection({ areas, unmapped, orders, days, products = null, ca
               ))}
             </ToggleGroup>
             <div className="pointer-events-auto flex flex-col overflow-hidden rounded-lg border border-[#e4e4e7] bg-white shadow-sm">
-              <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1 / 1.5)} className="p-1.5 text-[#52525b] hover:bg-[#f5f0fa]"><Plus className="size-4" /></button>
-              <button type="button" aria-label="Zoom out" onClick={() => zoomBy(1.5)} className="border-t border-[#e4e4e7] p-1.5 text-[#52525b] hover:bg-[#f5f0fa]"><Minus className="size-4" /></button>
-              <button type="button" aria-label="Reset the map" onClick={() => goTo("metro-manila")} className="border-t border-[#e4e4e7] p-1.5 text-[#52525b] hover:bg-[#f5f0fa]"><RotateCcw className="size-4" /></button>
+              <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1 / 1.5)} className="p-1.5 text-[#52525b] hover:bg-[#f4f4f5]"><Plus className="size-4" /></button>
+              <button type="button" aria-label="Zoom out" onClick={() => zoomBy(1.5)} className="border-t border-[#e4e4e7] p-1.5 text-[#52525b] hover:bg-[#f4f4f5]"><Minus className="size-4" /></button>
+              <button type="button" aria-label="Reset the map" onClick={() => goTo("metro-manila")} className="border-t border-[#e4e4e7] p-1.5 text-[#52525b] hover:bg-[#f4f4f5]"><RotateCcw className="size-4" /></button>
             </div>
           </div>
 
           {hasData && (
             <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-2 rounded-lg bg-white/90 px-2.5 py-1.5 text-[11px] text-[#52525b] shadow-sm" aria-hidden>
               {showCities ? (
-                <><span className="inline-block size-3 rounded-full border border-[#5b2a86] bg-[#8f63bf]/30" /> Bubble = {LAYER[layer].noun} per city</>
+                <><span className="inline-block size-3 rounded-full border border-[#1659a8] bg-[#257de0]/30" /> Bubble = {LAYER[layer].noun} per city</>
               ) : (
                 <><span>Low</span><span className="flex h-2 w-16 overflow-hidden rounded-sm">{STEPS.map((s) => <span key={s} className="flex-1" style={{ background: s }} />)}</span><span>{max > 0 ? formatValue(max, layer) : "High"}</span></>
               )}
@@ -312,7 +313,7 @@ export function AreaSection({ areas, unmapped, orders, days, products = null, ca
           )}
 
           {hover && hovered && (
-            <div role="tooltip" className="pointer-events-none absolute z-10 min-w-36 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-lg border border-[#e6e1ee] bg-white px-3 py-2 text-xs shadow-md"
+            <div role="tooltip" className="pointer-events-none absolute z-10 min-w-36 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-lg border border-[#e4e4e7] bg-white px-3 py-2 text-xs shadow-md"
               style={{ left: hover.x, top: hover.y }}>
               <p className="font-medium text-[#18181b]">{hovered.name}</p>
               <p className="mt-0.5 text-[#52525b]">
@@ -325,8 +326,8 @@ export function AreaSection({ areas, unmapped, orders, days, products = null, ca
 
           {!hasData && (
             <div className="absolute inset-0 flex items-center justify-center p-4">
-              <div className="w-full max-w-[20rem] rounded-xl border border-[#e6e1ee] bg-white px-5 py-4 text-center shadow-sm">
-                <MapPin className="mx-auto size-5 text-[#5b2a86]" aria-hidden />
+              <div className="w-full max-w-[20rem] rounded-xl border border-[#e4e4e7] bg-white px-5 py-4 text-center shadow-sm">
+                <MapPin className="mx-auto size-5 text-[#1d4ed8]" aria-hidden />
                 <p className="mt-2 text-sm font-semibold text-[#18181b]">No orders to draw the map yet</p>
                 <p className="mt-1 text-xs text-[#71717a]">No orders in the {period}. Areas show up with the first one.</p>
               </div>
@@ -368,14 +369,14 @@ function TopAreas({ places, level, onLevel, chosen, onPick, days, favourites, pr
     : [];
 
   return (
-    <section aria-label="Top areas" className={`flex ${PANEL_HEIGHT} min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]`}>
+    <section aria-label="Top areas" className={`flex ${PANEL_HEIGHT} min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-[#e4e4e7] bg-white px-5 py-4 leading-[normal]`}>
       <div className="flex shrink-0 items-center gap-2">
         <h2 className="min-w-0 flex-1 text-[15px] font-semibold text-[#18181b]">Top areas</h2>
         <span className="rounded-full bg-[#f4f4f5] px-2.5 py-1 text-xs text-[#52525b]">Last {days} days</span>
       </div>
       {chosen ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-          <button type="button" onClick={() => onPick(null)} className="w-fit rounded-lg px-2 py-1 text-sm font-medium text-[#5b2a86] hover:bg-[#f5f0fa]">← All areas</button>
+          <button type="button" onClick={() => onPick(null)} className="w-fit rounded-lg px-2 py-1 text-sm font-medium text-[#1d4ed8] hover:bg-[#f4f4f5]">← All areas</button>
           <div className="flex items-baseline gap-2">
             <h3 className="text-base font-semibold text-[#18181b]">{chosen.name}</h3>
             <Change place={chosen} />
@@ -393,7 +394,7 @@ function TopAreas({ places, level, onLevel, chosen, onPick, days, favourites, pr
             ))}
           </dl>
           {chosenProducts.length > 0 && (
-            <div className="flex flex-col gap-1 border-t border-[#f0edf4] pt-3">
+            <div className="flex flex-col gap-1 border-t border-[#f0f0f2] pt-3">
               <h4 className="text-xs font-semibold text-[#18181b]">Favourite products</h4>
               <ProductList rows={chosenProducts} metric={view.metric} limit={3} />
             </div>
@@ -414,13 +415,15 @@ function TopAreas({ places, level, onLevel, chosen, onPick, days, favourites, pr
           ) : (
             <ol className="flex flex-col" start={start + 1}>
               {pagination.pageItems.map((place, index) => {
+                const most = ranked[0]?.orders ?? 0;
                 const favourite = favourites.get(place.key);
                 return (
                   <li key={place.key}>
-                    <button type="button" onClick={() => onPick(place.key)} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-[#f5f0fa]">
+                    <button type="button" onClick={() => onPick(place.key)} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-[#f4f4f5]">
                       <span className="w-5 text-xs text-[#a1a1aa]">{start + index + 1}</span>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-[#18181b]">{place.name}</span>
+                        <RowBar share={most > 0 ? place.orders / most : 0} />
                         {favourite && (
                           <span className="truncate text-xs text-[#71717a]">
                             Favourite: {productName(favourite)}{view.metric !== "orders" && view.metric !== "units" ? ` · ${formatMetric(favourite, view.metric)}` : ""}
@@ -436,12 +439,12 @@ function TopAreas({ places, level, onLevel, chosen, onPick, days, favourites, pr
             </ol>
           )}
           {ranked.length > 0 && problems.length > 0 && (
-            <div className="flex flex-col gap-1.5 border-t border-[#f0edf4] pt-3">
+            <div className="flex flex-col gap-1.5 border-t border-[#f0f0f2] pt-3">
               <h3 className="text-xs font-semibold text-[#18181b]">Problems by area</h3>
               <ul className="flex flex-col gap-1 text-xs text-[#52525b]">
                 {problems.map(({ city }) => (
                   <li key={city.key}>
-                    <button type="button" onClick={() => onPick(city.key)} className="text-left hover:text-[#5b2a86]">
+                    <button type="button" onClick={() => onPick(city.key)} className="text-left hover:text-[#1d4ed8]">
                       <span className="font-medium text-[#18181b]">{city.name}</span>
                       {" · "}
                       {[city.lateOrFailed && `${city.lateOrFailed} late or failed`, city.returned && plural(city.returned, "return"), city.complaints && plural(city.complaints, "complaint")].filter(Boolean).join(", ")}
@@ -464,13 +467,13 @@ function TopAreas({ places, level, onLevel, chosen, onPick, days, favourites, pr
 export function AreaSectionSkeleton() {
   return (
     <div aria-busy="true" className="flex flex-col gap-4">
-      <section aria-label="Where it's happening" className="flex flex-col gap-3 rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4">
+      <section aria-label="Where it's happening" className="flex flex-col gap-3 rounded-2xl border border-[#e4e4e7] bg-white px-5 py-4">
         <h2 className="text-[15px] font-semibold text-[#18181b]">Where it&apos;s happening</h2>
         <div className="h-[420px] animate-pulse rounded-xl bg-[#f4f4f5]" />
       </section>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         {(["Top products", "Top areas"] as const).map((title) => (
-          <section key={title} aria-label={title} className={`flex ${PANEL_HEIGHT} flex-col gap-3 overflow-hidden rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4`}>
+          <section key={title} aria-label={title} className={`flex ${PANEL_HEIGHT} flex-col gap-3 overflow-hidden rounded-2xl border border-[#e4e4e7] bg-white px-5 py-4`}>
             <h2 className="text-[15px] font-semibold text-[#18181b]">{title}</h2>
             {Array.from({ length: 8 }, (_, i) => <div key={i} className="h-6 animate-pulse rounded bg-[#f4f4f5]" />)}
           </section>

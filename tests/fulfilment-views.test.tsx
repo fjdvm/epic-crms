@@ -293,13 +293,13 @@ describe("moving an Order on the board", () => {
     expect((within(dialog).getByRole("button", { name: "Mark as delivered" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("marks an Order delivered following the Figma dialog, saying the store emails the Customer and asks for Feedback", async () => {
+  it("marks an Order delivered following the Figma dialog, with no Feedback request note", async () => {
     vi.mocked(deliverOrder).mockResolvedValue(moved(1042, "delivered"));
     board({ dispatched: [card({ status: "dispatched" })] });
     fireEvent.click(within(cardFor(1042)).getByRole("button", { name: "Mark as delivered" }));
 
     const dialog = screen.getByRole("alertdialog", { name: "Mark Order #1042 as delivered?" });
-    expect(within(dialog).getByText(/Feedback request/)).toBeTruthy();
+    expect(within(dialog).queryByText(/Feedback request/)).toBeNull();
     giveLink(dialog, ` ${PROOF} `);
     fireEvent.click(within(dialog).getByRole("button", { name: "Mark as delivered" }));
 

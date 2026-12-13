@@ -26,7 +26,7 @@ const LABELS = { "7-days": "Last 7 days", "30-days": "Last 30 days" };
 
 function Unavailable() {
   return (
-    <section className="rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4 text-sm text-[#71717a]">
+    <section className="rounded-2xl border border-[#e4e4e7] bg-white px-5 py-4 text-sm text-[#71717a]">
       Couldn&apos;t load AI insights. Reload the page to try again.
     </section>
   );
@@ -72,8 +72,8 @@ async function Body({ staff, days, tab }: { staff: Staff; days: PeriodDays; tab:
       <>
         <Brief days={days} summary={null} confidence={null} enoughData={false} orders={0} stats={empty} waiting />
         <StatRow stats={empty} />
-        {modules.includes(ORDERS_MODULE) && <AreaSection areas={[]} unmapped={0} orders={0} days={days} enoughData={false} />}
         <InsightsRow staff={staff} insights={<InsightGrid initial={[]} days={days} answers={{}} enoughData={false} waiting />} />
+        {modules.includes(ORDERS_MODULE) && <AreaSection areas={[]} unmapped={0} orders={0} days={days} enoughData={false} />}
       </>
     );
   }
@@ -82,18 +82,18 @@ async function Body({ staff, days, tab }: { staff: Staff; days: PeriodDays; tab:
   const stats = visibleStats(run.stats, modules);
   return (
     <>
-      <p className="-mt-3 text-xs text-[#a1a1aa]">{updatedLabel(run.createdAt, now)} · refreshes each morning at 6:00 am</p>
+      <p className="-mt-3 text-xs text-[#71717a]">{updatedLabel(run.createdAt, now)} · refreshes each morning at 6:00 am</p>
       <Brief days={days} summary={run.summary} confidence={run.summaryConfidence} enoughData={run.enoughData} orders={run.orders} stats={stats} />
       <StatRow stats={stats} />
-      {modules.includes(ORDERS_MODULE) && (
-        <AreaSection areas={run.areas} unmapped={run.unmapped} orders={run.orders} days={days} enoughData={run.enoughData}
-          products={run.products} canSeeRatings={modules.includes(FEEDBACK_MODULE)} />
-      )}
       <InsightsRow staff={staff} insights={
         <InsightGrid key={`${run.id}`} initial={visibleInsights(run.insights, modules, state.dismissed)} days={days}
           answers={state.answers} enoughData={run.enoughData} initialTab={tab}
           footer={modules.includes(FEEDBACK_MODULE) ? <ComplaintThemesLink /> : undefined} />
       } />
+      {modules.includes(ORDERS_MODULE) && (
+        <AreaSection areas={run.areas} unmapped={run.unmapped} orders={run.orders} days={days} enoughData={run.enoughData}
+          products={run.products} canSeeRatings={modules.includes(FEEDBACK_MODULE)} />
+      )}
     </>
   );
 }
@@ -103,7 +103,7 @@ function ComplaintThemesLink() {
   return (
     <p className="text-xs text-[#71717a]">
       Want the same problems grouped across Tickets, Returns and Feedback?{" "}
-      <Link href={`${AI_INSIGHTS_PATH}/complaint-themes`} prefetch className="inline-flex items-center gap-1 font-medium text-[#5b2a86] hover:underline"><AiMark size="xs" />Open Complaint themes</Link>
+      <Link href={`${AI_INSIGHTS_PATH}/complaint-themes`} prefetch className="inline-flex items-center gap-1 font-medium text-[#1d4ed8] hover:underline"><AiMark size="xs" />Open Complaint themes</Link>
     </p>
   );
 }
@@ -129,7 +129,7 @@ export default async function AiInsightsPage({ searchParams }: { searchParams: S
           <div className="min-w-0 flex-1 space-y-1 leading-[normal]">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="flex items-center gap-2 text-2xl font-semibold text-[#18181b]"><AiMark size="lg" />AI insights</h1>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#f5f0fa] px-2 py-0.5 text-xs font-medium text-[#5b2a86]"><AiMark size="xs" />Suggestions only</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#eff6ff] px-2 py-0.5 text-xs font-medium text-[#1d4ed8]"><AiMark size="xs" />Suggestions only</span>
             </div>
             <p className="text-sm text-[#71717a]">
               What changed and what to look at next
@@ -139,7 +139,7 @@ export default async function AiInsightsPage({ searchParams }: { searchParams: S
             <PeriodChoices presets={PRESETS} labels={LABELS} />
           </div>
         </div>
-        <Suspense key={preset} fallback={<><StatRowSkeleton /><AreaSectionSkeleton /><SkeletonRow /></>}>
+        <Suspense key={preset} fallback={<><StatRowSkeleton /><SkeletonRow /><AreaSectionSkeleton /></>}>
           <Body staff={staff} days={days} tab={tab} />
         </Suspense>
         <HowThisWorks />
