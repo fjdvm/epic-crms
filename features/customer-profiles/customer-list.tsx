@@ -28,12 +28,12 @@ export interface ListParams {
 
 /** Column widths follow the design: proportional, so every column shares the card width. */
 export const COLUMNS: { key: SortKey | null; header: string; className: string }[] = [
-  { key: "name", header: "Customer", className: "min-w-0 flex-[2_1_220px]" },
-  { key: "email", header: "Contact", className: "min-w-0 flex-[3_1_340px]" },
-  { key: null, header: "Stage", className: "flex-[1_1_120px]" },
-  { key: "orders", header: "Orders", className: "flex-[1_1_90px]" },
-  { key: "totalSpent", header: "Total spent", className: "flex-[1_1_140px]" },
-  { key: "lastOrder", header: "Last order", className: "flex-[1_1_140px]" },
+  { key: "name", header: "Customer", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "email", header: "Contact", className: "min-w-0 flex-[1_1_0%]" },
+  { key: null, header: "Stage", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "orders", header: "Orders", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "totalSpent", header: "Total spent", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "lastOrder", header: "Last order", className: "min-w-0 flex-[1_1_0%]" },
 ];
 
 function href(params: ListParams, change: Partial<ListParams>): string {

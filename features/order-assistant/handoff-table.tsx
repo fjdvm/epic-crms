@@ -29,13 +29,13 @@ export interface HandoffRow {
 
 /** Fixed widths around a growing Subject, so the columns span the card edge to edge. */
 const COLS: Record<string, string> = {
-  ticket: "w-[100px] shrink-0",
-  customer: "w-[150px] shrink-0",
-  subject: "min-w-0 flex-1",
-  why: "w-[230px] shrink-0",
-  order: "w-[100px] shrink-0",
-  waiting: "w-[90px] shrink-0",
-  assignee: "w-[120px] shrink-0 text-right justify-end flex",
+  ticket: "min-w-0 flex-[1_1_0%]",
+  customer: "min-w-0 flex-[1_1_0%]",
+  subject: "min-w-0 flex-[1_1_0%]",
+  why: "min-w-0 flex-[1_1_0%]",
+  order: "min-w-0 flex-[1_1_0%]",
+  waiting: "min-w-0 flex-[1_1_0%]",
+  assignee: "min-w-0 flex-[1_1_0%] text-right justify-end flex",
 };
 
 const whyText = (r: HandoffRow) => handoffReason(r.reason).label;

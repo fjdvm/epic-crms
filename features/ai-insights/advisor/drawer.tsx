@@ -54,7 +54,7 @@ function answerComponents(permittedPages: readonly string[]): Components {
     // The shared Table, made compact for the drawer: no sticky header, smaller rows, long names wrap, numbers don't.
     table: ({ children }) => (
       <div className="overflow-x-auto rounded-lg border border-[#ece8f1] px-2">
-        <Table className="whitespace-normal">{children}</Table>
+        <Table className="table-auto whitespace-normal">{children}</Table>
       </div>
     ),
     thead: ({ children }) => <TableHeader>{children}</TableHeader>,

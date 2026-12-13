@@ -17,18 +17,21 @@ export const TABLE_ROW = `border-b ${TABLE_LINE} py-[11px] text-sm leading-[norm
 /** A grid list's row that opens something: pair with a `RowLink` or `rowButton`. */
 export const TABLE_CLICKABLE_ROW = CLICKABLE_ROW
 /** A body cell of a real table. The hairline sits on the cells, so the sticky header keeps its own. */
-export const TABLE_CELL = `border-b ${TABLE_LINE} py-[11px] pr-3 align-middle text-sm leading-[normal] text-[#1f1a2e] [tbody:last-child>tr:last-child>&]:border-b-0`
+export const TABLE_CELL = `overflow-hidden text-ellipsis border-b ${TABLE_LINE} py-[11px] pr-3 align-middle text-sm leading-[normal] text-[#1f1a2e] [tbody:last-child>tr:last-child>&]:border-b-0`
 /** A header cell of a real table. */
-export const TABLE_HEAD_CELL = `sticky top-0 z-20 border-b ${TABLE_LINE} bg-white py-1.5 pr-3 text-left align-middle text-xs font-medium leading-[normal] text-[#6e6680] whitespace-nowrap`
+export const TABLE_HEAD_CELL = `sticky top-0 z-20 overflow-hidden text-ellipsis border-b ${TABLE_LINE} bg-white py-1.5 pr-3 text-left align-middle text-xs font-medium leading-[normal] text-[#6e6680] whitespace-nowrap`
 
 type Align = "left" | "right"
-const ALIGN: Record<Align, string> = { left: "text-left", right: "text-right tabular-nums" }
+/** Money and counts end clear of the next column, so a right-aligned figure never runs into the text beside it. */
+const ALIGN: Record<Align, string> = { left: "text-left", right: "text-right tabular-nums pr-8" }
 
 /** A full-width table. Put it in a `TableCard` (or a panel with its own scroller and padding). */
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(({ className, ...props }, ref) => (
   // Separate borders, so the sticky header carries its hairline while the rows scroll under it. One line per row,
   // so every row has the same height; a wide table scrolls sideways in its card.
-  <table ref={ref} className={cn("w-full border-separate border-spacing-0 whitespace-nowrap", className)} {...props} />
+  // Fixed layout: every column gets an equal share of the width (a cell that sets its own width, such as a checkbox
+  // column, keeps it), and text too long for its column ends in an ellipsis instead of widening it.
+  <table ref={ref} className={cn("w-full table-fixed border-separate border-spacing-0 whitespace-nowrap", className)} {...props} />
 ))
 Table.displayName = "Table"
 

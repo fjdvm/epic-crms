@@ -4,13 +4,13 @@ import type { FulfilmentOrder } from "./fulfilment";
 export const deliveryHref = (id: number) => `/delivery/${id}`;
 
 export const DELIVERY_COLUMNS: { key: string; header: string; className: string }[] = [
-  { key: "order", header: "Order", className: "flex-[1_1_80px]" },
-  { key: "customer", header: "Customer", className: "min-w-0 flex-[2_1_150px]" },
-  { key: "items", header: "Items", className: "min-w-0 flex-[3_1_200px]" },
-  { key: "courier", header: "Courier", className: "min-w-0 flex-[2_1_160px]" },
-  { key: "rider", header: "Rider", className: "min-w-0 flex-[2_1_130px]" },
-  { key: "status", header: "Status", className: "flex-[2_1_170px]" },
-  { key: "updated", header: "Updated", className: "flex-[1_1_100px] justify-end" },
+  { key: "order", header: "Order", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "customer", header: "Customer", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "items", header: "Items", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "courier", header: "Courier", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "rider", header: "Rider", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "status", header: "Status", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "updated", header: "Updated", className: "min-w-0 flex-[1_1_0%] justify-end" },
 ];
 
 /** How the Order is booked: through the app (Book Lalamove now, before 2026-12-13), by a pasted link, or not yet. */
