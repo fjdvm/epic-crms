@@ -13,7 +13,7 @@ export const DELIVERY_COLUMNS: { key: string; header: string; className: string 
   { key: "updated", header: "Updated", className: "flex-[1_1_100px] justify-end" },
 ];
 
-/** How the Order is booked: through the app (Book Lalamove now), by a pasted link, or not yet. */
+/** How the Order is booked: through the app (Book Lalamove now, before 2026-12-13), by a pasted link, or not yet. */
 export function bookingLabel(order: Pick<FulfilmentOrder, "courier" | "lalamove">): string {
   if (order.lalamove) return "Booked in CREOMS";
   if (order.courier) return order.courier.trackingUrl ? "Manual link" : "Manual, no link";

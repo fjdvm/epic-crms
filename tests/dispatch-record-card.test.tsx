@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { bookLalamoveAndDispatch, dispatchOrder, updateDispatchRecord } from "@/features/orders/actions";
+import { dispatchOrder, updateDispatchRecord } from "@/features/orders/actions";
 import { DispatchRecordCard } from "@/features/orders/dispatch-record-card";
 import { LINK_REQUIRED_REASON, RIDER_NAME_REQUIRED_REASON, RIDER_PHONE_REQUIRED_REASON, RIDER_PLATE_REQUIRED_REASON, checkBooking, linkProblem, type DispatchRecord } from "@/features/orders/dispatch-record";
 import { FulfilmentBoardView } from "@/features/orders/fulfilment-board";
@@ -13,7 +13,7 @@ const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn() }));
 vi.mock("@/features/orders/actions", () => ({
-  updateDispatchRecord: vi.fn(), dispatchOrder: vi.fn(), bookLalamoveAndDispatch: vi.fn(), startPreparing: vi.fn(), loadPackingSlip: vi.fn(), deliverOrder: vi.fn(),
+  updateDispatchRecord: vi.fn(), dispatchOrder: vi.fn(), startPreparing: vi.fn(), loadPackingSlip: vi.fn(), deliverOrder: vi.fn(),
   quoteDeliveryFee: vi.fn(), cancelOrder: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
@@ -167,7 +167,6 @@ describe("dispatching from the board", () => {
     }] }} />);
     fireEvent.click(screen.getByRole("button", { name: "Mark as dispatched" }));
     const dialog = screen.getByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("radio", { name: "I booked it myself" }));
     const confirm = within(dialog).getByRole("button", { name: "Mark as dispatched" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     fireEvent.click(within(dialog).getByRole("radio", { name: "Grab" }));
@@ -193,44 +192,17 @@ describe("dispatching from the board", () => {
   });
 });
 
-describe("booking Lalamove from the dispatch dialog", () => {
-  const board = () => render(<FulfilmentBoardView board={{ orders: [{
-    id: 4, createdAt: new Date(), customerId: "c1", customerName: "Maria", lines: [], total: 1000, status: "preparing", paymentLabel: "Paid",
-    fulfillmentMethod: "delivery", paymentMethod: "gcash", deliveredAt: null, packedBy: null, failedOpen: false, courier: null, lalamove: null, cashToRecord: false,
-  }] }} />);
-
-  it("sends an optional note to the rider, shown only when booking Lalamove here", () => {
-    vi.mocked(bookLalamoveAndDispatch).mockReturnValue(new Promise(() => {}));
-    board();
+describe("the dispatch dialog", () => {
+  it("offers no in-app Lalamove booking: every dispatch is booked outside CREOMS", () => {
+    render(<FulfilmentBoardView board={{ orders: [{
+      id: 4, createdAt: new Date(), customerId: "c1", customerName: "Maria", lines: [], total: 1000, status: "preparing", paymentLabel: "Paid",
+      fulfillmentMethod: "delivery", paymentMethod: "gcash", deliveredAt: null, packedBy: null, failedOpen: false, courier: null, lalamove: null, cashToRecord: false,
+    }] }} />);
     fireEvent.click(screen.getByRole("button", { name: "Mark as dispatched" }));
     const dialog = screen.getByRole("alertdialog");
-    const note = within(dialog).getByLabelText("Note to the rider (optional)");
-    expect(note.getAttribute("maxLength")).toBe("200");
-    fireEvent.change(note, { target: { value: " Call on arrival " } });
-    expect(within(dialog).getByText("17/200")).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("radio", { name: "I booked it myself" }));
+    expect(within(dialog).queryByRole("radio", { name: "Book Lalamove now" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Book Lalamove and dispatch" })).toBeNull();
     expect(within(dialog).queryByLabelText("Note to the rider (optional)")).toBeNull();
-    fireEvent.click(within(dialog).getByRole("radio", { name: "Book Lalamove now" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Book Lalamove and dispatch" }));
-    expect(bookLalamoveAndDispatch).toHaveBeenCalledWith(4, "Call on arrival");
-  });
-
-  it("books without courier fields and waits for Lalamove instead of moving the Order at once", async () => {
-    const pending = deferred<Awaited<ReturnType<typeof bookLalamoveAndDispatch>>>();
-    vi.mocked(bookLalamoveAndDispatch).mockReturnValue(pending.promise);
-    board();
-    fireEvent.click(screen.getByRole("button", { name: "Mark as dispatched" }));
-    const dialog = screen.getByRole("alertdialog");
-    // Book Lalamove now is the default.
-    expect(within(dialog).getByRole("radio", { name: "Book Lalamove now" }).getAttribute("aria-checked")).toBe("true");
-    expect(within(dialog).queryByLabelText("Booking share link")).toBeNull();
-    expect(within(dialog).getByTestId("lalamove-booking-note").textContent).toContain("tracking link goes to the Customer");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Book Lalamove and dispatch" }));
-    expect(bookLalamoveAndDispatch).toHaveBeenCalledWith(4, undefined);
-    expect(dispatchOrder).not.toHaveBeenCalled();
-    // An outside effect: the dialog stays open with its busy label until Lalamove answers.
-    expect(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Booking Lalamove…" })).toBeTruthy();
-    await act(async () => pending.settle({ ok: false, reason: "Lalamove refused the booking: Out of service area" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Lalamove refused the booking: Out of service area"));
+    expect(within(dialog).getByLabelText("Booking share link")).toBeTruthy();
   });
 });

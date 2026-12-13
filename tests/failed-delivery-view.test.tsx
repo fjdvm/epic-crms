@@ -3,14 +3,14 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { toAttempts, type FailedAttempt } from "@/features/orders/failed-delivery";
-import { changeFailedDelivery, rebookLalamove } from "@/features/orders/failed-delivery-actions";
+import { changeFailedDelivery } from "@/features/orders/failed-delivery-actions";
 import { FailedDeliveryFlagBadge } from "@/features/orders/failed-delivery-flag-badge";
 import type { CancellationState } from "@/features/orders/cancellation-state";
 import { FailedDeliveryView } from "@/features/orders/failed-delivery-view";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, back: vi.fn() }), useParams: () => ({ id: "1042" }) }));
-vi.mock("@/features/orders/failed-delivery-actions", () => ({ changeFailedDelivery: vi.fn(), rebookLalamove: vi.fn() }));
+vi.mock("@/features/orders/failed-delivery-actions", () => ({ changeFailedDelivery: vi.fn() }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -195,15 +195,11 @@ describe("the next step: cancellation waiting for a Manager (owner's decision, 2
     expect(screen.getByText(/The refund is in full\./)).toBeTruthy();
   });
 
-  it("offers Book Lalamove now only for an older attempt set to rebook, waiting for Lalamove", async () => {
-    vi.mocked(rebookLalamove).mockResolvedValue({ ok: true, shareLink: "https://share.lalamove.com/2", priceInCentavos: 15000 });
+  it("offers only a hand-booked courier for an older attempt set to rebook: no in-app Lalamove booking", () => {
     render(<FailedDeliveryView order={order} attempts={[attempt({ nextStep: "rebook" })]} role="staff" writeOff={none} />);
     expect(screen.queryByTestId("cancellation-link")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Book Lalamove now" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Book Lalamove" }));
-    expect(await screen.findByText("Booking Lalamove…")).toBeTruthy();
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Lalamove booked. Order #7 is out for delivery again."));
-    expect(rebookLalamove).toHaveBeenCalledWith(7);
+    expect(screen.queryByRole("button", { name: "Book Lalamove now" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Book another courier…" })).toBeTruthy();
   });
 
   it("keeps old redelivery fees readable, and flags one paid after redelivery ended for a Manager", () => {

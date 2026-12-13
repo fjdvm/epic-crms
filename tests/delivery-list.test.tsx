@@ -13,7 +13,7 @@ vi.mock("@/features/files/actions", () => ({ importDeliveryPhotoLink: vi.fn() })
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/orders/actions", () => ({
   quoteDeliveryFee: vi.fn(), cancelOrder: vi.fn(), startPreparing: vi.fn(), loadPackingSlip: vi.fn(),
-  dispatchOrder: vi.fn(), deliverOrder: vi.fn(), bookLalamoveAndDispatch: vi.fn(),
+  dispatchOrder: vi.fn(), deliverOrder: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));

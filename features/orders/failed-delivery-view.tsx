@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 import { OrderActionDialog } from "./action-dialog";
 import { CUSTOMER_CAUSED, defaultMessage, isUnreachable, historySummary, REASON_CHOICES, openAttempt, type FailedAttempt } from "./failed-delivery";
-import { changeFailedDelivery, rebookLalamove, type OldRedeliveryFee } from "./failed-delivery-actions";
+import { changeFailedDelivery, type OldRedeliveryFee } from "./failed-delivery-actions";
 import type { CancellationState } from "./cancellation-state";
 import { COD_ENABLED } from "./payment-methods";
 import { FieldError, invalidProps } from "@/components/ui/field-error";
@@ -210,20 +210,6 @@ function OldFees({ fees }: { fees: OldRedeliveryFee[] }) {
   );
 }
 
-/** Books Lalamove again for an older attempt set to rebook (before 2026-12-07). An outside effect: waits for Lalamove. */
-function RebookLalamove({ order }: { order: FailedDeliveryOrder }) {
-  return (
-    <OrderActionDialog
-      trigger="Book Lalamove now"
-      title={`Book Lalamove again for Order #${order.id}?`}
-      description="CREOMS books a new rider for the Customer's pin. The Customer is emailed the rider's details once one accepts. The shop pays any difference from the fee the Customer paid."
-      confirm="Book Lalamove" busy="Booking Lalamove…"
-      run={() => rebookLalamove(order.id)}
-      successMessage={`Lalamove booked. Order #${order.id} is out for delivery again.`}
-    />
-  );
-}
-
 /** What Lalamove reported, and the Ticket CREOMS opened for the team to help the Customer. */
 function LalamoveReport({ order, attempt, ticketId }: { order: FailedDeliveryOrder; attempt: FailedAttempt; ticketId: number | null }) {
   const first = order.customerName.split(" ")[0] || "The Customer";
@@ -306,7 +292,7 @@ function Outcome({ order, attempt, role, writeOff, cancellation = null }: {
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           {/* Only older attempts set to rebook; since 2026-12-07 a failure is cancelled, and no-rider goes back to To ship (#898). */}
-          {attempt.nextStep === "rebook" && <><RebookLalamove order={order} /><Rebook order={order} attempt={attempt} /></>}
+          {attempt.nextStep === "rebook" && <Rebook order={order} attempt={attempt} />}
           <Restock order={order} attempt={attempt} />
           <WriteOff order={order} attempt={attempt} role={role} writeOff={writeOff} />
         </div>

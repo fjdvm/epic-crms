@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { changeFailedDelivery, loadFailedDeliveryExtras, rebookLalamove } from "@/features/orders/failed-delivery-actions";
-import { bookStorefrontLalamove, changeFailedDelivery as changeStorefront } from "@/lib/storefront";
+import { changeFailedDelivery, loadFailedDeliveryExtras } from "@/features/orders/failed-delivery-actions";
+import { changeFailedDelivery as changeStorefront } from "@/lib/storefront";
 import { requireModule } from "@/lib/portal/staff";
 import { auditFulfilment } from "@/features/orders/fulfilment-audit";
 import { syncCancellationRequests } from "@/features/orders/cancellation-sync";
@@ -16,7 +16,7 @@ vi.mock("@/features/orders/fulfilment-audit", () => ({ auditFulfilment: vi.fn(),
 vi.mock("@/features/approvals/server", () => ({ approvals: vi.fn() }));
 vi.mock("@/features/orders/cancellation-sync", () => ({ syncCancellationRequests: vi.fn(async () => ({ created: 1, baselined: false })) }));
 vi.mock("@/lib/storefront", async (actual) => ({
-  ...(await actual<typeof import("@/lib/storefront")>()), changeFailedDelivery: vi.fn(), bookStorefrontLalamove: vi.fn(),
+  ...(await actual<typeof import("@/lib/storefront")>()), changeFailedDelivery: vi.fn(),
 }));
 
 let db: TestDatabase;
@@ -43,32 +43,6 @@ describe("Record a failed delivery (owner's decision, 2026-12-07)", () => {
     expect(auditFulfilment).toHaveBeenCalledWith(1, STAFF, "failed_delivery.recorded", expect.any(String), { attempt_id: ATTEMPT, next_step: "request-cancellation" }, ATTEMPT, false);
   });
 
-});
-
-describe("Book Lalamove again", () => {
-  beforeEach(async () => {
-    await db.sql`insert into failed_deliveries (id, order_id, reason, next_step, customer_message, staff_id, staff_name, source)
-      values ('fd-1', 1, 'Recipient unreachable', 'request-cancellation', 'We could not reach you.', 'lalamove', 'Lalamove', 'lalamove')`;
-  });
-
-  it("is refused for a failure being cancelled and refunded", async () => {
-    expect(await rebookLalamove(1)).toEqual({ ok: false, reason: "There is no redelivery: this failed delivery is being cancelled and refunded." });
-    expect(bookStorefrontLalamove).not.toHaveBeenCalled();
-  });
-
-  it("books an older attempt set to rebook through the storefront, and audits the rebook on the attempt", async () => {
-    await db.sql`update failed_deliveries set next_step = 'rebook'`;
-    vi.mocked(bookStorefrontLalamove).mockResolvedValue({ ok: true, booking: { lalamoveOrderId: "LL2", status: "ASSIGNING_DRIVER", shareLink: "https://share.lalamove.com/2", priceInCentavos: 15000, checkoutQuoteInCentavos: null, replayed: false } });
-    expect(await rebookLalamove(1)).toEqual({ ok: true, shareLink: "https://share.lalamove.com/2", priceInCentavos: 15000 });
-    expect(auditFulfilment).toHaveBeenCalledWith(1, STAFF, "failed_delivery.rebooked", expect.stringContaining("booked Lalamove again"), expect.objectContaining({ lalamove_order_id: "LL2" }), "fd-1");
-  });
-
-  it("says why Lalamove refused", async () => {
-    await db.sql`update failed_deliveries set next_step = 'rebook'`;
-    vi.mocked(bookStorefrontLalamove).mockResolvedValue({ ok: false, reason: "Lalamove could not be reached." });
-    expect(await rebookLalamove(1)).toEqual({ ok: false, reason: "Lalamove could not be reached." });
-    expect(auditFulfilment).not.toHaveBeenCalled();
-  });
 });
 
 describe("Old redelivery fees stay readable", () => {

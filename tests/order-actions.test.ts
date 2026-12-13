@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cancelOrder, cancelOrderItems, rejectOrder, approveCancelRequest, declineCancelRequest, loadCancellableOrderItems, quoteDeliveryFee as realQuote,
-  resendStatusEmail, loadPackingSlip, startPreparing, dispatchOrder, bookLalamoveAndDispatch, updateDispatchRecord, deliverOrder, getFulfilmentBoard, reconcileDeliveryPhoto,
+  resendStatusEmail, loadPackingSlip, startPreparing, dispatchOrder, updateDispatchRecord, deliverOrder, getFulfilmentBoard, reconcileDeliveryPhoto,
 } from "@/features/orders/actions";
 import { loadOrder, loadOrders } from "@/features/orders/orders";
 import { LINK_REQUIRED_REASON, RIDER_NAME_REQUIRED_REASON, RIDER_PLATE_REQUIRED_REASON } from "@/features/orders/dispatch-record";
@@ -389,40 +389,6 @@ describe("Order actions", () => {
     const id = await order();
     expect(await quoteDeliveryFee(id, 15000)).toEqual({ ok: true, order: { id, status: "confirmed", deliveryFeeInCentavos: 15000 } });
     expect(requireModule).toHaveBeenCalledWith("Orders");
-  });
-});
-
-describe("Book Lalamove and dispatch", () => {
-  it("books through the storefront, dispatches with the share link, and audits the booking and both fees", async () => {
-    const id = await order("delivery", "preparing", "gcash");
-    expect(await bookLalamoveAndDispatch(id)).toMatchObject({ ok: true, order: { id, status: "dispatched" }, priceInCentavos: 10500, checkoutQuoteInCentavos: 9300 });
-    expect(storefront.couriers.get(id)).toEqual({ name: "Lalamove", trackingUrl: `https://share.sandbox.lalamove.com/LL${id}` });
-    expect(storefront.lalamoveBookings.get(id)).toEqual({ lalamoveOrderId: `LL${id}`, staffName: "Ana" });
-    expect(audit).toHaveBeenCalledWith(expect.objectContaining({
-      action: "order.dispatched",
-      metadata: expect.objectContaining({ lalamove_order_id: `LL${id}`, lalamove_price_in_centavos: 10500, checkout_quote_in_centavos: 9300 }),
-    }));
-  });
-
-  it("sends Staff's note to the rider with the booking and audits it, and refuses an overlong one without booking", async () => {
-    const id = await order("delivery", "preparing", "gcash");
-    expect(await bookLalamoveAndDispatch(id, "  Call on arrival,\n gate code 1234 ")).toMatchObject({ ok: true });
-    expect(storefront.lalamoveBookings.get(id)).toEqual({ lalamoveOrderId: `LL${id}`, staffName: "Ana", note: "Call on arrival, gate code 1234" });
-    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ rider_note: "Call on arrival, gate code 1234" }) }));
-    const other = await order("delivery", "preparing", "gcash");
-    expect(await bookLalamoveAndDispatch(other, "x".repeat(201))).toMatchObject({ ok: false, reason: expect.stringContaining("200 characters") });
-    expect(await bookLalamoveAndDispatch(other, "<b>hi</b>")).toMatchObject({ ok: false, reason: expect.stringContaining("angle brackets") });
-    expect(storefront.lalamoveBookings.has(other)).toBe(false);
-  });
-
-  it("refuses an Order that is not preparing without booking, and passes Lalamove's refusal on in plain words", async () => {
-    const placed = await order("delivery", "placed", "gcash");
-    expect(await bookLalamoveAndDispatch(placed)).toMatchObject({ ok: false, reason: expect.stringContaining("Only a preparing Order") });
-    expect(storefront.lalamoveBookings.size).toBe(0);
-    const id = await order("delivery", "preparing", "gcash");
-    storefront.lalamoveRefusal = "Lalamove refused the booking: Out of service area";
-    expect(await bookLalamoveAndDispatch(id)).toEqual({ ok: false, reason: "Lalamove refused the booking: Out of service area" });
-    expect(events("failure")).toEqual([expect.objectContaining({ action: "order.dispatched" }), expect.objectContaining({ action: "order.dispatched" })]);
   });
 });
 
