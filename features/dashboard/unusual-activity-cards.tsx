@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { useClientPagination } from "@/components/shared/table-pagination";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AiMark } from "@/components/ui/ai-mark";
 import { INSIGHT_PANEL } from "@/features/ai-insights/insight-grid";
@@ -94,9 +94,6 @@ function AlertDrawer({ card, pending, canDismiss, onClose, onDismiss }: {
                   Dismiss alert
                 </Button>
               )}
-              <SheetClose asChild>
-                <Button type="button" variant="outline" className="h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">Close</Button>
-              </SheetClose>
             </SheetFooter>
           </>
         )}

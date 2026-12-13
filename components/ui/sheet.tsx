@@ -1,10 +1,14 @@
 "use client";
 
+// The discard guard's handlers read refs only when an event fires; the rule cannot see through the hook.
+/* eslint-disable react-hooks/refs */
+
 import * as React from "react";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
+import { attach, useDiscardGuard } from "@/components/ui/discard-guard";
 
 const Sheet = SheetPrimitive.Root;
 
@@ -53,22 +57,31 @@ interface SheetContentProps
     React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
     VariantProps<typeof sheetVariants> {}
 
-/** No corner X: every sheet closes through a Cancel or Close button in its footer (or Esc). */
+/**
+ * No corner X and no Close button (owner's request, 2026-12-13): a drawer closes on a click outside or Esc, after asking
+ * first if something was typed into it (`useDiscardGuard`). A drawer with a Cancel button closes only through it.
+ */
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, ...props }, ref) => (
-  <SheetPortal>
-    <SheetOverlay />
-    <SheetPrimitive.Content
-      ref={ref}
-      className={cn(sheetVariants({ side }), className)}
-      {...props}
-    >
-      {children}
-    </SheetPrimitive.Content>
-  </SheetPortal>
-));
+>(({ side = "right", className, children, onEscapeKeyDown, onPointerDownOutside, onInteractOutside, ...props }, ref) => {
+  const guard = useDiscardGuard<HTMLDivElement>({ onEscapeKeyDown, onPointerDownOutside, onInteractOutside });
+  return (
+    <SheetPortal>
+      <SheetOverlay />
+      <SheetPrimitive.Content
+        ref={(node) => attach(node, guard.setNode, ref)}
+        {...guard.handlers}
+        className={cn(sheetVariants({ side }), className)}
+        {...props}
+      >
+        {children}
+        <SheetPrimitive.Close ref={guard.setCloser} hidden tabIndex={-1} aria-hidden />
+        {guard.confirm}
+      </SheetPrimitive.Content>
+    </SheetPortal>
+  );
+});
 SheetContent.displayName = SheetPrimitive.Content.displayName;
 
 const SheetHeader = ({

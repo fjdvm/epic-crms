@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 import { CELL, COLUMNS, HEAD, ROW } from "./ticket-layout";
@@ -295,9 +295,6 @@ function TicketDrawerContent({ row, viewer, staffs, now, savedNotes }: { row: Ti
       </div>
 
       <SheetFooter className="border-t border-[#f0edf4] pt-4">
-        <SheetClose asChild>
-          <Button type="button" variant="outline" className="h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">Close</Button>
-        </SheetClose>
         <Link href={`/tickets/${row.id}`} prefetch className="flex-1 rounded-lg border border-[#e4e4e7] bg-white px-3 py-[9px] text-center text-sm font-medium text-[#18181b]">
           Open full page
         </Link>

@@ -78,13 +78,12 @@ describe("Copilot", () => {
     expect(screen.getByText("39 questions left today")).toBeTruthy();
   });
 
-  it("has no X; it closes from the Close button under the question box", async () => {
+  it("has no X and no Close button; it closes on Esc like every drawer", async () => {
     open();
     const dialog = screen.getByRole("dialog", { name: "Copilot" });
     expect(screen.queryByRole("button", { name: "Close copilot" })).toBeNull();
-    const close = screen.getByRole("button", { name: "Close" });
-    expect(dialog.contains(close)).toBe(true);
-    fireEvent.click(close);
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Copilot" })).toBeNull());
     expect(screen.getByRole("button", { name: "Copilot" })).toBeTruthy();
   });

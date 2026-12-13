@@ -22,7 +22,7 @@ import { loadDispatchRecord } from "./dispatch-record-read";
 import { COD_CHOICES, COD_CHOICE_LABELS, type CodChoice } from "./cod-flags";
 import { accountFitsMethod } from "./payment-account-options";
 
-import { CANCELLABLE_STATUSES, failedEmails, loadOrder } from "./orders";
+import { CANCELLABLE_STATUSES, failedEmails } from "./orders";
 import { feeRefusal, freeDeliveryRule, type FreeDeliveryRule } from "./free-delivery";
 import { paymentRows, type PaymentsResult } from "./payments";
 import { CUSTOMER_ASKED_TO_CANCEL, loadFulfilmentBoard, type FulfilmentBoardResult, readyToPrepare } from "./fulfilment";
@@ -564,33 +564,6 @@ export async function reconcileDeliveryPhoto(id: number): Promise<{ ok: true } |
   } catch {
     return refused("The Delivery photo could not be made Permanent. Refresh the Order; do not repeat delivery.");
   }
-}
-
-/** Packing-slip data omits payment evidence and permits read-only Fulfilment roles. */
-export async function loadPackingSlip(id: number) {
-  const staff = await requireModule(FULFILMENT_MODULE);
-  if (!Number.isSafeInteger(id) || id < 1) return { ok: false as const, reason: "Invalid Order number." };
-  const slip = await packingSlip(id);
-  // A printed slip carries the Customer's name and address out of CREOMS: each one is its own event (#841).
-  if (slip.ok) await recordAudit(gatewayAuditTrail, orderEvent(id, staff, FULFILMENT_MODULE, "order.packing_slip_downloaded",
-    `${staff.name} printed the packing slip for Order #${id}.`, undefined, "success", `order:${id}:packing_slip:${randomUUID()}`));
-  return slip;
-}
-
-async function packingSlip(id: number) {
-  const result = await loadOrder(database, id);
-  if (!result.ok) return { ok: false as const, reason: "Packing slip is temporarily unavailable." };
-  if (!result.order) return { ok: false as const, reason: "Order was not found." };
-  const { id: orderId, createdAt, customer, fulfillmentMethod, lines, address } = result.order;
-  try {
-    const [row] = await database()<{ staff_id: string | null; staff_name: string | null; at: string | null }[]>`
-      select to_jsonb(o)->>'packed_by_id' as staff_id, to_jsonb(o)->>'packed_by_name' as staff_name,
-        to_jsonb(o)->>'packed_at' as at from public.orders o where id = ${id}`;
-    return { ok: true as const, slip: { id: orderId, createdAt, customer, fulfillmentMethod, lines,
-      address,
-      packedBy: row?.staff_id && row.staff_name && row.at ? { id: row.staff_id, name: row.staff_name, at: new Date(row.at) } : null,
-    } };
-  } catch { return { ok: false as const, reason: "Packing slip is temporarily unavailable." }; }
 }
 
 /**

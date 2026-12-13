@@ -1,5 +1,6 @@
 "use client";
 
+import { TEXTAREA } from "@/components/ui/textarea";
 import { CharCount } from "@/components/ui/char-count";
 import { useState } from "react";
 
@@ -95,7 +96,7 @@ export function HoldDialog({ ticketId }: { ticketId: number }) {
           <label className="space-y-1 text-[13px] font-medium text-[#1f1a2e]">
             Note (Staff only, optional)
             <textarea
-              className={FIELD}
+              className={TEXTAREA}
               rows={2}
               maxLength={HOLD_NOTE_MAX}
               value={note}
@@ -125,7 +126,7 @@ export function HoldDialog({ ticketId }: { ticketId: number }) {
           <label className="space-y-1 text-[13px] font-medium text-[#1f1a2e]">
             Message to the customer (optional)
             <textarea
-              className={FIELD}
+              className={TEXTAREA}
               rows={2}
               maxLength={HOLD_MESSAGE_MAX}
               placeholder="We're waiting on the rider and will update you."

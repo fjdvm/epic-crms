@@ -19,7 +19,7 @@ vi.mock("@/features/orders/actions", () => ({
   quoteDeliveryFee: vi.fn(),
   cancelOrder: vi.fn(),
   startPreparing: vi.fn(),
-  loadPackingSlip: vi.fn(),
+ 
   dispatchOrder: vi.fn(),
   deliverOrder: vi.fn(),
 }));
@@ -625,32 +625,10 @@ describe("Order detail COD flags", () => {
 });
 
 describe("Order detail packing", () => {
-  it("shows the packer's name and offers the packing slip to Fulfilment", () => {
+  it("shows the packer's name, and no packing slip", () => {
     render(<OrderDetailView order={detail({ status: "preparing", packedBy: { id: "u1", name: "Liza B.", at: new Date("2026-10-21T01:00:00Z") } })} modules={FULFILMENT} />);
     expect(screen.getByText(/Packed by Liza B\./)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Print packing slip" })).toBeTruthy();
-  });
-
-  it("opens the slip PDF in a new tab, and says why when it cannot", async () => {
-    const tab = { location: { href: "" }, close: vi.fn() };
-    const open = vi.spyOn(window, "open").mockReturnValue(tab as never);
-    URL.createObjectURL = vi.fn(() => "blob:slip");
-    URL.revokeObjectURL = vi.fn();
-    const fetchMock = vi.spyOn(globalThis, "fetch");
-    fetchMock.mockResolvedValueOnce(Response.json({ reason: "Order was not found." }, { status: 404 }));
-    render(<OrderDetailView order={detail({ status: "paid" })} modules={FULFILMENT} />);
-    fireEvent.click(screen.getByRole("button", { name: "Print packing slip" }));
-    expect(screen.getByRole("button", { name: "Preparing slip…" })).toBeTruthy();
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Order was not found."));
-    expect(tab.close).toHaveBeenCalled();
-    expect(tab.location.href).toBe("");
-
-    fetchMock.mockResolvedValueOnce(new Response(new Blob(["%PDF-"], { type: "application/pdf" })));
-    fireEvent.click(screen.getByRole("button", { name: "Print packing slip" }));
-    await waitFor(() => expect(tab.location.href).toBe("blob:slip"));
-    expect(fetchMock).toHaveBeenLastCalledWith(expect.stringMatching(/\/api\/orders\/\d+\/packing-slip$/));
-    open.mockRestore();
-    fetchMock.mockRestore();
+    expect(screen.queryByRole("button", { name: "Print packing slip" })).toBeNull();
   });
 });
 const MOVES = ["Pack order", "Mark as dispatched", "Mark as delivered"];
@@ -686,7 +664,7 @@ describe("the Fulfilment Module's moves on an Order's detail", () => {
     ];
     for (const [overrides, expected] of cases) {
       const { unmount } = render(<OrderDetailView order={detail(overrides)} modules={FULFILMENT} />);
-      expect(screen.getAllByRole("button").map((b) => b.textContent).filter((t) => t !== "Print packing slip" && t !== "Orders")).toEqual(expected);
+      expect(screen.getAllByRole("button").map((b) => b.textContent).filter((t) => t !== "Orders")).toEqual(expected);
       unmount();
     }
   });
@@ -700,7 +678,7 @@ describe("the Fulfilment Module's moves on an Order's detail", () => {
       { status: "cancelled", paymentLabel: "Cancelled" as const },
     ]) {
       const { unmount } = render(<OrderDetailView order={detail(overrides)} modules={FULFILMENT} />);
-      expect(screen.queryAllByRole("button").filter((b) => b.textContent !== "Print packing slip" && b.textContent !== "Orders")).toHaveLength(0);
+      expect(screen.queryAllByRole("button").filter((b) => b.textContent !== "Orders")).toHaveLength(0);
       unmount();
     }
   });

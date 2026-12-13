@@ -369,11 +369,11 @@ describe("the Tickets list as designed", () => {
     expect(suggestTicketAssignee).not.toHaveBeenCalled();
   });
 
-  it("keeps Close in the drawer footer beside the two ways out", () => {
+  it("has no Close button in the drawer, only the two ways out", () => {
     view([row({ id: 208 })]);
     fireEvent.click(screen.getByRole("button", { name: "Open TKT-208" }));
 
-    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
     expect(screen.getByRole("link", { name: "Open full page" }).getAttribute("href")).toBe("/tickets/208");
     expect(screen.getByRole("region", { name: "Assignment" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Internal notes" })).toBeTruthy();

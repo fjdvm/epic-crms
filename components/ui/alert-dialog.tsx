@@ -1,9 +1,13 @@
 "use client"
 
+// The discard guard's handlers read refs only when an event fires; the rule cannot see through the hook.
+/* eslint-disable react-hooks/refs */
+
 import * as React from "react"
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 
 import { cn } from "@/lib/utils"
+import { attach, useDiscardGuard } from "@/components/ui/discard-guard"
 import { buttonVariants } from "@/components/ui/button"
 import { type VariantProps } from "class-variance-authority"
 
@@ -31,19 +35,30 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
->(({ className, ...props }, ref) => (
+>(({ className, children, onEscapeKeyDown, ...props }, ref) => {
+  // An alert dialog never closes on a click outside; the guard only adds the discard confirm.
+  const guard = useDiscardGuard<HTMLDivElement>({ onEscapeKeyDown })
+  return (
   <AlertDialogPortal>
     <AlertDialogOverlay />
     <AlertDialogPrimitive.Content
-      ref={ref}
+      ref={(node) => attach(node, guard.setNode, ref)}
+      onEscapeKeyDown={guard.handlers.onEscapeKeyDown}
+      onInputCapture={guard.handlers.onInputCapture}
+      onClickCapture={guard.handlers.onClickCapture}
       className={cn(
         "fixed left-[50%] top-[50%] z-[99999] grid w-[90vw] max-w-[90vw] sm:max-w-[80vw] md:max-w-[700px] lg:max-w-[900px] max-h-[90vh] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-md border bg-background p-md sm:p-lg shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] rounded-lg sm:rounded-xl",
         className
       )}
       {...props}
-    />
+    >
+      {children}
+      <AlertDialogPrimitive.Cancel ref={guard.setCloser} hidden tabIndex={-1} aria-hidden />
+      {guard.confirm}
+    </AlertDialogPrimitive.Content>
   </AlertDialogPortal>
-))
+  )
+})
 AlertDialogContent.displayName = AlertDialogPrimitive.Content.displayName
 
 const AlertDialogHeader = ({
