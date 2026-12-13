@@ -36,7 +36,7 @@ export function EscalatedPill() {
 
 /** The Claimer asks every Manager for help: one reason and a short note. Nothing else escalates. */
 export function EscalateDialog({ ticketId, controlled }: { ticketId: number; /** Opened from a menu: no button of its own. */ controlled?: { open: boolean; onOpenChange: (open: boolean) => void } }) {
-  const { escalate, pending } = useClaim();
+  const { escalate, pending, isClaimer } = useClaim();
   const [ownOpen, setOwnOpen] = useState(false);
   const open = controlled ? controlled.open : ownOpen;
   const setOpen = controlled ? controlled.onOpenChange : setOwnOpen;
@@ -68,7 +68,9 @@ export function EscalateDialog({ ticketId, controlled }: { ticketId: number; /**
         <DialogContent className="max-h-[90vh] max-w-[520px] gap-4 overflow-y-auto">
           <DialogTitle className="text-lg font-semibold text-[#1f1a2e]">Escalate TKT-{ticketId}?</DialogTitle>
           <DialogDescription className="text-[13px] text-[#6e6680]">
-            Every Manager is alerted in CREOMS and by email. You stay on the Ticket until a Manager takes it or sends it back.
+            {isClaimer
+              ? "Every Manager is alerted in CREOMS and by email. You stay on the Ticket until a Manager takes it or sends it back."
+              : "Every other Manager and the Claimer are alerted in CREOMS and by email. The Claimer stays on the Ticket until a Manager takes it or sends it back."}
           </DialogDescription>
 
           <fieldset className="space-y-2 rounded-xl border border-[#e6e1ee] p-3">
@@ -220,6 +222,58 @@ export function EscalationManagerButtons({ ticketId }: { ticketId: number }) {
           </div>
         </DialogContent>
       </Dialog>
+    </>
+  );
+}
+
+/**
+ * Manager-level only (Admin, CEO and VP included): claim a Ticket someone else holds. Confirmed first, then shown at
+ * once and rolled back with the reason if the server refuses. The previous Claimer is told.
+ */
+export function ClaimFromButton({ ticketId, className = OUTLINE }: { ticketId: number; className?: string }) {
+  const { claimer, isClaimer, takeOver, pending } = useClaim();
+  const [open, setOpen] = useState(false);
+  // Remembered while the dialog is open, so the optimistic move does not change the words as it closes.
+  const [from, setFrom] = useState<string | null>(null);
+
+  if (!claimer || isClaimer) return null;
+
+  return (
+    <>
+      <button
+        type="button"
+        className={className}
+        disabled={pending}
+        onClick={() => {
+          setFrom(claimer.name);
+          setOpen(true);
+        }}
+      >
+        Claim
+      </button>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Claim TKT-{ticketId} from {from}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>You become its Claimer and {from} is told.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <button
+              type="button"
+              className={PRIMARY}
+              onClick={() => {
+                setOpen(false);
+                takeOver();
+              }}
+            >
+              Claim
+            </button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
