@@ -1,6 +1,8 @@
 import { customerNameSql } from "@/lib/deleted-customer";
 import type postgres from "postgres";
 
+import type { RefundAccount } from "@/features/returns/refund-account-view";
+
 import { getOrderById, type CustomerOrder } from "@/features/customer-profiles/orders";
 import { paymentStatusOf } from "@/features/customer-profiles/rules";
 import { safeReason } from "./placement-audit";
@@ -267,15 +269,33 @@ export interface LalamoveBookingView {
 }
 
 /** The refund of a cancelled paid Order, as the storefront records it; null when there is none or the table is not granted. */
-export interface CancellationRefund { status: "waiting-destination" | "pending" | "succeeded" | "failed" | "manual-done"; amount: number; failureReason: string | null }
+export interface CancellationRefund {
+  status: "waiting-destination" | "pending" | "succeeded" | "failed" | "manual-done"; amount: number; failureReason: string | null;
+  /** The storefront's refund id and how it is sent: "manual" (by hand, since 2026-12-13) or an older Xendit rail. */
+  id?: string; rail?: string;
+  /** Where a Manager sends it by hand, in full. */
+  account?: RefundAccount | null;
+  /** The transfer's reference number once marked Refunded. */
+  reference?: string | null;
+}
 async function cancellationRefundOf(sql: postgres.Sql, orderId: number): Promise<CancellationRefund | null> {
   try {
     const [{ present }] = await sql<{ present: boolean }[]>`select to_regclass(${'public.order_refunds'}) is not null as present`;
     if (!present) return null;
-    const [row] = await sql<{ status: CancellationRefund["status"]; amount_in_centavos: number; failure_reason: string | null }[]>`
-      select status, amount_in_centavos, failure_reason from public.order_refunds
-      where order_id = ${orderId} and source in ('cancellation', 'dispatched-cancellation') order by created_at desc limit 1`;
-    return row ? { status: row.status, amount: row.amount_in_centavos, failureReason: row.failure_reason } : null;
+    const [row] = await sql<{ id: string; rail: string; status: CancellationRefund["status"]; amount_in_centavos: number; failure_reason: string | null;
+      method: string | null; name: string | null; number: string | null; bank: string | null; source: string | null; reference: string | null }[]>`
+      select r.id, r.rail, r.status, r.amount_in_centavos, r.failure_reason, r.destination_method as method,
+        to_jsonb(r)->>'destination_account_name' as name, to_jsonb(r)->>'destination_account_number' as number,
+        to_jsonb(r)->>'destination_bank_name' as bank, to_jsonb(r)->>'destination_source' as source, r.manual_reference as reference
+      from public.order_refunds r
+      where r.order_id = ${orderId} and r.source in ('cancellation', 'dispatched-cancellation') order by r.created_at desc limit 1`;
+    if (!row) return null;
+    // Read without refund-destination.ts (it needs node:crypto, and Order screens import this file in the browser).
+    const method = (["gcash", "maya", "bank-transfer"] as const).find((m) => m === row.method) ?? null;
+    const read = method && row.name && row.number ? { method, accountName: row.name, accountNumber: row.number, bankName: method === "bank-transfer" ? row.bank : null } : null;
+    const source = ["request", "saved", "contact-number"].includes(row.source ?? "") ? row.source as RefundAccount["source"] : null;
+    return { id: row.id, rail: row.rail, status: row.status, amount: row.amount_in_centavos, failureReason: row.failure_reason,
+      account: read ? { ...read, source } : null, reference: row.reference };
   } catch {
     return null;
   }
