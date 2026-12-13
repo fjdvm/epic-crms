@@ -74,13 +74,13 @@ it("Staff cannot cancel a paid Order; they request approval with a reason", asyn
 it("a Manager approving the request cancels the Order and refunds it under the Manager's name", async () => {
   const id = await paidOrder("preparing");
   await signIn("ana");
-  const asked = await cancelOrder(id, "Out of stock");
+  const asked = await cancelOrder(id, "Other: Out of stock");
   await signIn("mario");
   const [waiting] = await getApprovalRequests("Orders");
   expect(waiting).toMatchObject({ id: (asked as { approvalId: string }).approvalId, action: "order.cancel-paid" });
   expect(await decideApproval("Orders", waiting.id, "approve")).toMatchObject({ ok: true });
   // Staff's reason reaches the storefront, so the Customer sees why.
-  expect(storefront.cancellations).toEqual([{ id, staffId: "mario", staffName: "mario Person", reason: "Out of stock" }]);
+  expect(storefront.cancellations).toEqual([{ id, staffId: "mario", staffName: "mario Person", reason: "Other: Out of stock" }]);
   const [order] = await db.sql`select status from orders where id = ${id}`;
   expect(order.status).toBe("cancelled");
   const [done] = await db.sql`select status from crms.approval_requests where id = ${waiting.id}`;
@@ -92,8 +92,8 @@ it("a Manager cancels a paid Order directly and sees the refund", async () => {
   await signIn("mario");
   expect(await cancelOrder(id)).toMatchObject({ ok: false, reason: "Say why you are cancelling this Order." });
   expect(storefront.cancellations).toEqual([]);
-  expect(await cancelOrder(id, "Customer changed their mind")).toMatchObject({ ok: true, order: { id, status: "cancelled" }, refund: { status: "pending", amountInCentavos: 35500, approvedByName: "mario Person" } });
-  expect(storefront.cancellations).toEqual([{ id, staffId: "mario", staffName: "mario Person", reason: "Customer changed their mind" }]);
+  expect(await cancelOrder(id, "Other: Customer changed their mind")).toMatchObject({ ok: true, order: { id, status: "cancelled" }, refund: { status: "pending", amountInCentavos: 35500, approvedByName: "mario Person" } });
+  expect(storefront.cancellations).toEqual([{ id, staffId: "mario", staffName: "mario Person", reason: "Other: Customer changed their mind" }]);
 });
 
 
@@ -104,7 +104,7 @@ it("a submitted ✨ reason is logged as an accepted AI suggestion under the pers
   expect(await db.sql`select 1 from crms.approval_events where action = 'ai_suggestion.accepted'`).toHaveLength(0);
 
   const drafted = await paidOrder();
-  expect(await cancelOrder(drafted, "We are sorry, we cannot fill this Order.", true)).toMatchObject({ reason: "Waiting for approval" });
+  expect(await cancelOrder(drafted, "Other: We are sorry, we cannot fill this Order.", true)).toMatchObject({ reason: "Waiting for approval" });
   const [accepted] = await db.sql`select actor_id, actor_name, details from crms.approval_events where action = 'ai_suggestion.accepted'`;
   expect(accepted).toMatchObject({ actor_id: "ana", actor_name: "ana Person", details: { module: "Orders", suggestionId: "cancel-reason:cancel-paid", targetId: `order:${drafted}` } });
 });

@@ -65,11 +65,11 @@ const statusOf = async (id: number) => (await db.sql`select status from orders w
 it("Staff rejecting a placed Order sends a request to a Manager and leaves the Order placed", async () => {
   const id = await unpaidOrder();
   await signIn("ana");
-  expect(await rejectOrder(id, "We cannot deliver to this address")).toMatchObject({ ok: false, reason: "Waiting for approval", approvalId: expect.any(String) });
+  expect(await rejectOrder(id, "Other: We cannot deliver to this address")).toMatchObject({ ok: false, reason: "Waiting for approval", approvalId: expect.any(String) });
   expect(storefront.cancellations).toEqual([]);
   expect(await statusOf(id)).toBe("placed");
   const [request] = await db.sql`select action, target_id, reason, requester_id, status from crms.approval_requests`;
-  expect(request).toMatchObject({ action: "order.reject", target_id: String(id), reason: "We cannot deliver to this address", requester_id: "ana", status: "waiting-manager" });
+  expect(request).toMatchObject({ action: "order.reject", target_id: String(id), reason: "Other: We cannot deliver to this address", requester_id: "ana", status: "waiting-manager" });
   // A request is not a refused rejection.
   expect(audit.mock.calls.map(([event]) => event).filter(event => event.action === "order.rejected" && event.outcome === "failure")).toEqual([]);
 });
@@ -77,12 +77,12 @@ it("Staff rejecting a placed Order sends a request to a Manager and leaves the O
 it("a Manager approving the rejection cancels the Order under the Manager's name, with Staff's reason for the Customer", async () => {
   const id = await unpaidOrder();
   await signIn("ana");
-  const asked = await rejectOrder(id, "Out of stock");
+  const asked = await rejectOrder(id, "Other: Out of stock");
   await signIn("mario");
   const [waiting] = await getApprovalRequests("Orders");
   expect(waiting).toMatchObject({ id: (asked as { approvalId: string }).approvalId, action: "order.reject" });
   expect(await decideApproval("Orders", waiting.id, "approve")).toMatchObject({ ok: true });
-  expect(storefront.cancellations).toEqual([{ id, staffId: "mario", staffName: "mario Person", reason: "Out of stock" }]);
+  expect(storefront.cancellations).toEqual([{ id, staffId: "mario", staffName: "mario Person", reason: "Other: Out of stock" }]);
   expect(await statusOf(id)).toBe("cancelled");
   const [done] = await db.sql`select status from crms.approval_requests where id = ${waiting.id}`;
   expect(done.status).toBe("completed");
@@ -91,7 +91,7 @@ it("a Manager approving the rejection cancels the Order under the Manager's name
 it("a Manager declining the rejection keeps the Order placed", async () => {
   const id = await unpaidOrder();
   await signIn("ana");
-  await rejectOrder(id, "Out of stock");
+  await rejectOrder(id, "Other: Out of stock");
   await signIn("mario");
   const [waiting] = await getApprovalRequests("Orders");
   expect(await decideApproval("Orders", waiting.id, "decline", "We have stock")).toMatchObject({ ok: true });
@@ -103,7 +103,7 @@ it("a Manager rejects or cancels an unpaid Order directly, with no request", asy
   const placed = await unpaidOrder();
   const confirmed = await unpaidOrder("confirmed");
   await signIn("mario");
-  expect(await rejectOrder(placed, "Out of stock")).toMatchObject({ ok: true, order: { id: placed, status: "cancelled" } });
+  expect(await rejectOrder(placed, "Other: Out of stock")).toMatchObject({ ok: true, order: { id: placed, status: "cancelled" } });
   expect(await cancelOrder(confirmed, "Customer asked to cancel")).toMatchObject({ ok: true, order: { id: confirmed, status: "cancelled" } });
   expect(await db.sql`select 1 from crms.approval_requests`).toHaveLength(0);
 });
@@ -125,8 +125,8 @@ it("Staff cancelling an unpaid Order send a request; the Manager's approval canc
 it("Staff cannot send a second request while one waits for this Order", async () => {
   const id = await unpaidOrder();
   await signIn("ana");
-  await rejectOrder(id, "Out of stock");
-  expect(await rejectOrder(id, "Out of stock")).toEqual({ ok: false, reason: "A Manager is already reviewing a request to cancel this Order." });
-  expect(await cancelOrder(id, "Customer asked")).toEqual({ ok: false, reason: "A Manager is already reviewing a request to cancel this Order." });
+  await rejectOrder(id, "Other: Out of stock");
+  expect(await rejectOrder(id, "Other: Out of stock")).toEqual({ ok: false, reason: "A Manager is already reviewing a request to cancel this Order." });
+  expect(await cancelOrder(id, "Other: Customer asked")).toEqual({ ok: false, reason: "A Manager is already reviewing a request to cancel this Order." });
   expect(await db.sql`select 1 from crms.approval_requests`).toHaveLength(1);
 });

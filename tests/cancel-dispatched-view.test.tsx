@@ -30,17 +30,18 @@ it("Staff see Request approval, and the request shows a spinner at once and wait
   fireEvent.click(screen.getByRole("button", { name: "Request approval…" }));
   const send = screen.getByRole("button", { name: "Send request" }) as HTMLButtonElement;
   expect(send.disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "Wrong address" } });
+  fireEvent.click(screen.getByRole("radio", { name: "Wrong or incomplete address" }));
+  fireEvent.change(screen.getByLabelText(/Note/), { target: { value: "No such street" } });
   fireEvent.click(send);
   expect((await screen.findByRole("button", { name: "Sending…" })).getAttribute("aria-busy")).toBe("true");
-  expect(requestDispatchedCancellation).toHaveBeenCalledWith(7, "Wrong address", false);
+  expect(requestDispatchedCancellation).toHaveBeenCalledWith(7, "Wrong or incomplete address: No such street", false);
 });
 
 it("a refused request says why", async () => {
   vi.mocked(requestDispatchedCancellation).mockResolvedValue({ ok: false, reason: "Only a dispatched Order can be cancelled." });
   view("staff", null);
   fireEvent.click(screen.getByRole("button", { name: "Request approval…" }));
-  fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "x" } });
+  fireEvent.click(screen.getByRole("radio", { name: "Courier problem" }));
   fireEvent.click(screen.getByRole("button", { name: "Send request" }));
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Only a dispatched Order can be cancelled."));
 });

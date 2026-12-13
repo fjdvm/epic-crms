@@ -4,7 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ReturnListView, type ReturnListParams } from "@/features/returns/return-list";
 import { ReturnsSkeleton } from "@/features/returns/returns-skeleton";
 import { PageHeader } from "./page-header";
-import { loadReturns, loadReturnStats, RETURN_TABS, type ReturnTab } from "@/features/returns/returns";
+import { loadRefundRequests, loadReturnStats, RETURN_TABS, tabCount, type ReturnTab } from "@/features/returns/returns";
 import { currentAutomaticChecks } from "@/features/settings/automatic-checks-server";
 import { loadReturnFlags } from "@/features/returns/return-flags";
 import { crmsDatabase } from "@/lib/crms-db";
@@ -44,7 +44,7 @@ async function ReturnsData({ params }: { params: ReturnListParams }) {
   await requireModule(RETURNS_MODULE);
 
   const [result, stats] = await Promise.all([
-    loadReturns(ticketsDatabase, { tab: params.tab, page: params.page }),
+    loadRefundRequests(ticketsDatabase, crmsDatabase, { tab: params.tab, page: params.page }),
     loadReturnStats(ticketsDatabase),
   ]);
 
@@ -61,7 +61,7 @@ async function ReturnsData({ params }: { params: ReturnListParams }) {
   }
 
   // A flag only informs Staff; if it cannot be read, the list is still usable without it.
-  const flags = await loadReturnFlags(ticketsDatabase(), crmsDatabase(), result.list.rows.map((row) => row.id), (await currentAutomaticChecks()).returns).catch((error) => {
+  const flags = await loadReturnFlags(ticketsDatabase(), crmsDatabase(), result.list.rows.filter((row) => row.id > 0).map((row) => row.id), (await currentAutomaticChecks()).returns).catch((error) => {
     console.error("Return flags could not be read", error);
 
     return undefined;
@@ -71,7 +71,8 @@ async function ReturnsData({ params }: { params: ReturnListParams }) {
     <ReturnListView
       flags={flags}
       list={result.list}
-      stats={stats.ok ? stats.stats : null}
+      // Open requests counts the cancellations' refund requests too: everything under Pending.
+      stats={stats.ok ? { ...stats.stats, openReturns: tabCount(result.list.counts, "pending") } : null}
       params={{ tab: params.tab, page: result.list.page }}
     />
   );

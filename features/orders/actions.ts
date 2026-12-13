@@ -26,6 +26,7 @@ import { CANCELLABLE_STATUSES, failedEmails } from "./orders";
 import { feeRefusal, freeDeliveryRule, type FreeDeliveryRule } from "./free-delivery";
 import { paymentRows, type PaymentsResult } from "./payments";
 import { CUSTOMER_ASKED_TO_CANCEL, loadFulfilmentBoard, type FulfilmentBoardResult, readyToPrepare } from "./fulfilment";
+import { validShopCancelReason } from "./cancel-reasons";
 
 interface CurrentOrder {
   status: string;
@@ -93,6 +94,8 @@ async function act<R extends OrderChangeResult | ApprovalResult = OrderChangeRes
   } else if (audit?.attempt && !audit.saved?.()) {
     await refused({ ok: false, reason: result.reason });
   }
+  // A paid Order's cancellation, or a request for one, is a refund request on Refund requests (owner's request, 2026-12-13).
+  if (result.ok || audit?.saved?.()) revalidatePath("/refund-requests");
   return result;
 }
 
@@ -211,6 +214,8 @@ const CANCEL_REQUEST_NEEDS_MANAGER = "A Manager decides a Customer's cancel requ
 const CANCEL_PAID_NEEDS_MANAGER = "Cancelling a paid Order refunds the Customer, so a Manager decides. Request approval with a reason.";
 const CANCEL_NEEDS_REASON = "Say why you are cancelling this Order.";
 const CANCEL_REASON_INVALID = "Keep the reason under 500 characters, in plain text.";
+/** Owner's request, 2026-12-13: a shop cancellation picks its reason from the list (Other with a note). */
+const CANCEL_REASON_UNLISTED = "Pick a reason from the list. Other needs a note.";
 
 /**
  * Cancels an Order, always with a reason: the storefront shows it to the Customer on My orders and in the email. A paid
@@ -267,6 +272,7 @@ async function cancel(id: number, module: string, reason?: string, aiDrafted?: b
     const manager = shopRole(staff.role) === "manager";
     if (!text) return { ok: false, reason: order.paid_at && !manager ? CANCEL_PAID_NEEDS_MANAGER : CANCEL_NEEDS_REASON };
     if (text.length > 500 || hasRefusedCharacter(text)) return { ok: false, reason: CANCEL_REASON_INVALID };
+    if (!validShopCancelReason(text)) return { ok: false, reason: CANCEL_REASON_UNLISTED };
     const result = await cancelThroughApproval(staff, order, id, order.paid_at ? "order.cancel-paid" : "order.cancel-unpaid", text);
     if ("approvalId" in result) requested = true;
     return acceptedAiReason(staff, module, id, order.paid_at ? "cancel-paid" : "cancel", aiDrafted, result);
@@ -323,6 +329,7 @@ export async function rejectOrder(id: number, reason: string, aiDrafted?: boolea
   return act<OrderChangeResult | ApprovalResult>(id, async (order, staff) => {
     if (!text) return { ok: false, reason: "Say why you are rejecting this Order." };
     if (text.length > 500) return { ok: false, reason: "Keep the reason under 500 characters." };
+    if (!validShopCancelReason(text)) return { ok: false, reason: CANCEL_REASON_UNLISTED };
     if (order.status !== "placed") return { ok: false, reason: ALREADY_CHANGED };
     const result = await cancelThroughApproval(staff, order, id, "order.reject", text);
     if ("approvalId" in result) requested = true;

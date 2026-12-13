@@ -107,7 +107,7 @@ describe("the Returns page", () => {
     view([row({})]);
 
     const headers = Array.from(document.querySelectorAll("[data-return-head] > div")).map((c) => c.textContent);
-    expect(headers).toEqual(["Return", "Customer", "Order", "Items", "Resolution", "Status", "Requested"]);
+    expect(headers).toEqual(["Return", "Type", "Customer", "Order", "Items", "Resolution", "Status", "Requested"]);
     expect(screen.queryByText(/new return/i)).toBeNull();
   });
 

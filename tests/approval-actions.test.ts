@@ -273,9 +273,9 @@ it("a changed Admin limit applies to failed-delivery requests, and module revoca
 it("a Staff cancellation request waits for a Manager without cancelling or handling stock", async () => {
   await db.sql`update orders set status = 'dispatched', payment_method = 'cash-on-delivery' where id = 1`;
   await signIn("ana");
-  const pending = await requestDispatchedCancellation(1, "Customer asked to stop delivery");
+  const pending = await requestDispatchedCancellation(1, "Other: Customer asked to stop delivery");
   expect(pending).toMatchObject({ ok: false, reason: "Waiting for approval", status: "waiting-manager" });
-  expect(await loadDispatchedCancellations()).toMatchObject({ ok: true, requests: [expect.objectContaining({ orderId: 1, status: "waiting-manager", reason: "Customer asked to stop delivery" })] });
+  expect(await loadDispatchedCancellations()).toMatchObject({ ok: true, requests: [expect.objectContaining({ orderId: 1, status: "waiting-manager", reason: "Other: Customer asked to stop delivery" })] });
   expect(notices).toContainEqual(expect.objectContaining({ userIds: ["mario"], link: expect.stringContaining("fulfilment") }));
   expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "approval.requested" }));
 });
@@ -283,7 +283,7 @@ it("a Staff cancellation request waits for a Manager without cancelling or handl
 it("a declined cancellation is reopened when Staff or a Manager ask again, and a Manager can then approve it", async () => {
   await db.sql`update orders set status = 'dispatched', payment_method = 'cash-on-delivery' where id = 1`;
   await signIn("ana");
-  const first = await requestDispatchedCancellation(1, "Customer asked to stop delivery");
+  const first = await requestDispatchedCancellation(1, "Other: Customer asked to stop delivery");
   if (!("approvalId" in first) || !first.approvalId) throw new Error("Expected Manager approval");
   await signIn("mario");
   expect(await decideApproval("Fulfilment", first.approvalId, "decline", "Rider is almost there")).toMatchObject({ ok: true });
@@ -291,10 +291,10 @@ it("a declined cancellation is reopened when Staff or a Manager ask again, and a
   expect(declined.approval_status).toBe("declined");
   notices.length = 0;
   await signIn("ana");
-  const again = await requestDispatchedCancellation(1, "Customer called back: cannot receive it");
+  const again = await requestDispatchedCancellation(1, "Other: Customer called back: cannot receive it");
   expect(again).toMatchObject({ ok: false, reason: "Waiting for approval", status: "waiting-manager", approvalId: first.approvalId });
   const [request] = await db.sql`select status, reason, decline_reason, manager_id from crms.approval_requests where id = ${first.approvalId}`;
-  expect(request).toEqual({ status: "waiting-manager", reason: "Customer called back: cannot receive it", decline_reason: null, manager_id: null });
+  expect(request).toEqual({ status: "waiting-manager", reason: "Other: Customer called back: cannot receive it", decline_reason: null, manager_id: null });
   expect(notices).toContainEqual(expect.objectContaining({ userIds: ["mario"] }));
   expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "order.cancellation_requested", description: expect.stringContaining("again, after a decline") }));
   await signIn("mario");
@@ -306,7 +306,7 @@ it("a declined cancellation is reopened when Staff or a Manager ask again, and a
 it("a decline the storefront has not received yet is never taken for a reopen", async () => {
   await db.sql`update orders set status = 'dispatched', payment_method = 'cash-on-delivery' where id = 1`;
   await signIn("ana");
-  const first = await requestDispatchedCancellation(1, "Customer asked to stop delivery");
+  const first = await requestDispatchedCancellation(1, "Other: Customer asked to stop delivery");
   if (!("approvalId" in first) || !first.approvalId) throw new Error("Expected Manager approval");
   await signIn("mario");
   expect(await decideApproval("Fulfilment", first.approvalId, "decline", "Rider is almost there")).toMatchObject({ ok: true });
@@ -322,7 +322,7 @@ async function cancellation(amount = 10000, method = "cash-on-delivery") {
   await db.sql`update orders set status = 'dispatched', payment_method = ${method} where id = 1`;
   await db.sql`insert into order_lines (order_id, product_name, price_in_centavos, quantity) values (1,'Cake',${amount},1)`;
   await signIn("ana");
-  const pending = await requestDispatchedCancellation(1, "Customer requested cancellation");
+  const pending = await requestDispatchedCancellation(1, "Other: Customer requested cancellation");
   if (!("approvalId" in pending) || !pending.approvalId) throw new Error("Expected Manager approval");
   return pending.approvalId;
 }
@@ -335,7 +335,7 @@ it("requires a Manager decision before COD cancellation and records stock withou
   expect(await decideApproval("Fulfilment", id, "decline", "line one\nline two")).toMatchObject({ ok: false });
   expect(await decideApproval("Fulfilment", id, "decline", "x".repeat(1001))).toMatchObject({ ok: false });
   expect(await decideApproval("Fulfilment", id, "approve")).toMatchObject({ ok: true });
-  expect(await requestDispatchedCancellation(1, "Same request")).toMatchObject({ status: "approved", reason: "Cancellation approved; settlement pending" });
+  expect(await requestDispatchedCancellation(1, "Other: Same request")).toMatchObject({ status: "approved", reason: "Cancellation approved; settlement pending" });
   expect(await settleDispatchedCancellation(1, id, "restock", cancellationProof())).toMatchObject({ ok: false, reason: "Cash on Delivery has no refund." });
   for (const actor of ["ana", "ada"]) {
     await signIn(actor); expect(await settleDispatchedCancellation(1, id, "restock")).toMatchObject({ ok: false });

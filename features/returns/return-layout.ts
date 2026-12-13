@@ -4,6 +4,8 @@
  */
 export const COLUMNS: { key: string; header: string; className: string; align?: "right" }[] = [
   { key: "return", header: "Return", className: "min-w-0 flex-[1_1_0%]" },
+  // Owner's request, 2026-12-13: a paid Order's cancellation is a refund request too, so each row says what it is for.
+  { key: "type", header: "Type", className: "min-w-0 flex-[1_1_0%]" },
   { key: "customer", header: "Customer", className: "min-w-0 flex-[1_1_0%]" },
   { key: "order", header: "Order", className: "min-w-0 flex-[1_1_0%]" },
   { key: "items", header: "Items", className: "min-w-0 flex-[1_1_0%]" },

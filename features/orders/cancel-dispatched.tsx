@@ -62,8 +62,8 @@ function Request({ id, role }: { id: number; role?: ShopRole | null }) {
       successMessage="Sent to a Manager. The Order shows Waiting for approval."
     >
       <Steps />
-      <CancelReasonField id={`cancel-reason-${id}`} orderId={id} kind="dispatched" value={reason} onChange={setReason} placeholder="Why the Order should be cancelled, or a few words for ✨ to write it" />
-      <p className="text-xs text-[#71717a]">The Customer is emailed once a Manager decides.</p>
+      <CancelReasonField id={`cancel-reason-${id}`} orderId={id} kind="dispatched" value={reason} onChange={setReason} placeholder="What happened, for the Customer, or a few words for ✨ to write it" />
+      <p className="text-xs text-[#71717a]">The Customer sees the cancellation is in review, with this reason, until a Manager decides. A paid Order opens a refund request under Refund requests at once.</p>
     </OrderActionDialog>
   );
 }
