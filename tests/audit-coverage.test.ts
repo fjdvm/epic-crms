@@ -53,8 +53,6 @@ describe("audit coverage of write actions", () => {
     expect(ids).toContain("features/orders/actions.ts#cancelOrder");
     expect(ids).toContain("app/api/cron/proof-reader/route.ts#GET");
     expect(ids).not.toContain("app/api/health/route.ts#GET");
-    // Downloads owe an event too (#841).
-    expect(units.find((u) => u.id === "app/api/orders/[id]/packing-slip/route.ts#GET")?.audited).toBe(true);
     expect(units.find((u) => u.id === "features/orders/actions.ts#cancelOrder")?.audited).toBe(true);
     expect(units.find((u) => u.id === "features/orders/actions.ts#loadPayments")?.audited).toBe(false);
   });

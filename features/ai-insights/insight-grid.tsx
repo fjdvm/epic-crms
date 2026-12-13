@@ -12,7 +12,7 @@ import { useClientPagination } from "@/components/shared/table-pagination";
 
 import { AiMark } from "@/components/ui/ai-mark";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import {
@@ -297,11 +297,6 @@ function EvidenceDrawer({ insight, days, answer, error, onClose, onAnswer, onDis
               <button type="button" onClick={onDismiss} className="ml-auto flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-[#71717a] hover:bg-[#f4f4f5]">
                 <X className="size-3.5" aria-hidden /> Dismiss for me
               </button>
-            </div>
-            <div className="flex shrink-0 justify-end border-t border-[#f0f0f2] px-5 py-3">
-              <SheetClose asChild>
-                <Button type="button" variant="outline" className="h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">Close</Button>
-              </SheetClose>
             </div>
           </>
         )}

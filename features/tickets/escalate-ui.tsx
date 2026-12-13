@@ -1,5 +1,6 @@
 "use client";
 
+import { TEXTAREA } from "@/components/ui/textarea";
 import { CharCount } from "@/components/ui/char-count";
 import { useState } from "react";
 
@@ -105,7 +106,7 @@ export function EscalateDialog({ ticketId, controlled }: { ticketId: number; /**
             <span className={requiredMark}>Note for the Manager</span>
             <textarea
               aria-required
-              className={FIELD}
+              className={TEXTAREA}
               rows={3}
               maxLength={ESCALATION_NOTE_MAX}
               value={note}
@@ -198,7 +199,7 @@ export function EscalationManagerButtons({ ticketId }: { ticketId: number }) {
             <span className={requiredMark}>Note</span>
             <textarea
               aria-required
-              className={FIELD}
+              className={TEXTAREA}
               rows={3}
               maxLength={ESCALATION_NOTE_MAX}
               value={note}

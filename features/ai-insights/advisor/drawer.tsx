@@ -10,7 +10,7 @@ import { Sparkles, RotateCcw, SendHorizontal } from "lucide-react";
 import { AiMark } from "@/components/ui/ai-mark";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 import { safeHref } from "./links";
@@ -244,9 +244,6 @@ export function CopilotDrawer({ permittedPages, initialLeft }: { permittedPages:
               <span>{left} {left === 1 ? "question" : "questions"} left today</span>
               <CharCount value={draft} max={2000} className="ml-auto text-[11px]" />
               <button type="button" onClick={newChat} disabled={turns.length === 0} className="font-medium text-[#5b2a86] hover:underline disabled:opacity-40">New chat</button>
-              <SheetClose asChild>
-                <button type="button" className="font-medium text-[#5b2a86] hover:underline">Close</button>
-              </SheetClose>
             </div>
           </div>
         </SheetContent>

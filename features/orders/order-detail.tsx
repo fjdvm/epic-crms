@@ -16,7 +16,6 @@ import { CARD, CARD_TITLE } from "@/features/tickets/ticket-detail";
 import type { OrderDetail } from "./orders";
 import type { LineReservation } from "./stock";
 import { LiveActions, LiveProgress, LiveStatus, LiveStatusText, LiveWhen, OrderLiveProvider } from "./order-live";
-import { PrintPackingSlip } from "./packing-slip";
 import { UnreachableBadge } from "./unreachable-badge";
 import { PaymentPill } from "./status-pill";
 import { EmailNotSent } from "./email-not-sent";
@@ -177,7 +176,6 @@ export function OrderDetailView({
           {/* Every header button is the same height: secondary actions first, the next move last. */}
           <div className="flex flex-wrap items-center justify-end gap-2 [&_a]:inline-flex [&_a]:h-10 [&_a]:items-center [&_button]:h-10 [&_button]:rounded-lg">
             {/* As before, a waiting cancel request pauses every other action, the slip included. */}
-            {modules.includes(FULFILMENT_MODULE) && cancelRequest?.status !== "waiting" && <PrintPackingSlip id={order.id} />}
             {/* Follows the live status, so Mark as delivered hides both at once and a refusal brings them back. */}
             {order.status === "dispatched" && modules.includes(FULFILMENT_MODULE) && (
               <LiveWhen status="dispatched">

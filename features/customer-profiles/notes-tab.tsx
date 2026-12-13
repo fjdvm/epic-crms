@@ -76,7 +76,7 @@ export function NotesTab({ customerId, notes, readFailed = false, author, onNote
     <TabCard title="Customer notes" note="Only staff can see these">
       {author && <form onSubmit={event => { event.preventDefault(); askToSave(); }} className="shrink-0 space-y-2">
         <div className="flex items-start gap-2 rounded-lg border border-border p-2.5">
-          <Textarea aria-label="Customer note" aria-required aria-describedby="customer-note-counter" placeholder={'Add a note… e.g. "Prefers evening deliveries"'} value={text} disabled={saving} onChange={event => setText(Array.from(event.target.value).slice(0, NOTE_LIMIT).join(""))} className="min-h-16 flex-1 resize-none border-0 shadow-none" />
+          <Textarea aria-label="Customer note" aria-required aria-describedby="customer-note-counter" placeholder={'Add a note… e.g. "Prefers evening deliveries"'} value={text} disabled={saving} onChange={event => setText(Array.from(event.target.value).slice(0, NOTE_LIMIT).join(""))} className="min-h-16 flex-1 resize-none border-0 shadow-none focus-visible:ring-0" />
           <Button type="submit" variant="secondary" size="sm" disabled={saving}>Save note</Button>
         </div>
         <CharCount id="customer-note-counter" value={text} max={NOTE_LIMIT} unicode />

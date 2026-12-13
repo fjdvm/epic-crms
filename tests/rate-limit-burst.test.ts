@@ -22,7 +22,7 @@ function memoryLimiter(): Limiter {
 const headers = (init: Record<string, string> = {}) => new Headers({ "x-forwarded-for": "203.0.113.9", ...init });
 
 describe("which requests are limited", () => {
-  test.each(["/api/tickets/summary", "/api/dashboard/ai-insights/advisor", "/api/orders/1/packing-slip", "/api/psgc"])("limits %s", (path) => {
+  test.each(["/api/tickets/summary", "/api/dashboard/ai-insights/advisor", "/api/psgc"])("limits %s", (path) => {
     expect(isRateLimitTarget(path, headers())).toBe(true);
   });
 

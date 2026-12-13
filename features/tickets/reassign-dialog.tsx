@@ -1,5 +1,6 @@
 "use client";
 
+import { TEXTAREA } from "@/components/ui/textarea";
 import { CharCount } from "@/components/ui/char-count";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -91,7 +92,7 @@ function Reason({ value, onChange, tried, who }: { value: string; onChange: (v: 
       <span className={requiredMark}>Reason</span>
       <textarea
         aria-required
-        className={FIELD}
+        className={TEXTAREA}
         rows={2}
         maxLength={REASON_MAX}
         value={value}

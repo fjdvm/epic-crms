@@ -317,7 +317,7 @@ export function Composer({
           </button>
         </div>
       )}
-      <div className="flex items-end gap-2 rounded-full border border-[#e6e1ee] bg-white py-1.5 pr-1.5 pl-2 focus-within:ring-2 focus-within:ring-[#b794d6]">
+      <div className="flex items-end gap-2 rounded-2xl border border-[#e4e4e7] bg-white py-1.5 pr-1.5 pl-2 shadow-xs transition-[border-color,box-shadow] focus-within:border-[#b794d6] focus-within:ring-2 focus-within:ring-[#b794d6]/30">
         <input
           ref={picker}
           type="file"

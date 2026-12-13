@@ -12,7 +12,7 @@ import { buildLedger, type LedgerView } from "@/features/orders/transactions-led
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/features/orders/actions", () => ({
-  loadPackingSlip: vi.fn(),
+ 
   quoteDeliveryFee: vi.fn(),
   cancelOrder: vi.fn(),
   rejectOrder: vi.fn(),
@@ -800,7 +800,7 @@ describe("received Orders", () => {
     expect(within(progress).getAllByRole("listitem").every(item => item.getAttribute("data-done") === "true")).toBe(true);
     expect(within(progress).queryAllByRole("listitem").some(item => item.getAttribute("aria-current") === "step")).toBe(false);
     expect(screen.getByText("Status: Received")).toBeTruthy();
-    expect(actionButtons().map(b => b.textContent)).toEqual(["Print packing slip"]);
+    expect(actionButtons()).toHaveLength(0);
   });
 });
 

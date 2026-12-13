@@ -1,5 +1,6 @@
 "use client";
 
+import { TEXTAREA } from "@/components/ui/textarea";
 import { CharCount } from "@/components/ui/char-count";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -178,7 +179,7 @@ export function NoteBox({ inline = false, onSaved }: { /** Already chosen (its o
           e.preventDefault();
           if (body) setConfirming(true);
         }}
-        className="block w-full resize-none rounded-lg border border-[#e6e1ee] bg-white px-3 py-2 text-sm leading-[normal] text-[#1f1a2e] outline-none placeholder:text-[#9a93a8]"
+        className={`${TEXTAREA} min-h-[64px]`}
       />
       <CharCount value={text} max={NOTE_MAX} />
       <div className="flex justify-end gap-2">

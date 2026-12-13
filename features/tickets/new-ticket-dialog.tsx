@@ -1,5 +1,6 @@
 "use client";
 
+import { TEXTAREA } from "@/components/ui/textarea";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -388,7 +389,7 @@ export function NewTicketDialog({ actions = REAL_ACTIONS }: { actions?: NewTicke
                 <textarea
                   id={`${ids}-description`}
                   aria-required
-                  className={cn(CONTROL, "h-16 resize-none")}
+                  className={TEXTAREA}
                   value={description}
                   maxLength={MESSAGE_MAX}
                   onChange={(e) => { setDescription(e.target.value); clearError("description"); }}

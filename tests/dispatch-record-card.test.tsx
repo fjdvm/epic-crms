@@ -16,7 +16,7 @@ const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/features/files/client", () => ({ uploadFile: vi.fn() }));
 vi.mock("@/features/orders/actions", () => ({
-  updateDispatchRecord: vi.fn(), dispatchOrder: vi.fn(), startPreparing: vi.fn(), loadPackingSlip: vi.fn(), deliverOrder: vi.fn(),
+  updateDispatchRecord: vi.fn(), dispatchOrder: vi.fn(), startPreparing: vi.fn(), deliverOrder: vi.fn(),
   quoteDeliveryFee: vi.fn(), cancelOrder: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
