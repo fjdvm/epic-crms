@@ -27,6 +27,7 @@ import { PHASE_LABELS, phaseOf, type OrderPhase } from "./order-phase";
 import { UnreachableBadge } from "./unreachable-badge";
 import { PaymentPill } from "./status-pill";
 import { StatusMoveButton } from "./status-move";
+import { BulkCheckbox, BulkMoveBar, useBulkSelection } from "./bulk-moves";
 
 function itemsText(row: OrderRow): string {
   return row.lines.map((l) => `${l.product} ×${l.quantity}`).join(", ");
@@ -108,6 +109,8 @@ export function OrderTable({
     sortValue: (r) => rankThenOldest(statusOrder.indexOf(phaseOf(r)), r.createdAt),
   }], [statusOrder]);
   const table = useTableState(shown, defs, { sorts, initialSort: PRIORITY_SORT });
+  // Bulk moves (2026-12-13): tick Orders on this page, or Select all, to pack or mark them delivered together.
+  const selection = useBulkSelection(canMove ? table.rows : []);
 
   return (
     <>
@@ -119,6 +122,7 @@ export function OrderTable({
         split
       />
       {tabs}
+      <BulkMoveBar selection={selection} onMove={(id, status) => move({ id, status })} />
       <div className="flex min-h-0 flex-1 flex-col gap-[14px] rounded-xl border border-[#e6e1ee] bg-white p-5">
       {rows.length === 0 && empty ? (
         empty
@@ -152,6 +156,9 @@ export function OrderTable({
                 className={cn(ROW, TABLE_CLICKABLE_ROW, TABLE_ROW)}
               >
                 <div className={cn(CELL, COLUMNS[0].className, "items-center gap-1.5 font-medium text-[#5b2a86]")}>
+                  {selection.selectable.length > 0 && (
+                    <span className="flex w-4 shrink-0"><BulkCheckbox order={row} selection={selection} /></span>
+                  )}
                   <Link href={`/orders/${row.id}`} className="after:absolute after:inset-0">
                     #{row.id}
                   </Link>
