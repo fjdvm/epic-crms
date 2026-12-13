@@ -371,8 +371,8 @@ describe("Order actions", () => {
       expect(await cancelOrder(id, reason)).toEqual({ ok: false, reason: "Keep the reason under 500 characters, in plain text." });
     }
     expect(storefront.requests).toBe(requests);
-    expect(await cancelOrder(id, " Customer unreachable ")).toMatchObject({ ok: true, order: { id, status: "cancelled" } });
-    expect(storefront.cancellations.at(-1)).toMatchObject({ id, reason: "Customer unreachable" });
+    expect(await cancelOrder(id, " Other: Customer unreachable ")).toMatchObject({ ok: true, order: { id, status: "cancelled" } });
+    expect(storefront.cancellations.at(-1)).toMatchObject({ id, reason: "Other: Customer unreachable" });
   });
   it("rejects a placed Order only with a reason, and sends the reason to the storefront", async () => {
     // Cancelling or rejecting directly is a Manager's decision; Staff send a request (tests/staff-cancel-approval.test.ts).
@@ -381,9 +381,9 @@ describe("Order actions", () => {
     expect(await rejectOrder(id, "   ")).toEqual({ ok: false, reason: "Say why you are rejecting this Order." });
     const requests = storefront.requests;
     expect(storefront.requests).toBe(requests);
-    expect(await rejectOrder(id, " Cannot deliver there ")).toEqual({ ok: true, order: { id, status: "cancelled", deliveryFeeInCentavos: null } });
+    expect(await rejectOrder(id, " Other: Cannot deliver there ")).toEqual({ ok: true, order: { id, status: "cancelled", deliveryFeeInCentavos: null } });
     const confirmed = await order("delivery", "confirmed", "cash-on-delivery");
-    expect(await rejectOrder(confirmed, "Too late")).toEqual({ ok: false, reason: "Order already changed; refresh it before trying again." });
+    expect(await rejectOrder(confirmed, "Other: Too late")).toEqual({ ok: false, reason: "Order already changed; refresh it before trying again." });
   });
   it("quotes a Delivery fee in centavos and reports confirmation only after the storefront accepts", async () => {
     const id = await order();
@@ -705,7 +705,7 @@ describe("the Payments Module after manual proofs were retired (#826)", () => {
 describe("Order and Payment Audit Events", () => {
   const cases = [
     { action: "order.confirmed", module: "Orders", method: "delivery", status: "placed", run: (id: number) => quoteDeliveryFee(id, 15000), description: "Ana quoted a Delivery fee of ₱150.00 and confirmed Order #" },
-    { action: "order.cancelled", module: "Orders", method: "delivery", status: "confirmed", run: (id: number) => cancelOrder(id, "Out of stock"), description: "Ana cancelled Order #" },
+    { action: "order.cancelled", module: "Orders", method: "delivery", status: "confirmed", run: (id: number) => cancelOrder(id, "Other: Out of stock"), description: "Ana cancelled Order #" },
   ];
   async function ready(test: typeof cases[number]) {
     const id = await order(test.method, test.status, "gcash");
@@ -721,10 +721,10 @@ describe("Order and Payment Audit Events", () => {
       action: test.action, module: test.module, outcome: "success",
       actor: { type: "user", id: "portal-user-123", display_name: "Ana" },
       target: { type: "order", id: String(id), display_name: `Order #${id}` },
-      description: test.action === "order.cancelled" ? `${test.description}${id}: Out of stock` : `${test.description}${id}${test.action === "payment.marked_paid" ? " paid" : ""}.`,
+      description: test.action === "order.cancelled" ? `${test.description}${id}: Other: Out of stock` : `${test.description}${id}${test.action === "payment.marked_paid" ? " paid" : ""}.`,
       occurred_at: expect.any(String), operationId: `order:${id}:${test.action}`,
       ...(test.action === "order.confirmed" ? { metadata: expect.objectContaining({ total_in_centavos: expect.any(Number) }) } : {}),
-      ...(test.action === "order.cancelled" ? { metadata: { reason: "Out of stock" } } : {}),
+      ...(test.action === "order.cancelled" ? { metadata: { reason: "Other: Out of stock" } } : {}),
     });
     expect((await test.run(id)).ok).toBe(false);
     expect(events("success")).toHaveLength(1);
@@ -1054,8 +1054,8 @@ describe("Orders denied-attempt Audit Events (#744)", () => {
 
   it("records one event when the same refused attempt is replayed, and a new one for a different refusal", async () => {
     const id = await order("delivery", "confirmed");
-    await rejectOrder(id, "Out of stock");
-    await rejectOrder(id, "Out of stock");
+    await rejectOrder(id, "Other: Out of stock");
+    await rejectOrder(id, "Other: Out of stock");
     const [first, second] = denied();
     expect(first.operationId).toBe(second.operationId);
     await cancelOrder(await order("delivery", "delivered"));
