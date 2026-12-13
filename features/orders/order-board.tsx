@@ -21,6 +21,7 @@ import type { MoveStatus } from "./fulfilment-moves";
 import { MoveRules } from "./move-rules";
 import { ViewToggle, type OrderListParams } from "./order-view-toggle";
 import { StatusMoveButton } from "./status-move";
+import { BulkContext, BulkMoveBar, bulkOrder, CardBulkCheckbox, useBulkSelection } from "./bulk-moves";
 
 /**
  * The Orders page's card view. It is the Orders page's own board, kept apart from the Delivery page's so each can
@@ -37,6 +38,7 @@ function OrderCard({ order, canMove, onMove }: { order: FulfilmentOrder; canMove
       className={`${CLICKABLE_ROW} flex flex-col gap-1.5 rounded-xl border border-[#e6e1ee] bg-white p-3.5 leading-[normal]`}
     >
       <div className="flex flex-wrap items-center gap-2">
+        <CardBulkCheckbox order={order} />
         <RowLink href={`/orders/${order.id}`} className="flex-1 text-sm font-semibold text-[#5b2a86]">
           #{order.id}
         </RowLink>
@@ -136,6 +138,8 @@ export function OrderBoardView({ board: served, params, canMove }: { board: Fulf
   const { filtered: board, sorted, menus } = useDeliveryFilter(all);
   const [tab, setTab] = useState<FulfilmentTab>("all");
   const onMove: Move = (id, status) => move({ id, status });
+  // Bulk moves (2026-12-13): Select all takes every movable Order on this tab.
+  const selection = useBulkSelection(canMove ? ordersOnTab(board, tab).map(bulkOrder) : []);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
@@ -151,6 +155,8 @@ export function OrderBoardView({ board: served, params, canMove }: { board: Fulf
         <ViewToggle params={params} />
       </div>
 
+      <BulkMoveBar selection={selection} onMove={onMove} />
+      <BulkContext.Provider value={canMove ? selection : null}>
       <div role="tabpanel" aria-label={ORDER_BOARD_TABS.find((t) => t.key === tab)?.label} className="flex min-h-0 flex-1 flex-col">
         {tab === "all" ? (
           <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -165,6 +171,7 @@ export function OrderBoardView({ board: served, params, canMove }: { board: Fulf
           <Grid key={tab} tab={tab} orders={sorted(ordersOnTab(board, tab))} canMove={canMove} onMove={onMove} />
         )}
       </div>
+      </BulkContext.Provider>
 
       <MoveRules />
     </div>

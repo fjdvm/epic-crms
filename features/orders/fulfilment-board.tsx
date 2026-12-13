@@ -19,6 +19,7 @@ import { PhaseChips } from "./phase-chips";
 import { FulfilmentMove, type MoveStatus } from "./fulfilment-moves";
 import { MoveRules } from "./move-rules";
 import { UnreachableBadge } from "./unreachable-badge";
+import { BulkContext, BulkMoveBar, bulkOrder, CardBulkCheckbox, useBulkSelection } from "./bulk-moves";
 
 /** The columns a card may be dragged to from each column. A drop only opens the card's own next move (pack, dispatch or deliver) to confirm. */
 const DROPS: Record<string, string> = {
@@ -46,6 +47,7 @@ function FulfilmentCard({ order, moves, ref, ...drag }: { order: FulfilmentOrder
       className={`${CLICKABLE_ROW} flex flex-col gap-1.5 rounded-xl border border-[#e6e1ee] bg-white p-3.5 leading-[normal]`}
     >
       <div className="flex flex-wrap items-center gap-2">
+        <CardBulkCheckbox order={order} />
         <RowLink href={`/delivery/${order.id}`} draggable={false} className="flex-1 text-sm font-semibold text-[#5b2a86]">
           #{order.id}
         </RowLink>
@@ -181,6 +183,8 @@ export function FulfilmentBoardView({ board: served }: { board: FulfilmentBoard 
   const [tab, setTab] = useState<FulfilmentTab>("all-active");
   const [asking, setAsking] = useState<number | null>(null);
   const moves: Moves = { asking, ask: setAsking, onMove: (id, status) => move({ id, status }) };
+  // Bulk moves (2026-12-13): Select all takes every movable delivery on this tab.
+  const selection = useBulkSelection(ordersOnTab(board, tab).map(bulkOrder));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
@@ -192,9 +196,12 @@ export function FulfilmentBoardView({ board: served }: { board: FulfilmentBoard 
         tabs={DELIVERY_TABS.map(({ key, label }) => ({ key, label, count: ordersOnTab(board, key).length }))}
       />
 
-      <div role="tabpanel" aria-label={DELIVERY_TABS.find((t) => t.key === tab)?.label} className="flex min-h-0 flex-1 flex-col">
-        {tab === "all-active" ? <Columns board={board} moves={moves} sorted={sorted} /> : <Grid key={tab} tab={tab} orders={sorted(ordersOnTab(board, tab))} moves={moves} />}
-      </div>
+      <BulkMoveBar selection={selection} onMove={moves.onMove} />
+      <BulkContext.Provider value={selection}>
+        <div role="tabpanel" aria-label={DELIVERY_TABS.find((t) => t.key === tab)?.label} className="flex min-h-0 flex-1 flex-col">
+          {tab === "all-active" ? <Columns board={board} moves={moves} sorted={sorted} /> : <Grid key={tab} tab={tab} orders={sorted(ordersOnTab(board, tab))} moves={moves} />}
+        </div>
+      </BulkContext.Provider>
 
       <MoveRules />
     </div>
