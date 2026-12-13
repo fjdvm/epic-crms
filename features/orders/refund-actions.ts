@@ -9,7 +9,8 @@ import { randomUUID } from "node:crypto";
 import { recordAudit, staffAuditActor, type AuditEvent } from "@/lib/audit-trail";
 import { recordDurably } from "@/lib/durable-audit";
 import { gatewayAuditTrail } from "@/lib/gateway";
-import { ORDERS_MODULE, PAYMENTS_MODULE } from "@/lib/portal/config";
+import { ORDERS_MODULE, PAYMENTS_MODULE, RETURNS_MODULE } from "@/lib/portal/config";
+import { formatPesos } from "@/features/customer-profiles/format";
 import { shopRole } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
 import { checkStorefrontRefund, payStorefrontRefundToAccount, recordStorefrontManualRefund, restartOrderRefund, retryStorefrontRefund, type RefundResult } from "@/lib/storefront";
@@ -62,18 +63,53 @@ export async function payRefundToAccount(refundId: string): Promise<RefundResult
     refundId, () => payStorefrontRefundToAccount(refundId), PAYMENTS_MODULE, { switchedToPayout: true, rail: "xendit-payout" });
 }
 
-/** A Manager records that they sent a refund Xendit could not send by hand, with the transfer's proof and reference. */
-export async function recordRefundByHand(refundId: string, proof: string, reference: string): Promise<RefundResult> {
+/** The Refunded dialog's upload and audit are filed under Returns (Refund requests) or Orders (an Order, Transactions). */
+const MARK_MODULES = [RETURNS_MODULE, ORDERS_MODULE] as const;
+export type MarkRefundedModule = (typeof MARK_MODULES)[number];
+
+/** "₱1,234.50" or "1234.5" in centavos; null when it is not an amount with up to 2 decimals. */
+function pesosToCentavos(value: unknown): number | null {
+  const clean = typeof value === "string" ? value.replace(/[₱,\s]/g, "") : "";
+  if (!/^\d{1,9}(\.\d{1,2})?$/.test(clean)) return null;
+  return Math.round(Number(clean) * 100);
+}
+
+/** What a Manager enters after sending a refund by hand: the amount sent, the reference number and the screenshot's upload. */
+export interface MarkRefundedInput { amount: string; reference: string; proof: string }
+
+/** Checks the Refunded dialog's fields; the reason is shown in the dialog as it is. */
+export async function checkMarkRefunded(input: MarkRefundedInput): Promise<{ ok: true; amountInCentavos: number; reference: string } | { ok: false; reason: string }> {
+  const amountInCentavos = pesosToCentavos(input?.amount);
+  if (amountInCentavos === null || amountInCentavos <= 0) return { ok: false, reason: "Enter the amount sent, more than ₱0.00." };
+  const reference = typeof input?.reference === "string" ? input.reference.trim() : "";
+  if (reference.length < 4 || reference.length > 100 || hasRefusedCharacter(reference)) return { ok: false, reason: "Enter the reference number, 4 to 100 characters." };
+  if (typeof input?.proof !== "string" || !input.proof) return { ok: false, reason: "Attach a screenshot of the transfer." };
+  return { ok: true, amountInCentavos, reference };
+}
+
+/**
+ * A Manager sent a refund outside the system and marks it Refunded (owner's decision, 2026-12-13), with the amount sent,
+ * the reference number and a screenshot of the transfer. Money moved, so it waits for the server and is audited durably
+ * under the Manager's name. The Customer sees the reference number and the screenshot on the storefront.
+ */
+export async function markRefunded(refundId: string, input: MarkRefundedInput, module: MarkRefundedModule = ORDERS_MODULE): Promise<RefundResult> {
   if (!ID.test(refundId)) return { ok: false, reason: "Choose a refund." };
-  const ref = typeof reference === "string" ? reference.trim() : "";
-  if (ref.length < 4 || ref.length > 100 || hasRefusedCharacter(ref)) return { ok: false, reason: "Enter the transfer reference, 4 to 100 characters." };
-  const staff = await requireModule(ORDERS_MODULE);
-  // The transfer reference goes to the storefront's refund record, never into the audit log.
-  return audited("refund.sent_by_hand", (name) => `${name} recorded refund ${refundId} as sent by hand, with the transfer's proof.`, refundId, async () => {
-    const upload = await recordUpload(ORDERS_MODULE, proof, staff.username);
-    if (!upload) return { ok: false, reason: "Choose a confirmed proof screenshot uploaded by you." };
-    return recordStorefrontManualRefund(refundId, { proofFileId: upload.fileId, reference: ref, recordedByName: staff.name });
-  }, ORDERS_MODULE);
+  if (!MARK_MODULES.includes(module)) return { ok: false, reason: "Choose a refund." };
+  const checked = await checkMarkRefunded(input);
+  if (!checked.ok) return checked;
+  const staff = await requireModule(module);
+  // The reference number and the account go to the storefront's refund record, never into the audit log.
+  const result = await audited("refund.sent_by_hand", (name) => `${name} marked refund ${refundId} Refunded: ${formatPesos(checked.amountInCentavos)} sent by hand, with the transfer's screenshot.`, refundId, async () => {
+    const upload = await recordUpload(module, input.proof, staff.username);
+    if (!upload) return { ok: false, reason: "Attach a screenshot of the transfer uploaded by you." };
+    return recordStorefrontManualRefund(refundId, { amountInCentavos: checked.amountInCentavos, proofFileId: upload.fileId, reference: checked.reference, recordedByName: staff.name });
+  }, module, { amountSentInCentavos: checked.amountInCentavos });
+  if (result.ok) {
+    revalidatePath("/refund-requests");
+    revalidatePath(`/orders/${result.refund.orderId}`);
+    if (result.refund.source === "return") revalidatePath(`/refund-requests/${result.refund.sourceId}`);
+  }
+  return result;
 }
 
 /** Starts the refund of a paid Order that was cancelled while its refund could not start. Never refunds twice. */

@@ -11,7 +11,7 @@ import { requiredMark } from "@/lib/required";
 import { Check, X } from "lucide-react";
 
 import { approveReturn, declineReturn, requestLotCheckReview, requestReturnDecision } from "./actions";
-import { refundReturnThroughXendit } from "./xendit-refund-actions";
+import { refundReturn } from "./refund-return-actions";
 
 type Step = "approve" | "decline" | "refund";
 const LABELS: Record<Step, [string, string]> = {
@@ -29,7 +29,7 @@ export function RequestApproval({ id, number, steps }: { id: number; number: str
     const options = { reason: note };
     if (step === "approve") return approveReturn(id, false, "refund", options);
     if (step === "decline") return declineReturn(id, note, options);
-    return refundReturnThroughXendit(id, undefined, options);
+    return refundReturn(id, undefined, options);
   }
 
   return (

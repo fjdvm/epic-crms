@@ -11,6 +11,7 @@ import { RETURNS_MODULE } from "@/lib/portal/config";
 import { canWork, READ_ONLY_REASON } from "@/lib/portal/roles";
 import { requireModule } from "@/lib/portal/staff";
 import { refundStorefrontReturn, type RefundResult } from "@/lib/storefront";
+import { checkMarkRefunded, markRefunded, type MarkRefundedInput } from "@/features/orders/refund-actions";
 
 import { writeOffInIms } from "./ims-write-off";
 import { refundFacts } from "./refund-facts";
@@ -19,12 +20,12 @@ import { auditReturnsDenied, auditReturnsDurable } from "./returns-audit";
 import { cleanMessage } from "@/lib/validation/normalize";
 
 /**
- * Refunds a Return through Xendit, back to how the Customer paid (or to the account they confirmed, for Cash on
- * Delivery). Money moves, so a Manager decides: a Manager sends it directly; Staff request approval with a reason and
- * carry it out once approved, and the refund is then named after the approving Manager. It is never optimistic: the
- * Return becomes Refunded only when Xendit confirms the money arrived.
+ * Opens a Return's refund (owner's decision, 2026-12-13: sent by hand, never through Xendit): the storefront records a
+ * pending refund to the Customer's account, and a refunded product that does not come back is written off in IMS, as
+ * before. Money moves, so a Manager decides: a Manager opens it directly; Staff request approval with a reason and carry
+ * it out once approved, and the refund is then named after the approving Manager. Never optimistic.
  */
-export async function refundReturnThroughXendit(id: number, deliveryFeeReason?: string, options: ApprovalOptions = {}): Promise<RefundResult | ApprovalResult> {
+export async function refundReturn(id: number, deliveryFeeReason?: string, options: ApprovalOptions = {}): Promise<RefundResult | ApprovalResult> {
   const staff = await requireModule(RETURNS_MODULE);
   const refused = async <T extends { ok: false; reason: string; approvalId?: string }>(refusal: T): Promise<T> => {
     if (!refusal.approvalId && Number.isSafeInteger(id) && id >= 1) await auditReturnsDenied({ type: "return", id }, staff, "return.refund_started", "refund", refusal.reason);
@@ -63,7 +64,7 @@ export async function refundReturnThroughXendit(id: number, deliveryFeeReason?: 
       const sent = await refundStorefrontReturn(id, { staffId: staff.username, staffName: approvedBy, ...(feeReason ? { deliveryFeeReason: feeReason } : {}) });
       if (sent.ok) {
         await auditReturnsDurable({ type: "return", id }, staff, "return.refund_started",
-          `${staff.name} refunded Return RMA-${id} (Order #${current.order_id}) through Xendit: ${formatPesos(amount)}${feeReason ? `, Delivery fee included (${feeReason})` : ""}, approved by ${approvedBy}.`,
+          `${staff.name} approved the refund of Return RMA-${id} (Order #${current.order_id}), to be sent by hand: ${formatPesos(amount)}${feeReason ? `, Delivery fee included (${feeReason})` : ""}, approved by ${approvedBy}.`,
           { amountInCentavos: amount, refundId: sent.refund.id, rail: sent.refund.rail, approvedBy, deliveryFeeIncluded: Boolean(feeReason) }, `return:${id}:refund_started`);
         // A refunded product that does not come back is a company loss: IMS gets a Stock Write-Off for its lot (owner's
         // decision, 2026-12-06). Goods that came back are written off at inspection instead. A failure here never undoes
@@ -84,4 +85,17 @@ export async function refundReturnThroughXendit(id: number, deliveryFeeReason?: 
     console.error("A Return refund could not be started", error);
     return refused({ ok: false, reason: "The refund could not be started. Open Transactions and check it before trying again." });
   }
+}
+
+/**
+ * The Return page's Refunded… (2026-12-13): the Manager sent the money by hand, so this opens the refund (with the IMS
+ * write-off, unchanged) and marks it Refunded with the amount sent, the reference number and the screenshot. Asking again
+ * after a failure reuses the same refund, so nothing is opened twice.
+ */
+export async function refundReturnByHand(id: number, input: MarkRefundedInput, deliveryFeeReason?: string, options: ApprovalOptions = {}): Promise<RefundResult | ApprovalResult> {
+  const checked = await checkMarkRefunded(input);
+  if (!checked.ok) return checked;
+  const opened = await refundReturn(id, deliveryFeeReason, options);
+  if (!opened.ok || !("refund" in opened) || !opened.refund) return opened;
+  return markRefunded(opened.refund.id, input, RETURNS_MODULE);
 }

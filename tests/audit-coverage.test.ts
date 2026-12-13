@@ -10,6 +10,7 @@ import { writeUnits } from "./audit-coverage-scan";
 // state, not business data) or "gap:" (a real gap, naming the #741 group that closes it).
 const exempt: Record<string, string> = {
   // Reads: nothing changes.
+  "features/orders/refund-actions.ts#checkMarkRefunded": "read-only: checks the Refunded… fields, changes nothing",
   "features/customer-profiles/task-actions.ts#listTaskOwners": "read-only: lists Staff to assign",
   "features/notifications/actions.ts#staffNotificationsLiveUrl": "read-only: returns a socket URL",
   "features/notifications/actions.ts#refreshAllPages": "read-only: clears the browser's page cache, changes no data",

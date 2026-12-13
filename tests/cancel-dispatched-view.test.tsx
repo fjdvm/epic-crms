@@ -61,7 +61,7 @@ it("the Manager's decline needs a reason and waits for the server", async () => 
   vi.mocked(decideApproval).mockImplementation(never);
   view("manager", state("waiting-manager"));
   fireEvent.click(screen.getByRole("button", { name: "Review cancellation…" }));
-  expect(screen.getByText(/Xendit refunds ₱1,150.00/)).toBeTruthy();
+  expect(screen.getByText(/A refund of ₱1,150.00 opens/)).toBeTruthy();
   fireEvent.click(screen.getByLabelText(/Decline/));
   const decline = screen.getByRole("button", { name: "Decline" }) as HTMLButtonElement;
   expect(decline.disabled).toBe(true);
@@ -71,12 +71,12 @@ it("the Manager's decline needs a reason and waits for the server", async () => 
   expect(decideApproval).toHaveBeenCalledWith("Fulfilment", "r1", "decline", "Parcel is at the door");
 });
 
-it("settling a prepaid Order refunds it through Xendit with no proof; Cash on Delivery has no refund", async () => {
+it("settling a prepaid Order opens its refund to send by hand; Cash on Delivery has no refund", async () => {
   vi.mocked(settleDispatchedCancellation).mockResolvedValue({ ok: false, reason: "IMS did not confirm" });
   view("manager", state("approved"));
   fireEvent.click(screen.getByRole("button", { name: "Refund and settle stock…" }));
   expect(screen.queryByLabelText("Refund proof")).toBeNull();
-  expect(screen.getByText(/Xendit refunds ₱1,150.00/)).toBeTruthy();
+  expect(screen.getByText(/A refund of ₱1,150.00 opens/)).toBeTruthy();
   expect((screen.getByRole("button", { name: "Cancel order" }) as HTMLButtonElement).disabled).toBe(false);
   fireEvent.click(screen.getByLabelText(/Write off/));
   fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
@@ -103,17 +103,17 @@ it("after a Customer-caused failed delivery, Settle and Decide show the refund w
   const feeKept = { reason: "Customer not home", amount: 12_000 };
   view("manager", state("approved", { feeKept }));
   fireEvent.click(screen.getByRole("button", { name: "Refund and settle stock…" }));
-  expect(screen.getByText("Xendit refunds ₱1,030.00 to the Customer's GCash. The delivery fee of ₱120.00 is kept: Customer not home.")).toBeTruthy();
+  expect(screen.getByText("A refund of ₱1,030.00 opens. Send it by hand to the Customer's account, then mark it Refunded on the Order. The delivery fee of ₱120.00 is kept: Customer not home.")).toBeTruthy();
   cleanup();
   view("manager", state("waiting-manager", { feeKept }));
   fireEvent.click(screen.getByRole("button", { name: "Review cancellation…" }));
-  expect(screen.getByText(/Xendit refunds ₱1,030.00 .*The delivery fee of ₱120.00 is kept: Customer not home\./)).toBeTruthy();
+  expect(screen.getByText(/A refund of ₱1,030.00 opens.*The delivery fee of ₱120.00 is kept: Customer not home\./)).toBeTruthy();
 });
 
 it("with no fee kept, Settle still refunds the full total; Cash on Delivery shows no fee line", () => {
   view("manager", state("approved"));
   fireEvent.click(screen.getByRole("button", { name: "Refund and settle stock…" }));
-  expect(screen.getByText(/Xendit refunds ₱1,150.00/)).toBeTruthy();
+  expect(screen.getByText(/A refund of ₱1,150.00 opens/)).toBeTruthy();
   expect(screen.queryByText(/is kept/)).toBeNull();
   cleanup();
   view("manager", state("approved", { feeKept: { reason: "Customer not home", amount: 12_000 } }), "cash-on-delivery");
@@ -125,7 +125,7 @@ it("with no fee kept, Settle still refunds the full total; Cash on Delivery show
 it("the dialogs show what is really refunded after earlier refunds, and nothing when nothing is left", async () => {
   view("manager", state("approved", { refundAmount: 50_000 }));
   fireEvent.click(screen.getByRole("button", { name: "Refund and settle stock…" }));
-  expect(screen.getByText(/Xendit refunds ₱500.00/)).toBeTruthy();
+  expect(screen.getByText(/A refund of ₱500.00 opens/)).toBeTruthy();
   cleanup();
   view("manager", state("approved", { refundAmount: 0, feeKept: { reason: "Customer not home", amount: 12_000 } }));
   fireEvent.click(screen.getByRole("button", { name: "Refund and settle stock…" }));

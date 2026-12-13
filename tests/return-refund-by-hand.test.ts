@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { refundReturnThroughXendit } from "@/features/returns/xendit-refund-actions";
+import { refundReturn, refundReturnByHand } from "@/features/returns/refund-return-actions";
 import { retryReturnWriteOff } from "@/features/returns/lot-actions";
 import { declineAsCourierDamage } from "@/features/returns/courier-damage-actions";
 import { COURIER_DAMAGE_REASON } from "@/features/returns/courier-damage";
@@ -111,32 +111,52 @@ async function readyForRefund(amount = 150000) {
   return id;
 }
 
-it("a Manager refunds a Return through Xendit, named after them; the Return waits for Xendit to confirm", async () => {
+it("a Manager opens a Return's refund to be sent by hand, named after them; the Return waits until it is marked Refunded", async () => {
   const id = await readyForRefund();
   await signIn("mario");
-  expect(await refundReturnThroughXendit(id)).toMatchObject({ ok: true, refund: { status: "pending", source: "return", sourceId: String(id), approvedByName: "mario Person" } });
+  expect(await refundReturn(id)).toMatchObject({ ok: true, refund: { status: "pending", source: "return", sourceId: String(id), approvedByName: "mario Person" } });
   expect(storefront.returnRefunds).toEqual([{ id, staffId: "mario", staffName: "mario Person" }]);
   expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "return.refund_started", target: expect.objectContaining({ id: String(id) }) }));
 });
 
-it("Staff ask a Manager first; once approved, the refund is sent under the approving Manager's name", async () => {
+it("Staff ask a Manager first; once approved, the refund opens under the approving Manager's name", async () => {
   const id = await readyForRefund();
   await signIn("ana");
-  expect(await refundReturnThroughXendit(id)).toMatchObject({ ok: false, reason: "Request approval with a reason." });
-  const asked = await refundReturnThroughXendit(id, undefined, { reason: "Photo shows a broken seal" });
+  expect(await refundReturn(id)).toMatchObject({ ok: false, reason: "Request approval with a reason." });
+  const asked = await refundReturn(id, undefined, { reason: "Photo shows a broken seal" });
   expect(asked).toMatchObject({ ok: false, reason: "Waiting for approval", approvalId: expect.any(String) });
   expect(storefront.returnRefunds).toEqual([]);
   await signIn("mario");
   await decideApproval("Returns", (asked as { approvalId: string }).approvalId, "approve");
   await signIn("ana");
-  expect(await refundReturnThroughXendit(id, undefined, { approvalId: (asked as { approvalId: string }).approvalId })).toMatchObject({ ok: true });
+  expect(await refundReturn(id, undefined, { approvalId: (asked as { approvalId: string }).approvalId })).toMatchObject({ ok: true });
   expect(storefront.returnRefunds).toEqual([{ id, staffId: "ana", staffName: "mario Person" }]);
+});
+
+it("Refunded…: a Manager who sent the money by hand opens the refund, the IMS write-off and marks it Refunded in one step (2026-12-13)", async () => {
+  const id = await readyForRefund();
+  await signIn("mario");
+  const proof = storage.readyEvidence("Returns", PNG, "mario");
+  expect(await refundReturnByHand(id, { amount: "1,500.00", reference: "GC-778899", proof })).toMatchObject({ ok: true, refund: { status: "manual-done", manualReference: "GC-778899" } });
+  expect(storefront.returnRefunds).toEqual([{ id, staffId: "mario", staffName: "mario Person" }]);
+  expect(storefront.imsWriteOffs).toEqual([{ id, staffName: "mario Person" }]);
+  expect(storefront.manualRefunds).toEqual([expect.objectContaining({ refundId: `ref_return_${id}`, amountInCentavos: 150000, reference: "GC-778899", recordedByName: "mario Person" })]);
+  expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "refund.sent_by_hand", module: "Returns" }));
+});
+
+it("Refunded… refuses a missing reference or screenshot before opening anything", async () => {
+  const id = await readyForRefund();
+  await signIn("mario");
+  expect(await refundReturnByHand(id, { amount: "1500", reference: "", proof: "x" })).toEqual({ ok: false, reason: "Enter the reference number, 4 to 100 characters." });
+  expect(await refundReturnByHand(id, { amount: "1500", reference: "GC-778899", proof: "" })).toEqual({ ok: false, reason: "Attach a screenshot of the transfer." });
+  expect(storefront.returnRefunds).toEqual([]);
+  expect(storefront.manualRefunds).toEqual([]);
 });
 
 it("refuses a Return that is not ready for its refund", async () => {
   const id = await requested();
   await signIn("mario");
-  expect(await refundReturnThroughXendit(id)).toMatchObject({ ok: false, reason: expect.stringContaining("not ready") });
+  expect(await refundReturn(id)).toMatchObject({ ok: false, reason: expect.stringContaining("not ready") });
   expect(storefront.returnRefunds).toEqual([]);
   void getApprovalRequests;
 });
@@ -171,7 +191,7 @@ it("courier damage: a Manager declines with the policy reason and a Ticket opens
 it("an approved refund of goods that do not come back opens the IMS Stock Write-Off, named after the approving Manager", async () => {
   const id = await readyForRefund();
   await signIn("mario");
-  expect(await refundReturnThroughXendit(id)).toMatchObject({ ok: true });
+  expect(await refundReturn(id)).toMatchObject({ ok: true });
   expect(storefront.imsWriteOffs).toEqual([{ id, staffName: "mario Person" }]);
   const [item] = await db.sql`select ims_write_off_state, ims_write_off_number from order_return_items where return_id = ${id}`;
   expect(item).toMatchObject({ ims_write_off_state: "sent", ims_write_off_number: "SWO-2026-0010" });
@@ -182,7 +202,7 @@ it("a write-off IMS refuses never undoes the refund; only a Manager retries it",
   const id = await readyForRefund();
   storefront.imsRefusal = "Lot UBE-999 is not in the shop Warehouse.";
   await signIn("mario");
-  expect(await refundReturnThroughXendit(id)).toMatchObject({ ok: true });
+  expect(await refundReturn(id)).toMatchObject({ ok: true });
   expect(storefront.returnRefunds).toHaveLength(1);
   const [failed] = await db.sql`select ims_write_off_state, ims_write_off_error from order_return_items where return_id = ${id}`;
   expect(failed).toEqual({ ims_write_off_state: "failed", ims_write_off_error: "Lot UBE-999 is not in the shop Warehouse." });
@@ -205,6 +225,6 @@ it("a declined Return never reaches IMS", async () => {
   const id = await requested();
   await db.sql`update order_returns set status = 'declined' where id = ${id}`;
   await signIn("mario");
-  expect(await refundReturnThroughXendit(id)).toMatchObject({ ok: false });
+  expect(await refundReturn(id)).toMatchObject({ ok: false });
   expect(storefront.imsWriteOffs).toEqual([]);
 });

@@ -6,7 +6,6 @@ import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { decideApproval } from "@/features/approvals/actions";
-import { orderLabel } from "@/features/customer-profiles/rules";
 import { formatPesos } from "@/features/customer-profiles/format";
 import type { ShopRole } from "@/lib/portal/roles";
 import type { LossReason } from "@/lib/storefront";
@@ -25,7 +24,7 @@ const STEPS = [
   ["Decide what happens to the stock", "The result goes to the stock system"],
 ];
 
-interface Props { id: number; total: number; paymentMethod: string; role?: ShopRole | null; state: CancellationState | null }
+interface Props { id: number; total: number; paymentMethod: string; role?: ShopRole | null; state: CancellationState | null; fulfillmentMethod?: string | null }
 
 function Steps() {
   return (
@@ -68,16 +67,14 @@ function Request({ id, role }: { id: number; role?: ShopRole | null }) {
   );
 }
 
-/** What Xendit sends back, and the delivery fee kept after a failed delivery the Customer caused. */
+/** What the Manager sends back by hand (2026-12-13), and the delivery fee kept after a failed delivery the Customer caused. */
 function refundLine(state: CancellationState, paymentMethod: string, total: number): string {
   const kept = state.feeKept;
-  const to = `the Customer's ${orderLabel(paymentMethod)}`;
+  void paymentMethod;
   const amount = refundOf(state, total);
   const keptNote = kept ? ` The delivery fee of ${formatPesos(kept.amount)} is kept: ${kept.reason}.` : "";
   if (amount === 0) return `Nothing is left to refund: earlier refunds already returned what was paid.${keptNote}`;
-  return kept
-    ? `Xendit refunds ${formatPesos(amount)} to ${to}.${keptNote}`
-    : `Xendit refunds ${formatPesos(amount)} to ${to}, the way it was paid. No proof needed.`;
+  return `A refund of ${formatPesos(amount)} opens. Send it by hand to the Customer's account, then mark it Refunded on the Order.${keptNote}`;
 }
 
 /** The refund the storefront will send; the Order total less a kept fee when it could not be read. */
@@ -136,7 +133,7 @@ const LOSS_REASONS: readonly (readonly [LossReason, string])[] = [
 ];
 
 /**
- * After approval the Manager picks the stock outcome; a prepaid Order is refunded through Xendit when it is cancelled.
+ * After approval the Manager picks the stock outcome; a prepaid Order's refund opens when it is cancelled, to be sent by hand.
  * Written-off goods, and goods that never came back, are recorded in IMS as a company loss (epic-crms#913).
  */
 function Settle({ id, state, paymentMethod, total }: { id: number; state: CancellationState; paymentMethod: string; total: number }) {
@@ -155,7 +152,7 @@ function Settle({ id, state, paymentMethod, total }: { id: number; state: Cancel
       run={() => outcome === "never"
         ? settleDispatchedCancellation(id, state.requestId, "write-off", undefined, {}, lossReason)
         : settleDispatchedCancellation(id, state.requestId, outcome)}
-      successMessage={prepaid ? `Order #${id} is cancelled. ${formatPesos(refundOf(state, total))} is on its way back to the Customer; follow it in Transactions.` : `Order #${id} is cancelled.`}
+      successMessage={prepaid ? `Order #${id} is cancelled. A ${formatPesos(refundOf(state, total))} refund is open: send it by hand, then mark it Refunded on the Order.` : `Order #${id} is cancelled.`}
     >
       <fieldset className="space-y-2">
         <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>What happens to the stock?</legend>
@@ -192,7 +189,7 @@ function Settle({ id, state, paymentMethod, total }: { id: number; state: Cancel
 }
 
 /** The cancel-after-dispatch action and its status on a dispatched Order. */
-export function CancelDispatched({ id, total, paymentMethod, role, state }: Props) {
+export function CancelDispatched({ id, total, paymentMethod, role, state, fulfillmentMethod }: Props) {
   const manager = role === "manager";
   const can = manager || role === "staff";
   if (state?.status === "waiting-manager" || state?.status === "waiting-ceo") {
@@ -203,6 +200,8 @@ export function CancelDispatched({ id, total, paymentMethod, role, state }: Prop
     return manager ? <Settle id={id} state={state} paymentMethod={paymentMethod} total={total} /> : <span className={PILL}>Approved, a Manager settles it</span>;
   }
   if (state?.status === "declined") return null;
+  // A delivery that is out has no Cancel (owner's decision, 2026-12-13): Failed delivery opens its cancellation and refund.
+  if (fulfillmentMethod === "delivery") return null;
   return can ? <Request id={id} role={role} /> : null;
 }
 

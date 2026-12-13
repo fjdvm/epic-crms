@@ -1,8 +1,9 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ReturnDetailView } from "@/features/returns/return-detail";
 import { loadReturnDetail } from "@/features/returns/returns";
+import { pendingManualRefund, refundAccountFor } from "@/features/returns/refund-account";
 import { fetchReturnPhoto } from "@/features/returns/photo-bytes";
 import { keptFlagExplanation } from "@/features/returns/return-flag-explain";
 import { currentAutomaticChecks } from "@/features/settings/automatic-checks-server";
@@ -30,6 +31,8 @@ async function viewUrl(fileId: string): Promise<string | null> {
 export default async function ReturnPage({ params }: { params: Promise<{ id: string }> }) {
   const staff = await requireModule(RETURNS_MODULE);
   const role = shopRole(staff.role);
+  // Refund requests are for Manager-level Roles only (owner's decision, 2026-12-13).
+  if (role !== "manager") redirect("/");
 
   const { id } = await params;
   if (!/^\d{1,9}$/.test(id)) notFound();
@@ -65,6 +68,12 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
     detail.refundProofFileId ? viewUrl(detail.refundProofFileId) : undefined,
   ]);
 
+  // Where a Manager sends the refund by hand (2026-12-13): the open refund's account, or the one the storefront will choose.
+  const refundAccount = role === "manager" && ["approved", "goods received"].includes(detail.status)
+    ? ((await pendingManualRefund(ticketsDatabase(), { kind: "return", returnId: detail.id }))?.account
+      ?? await refundAccountFor(ticketsDatabase(), { orderId: detail.orderId, returnId: detail.id }))
+    : null;
+
   // Photos not yet fingerprinted are done now; a failure here only means no flag, never an error page.
   const flags = await (async () => {
     await fingerprintReturnPhotos(ticketsDatabase(), crmsDatabase(), fetchReturnPhoto, [detail.id]);
@@ -76,9 +85,9 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
     return undefined;
   });
 
-  // Staff never see the AI-written explanation; a read failure just leaves it out.
+  // Only Manager-level Roles reach this page; a read failure just leaves the explanation out.
   const flagExplanations: Partial<Record<"frequent-returns" | "similar-photo", string>> = {};
-  if (role && role !== "staff") {
+  {
     for (const flag of flags ?? []) {
       const kept = await keptFlagExplanation(crmsDatabase(), detail.id, flag.rule).catch(() => null);
       if (kept) flagExplanations[flag.rule] = kept;
@@ -95,6 +104,7 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
         deliveryPhotoUrl={deliveryPhotoUrl}
         videoUrl={videoUrl}
         refundProofUrl={refundProofUrl}
+        refundAccount={refundAccount}
         role={role}
         requests={returnRequests}
         destinationRequest={destinationRequest}

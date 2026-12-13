@@ -29,12 +29,12 @@ vi.mock("@/features/returns/return-lots-section", async () => {
   return { ReturnLotsSection: (props: Parameters<typeof ReturnLots>[0]) => <ReturnLots {...props} checks={undefined} /> };
 });
 vi.mock("@/features/returns/lot-actions", () => ({ retryReturnWriteOff: vi.fn() }));
-vi.mock("@/features/returns/xendit-refund-actions", () => ({ refundReturnThroughXendit: vi.fn() }));
+vi.mock("@/features/returns/refund-return-actions", () => ({ refundReturn: vi.fn(), refundReturnByHand: vi.fn() }));
 vi.mock("@/features/orders/actions", () => ({ resendStatusEmail: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
 import { resendStatusEmail } from "@/features/orders/actions";
-import { refundReturnThroughXendit } from "@/features/returns/xendit-refund-actions";
+import { refundReturnByHand } from "@/features/returns/refund-return-actions";
 import { approveReturn, changeRefundDestination, declineReturn, decideReturn, markReturnGoodsReceived } from "@/features/returns/actions";
 import { selectOption } from "./select-option";
 
@@ -137,8 +137,8 @@ describe("the Return detail", () => {
   it.each([
     ["requested", null, ["Decide request"]],
     ["approved", true, ["Mark goods received"]],
-    ["approved", false, ["Refund through Xendit"]],
-    ["goods received", true, ["Refund through Xendit", "Save inspection"]],
+    ["approved", false, ["Refunded…"]],
+    ["goods received", true, ["Refunded…", "Save inspection"]],
     ["refunded", true, []],
     ["replaced", true, []],
     ["declined", null, []],
@@ -359,14 +359,14 @@ describe("deciding a Return", () => {
 describe("a refund over the Approval limit", () => {
   it("has no CEO step: a Manager goes straight to the refund steps, and an approved request is carried out", () => {
     render(<ReturnDetailView detail={detail({ status: "approved", goodsRequired: false, finalResolution: "refund" })} imageUrls={[]} />);
-    expect(buttons()).toEqual(["Refund through Xendit"]);
+    expect(buttons()).toEqual(["Refunded…"]);
     expect(screen.queryByText(/CEO/)).toBeNull();
     cleanup();
 
     const approved = { id: "a1", action: "return.refund" as const, targetId: "15", amountInCentavos: 600000, limitInCentavos: 500000, reason: "Whole order spoiled",
       requesterId: "mario", requesterName: "Mario", status: "approved", requestedAt: new Date().toISOString(), managerName: "Mario", ceoName: "Owner", declineReason: null };
     render(<ReturnDetailView detail={detail({ status: "approved", goodsRequired: false, finalResolution: "refund" })} imageUrls={[]} requests={[approved]} />);
-    expect(buttons()).toEqual(["Refund through Xendit"]);
+    expect(buttons()).toEqual(["Refunded…"]);
   });
 });
 
@@ -385,28 +385,47 @@ describe("goods received and refunded", () => {
   const refundable = () => detail({ status: "goods received", goodsRequired: true, finalResolution: "refund", items: [{ orderLineId: 1, product: "Smooth tub", size: "250g", quantity: 2, price: 10_950, condition: "sellable" }] });
   const dialog = () => within(screen.getByRole("alertdialog"));
 
-  it("asks before refunding through Xendit, and waits for the server", async () => {
-    vi.mocked(refundReturnThroughXendit).mockResolvedValue({ ok: true } as never);
+  /** Fills the Refunded dialog: the amount sent, the reference number and the screenshot. */
+  function fillRefunded(amount = "219") {
+    fireEvent.change(dialog().getByLabelText(/Amount sent/), { target: { value: amount } });
+    fireEvent.change(dialog().getByLabelText(/Reference number/), { target: { value: "GC-778899" } });
+    fireEvent.change(dialog().getByLabelText("Transfer screenshot"), { target: { files: [new File(["x"], "proof.png", { type: "image/png" })] } });
+  }
+
+  it("asks for the amount sent, the reference number and the screenshot before marking Refunded, and waits for the server (2026-12-13)", async () => {
+    vi.mocked(refundReturnByHand).mockResolvedValue({ ok: true } as never);
     view(refundable());
 
-    fireEvent.click(screen.getByRole("button", { name: "Refund through Xendit" }));
-    expect(refundReturnThroughXendit).not.toHaveBeenCalled();
-    fireEvent.click(dialog().getByRole("button", { name: "Refund ₱219.00" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refunded…" }));
+    expect(dialog().getByText("Approved: ₱219.00.")).toBeTruthy();
+    const confirm = () => dialog().getByRole("button", { name: "Mark refunded" }) as HTMLButtonElement;
+    expect(confirm().disabled).toBe(true);
+    fillRefunded();
+    expect(confirm().disabled).toBe(false);
+    fireEvent.click(confirm());
 
-    await waitFor(() => expect(refundReturnThroughXendit).toHaveBeenCalledWith(15, undefined, {}));
+    await waitFor(() => expect(refundReturnByHand).toHaveBeenCalledWith(15, { amount: "219", reference: "GC-778899", proof: "confirmed-image" }, undefined, {}));
+  });
+
+  it("shows the Manager the Customer's account in full to send the money to", () => {
+    render(<ReturnDetailView detail={refundable()} imageUrls={[]} refundAccount={{ method: "gcash", accountName: "Maria Santos", accountNumber: "09171234567", bankName: null, source: "contact-number" }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Refunded…" }));
+    expect(dialog().getByText("GCash 09171234567")).toBeTruthy();
+    expect(dialog().getByText("The Customer's account phone")).toBeTruthy();
   });
 
   it("offers a Manager the Delivery fee for a wrong or defective item, needing a reason, and sends it with the refund", async () => {
-    vi.mocked(refundReturnThroughXendit).mockResolvedValue({ ok: true } as never);
+    vi.mocked(refundReturnByHand).mockResolvedValue({ ok: true } as never);
     view({ ...refundable(), reason: "wrong item", orderDeliveryFee: 15_000, deliveryFeeRefundable: true });
 
-    fireEvent.click(screen.getByRole("button", { name: "Refund through Xendit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refunded…" }));
     fireEvent.click(dialog().getByRole("checkbox", { name: /Also refund the Delivery fee/ }));
-    expect((dialog().getByRole("button", { name: "Refund ₱369.00" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(dialog().getByText("Approved: ₱369.00.")).toBeTruthy();
     fireEvent.change(dialog().getByLabelText(/Why the Delivery fee comes back/), { target: { value: "Shop sent the wrong flavour" } });
-    fireEvent.click(dialog().getByRole("button", { name: "Refund ₱369.00" }));
+    fillRefunded("369");
+    fireEvent.click(dialog().getByRole("button", { name: "Mark refunded" }));
 
-    await waitFor(() => expect(refundReturnThroughXendit).toHaveBeenCalledWith(15, "Shop sent the wrong flavour", {}));
+    await waitFor(() => expect(refundReturnByHand).toHaveBeenCalledWith(15, { amount: "369", reference: "GC-778899", proof: "confirmed-image" }, "Shop sent the wrong flavour", {}));
   });
 
   it("shows Items, Delivery fee and Total before approval, noting a Delivery fee a Manager may add", () => {
@@ -418,40 +437,44 @@ describe("goods received and refunded", () => {
 
   it("offers no Delivery fee when it cannot be refunded", () => {
     view(refundable());
-    fireEvent.click(screen.getByRole("button", { name: "Refund through Xendit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refunded…" }));
     expect(screen.queryByRole("checkbox", { name: /Delivery fee/ })).toBeNull();
   });
 
   it("shows a refusal as an error and never as success", async () => {
-    vi.mocked(refundReturnThroughXendit).mockResolvedValue({ ok: false, reason: "This Return is not ready for its refund; refresh it before trying again." });
+    vi.mocked(refundReturnByHand).mockResolvedValue({ ok: false, reason: "This Return is not ready for its refund; refresh it before trying again." });
     view(refundable());
 
-    fireEvent.click(screen.getByRole("button", { name: "Refund through Xendit" }));
-    fireEvent.click(dialog().getByRole("button", { name: "Refund ₱219.00" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refunded…" }));
+    fillRefunded();
+    fireEvent.click(dialog().getByRole("button", { name: "Mark refunded" }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("This Return is not ready for its refund; refresh it before trying again."));
     expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("treats an action that never answers as a failure", async () => {
-    vi.mocked(refundReturnThroughXendit).mockRejectedValue(new Error("offline"));
+    vi.mocked(refundReturnByHand).mockRejectedValue(new Error("offline"));
     view(refundable());
 
-    fireEvent.click(screen.getByRole("button", { name: "Refund through Xendit" }));
-    fireEvent.click(dialog().getByRole("button", { name: "Refund ₱219.00" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refunded…" }));
+    fillRefunded();
+    fireEvent.click(dialog().getByRole("button", { name: "Mark refunded" }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(toast.success).not.toHaveBeenCalled();
   });
 });
 
-describe("Refund through Xendit dialog", () => {
-  it("says how much Xendit sends back and that the Return becomes Refunded once Xendit confirms", () => {
+describe("Refunded dialog", () => {
+  it("says to send the money outside the system first, shows the approved amount, and names no Xendit", () => {
     render(<ReturnActions id={15} number="RMA-15" status="goods received" goodsRequired preferredResolution="refund" finalResolution="refund"
       refund={{ customerName: "Maria Santos", amount: 39_900, paymentMethod: "maya", items: [{ name: "Ube Halaya · Tub", quantity: 1 }] }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Refund through Xendit" }));
-    const dialog = screen.getByRole("alertdialog", { name: "Refund RMA-15 through Xendit?" });
-    expect(within(dialog).getByText(/Xendit sends ₱399\.00 back to how the Customer paid/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Refunded…" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Mark RMA-15 Refunded?" });
+    expect(within(dialog).getByText(/Send the money outside the system first/)).toBeTruthy();
+    expect(within(dialog).getByText("Approved: ₱399.00.")).toBeTruthy();
+    expect(dialog.textContent).not.toContain("Xendit");
   });
 });
 

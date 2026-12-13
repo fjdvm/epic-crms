@@ -184,7 +184,7 @@ export function OrderDetailView({
                     Failed delivery
                   </Link>
                 )}
-                <CancelDispatched id={order.id} total={order.total} paymentMethod={order.paymentMethod} role={role} state={cancellation} />
+                <CancelDispatched id={order.id} total={order.total} paymentMethod={order.paymentMethod} role={role} state={cancellation} fulfillmentMethod={order.fulfillmentMethod} />
               </LiveWhen>
             )}
             {cancelRequest?.status === "waiting" ? (

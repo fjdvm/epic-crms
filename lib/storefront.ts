@@ -28,12 +28,19 @@ export type OrderStatusUpdate =
   /** A manual booking is proven by the courier's own delivery page (owner's decision, 2026-12-06); Lalamove's are marked delivered by Lalamove. */
   | { status: "delivered"; deliveryProofUrl: string; codCollection?: CodCollection; deliveryFeeInCentavos?: never; courier?: never }
   | { status: "paid"; staffId: string; staffName: string; approvedAnyway?: { reason: string }; deliveryFeeInCentavos?: never; courier?: never };
-/** One refund as the storefront keeps it (`order_refunds`). Xendit sends the money; its webhook settles it. */
+/**
+ * One refund as the storefront keeps it (`order_refunds`). Since 2026-12-13 a Manager sends it by hand and marks it Refunded
+ * (rail "manual"); older ones went through Xendit, whose webhook settled them.
+ */
 export interface StorefrontRefund {
   id: string; orderId: number; source: "cancellation" | "dispatched-cancellation" | "return"; sourceId: string; amountInCentavos: number;
   rail: "xendit-refund" | "xendit-payout" | "manual"; status: "waiting-destination" | "pending" | "succeeded" | "failed" | "manual-done";
   xenditId: string | null; destinationMethod: "gcash" | "maya" | "bank-transfer" | null; destinationMasked: string | null; failureReason: string | null;
   approvedByName: string; createdAt: string; settledAt: string | null;
+  /** The full account a Manager sends it to; only Manager-level screens show the whole number. */
+  destination?: { method: "gcash" | "maya" | "bank-transfer"; accountName: string; accountNumber: string; bankName: string | null; source: "request" | "saved" | "contact-number" | null } | null;
+  /** The transfer's reference number and who marked it Refunded. */
+  manualReference?: string | null; recordedByName?: string | null;
 }
 const REFUND_STATUSES = ["waiting-destination", "pending", "succeeded", "failed", "manual-done"] as const;
 /** Text the storefront may leave out: kept when it is text, otherwise null. */
@@ -53,6 +60,12 @@ const REFUND = z.looseObject({
   destinationMasked: optionalText,
   settledAt: optionalText,
   failureReason: optionalText.transform((text) => (text === null ? null : upstream(text, "Xendit refused the refund."))),
+  destination: z.object({
+    method: z.enum(["gcash", "maya", "bank-transfer"]), accountName: z.string().max(200), accountNumber: z.string().max(60),
+    bankName: z.string().max(200).nullable(), source: z.enum(["request", "saved", "contact-number"]).nullable().catch(null),
+  }).nullable().catch(null).optional(),
+  manualReference: optionalText.optional(),
+  recordedByName: optionalText.optional(),
 });
 /** A refund the storefront sent back, checked field by field; null when it is not one. */
 export function parseRefund(value: unknown): StorefrontRefund | null {
@@ -969,8 +982,8 @@ export function checkStorefrontRefund(id: string) {
 export function payStorefrontRefundToAccount(id: string) {
   return refundRequest(`/api/internal/refunds/${encodeURIComponent(id)}/payout`, {});
 }
-/** Records a refund Xendit could not send as sent by hand, with its proof and transfer reference. */
-export function recordStorefrontManualRefund(id: string, input: { proofFileId: string; reference: string; recordedByName: string }) {
+/** Marks a refund Refunded after a Manager sent it by hand (2026-12-13): the amount sent, the reference number and the screenshot. */
+export function recordStorefrontManualRefund(id: string, input: { amountInCentavos: number; proofFileId: string; reference: string; recordedByName: string }) {
   return refundRequest(`/api/internal/refunds/${encodeURIComponent(id)}/manual`, input);
 }
 

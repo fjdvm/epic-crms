@@ -634,12 +634,12 @@ describe("Order detail packing", () => {
 const MOVES = ["Pack order", "Mark as dispatched", "Mark as delivered"];
 
 describe("the Fulfilment Module's moves on an Order's detail", () => {
-  it("hides Failed delivery and Cancel order the moment Mark as delivered is confirmed, and brings them back with the reason on a refusal", async () => {
+  it("hides Failed delivery the moment Mark as delivered is confirmed, and brings it back with the reason on a refusal; a delivery never offers Cancel order", async () => {
     let answer!: (result: Awaited<ReturnType<typeof deliverOrder>>) => void;
     vi.mocked(deliverOrder).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
     render(<OrderDetailView order={detail({ status: "dispatched" })} modules={FULFILMENT} role="manager" />);
     expect(screen.getByRole("link", { name: "Failed delivery" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Cancel order" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Mark as delivered" }));
     giveLink(screen.getByRole("alertdialog"));
@@ -652,7 +652,7 @@ describe("the Fulfilment Module's moves on an Order's detail", () => {
     await act(async () => answer({ ok: false, reason }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(reason));
     expect(screen.getByRole("link", { name: "Failed delivery" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Cancel order" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull();
   });
 
   it("offers the next move for each status", () => {

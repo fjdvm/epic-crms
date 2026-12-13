@@ -270,8 +270,18 @@ it("a changed Admin limit applies to failed-delivery requests, and module revoca
   expect(storefront.requests).toBe(requests);
 });
 
+it("a dispatched delivery is never cancelled by hand: Failed delivery opens its cancellation (2026-12-13)", async () => {
+  await db.sql`update orders set status = 'dispatched', fulfillment_method = 'delivery', payment_method = 'gcash' where id = 1`;
+  for (const person of ["ana", "mario"]) {
+    await signIn(person);
+    const requests = storefront.requests;
+    expect(await requestDispatchedCancellation(1, "Other: Customer asked to stop delivery")).toEqual({ ok: false, reason: "This delivery is already out. Record a failed delivery instead." });
+    expect(storefront.requests).toBe(requests);
+  }
+});
+
 it("a Staff cancellation request waits for a Manager without cancelling or handling stock", async () => {
-  await db.sql`update orders set status = 'dispatched', payment_method = 'cash-on-delivery' where id = 1`;
+  await db.sql`update orders set status = 'dispatched', fulfillment_method = 'pickup', payment_method = 'cash-on-delivery' where id = 1`;
   await signIn("ana");
   const pending = await requestDispatchedCancellation(1, "Other: Customer asked to stop delivery");
   expect(pending).toMatchObject({ ok: false, reason: "Waiting for approval", status: "waiting-manager" });
@@ -281,7 +291,7 @@ it("a Staff cancellation request waits for a Manager without cancelling or handl
 });
 
 it("a declined cancellation is reopened when Staff or a Manager ask again, and a Manager can then approve it", async () => {
-  await db.sql`update orders set status = 'dispatched', payment_method = 'cash-on-delivery' where id = 1`;
+  await db.sql`update orders set status = 'dispatched', fulfillment_method = 'pickup', payment_method = 'cash-on-delivery' where id = 1`;
   await signIn("ana");
   const first = await requestDispatchedCancellation(1, "Other: Customer asked to stop delivery");
   if (!("approvalId" in first) || !first.approvalId) throw new Error("Expected Manager approval");
@@ -304,7 +314,7 @@ it("a declined cancellation is reopened when Staff or a Manager ask again, and a
 });
 
 it("a decline the storefront has not received yet is never taken for a reopen", async () => {
-  await db.sql`update orders set status = 'dispatched', payment_method = 'cash-on-delivery' where id = 1`;
+  await db.sql`update orders set status = 'dispatched', fulfillment_method = 'pickup', payment_method = 'cash-on-delivery' where id = 1`;
   await signIn("ana");
   const first = await requestDispatchedCancellation(1, "Other: Customer asked to stop delivery");
   if (!("approvalId" in first) || !first.approvalId) throw new Error("Expected Manager approval");
@@ -319,7 +329,7 @@ it("a decline the storefront has not received yet is never taken for a reopen", 
 });
 
 async function cancellation(amount = 10000, method = "cash-on-delivery") {
-  await db.sql`update orders set status = 'dispatched', payment_method = ${method} where id = 1`;
+  await db.sql`update orders set status = 'dispatched', fulfillment_method = 'pickup', payment_method = ${method} where id = 1`;
   await db.sql`insert into order_lines (order_id, product_name, price_in_centavos, quantity) values (1,'Cake',${amount},1)`;
   await signIn("ana");
   const pending = await requestDispatchedCancellation(1, "Other: Customer requested cancellation");

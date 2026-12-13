@@ -10,7 +10,7 @@ vi.mock("@/features/approvals/actions", () => ({ decideApproval: vi.fn() }));
 vi.mock("@/features/returns/actions", () => ({
   approveReturn: vi.fn(), declineReturn: vi.fn(), decideReturn: vi.fn(), requestReturnDecision: vi.fn(), markReturnGoodsReceived: vi.fn(),
 }));
-vi.mock("@/features/returns/xendit-refund-actions", () => ({ refundReturnThroughXendit: vi.fn() }));
+vi.mock("@/features/returns/refund-return-actions", () => ({ refundReturn: vi.fn(), refundReturnByHand: vi.fn() }));
 
 import { ApprovalsList } from "@/features/approvals/approvals-list";
 import { decideApproval } from "@/features/approvals/actions";
@@ -93,10 +93,10 @@ describe("Staff Request approval", () => {
     expect(screen.queryByRole("button", { name: "Request approval · decide return" })).toBeNull();
   });
 
-  it("lets Staff finish an approved refund through Xendit with that approval, with no proof to save", async () => {
+  it("an approved Staff refund request waits for a Manager to send it by hand (2026-12-13)", async () => {
     render(<ReturnActions id={15} number="RMA-15" status="approved" goodsRequired={false} preferredResolution="refund" finalResolution="refund" role="staff" requests={[request({ status: "approved" })]} />);
-    expect(screen.getByRole("button", { name: "Refund through Xendit" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Save refund proof" })).toBeNull();
+    expect(screen.getByText("Approved · a Manager sends the refund")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Refunded…" })).toBeNull();
   });
 
   it("shows no actions to an unknown Role", () => {

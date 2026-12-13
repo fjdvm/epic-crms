@@ -10,8 +10,10 @@ export class FakeStorefront {
   refusal: string | null = null;
   unavailable = false;
   requests = 0;
-  /** Each Return refund CREOMS asked the storefront to send through Xendit. */
+  /** Each Return refund CREOMS asked the storefront to open (sent by hand since 2026-12-13). */
   returnRefunds: { id: number; staffId: string; staffName: string; deliveryFeeReason?: string }[] = [];
+  /** Each refund a Manager marked Refunded after sending it by hand: the amount sent, reference and screenshot. */
+  manualRefunds: { refundId: string; amountInCentavos: number; reference: string; proofFileId: string; recordedByName: string }[] = [];
   /** IMS write-offs the storefront was asked to open, and the refusal IMS gives (an unknown lot). */
   imsWriteOffs: { id: number; staffName: string }[] = [];
   imsRefusal: string | null = null;
@@ -300,6 +302,20 @@ export class FakeStorefront {
         return Response.json({ id, requestId: r.id, status: r.status === "waiting-manager" ? r.approval_status : r.status }, { status: 202 });
       });
     }
+    const manualRefund = new URL(request.url).pathname.match(/^\/api\/internal\/refunds\/([^/]+)\/manual$/);
+    // Refunds use their own scoped credential (refunds:write), as on the storefront.
+    if (manualRefund && request.method === "POST") {
+      const claims = JSON.parse(Buffer.from(request.headers.get("authorization")?.split(".")[1] ?? "", "base64url").toString() || "{}");
+      if (claims.aud !== "brenraphaels-refunds") return Response.json({ error: "Unauthorized" }, { status: 401 });
+      if (this.refusal) return Response.json({ error: this.refusal }, { status: 409 });
+      const refundId = decodeURIComponent(manualRefund[1]), input = await request.json();
+      this.manualRefunds.push({ refundId, ...input });
+      const returnId = refundId.match(/^ref_return_(\d+)$/)?.[1];
+      if (returnId) await this.sql`update order_returns set status = 'refunded', refunded_at = now(), refund_reference = ${input.reference}, refund_amount_in_centavos = ${input.amountInCentavos} where id = ${Number(returnId)}`;
+      return Response.json({ refund: { id: refundId, orderId: 1, source: returnId ? "return" : "cancellation", sourceId: returnId ?? "order-1", amountInCentavos: input.amountInCentavos, rail: "manual",
+        status: "manual-done", xenditId: null, destinationMethod: "gcash", destinationMasked: null, failureReason: null, approvedByName: input.recordedByName, createdAt: new Date().toISOString(), settledAt: new Date().toISOString(),
+        manualReference: input.reference, recordedByName: input.recordedByName } });
+    }
     const returnRequest = new URL(request.url).pathname.match(/^\/api\/orders\/(\d+)\/returns$/);
     if (returnRequest && request.method === "POST") return this.requestReturn(request, Number(returnRequest[1]));
     const returnDecision = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/status$/);
@@ -344,8 +360,8 @@ export class FakeStorefront {
       const ready = r && r.final_resolution === "refund" && ((r.status === "approved" && r.goods_required === false) || r.status === "goods received");
       if (!ready) return Response.json({ error: "This Return is not waiting for a refund." }, { status: 409 });
       this.returnRefunds.push({ id, ...input });
-      return Response.json({ refund: { id: `ref_return_${id}`, orderId: r.order_id, source: "return", sourceId: String(id), amountInCentavos: r.amount_in_centavos, rail: "xendit-refund",
-        status: "pending", xenditId: "rfd_fake", destinationMethod: "gcash", destinationMasked: null, failureReason: null, approvedByName: input.staffName, createdAt: new Date().toISOString(), settledAt: null } });
+      return Response.json({ refund: { id: `ref_return_${id}`, orderId: r.order_id, source: "return", sourceId: String(id), amountInCentavos: r.amount_in_centavos, rail: "manual",
+        status: "pending", xenditId: null, destinationMethod: "gcash", destinationMasked: null, failureReason: null, approvedByName: input.staffName, createdAt: new Date().toISOString(), settledAt: null } });
     }
     const imsWriteOff = new URL(request.url).pathname.match(/^\/api\/internal\/returns\/(\d+)\/ims-write-off$/);
     if (imsWriteOff && request.method === "POST") {

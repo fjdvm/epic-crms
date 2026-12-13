@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { shopRole } from "@/lib/portal/roles";
 import { Suspense } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -41,7 +43,9 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Sear
 }
 
 async function ReturnsData({ params }: { params: ReturnListParams }) {
-  await requireModule(RETURNS_MODULE);
+  const staff = await requireModule(RETURNS_MODULE);
+  // Refund requests are for Manager-level Roles only (owner's decision, 2026-12-13).
+  if (shopRole(staff.role) !== "manager") redirect("/");
 
   const [result, stats] = await Promise.all([
     loadRefundRequests(ticketsDatabase, crmsDatabase, { tab: params.tab, page: params.page }),

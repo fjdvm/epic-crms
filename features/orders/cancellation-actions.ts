@@ -17,6 +17,8 @@ import { auditLossWriteOffs } from "./loss-write-offs";
 import { gatewayFileStorage } from "@/lib/gateway";
 import { validShopCancelReason } from "./cancel-reasons";
 
+/** Why a dispatched delivery has no Cancel (owner's decision, 2026-12-13). */
+const DELIVERY_OUT = "This delivery is already out. Record a failed delivery instead.";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function requestDispatchedCancellation(id: number, reason: string, aiDrafted?: boolean): Promise<CancellationResult | ApprovalResult> {
   const staff = await requireModule(FULFILMENT_MODULE);
@@ -29,6 +31,9 @@ export async function requestDispatchedCancellation(id: number, reason: string, 
   // Owner's request, 2026-12-13: the reason comes from the list (Other with a note), and the Customer is shown it.
   if (!validShopCancelReason(reason)) return refused({ ok: false, reason: "Pick a reason from the list. Other needs a note." });
   try {
+    // Owner's decision, 2026-12-13: a delivery that is out is never cancelled by hand. Failed delivery opens its cancellation.
+    const [order] = await database()<{ fulfillment_method: string | null }[]>`select fulfillment_method from public.orders where id = ${id}`;
+    if (order?.fulfillment_method === "delivery") return refused({ ok: false, reason: DELIVERY_OUT });
     const result = await changeDispatchedCancellation(id, { action: "request", reason: reason.trim() }, staff);
     if (!result.ok) return refused(result);
     // A request starts a Manager approval, so its event is a pending audit record (#743). The request id makes a replay one event;
