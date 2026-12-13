@@ -21,7 +21,7 @@ import type { MoveStatus } from "./fulfilment-moves";
 import { MoveRules } from "./move-rules";
 import { ViewToggle, type OrderListParams } from "./order-view-toggle";
 import { StatusMoveButton } from "./status-move";
-import { BulkContext, BulkMoveBar, bulkOrder, CardBulkCheckbox, useBulkSelection } from "./bulk-moves";
+import { BulkContext, BulkMoveBar, bulkOrder, CardBulkCheckbox, CardBulkOverlay, useBulkSelection } from "./bulk-moves";
 
 /**
  * The Orders page's card view. It is the Orders page's own board, kept apart from the Delivery page's so each can
@@ -38,6 +38,7 @@ function OrderCard({ order, canMove, onMove }: { order: FulfilmentOrder; canMove
       className={`${CLICKABLE_ROW} flex flex-col gap-1.5 rounded-xl border border-[#e6e1ee] bg-white p-3.5 leading-[normal]`}
     >
       <div className="flex flex-wrap items-center gap-2">
+        <CardBulkOverlay order={order} />
         <CardBulkCheckbox order={order} />
         <RowLink href={`/orders/${order.id}`} className="flex-1 text-sm font-semibold text-[#5b2a86]">
           #{order.id}
