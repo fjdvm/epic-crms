@@ -2,11 +2,10 @@ import { Suspense } from "react";
 
 import { readServiceLevels } from "@/features/tickets/service-level-store";
 import { crmsDatabase } from "@/lib/crms-db";
-import { CustomersByStageCard, CustomersByStageSkeleton } from "@/features/dashboard/customer-cards";
 import { BuyersCard, BuyersSkeleton } from "@/features/dashboard/breakdown-cards";
 import { PeriodPicker } from "@/features/dashboard/period-navigation";
 import {
-  PeriodBestSellers, PeriodBuyersTile, PeriodFiguresProvider, PeriodNewCustomers, PeriodOrdersTile, PeriodPayment,
+  PeriodBestSellers, PeriodBuyersTile, PeriodCustomers, PeriodFiguresProvider, PeriodOrdersTile, PeriodPayment,
   PeriodRatingTile, PeriodStatTile, type PeriodPromises,
 } from "@/features/dashboard/period-figures";
 import { hasAttentionQueue, type Attention } from "@/features/dashboard/attention";
@@ -35,11 +34,6 @@ async function MonthlySalesChart({ figures }: FigureProps) {
   if (!widget) return null;
 
   return <SalesChart widget={widget} format={formatPesos} />;
-}
-
-async function CustomersByStage({ figures }: FigureProps) {
-  const widget = await (await figures).customersByStage;
-  return widget ? <CustomersByStageCard widget={widget} /> : null;
 }
 
 async function BuyersSection({ figures }: FigureProps) {
@@ -79,8 +73,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     sales: show.sales, orders: show.orders, averageOrder: show.averageOrder,
     returningBuyers: show.returningBuyers, averageRating: show.averageRating,
     bestSellers: show.breakdowns, paymentAndReceiving: show.breakdowns,
-    newCustomers: show.customers, unverifiedLeads: show.customers,
+    newCustomers: show.customers, newCustomerList: show.customers, unverifiedLeads: show.customers,
   };
+  // As of today: streamed to the client card, never refetched on a period switch.
+  const stages = show.customers
+    ? figures.then(async (widgets) => (await widgets.customersByStage) ?? { ok: false as const }) : undefined;
   const periodWidgets: PeriodPromises = Object.fromEntries(PERIOD_WIDGETS.filter((key) => shown[key]).map((key) => [
     key, figures.then(async (widgets): Promise<unknown> => (await widgets[key]) ?? { ok: false }),
   ]));
@@ -129,12 +126,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
             </div>
           )}
           {show.customers && (
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
-              <Suspense fallback={<CustomersByStageSkeleton />}>
-                <CustomersByStage figures={figures} />
-              </Suspense>
-              <PeriodNewCustomers />
-            </div>
+            <PeriodCustomers stages={stages} />
           )}
         </>
       ) : (

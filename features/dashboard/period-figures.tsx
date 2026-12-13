@@ -5,7 +5,9 @@ import { createContext, Suspense, use, useContext, useMemo } from "react";
 import { formatPesos } from "@/features/customer-profiles/format";
 
 import { BestSellersCard, BestSellersSkeleton, PaymentCard, PaymentSkeleton } from "./breakdown-cards";
-import { NewCustomersCard, NewCustomersSkeleton } from "./customer-cards";
+import type { Breakdown } from "./breakdowns";
+import { CustomersCard } from "./customer-cards";
+import type { CustomersByStage } from "./customers";
 import type { PeriodWidgetKey, PeriodWidgets } from "./figures";
 import { PeriodNavigation } from "./period-navigation";
 import { periodKeyLabel } from "./period";
@@ -143,25 +145,22 @@ export function PeriodPayment() {
   return <Suspense fallback={<PaymentSkeleton />}><Payment promise={promise} /></Suspense>;
 }
 
-function NewCustomers({ widget, leads, periodLabel, allTime }: {
-  widget: Promise<Figure<"newCustomers">>;
-  leads: Promise<Figure<"unverifiedLeads">>;
-  periodLabel: string;
-  allTime: boolean;
-}) {
-  return <NewCustomersCard widget={use(widget)} leads={use(leads)} periodLabel={periodLabel} allTime={allTime} />;
-}
+const STAGES_FAILED: Promise<Breakdown<CustomersByStage>> = Promise.resolve(FAILED);
 
-export function PeriodNewCustomers() {
+/**
+ * The Customers card: the Stage tabs read the page's as-of-today figures, the New Customers tab the chosen period's,
+ * so a period change swaps only that tab's data and keeps the open tab and page.
+ */
+export function PeriodCustomers({ stages }: { stages?: Promise<Breakdown<CustomersByStage>> }) {
   const { preset } = useFigures();
-  const widget = useWidget("newCustomers");
+  const newCustomers = useWidget("newCustomers");
+  const newCustomerList = useWidget("newCustomerList");
   const leads = useWidget("unverifiedLeads");
-  const periodLabel = periodKeyLabel(preset);
-  if (!widget || !leads) return null;
-  return (
-    <Suspense fallback={<NewCustomersSkeleton periodLabel={periodLabel} />}>
-      <NewCustomers widget={widget} leads={leads} periodLabel={periodLabel} allTime={false} />
-    </Suspense>
+  const promises = useMemo(
+    () => newCustomers && newCustomerList && leads
+      ? { stages: stages ?? STAGES_FAILED, newCustomers, newCustomerList, leads } : null,
+    [stages, newCustomers, newCustomerList, leads],
   );
+  if (!promises) return null;
+  return <CustomersCard promises={promises} periodLabel={periodKeyLabel(preset)} />;
 }
-
