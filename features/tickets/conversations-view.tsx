@@ -8,12 +8,13 @@ import { Conversation } from "./conversation";
 import { ConversationInbox } from "./conversations-inbox";
 import { NotesProvider } from "./notes";
 import type { ChatScope, Conversations } from "./conversations";
-import { ClaimedBy, ClaimProvider } from "./claim";
+import { ClaimedBy, ClaimProvider, useClaim } from "./claim";
 import { HoldProvider, HoldSummary } from "./hold";
 import { TicketActions } from "./ticket-controls";
 import { AutoReplyToggle } from "./auto-reply-toggle";
 import { AUTO_OFF, type AutoReplyState } from "./auto-reply-store";
 import { ComposerModeProvider } from "./composer-mode";
+import { ClaimFromButton } from "./escalate-ui";
 import { TicketMoreMenu } from "./ticket-more-menu";
 
 export { ConversationInbox };
@@ -26,6 +27,8 @@ interface ChatProps {
   readOnly?: boolean;
   /** Tickets a Manager has already been asked about, so the menu does not offer Escalate again. */
   escalatedIds?: number[];
+  /** A Manager-level viewer (Admin, CEO and VP included): may Claim and Escalate a chat someone else holds. */
+  manager?: boolean;
   /** The open chat's Auto switch (#881). */
   autoReply?: AutoReplyState;
 }
@@ -39,9 +42,10 @@ export function ConversationChat({
   readOnly = false,
   escalatedIds = [],
   autoReply = AUTO_OFF,
+  manager = false,
 }: ChatProps & { selected: Conversations["selected"] }) {
   return selected ? (
-    <SelectedChat ticket={selected} viewerId={viewerId} viewerName={viewerName} readOnly={readOnly} escalated={escalatedIds.includes(selected.id)} autoReply={autoReply} />
+    <SelectedChat ticket={selected} viewerId={viewerId} viewerName={viewerName} readOnly={readOnly} escalated={escalatedIds.includes(selected.id)} autoReply={autoReply} manager={manager} />
   ) : (
     <section className="flex h-[30vh] w-full min-w-0 items-center justify-center p-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-auto">
       {query !== ""
@@ -73,7 +77,9 @@ function SelectedChat({
   readOnly,
   escalated,
   autoReply,
+  manager,
 }: {
+  manager: boolean;
   ticket: NonNullable<Conversations["selected"]>;
   viewerId: string;
   viewerName: string;
@@ -82,7 +88,6 @@ function SelectedChat({
   autoReply: AutoReplyState;
 }) {
   const { order, customer } = ticket;
-  const isClaimer = ticket.claimerId !== null && ticket.claimerId === viewerId;
 
   return (
     <ClaimProvider
@@ -105,6 +110,8 @@ function SelectedChat({
                 </p>
               </div>
               {!readOnly && <TicketActions ticketId={ticket.id} withReply={false} withRelease={false} />}
+              {/* A Manager takes a chat someone else holds; on an escalated one this takes the escalation. */}
+              {!readOnly && manager && ticket.status !== "completed" && <ClaimFromButton ticketId={ticket.id} />}
               {!readOnly && ticket.status !== "completed" && <AutoReplyToggle key={ticket.id} ticketId={ticket.id} initial={autoReply} />}
               <Link
                 href={`/tickets/${ticket.id}`}
@@ -113,32 +120,41 @@ function SelectedChat({
                 <ArrowRight aria-hidden className="size-3.5" />
                 Open ticket
               </Link>
-              {!readOnly && <TicketMoreMenu ticketId={ticket.id} canEscalate={!escalated} />}
+              {!readOnly && <TicketMoreMenu ticketId={ticket.id} canEscalate={!escalated} manager={manager} />}
             </header>
             <HoldSummary />
-            <Conversation
-              // A different chat starts from its own saved and live Messages.
-              key={ticket.id}
-              ticketId={ticket.id}
-              messages={ticket.messages}
-              viewerName={viewerName}
-              customerName={customer.name.split(" ")[0]}
-              scrollable
-              canNote={!readOnly}
-              readOnly={readOnly}
-              canReply={ticket.status !== "completed" && isClaimer}
-              note={
-                ticket.status === "completed"
-                  ? "This Ticket is resolved, so the chat is read-only. The Customer can reopen it on the storefront."
-                  : ticket.claimerName
-                    ? `${ticket.claimerName} claimed this Ticket, so only they can reply.`
-                    : "Claim this Ticket to reply."
-              }
-            />
+            <ChatConversation ticket={ticket} viewerName={viewerName} readOnly={readOnly} />
           </section>
           </ComposerModeProvider>
         </NotesProvider>
       </HoldProvider>
     </ClaimProvider>
+  );
+}
+
+/** The chat itself; who may reply follows the Claim as shown now, so a Claim lets the new Claimer reply at once. */
+function ChatConversation({ ticket, viewerName, readOnly }: { ticket: NonNullable<Conversations["selected"]>; viewerName: string; readOnly: boolean }) {
+  const { claimer, isClaimer } = useClaim();
+
+  return (
+    <Conversation
+      // A different chat starts from its own saved and live Messages.
+      key={ticket.id}
+      ticketId={ticket.id}
+      messages={ticket.messages}
+      viewerName={viewerName}
+      customerName={ticket.customer.name.split(" ")[0]}
+      scrollable
+      canNote={!readOnly}
+      readOnly={readOnly}
+      canReply={ticket.status !== "completed" && isClaimer}
+      note={
+        ticket.status === "completed"
+          ? "This Ticket is resolved, so the chat is read-only. The Customer can reopen it on the storefront."
+          : claimer
+            ? `${claimer.name} claimed this Ticket, so only they can reply.`
+            : "Claim this Ticket to reply."
+      }
+    />
   );
 }
