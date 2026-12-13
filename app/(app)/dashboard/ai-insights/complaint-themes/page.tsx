@@ -20,7 +20,7 @@ export default async function ComplaintThemesPage({ searchParams }: { searchPara
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-5 overflow-hidden px-8 py-7">
       <div className="shrink-0 space-y-1">
         <BackButton href="/dashboard/ai-insights?category=feedback" label="AI insights" />
-        <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Complaint themes <AiPill className="ml-1 align-middle text-[#5b2a86]">AI</AiPill></h1>
+        <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Complaint themes <AiPill className="ml-1 align-middle text-[#1d4ed8]">AI</AiPill></h1>
         <p className="text-sm text-[#6e6680]">Common problems in tickets, returns and feedback</p>
       </div>
       <DateRangeFilter key={`${from ?? ""}~${to ?? ""}`} path="/dashboard/ai-insights/complaint-themes" from={from} to={to} />

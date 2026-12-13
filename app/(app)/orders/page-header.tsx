@@ -20,10 +20,12 @@ export function PageHeader({ count, links = { stock: false } }: { count?: number
         )}
         </div>
       </div>
-      <div className="flex items-center gap-1.5 text-sm leading-[normal] text-[#6e6680]">
-        {count === undefined ? <Skeleton className="h-4 w-8" /> : count !== null && <span>{count}</span>}
-        <span>Orders</span>
-      </div>
+      {count !== null && (
+        <div className="flex items-center gap-1.5 text-sm leading-[normal] text-[#6e6680]">
+          {count === undefined ? <Skeleton className="h-4 w-8" /> : <span>{count}</span>}
+          <span>Orders</span>
+        </div>
+      )}
     </div>
   );
 }

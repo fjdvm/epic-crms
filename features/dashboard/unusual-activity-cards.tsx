@@ -59,7 +59,7 @@ function AlertDrawer({ card, pending, canDismiss, onClose, onDismiss }: {
               <SheetDescription>{card.module}</SheetDescription>
             </div>
             <SheetBody className="flex flex-col gap-4">
-            <section aria-label="Numbers" className="rounded-xl border border-[#e6e1ee] px-4 py-3">
+            <section aria-label="Numbers" className="rounded-xl border border-[#e4e4e7] px-4 py-3">
               <h3 className="mb-2 text-[13px] font-medium text-[#18181b]">The numbers</h3>
               <dl className="grid grid-cols-2 gap-2 text-sm">
                 {Object.entries(card.numbers).map(([k, v]) => (
@@ -67,13 +67,13 @@ function AlertDrawer({ card, pending, canDismiss, onClose, onDismiss }: {
                 ))}
               </dl>
             </section>
-            <section aria-label="Why" className="rounded-xl border border-[#e6e1ee] px-4 py-3">
+            <section aria-label="Why" className="rounded-xl border border-[#e4e4e7] px-4 py-3">
               <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-[#18181b]"><AiMark />Why (AI-written, check before acting)</h3>
               {why ? <p className="text-sm text-[#3f3f46]">{why}</p>
                 : pending ? <Skeleton role="status" aria-label="Loading explanation" className="h-10 w-full" />
                 : <p className="text-sm text-[#71717a]">No explanation yet. The rule and numbers above still apply.</p>}
             </section>
-            <section aria-label="What to do" className="rounded-xl border border-[#e6e1ee] px-4 py-3">
+            <section aria-label="What to do" className="rounded-xl border border-[#e4e4e7] px-4 py-3">
               <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-[#18181b]"><AiMark />What to do (AI-written, check before acting)</h3>
               {whatToDo ? <p className="text-sm text-[#3f3f46]">{whatToDo}</p>
                 : pending && !why ? <Skeleton className="h-10 w-full" />
@@ -82,13 +82,13 @@ function AlertDrawer({ card, pending, canDismiss, onClose, onDismiss }: {
               <ul className="mt-3 flex flex-wrap gap-2">
                 {card.links.slice(0, MAX_LINKS).map(link => (
                   <li key={link.href}>
-                    <Link href={link.href} prefetch className="inline-block rounded-lg bg-[#5b2a86] px-3 py-1.5 text-xs font-medium text-white">{link.label}</Link>
+                    <Link href={link.href} prefetch className="inline-block rounded-lg bg-[#18181b] px-3 py-1.5 text-xs font-medium text-white">{link.label}</Link>
                   </li>
                 ))}
               </ul>
             </section>
             </SheetBody>
-            <SheetFooter className="border-t border-[#f0edf4] pt-4">
+            <SheetFooter className="border-t border-[#f0f0f2] pt-4">
               {canDismiss && (
                 <Button type="button" variant="outline" onClick={() => onDismiss(card)} className="mr-auto h-auto rounded-lg px-4 py-[9px] leading-[normal] shadow-none">
                   Dismiss alert
@@ -131,7 +131,7 @@ function Card({ card, canDismiss, onDismiss, onOpen }: { card: UnusualActivityCa
       <ul className="flex flex-wrap gap-2">
         {card.links.slice(0, MAX_LINKS).map(link => (
           <li key={link.href}>
-            <Link href={link.href} prefetch className="text-xs font-medium text-[#5b2a86] underline-offset-2 hover:underline">{link.label}</Link>
+            <Link href={link.href} prefetch className="text-xs font-medium text-[#1d4ed8] underline-offset-2 hover:underline">{link.label}</Link>
           </li>
         ))}
         {card.links.length > MAX_LINKS && <li className="text-xs text-[#71717a]">+{card.links.length - MAX_LINKS} more</li>}

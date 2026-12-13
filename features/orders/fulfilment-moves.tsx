@@ -113,11 +113,6 @@ function MarkDelivered({ id, cod, total, savedLink, triggerClassName, triggerLab
           : <p className="text-xs text-[#71717a]">The Lalamove or Grab page that shows the completed delivery. The Customer gets it as the proof.</p>}
       </div>}
       {cod && <CollectedAmount move="To receive → Completed" total={total} value={collected} onChange={setCollected} />}
-      {/* The Figma dialog's Feedback request row; the storefront always schedules it, so there is no toggle. */}
-      <div className="space-y-1">
-        <p className="font-medium text-foreground">Send Feedback request in 2 days</p>
-        <p className="text-xs text-[#71717a]">Scheduled automatically by the store.</p>
-      </div>
     </OrderActionDialog>
   );
 }
