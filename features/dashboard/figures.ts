@@ -9,7 +9,9 @@ import {
   bestSellersIn, cachedAnalytics, forgetAnalytics, loadBreakdown, paymentAndReceivingIn,
   type BestSellers, type Breakdown, type MonthlyBuyers, type PaymentAndReceiving,
 } from "./breakdowns";
-import { customersByStageAt, newCustomersIn, unverifiedLeads, type CustomersByStage } from "./customers";
+import {
+  customersByStageAt, newCustomerListIn, newCustomersIn, unverifiedLeads, type CustomersByStage, type NewCustomerList,
+} from "./customers";
 import { isAllTime, lastSixMonths, type Period, type SalesMonth, type Span } from "./period";
 import { notReplacement } from "@/lib/replacement-order";
 
@@ -56,6 +58,8 @@ export interface DashboardFigures {
   customersByStage?: Breakdown<CustomersByStage>;
   atRisk?: Breakdown<{ count: number }>;
   newCustomers?: Widget;
+  /** Who signed up in the period, for the Summary's Customers list. */
+  newCustomerList?: Breakdown<NewCustomerList>;
   unverifiedLeads?: Breakdown<{ count: number }>;
   bestSellers?: Breakdown<BestSellers>;
   monthlyBuyers?: Breakdown<MonthlyBuyers>;
@@ -207,8 +211,11 @@ function loadDashboardAnalytics(
     }),
   };
   const customersByStage = visible.customers ? loadBreakdown(connect, (sql) => customersByStageAt(sql, now)) : undefined;
+  // Started last, like the Stages: both read the Orders, and the counts above never wait behind either.
+  const newCustomerList = visible.customers ? loadBreakdown(connect, (sql) => newCustomerListIn(sql, period)) : undefined;
   return {
     ...widgets,
+    ...(newCustomerList && { newCustomerList }),
     ...(customersByStage && {
       customersByStage,
       atRisk: customersByStage.then((stages) => stages.ok
@@ -228,7 +235,7 @@ export async function loadMonthlySales(connect: () => postgres.Sql, now: Date): 
 /** The widgets that change with the chosen period; the rest are as of now and never refetched on a switch. */
 export const PERIOD_WIDGETS = [
   "sales", "orders", "averageOrder", "returningBuyers", "averageRating",
-  "bestSellers", "paymentAndReceiving", "newCustomers", "unverifiedLeads",
+  "bestSellers", "paymentAndReceiving", "newCustomers", "newCustomerList", "unverifiedLeads",
 ] as const satisfies readonly (keyof DashboardFigures)[];
 
 export type PeriodWidgetKey = (typeof PERIOD_WIDGETS)[number];

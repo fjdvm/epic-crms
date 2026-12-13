@@ -46,7 +46,7 @@ describe("Dashboard Customers", () => {
     await order("lost-repeat", "2026-06-01T00:00:00Z");
 
     const result = await figures();
-    expect(result.customersByStage).toEqual({ ok: true, counts: {
+    expect(result.customersByStage).toMatchObject({ ok: true, counts: {
       new: 2, "first-order": 1, repeat: 1, "at-risk": 2, lost: 2,
     } });
     expect(result.atRisk).toEqual({ ok: true, count: 2 });
@@ -66,7 +66,32 @@ describe("Dashboard Customers", () => {
     await customer("old-signup-verified-today", true, "2026-01-01T00:00:00Z");
     await customer("lead", false, "2026-10-25T01:00:00Z");
 
-    expect((await figures()).newCustomers).toEqual({ ok: true, current: 3, previous: 2 });
+    const result = await figures();
+    expect(result.newCustomers).toEqual({ ok: true, current: 3, previous: 2 });
+    expect(result.newCustomerList).toMatchObject({ ok: true, customers: [
+      { id: "current-end" }, { id: "current-middle" }, { id: "current-start" },
+    ] });
+  });
+
+  it("lists each Stage's Customers, most recent first, with their Orders and dates", async () => {
+    await customer("repeat-old");
+    await customer("repeat-new");
+    await customer("none", true, "2026-10-20T00:00:00Z");
+    await order("repeat-old", "2026-10-20T01:00:00Z");
+    await order("repeat-old", "2026-10-21T01:00:00Z");
+    await order("repeat-new", "2026-10-23T01:00:00Z");
+    await order("repeat-new", "2026-10-24T01:00:00Z", "paid");
+    await order("repeat-new", "2026-10-24T02:00:00Z", "cancelled");
+
+    const result = await figures();
+    if (!result.customersByStage?.ok) throw new Error("Stages failed");
+    expect(result.customersByStage.customers.repeat).toEqual([
+      { id: "repeat-new", name: "repeat-new", email: "repeat-new@example.com", orders: 2, lastOrder: "2026-10-24T01:00:00.000Z", since: "2026-01-01T00:00:00.000Z" },
+      { id: "repeat-old", name: "repeat-old", email: "repeat-old@example.com", orders: 2, lastOrder: "2026-10-21T01:00:00.000Z", since: "2026-01-01T00:00:00.000Z" },
+    ]);
+    expect(result.customersByStage.customers.new).toEqual([
+      { id: "none", name: "none", email: "none@example.com", orders: 0, lastOrder: null, since: "2026-10-20T00:00:00.000Z" },
+    ]);
   });
 
 
@@ -79,7 +104,7 @@ describe("Dashboard Customers", () => {
     // A customer row with no auth identity.
     await db.sql`insert into customers (id, full_name, email) values ('walk', 'Unverified', 'walk@example.com')`;
     const result = await figures();
-    expect(result.customersByStage).toEqual({ ok: true, counts: {
+    expect(result.customersByStage).toMatchObject({ ok: true, counts: {
       new: 1, "first-order": 0, repeat: 0, "at-risk": 0, lost: 0,
     } });
     expect(result.atRisk).toEqual({ ok: true, count: 0 });
@@ -90,18 +115,19 @@ describe("Dashboard Customers", () => {
 
   it.each([{ modules: ["Orders", "Payments", "Feedback", "Dashboard"] }, { modules: [] }])("withholds all Customers figures without Customer Profiles: $modules", async ({ modules }) => {
     const result = await figures(modules);
-    for (const key of ["customersByStage", "atRisk", "newCustomers", "unverifiedLeads"])
+    for (const key of ["customersByStage", "atRisk", "newCustomers", "newCustomerList", "unverifiedLeads"])
       expect(result).not.toHaveProperty(key);
   });
 
   it("returns zero counts for an empty storefront", async () => {
     const result = await figures();
-    expect(result.customersByStage).toEqual({ ok: true, counts: {
+    expect(result.customersByStage).toMatchObject({ ok: true, counts: {
       new: 0, "first-order": 0, repeat: 0, "at-risk": 0, lost: 0,
     } });
     expect(result.atRisk).toEqual({ ok: true, count: 0 });
     expect(result.newCustomers).toEqual({ ok: true, current: 0, previous: 0 });
     expect(result.unverifiedLeads).toEqual({ ok: true, count: 0 });
+    expect(result.newCustomerList).toEqual({ ok: true, customers: [] });
   });
 
   it("a failing Stage read leaves sign-ups and Leads available and is retried after recovery", async () => {
@@ -163,7 +189,7 @@ describe("Dashboard Customers", () => {
     expect(after.sales).toEqual(before.sales);
     expect(after.averageOrder).toEqual(before.averageOrder);
     expect(after.monthlySales).toEqual(before.monthlySales);
-    expect(after.customersByStage).toEqual({ ok: true, counts: { new: 0, "first-order": 1, repeat: 0, "at-risk": 0, lost: 0 } });
+    expect(after.customersByStage).toMatchObject({ ok: true, counts: { new: 0, "first-order": 1, repeat: 0, "at-risk": 0, lost: 0 } });
 
     await db.sql`update customers set deleted_at = null where id = 'gone'`;
     clock += 300_001;
