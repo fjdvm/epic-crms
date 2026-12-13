@@ -10,6 +10,8 @@ export interface CourierBooking {
   riderName?: string;
   riderPlate?: string;
   riderPhone?: string;
+  /** When the Customer should receive the Order, an ISO time with its offset (owner's decision, 2026-12-13). Sent at dispatch only. */
+  expectedDeliveryAt?: string;
 }
 
 /** The final amounts Staff saw when confirming, in centavos; the storefront checks them against its own figures. */

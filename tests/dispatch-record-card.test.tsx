@@ -8,6 +8,9 @@ import { LINK_REQUIRED_REASON, RIDER_NAME_REQUIRED_REASON, RIDER_PHONE_REQUIRED_
 import { FulfilmentBoardView } from "@/features/orders/fulfilment-board";
 import { OrderDetailView } from "@/features/orders/order-detail";
 import type { OrderDetail } from "@/features/orders/orders";
+import { manilaLocalNow } from "@/features/orders/dispatch-record";
+
+const ARRIVAL = manilaLocalNow(Date.now() + 3 * 3_600_000);
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -179,13 +182,14 @@ describe("dispatching from the board", () => {
     fireEvent.change(name, { target: { value: "Juan" } });
     fireEvent.change(within(dialog).getByLabelText("Rider contact"), { target: { value: "09171234567" } });
     fireEvent.change(within(dialog).getByLabelText("Plate no."), { target: { value: "ABC 123" } });
+    fireEvent.change(within(dialog).getByLabelText("Customer receives it by"), { target: { value: ARRIVAL } });
     expect(confirm.disabled).toBe(true);
     fireEvent.change(within(dialog).getByLabelText("Booking share link"), { target: { value: "ftp://x" } });
     expect(confirm.disabled).toBe(true);
     fireEvent.change(within(dialog).getByLabelText("Booking share link"), { target: { value: "https://share.grab.com/x" } });
     expect(confirm.disabled).toBe(false);
     fireEvent.click(confirm);
-    expect(dispatchOrder).toHaveBeenCalledWith(3, { courier: "Grab", trackingUrl: "https://share.grab.com/x", riderName: "Juan", riderPhone: "09171234567", riderPlate: "ABC 123" });
+    expect(dispatchOrder).toHaveBeenCalledWith(3, { courier: "Grab", trackingUrl: "https://share.grab.com/x", riderName: "Juan", riderPhone: "09171234567", riderPlate: "ABC 123", expectedDelivery: ARRIVAL });
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await act(async () => pending.settle({ ok: false, reason: "Another Staff member has already moved this Order." }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Another Staff member has already moved this Order."));
@@ -204,5 +208,9 @@ describe("the dispatch dialog", () => {
     expect(within(dialog).queryByRole("button", { name: "Book Lalamove and dispatch" })).toBeNull();
     expect(within(dialog).queryByLabelText("Note to the rider (optional)")).toBeNull();
     expect(within(dialog).getByLabelText("Booking share link")).toBeTruthy();
+    // When the Customer receives it is set here and required (owner's decision, 2026-12-13).
+    const arrival = within(dialog).getByLabelText("Customer receives it by");
+    expect(arrival.getAttribute("type")).toBe("datetime-local");
+    expect(arrival.getAttribute("aria-required")).toBe("true");
   });
 });

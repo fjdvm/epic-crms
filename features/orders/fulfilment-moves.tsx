@@ -13,7 +13,7 @@ import { OrderActionDialog } from "./action-dialog";
 import { LalamoveSteps } from "./lalamove-steps";
 import { deliverOrder, dispatchOrder, startPreparing } from "./actions";
 import { CourierFields, useCourierForm } from "./courier-fields";
-import { LINK_MAX, linkProblem } from "./dispatch-record";
+import { expectedDeliveryProblem, LINK_MAX, linkProblem, manilaLocalNow } from "./dispatch-record";
 import { formatPesos } from "@/features/customer-profiles/format";
 import { readyToPrepare } from "./fulfilment";
 
@@ -129,6 +129,10 @@ function MarkDelivered({ id, cod, total, savedLink, triggerClassName, triggerLab
  */
 function DispatchDelivery({ id, triggerClassName, triggerLabel, triggerVariant, onMove, ...control }: DialogControl & Trigger & { id: number; onMove?: (status: MoveStatus) => void }) {
   const form = useCourierForm();
+  const [expected, setExpected] = useState("");
+  const [expectedTouched, setExpectedTouched] = useState(false);
+  const expectedProblem = expectedDeliveryProblem(expected);
+  const expectedError = expectedTouched || expected ? expectedProblem : null;
 
   return (
     <OrderActionDialog
@@ -140,12 +144,20 @@ function DispatchDelivery({ id, triggerClassName, triggerLabel, triggerVariant, 
       description="Record the booking you made with the courier. The Customer is emailed once, with the tracking link. After dispatch, only a Manager can cancel it."
       confirm="Mark as dispatched"
       busy="Dispatching…"
-      disabled={!form.valid}
-      run={() => dispatchOrder(id, form.input)}
+      disabled={!form.valid || expectedProblem !== null}
+      run={() => dispatchOrder(id, { ...form.input, expectedDelivery: expected })}
       onOptimistic={onMove && (() => onMove("dispatched"))}
       successMessage={`Order #${id} dispatched.`}
     >
       <CourierFields form={form} />
+      <div className="space-y-1.5">
+        <Label required htmlFor={`expected-delivery-${id}`} className="text-[13px] font-medium text-foreground">Customer receives it by</Label>
+        <Input id={`expected-delivery-${id}`} type="datetime-local" aria-required min={manilaLocalNow()} value={expected}
+          onChange={e => setExpected(e.target.value)} onBlur={() => setExpectedTouched(true)}
+          aria-invalid={expectedError ? true : undefined} aria-describedby={`expected-delivery-${id}-hint`} />
+        {expectedError ? <p role="alert" className="text-xs text-[#dc2626]">{expectedError}</p>
+          : <p id={`expected-delivery-${id}-hint`} className="text-xs text-[#71717a]">Philippine time. The Customer sees it on their Delivery and My orders pages.</p>}
+      </div>
     </OrderActionDialog>
   );
 }

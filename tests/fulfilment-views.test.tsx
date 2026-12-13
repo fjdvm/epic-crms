@@ -9,6 +9,9 @@ import type { FulfilmentBoard, FulfilmentOrder } from "@/features/orders/fulfilm
 import { OrderDetailView } from "@/features/orders/order-detail";
 import type { OrderDetail } from "@/features/orders/orders";
 import { chooseFilter } from "./filter-menu-helper";
+import { manilaLocalNow } from "@/features/orders/dispatch-record";
+
+const ARRIVAL = manilaLocalNow(Date.now() + 3 * 3_600_000);
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -719,13 +722,14 @@ describe("the Fulfilment Module's moves on an Order's detail", () => {
     expect(confirm.disabled).toBe(true);
     fireEvent.change(within(dialog).getByLabelText("Rider name"), { target: { value: "Juan" } });
     fireEvent.change(within(dialog).getByLabelText("Plate no."), { target: { value: "ABC 123" } });
+    fireEvent.change(within(dialog).getByLabelText("Customer receives it by"), { target: { value: ARRIVAL } });
     expect(confirm.disabled).toBe(false);
     fireEvent.click(confirm);
 
     // A Delivery dispatch emails the Customer, so it is never shown as done before the server confirms.
     expect(toast.success).not.toHaveBeenCalled();
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Order #1042 dispatched."));
-    expect(dispatchOrder).toHaveBeenCalledWith(1042, { courier: "Grab", trackingUrl: "https://grab.test/1", riderName: "Juan", riderPlate: "ABC 123", riderPhone: "09171234567" });
+    expect(dispatchOrder).toHaveBeenCalledWith(1042, { courier: "Grab", trackingUrl: "https://grab.test/1", riderName: "Juan", riderPlate: "ABC 123", riderPhone: "09171234567", expectedDelivery: ARRIVAL });
   });
 
   it("says why when the server refuses a Delivery dispatch", async () => {
@@ -738,6 +742,7 @@ describe("the Fulfilment Module's moves on an Order's detail", () => {
     fireEvent.change(within(dialog).getByLabelText("Rider name"), { target: { value: "Juan" } });
     fireEvent.change(within(dialog).getByLabelText("Rider contact"), { target: { value: "09171234567" } });
     fireEvent.change(within(dialog).getByLabelText("Plate no."), { target: { value: "ABC 123" } });
+    fireEvent.change(within(dialog).getByLabelText("Customer receives it by"), { target: { value: ARRIVAL } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Mark as dispatched" }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Enter the booking's share link, starting with https://."));

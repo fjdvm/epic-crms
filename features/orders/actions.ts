@@ -17,7 +17,7 @@ import { requireModule } from "@/lib/portal/staff";
 import type { ApprovalResult } from "@/features/approvals/workflow";
 import { isOccurrence, isStatusEmailKind, RETURN_REFUNDED_EMAIL, STATUS_EMAILS } from "./status-emails";
 import { cancelStorefrontItems, decideCancelRequest, changeOrderCourier, changeOrderStatus, recordStorefrontCodCash, resendOrderEmail, type ConfirmedAmounts, type CodCollection, type CourierBooking, type OrderChangeResult } from "@/lib/storefront";
-import { checkBooking, linkProblem, type CourierInput, type DispatchRecord } from "./dispatch-record";
+import { checkBooking, expectedDeliveryIso, expectedDeliveryProblem, linkProblem, type CourierInput, type DispatchRecord } from "./dispatch-record";
 import { loadDispatchRecord } from "./dispatch-record-read";
 import { COD_CHOICES, COD_CHOICE_LABELS, type CodChoice } from "./cod-flags";
 import { accountFitsMethod } from "./payment-account-options";
@@ -415,7 +415,10 @@ export async function startPreparing(id: number): Promise<OrderChangeResult> {
 }
 
 /** A booking's audit values: the courier and link, never the rider's name, phone or plate. */
-const bookingAudit = (booking: CourierBooking | undefined) => ({ courier: booking?.name ?? null, tracking_url: booking?.trackingUrl ?? null });
+const bookingAudit = (booking: CourierBooking | undefined) => ({
+  courier: booking?.name ?? null, tracking_url: booking?.trackingUrl ?? null,
+  ...(booking?.expectedDeliveryAt ? { expected_delivery_at: booking.expectedDeliveryAt } : {}),
+});
 
 /** A Delivery Order needs its courier, https link and rider details; its storefront emails the link once. */
 export async function dispatchOrder(id: number, courier?: CourierInput): Promise<OrderChangeResult> {
@@ -426,7 +429,9 @@ export async function dispatchOrder(id: number, courier?: CourierInput): Promise
     }
     const checked = checkBooking(courier);
     if (!checked.ok) return checked;
-    booking = checked.booking;
+    const arrival = expectedDeliveryProblem(courier?.expectedDelivery);
+    if (arrival) return { ok: false, reason: arrival };
+    booking = { ...checked.booking, expectedDeliveryAt: expectedDeliveryIso(courier?.expectedDelivery ?? "") ?? undefined };
     return changeOrderStatus(id, { status: "dispatched", courier: booking });
   }, FULFILMENT_MODULE, {
     attempt: "dispatch", action: "order.dispatched", description: staff => `${staff.name} dispatched Order #${id}${booking ? ` with ${booking.name}` : ""}.`,
