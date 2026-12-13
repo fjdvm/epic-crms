@@ -15,7 +15,7 @@ import { PRIORITY_SORT } from "@/components/shared/table-controls/sort-menu";
 import type { ColumnDef } from "@/lib/table/sort-filter";
 import { ClaimProvider, useClaim } from "./claim";
 import { listTicketNotes, type TicketNote } from "./actions";
-import { EscalateDialog } from "./escalate-ui";
+import { ClaimFromButton, EscalateDialog } from "./escalate-ui";
 import { NoteBox, NotesProvider } from "./notes";
 import { PILL, Pill, PRIORITY_LABELS, PRIORITY_PILLS } from "./pill";
 import { describeClock, type Clock } from "./service-level";
@@ -174,7 +174,8 @@ function AssignmentCard({ row, viewer, staffs }: { row: TicketRow; viewer: RowsV
             {claim.claimer === null && viewer.role !== null && (
               <button type="button" disabled={claim.pending} onClick={claim.claim} className={PRIMARY_BUTTON}>Claim</button>
             )}
-            {claim.isClaimer && !claim.escalation && !row.escalated && <EscalateDialog ticketId={row.id} />}
+            {manager && <ClaimFromButton ticketId={row.id} className={PRIMARY_BUTTON} />}
+            {(claim.isClaimer || (manager && claim.claimer !== null)) && !claim.escalation && !row.escalated && <EscalateDialog ticketId={row.id} />}
             {claim.isClaimer && (
               <button type="button" disabled={claim.pending} onClick={claim.release} className={OUTLINE_BUTTON}>Release</button>
             )}

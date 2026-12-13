@@ -21,6 +21,7 @@ import { id as idField } from "@/lib/validation/fields";
 import { auditTicketDenied } from "./tickets-audit";
 import { escalateTicket, sendBackEscalation, takeEscalation, type ManagerRecipient } from "./escalate";
 import type { EscalateFailure, EscalationReason } from "./escalate-reasons";
+import { takeOverTicket } from "./take-over";
 
 export type EscalateOutcome = { ok: true; /** How many Managers an escalation alerted. */ alerted?: number } | { ok: false; reason: EscalateFailure | "read-only" };
 
@@ -100,3 +101,9 @@ export async function sendBack(ticketId: number, note: string, operationId?: str
   return act(Number(ticketId), { action: "ticket.escalation-sent-back", what: "send back the escalation of" }, operationId, (staff) => sendBackEscalation(deps(), staff, Number(ticketId), String(note ?? ""), operationId || randomUUID()));
 }
 
+
+/** A Manager-level person claims a Ticket for themselves from `fromId`, the Claimer they saw. */
+export async function takeOver(ticketId: number, fromId: string, operationId?: string): Promise<EscalateOutcome> {
+  return act(Number(ticketId), { action: "ticket.reassigned", what: "claim" }, operationId, (staff) =>
+    takeOverTicket(deps(), staff, Number(ticketId), String(fromId ?? ""), operationId || randomUUID()));
+}

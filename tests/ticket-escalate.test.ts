@@ -5,6 +5,7 @@ import { describeNotification } from "@/features/notifications/describe";
 import { listNotifications, type Viewer } from "@/features/notifications/notifications";
 import { escalateTicket, listEscalations, openEscalatedIds, sendBackEscalation, takeEscalation, type Actor } from "@/features/tickets/escalate";
 import { listReassignments } from "@/features/tickets/reassign";
+import { TAKE_OVER_REASON, takeOverTicket } from "@/features/tickets/take-over";
 import { getTicket } from "@/features/tickets/ticket";
 import { listTickets } from "@/features/tickets/tickets";
 
@@ -97,7 +98,7 @@ describe("Escalate", () => {
     expect(await alerts("noel")).toHaveLength(1);
   });
 
-  it("is only for the Claimer", async () => {
+  it("is only for the Claimer among Staff", async () => {
     const mine = await ticket("carlo", "Carlo");
     const free = await ticket(null);
 
@@ -145,6 +146,96 @@ describe("Escalate", () => {
 
     const list = await listTickets(db.sql, { tab: "mine", viewerId: "liza", escalatedIds: await openEscalatedIds(db.sql) });
     expect(list.rows.find((r) => r.id === id)).toMatchObject({ overdue: true, escalated: false });
+  });
+});
+
+describe("Escalate by a Manager on a Ticket someone else holds", () => {
+  for (const role of ["CREOMS Manager", "General Manager", "Admin", "CEO", "VP"]) {
+    it(`lets a ${role} escalate it, keeps the Claimer and tells them`, async () => {
+      const id = await ticket();
+      const boss: Actor = { id: "u-boss", name: "Bea", username: "bea", role };
+
+      expect(await escalate(id, boss)).toEqual({ ok: true, alerted: 2 });
+
+      expect((await getTicket(db.sql, id))?.claimerId).toBe("liza");
+      expect(await listEscalations(db.sql, id)).toMatchObject([{ escalatedByName: "Bea", resolution: null }]);
+      expect((await alerts("liza")).map((n) => n.kind)).toEqual(["ticket-escalated"]);
+      expect(await alerts("mara")).toHaveLength(1);
+    });
+  }
+
+  it("does not alert a Manager Claimer twice, nor the Manager escalating", async () => {
+    const id = await ticket("noel", "Noel");
+
+    expect(await escalate(id, mara)).toEqual({ ok: true, alerted: 1 });
+    expect(await alerts("noel")).toHaveLength(1);
+    expect(await alerts("mara")).toHaveLength(0);
+  });
+
+  it("asks a Manager to claim an Unclaimed Ticket first", async () => {
+    const id = await ticket(null);
+
+    expect(await escalate(id, mara)).toEqual({ ok: false, reason: "claim-first" });
+    expect(await openEscalatedIds(db.sql)).toEqual([]);
+  });
+});
+
+describe("Claim a Ticket from someone else", () => {
+  const ada: Actor = { id: "u-ada", name: "Ada", username: "ada", role: "Admin" };
+  const takeOver = (id: number, who: Actor, from = "liza", op = crypto.randomUUID()) => takeOverTicket(deps(), who, id, from, op);
+
+  for (const who of [mara, ada, { ...ada, role: "CEO" }, { ...ada, role: "VP" }, { ...mara, role: "General Manager" }]) {
+    it(`makes a ${who.role} the Claimer, tells the previous Claimer and logs it`, async () => {
+      const id = await ticket();
+
+      expect(await takeOver(id, who)).toEqual({ ok: true });
+
+      expect((await getTicket(db.sql, id))?.claimerId).toBe(who.username);
+      expect(await listReassignments(db.sql, id)).toMatchObject([{ fromName: "Liza", toName: who.name, reason: TAKE_OVER_REASON, movedByName: who.name }]);
+      expect((await alerts("liza")).map((n) => n.kind)).toEqual(["ticket-reassigned"]);
+      expect(audit.mock.calls.map((c) => (c as unknown as [{ action: string }])[0].action)).toEqual(["ticket.reassigned"]);
+    });
+  }
+
+  it("is Manager-level only", async () => {
+    const id = await ticket("carlo", "Carlo");
+
+    for (const role of ["Staff", "Auditor"])
+      expect(await takeOver(id, { ...liza, role }, "carlo")).toEqual({ ok: false, reason: "forbidden" });
+    expect((await getTicket(db.sql, id))?.claimerId).toBe("carlo");
+  });
+
+  it("moves nothing when the Ticket changed hands after the Manager looked", async () => {
+    const id = await ticket("carlo", "Carlo");
+    const free = await ticket(null);
+
+    expect(await takeOver(id, mara, "liza")).toEqual({ ok: false, reason: "claimer-changed" });
+    expect(await takeOver(free, mara, "liza")).toEqual({ ok: false, reason: "claimer-changed" });
+    expect(await takeOver(id, mara, "mara")).toEqual({ ok: false, reason: "claimer-changed" });
+    expect((await getTicket(db.sql, id))?.claimerId).toBe("carlo");
+    expect(await alerts("carlo")).toHaveLength(0);
+  });
+
+  it("refuses a Completed or missing Ticket", async () => {
+    const done = await ticket("liza", "Liza", "completed");
+
+    expect(await takeOver(done, mara)).toEqual({ ok: false, reason: "completed" });
+    expect(await takeOver(9999, mara)).toEqual({ ok: false, reason: "not-found" });
+  });
+
+  it("takes an escalated Ticket as Take ticket does, closing the escalation", async () => {
+    const id = await ticket();
+    await escalate(id);
+
+    expect(await takeOver(id, ada)).toEqual({ ok: true });
+    expect((await getTicket(db.sql, id))?.claimerId).toBe("ada");
+    expect(await listEscalations(db.sql, id)).toMatchObject([{ resolution: "taken", resolvedByName: "Ada" }]);
+  });
+
+  it("works without the writer reading customers", async () => {
+    const id = await ticket();
+
+    expect(await takeOverTicket(productionDeps(), mara, id, "liza", crypto.randomUUID())).toEqual({ ok: true });
   });
 });
 

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { escalate, sendBack, takeEscalated } from "@/features/tickets/escalate-actions";
+import { escalate, sendBack, takeEscalated, takeOver } from "@/features/tickets/escalate-actions";
 import type { EscalationRecord } from "@/features/tickets/escalate";
 import { TicketDetailView } from "@/features/tickets/ticket-detail";
 import type { TicketDetail } from "@/features/tickets/ticket";
@@ -18,7 +18,7 @@ vi.mock("@/features/tickets/actions", () => ({
 vi.mock("@/features/tickets/reassign-actions", () => ({
   reassignOne: vi.fn(), assignTicket: vi.fn(), reassignAll: vi.fn(), reassignOptions: vi.fn(), absentTickets: vi.fn(),
 }));
-vi.mock("@/features/tickets/escalate-actions", () => ({ escalate: vi.fn(), takeEscalated: vi.fn(), sendBack: vi.fn() }));
+vi.mock("@/features/tickets/escalate-actions", () => ({ escalate: vi.fn(), takeEscalated: vi.fn(), sendBack: vi.fn(), takeOver: vi.fn() }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), warning: vi.fn(), promise: vi.fn() }) }));
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -44,7 +44,30 @@ async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("Escalate on the Ticket page", () => {
-  it("is offered to the Claimer only", () => {
+  it("is offered to the Claimer and to a Manager on a Ticket someone holds", () => {
+    render(<TicketDetailView ticket={ticket} viewerId="mara" canReassign />);
+    expect(buttons()).toContain("Escalate");
+    cleanup();
+    render(<TicketDetailView ticket={{ ...ticket, claimerId: null, claimerName: null }} viewerId="mara" canReassign />);
+    expect(buttons()).not.toContain("Escalate");
+  });
+
+  it("tells a Manager escalating someone else's Ticket that the Claimer stays and is told", async () => {
+    vi.mocked(escalate).mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    render(<TicketDetailView ticket={ticket} viewerId="mara" viewerName="Mara" canReassign />);
+
+    await user.click(screen.getByRole("button", { name: "Escalate" }));
+    expect(screen.getByText(/the Claimer are alerted/)).toBeTruthy();
+    await user.click(screen.getByLabelText("Money decision"));
+    await user.type(screen.getByLabelText(/Note for the Manager/), "Over the limit");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Escalate" }));
+
+    expect(escalate).toHaveBeenCalledWith(208, "money", "Over the limit", expect.any(String));
+    expect(screen.getByText(/Claimed by Liza/)).toBeTruthy();
+  });
+
+  it("is offered among Staff to the Claimer only", () => {
     render(<TicketDetailView ticket={ticket} viewerId="liza" />);
     expect(buttons()).toContain("Escalate");
     cleanup();
@@ -112,7 +135,7 @@ describe("Escalate on the Ticket page", () => {
 
     await waitFor(() => expect(buttons()).toContain("Escalate"));
     expect(screen.queryByRole("region", { name: "Escalated" })).toBeNull();
-    expect(toast.error).toHaveBeenCalledWith("Only the Staff member who claimed this Ticket can escalate it.");
+    expect(toast.error).toHaveBeenCalledWith("Only the Staff member who claimed this Ticket or a Manager can escalate it.");
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -203,5 +226,48 @@ describe("An escalated Ticket", () => {
     expect(within(activity).getByText("Mara sent this Ticket back to its Claimer")).toBeTruthy();
     expect(within(activity).getByText("Note: Offer a voucher")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Escalated" })).toBeNull();
+  });
+});
+
+describe("Claim a Ticket someone else holds", () => {
+  it("is offered to a Manager only, and never to the Claimer or on an escalated Ticket", () => {
+    render(<TicketDetailView ticket={ticket} viewerId="mara" canReassign />);
+    expect(buttons()).toContain("Claim");
+    cleanup();
+    render(<TicketDetailView ticket={ticket} viewerId="carlo" />);
+    expect(buttons()).not.toContain("Claim");
+    cleanup();
+    render(<TicketDetailView ticket={{ ...ticket, claimerId: "mara", claimerName: "Mara" }} viewerId="mara" canReassign />);
+    expect(buttons()).not.toContain("Claim");
+    cleanup();
+    render(<TicketDetailView ticket={ticket} viewerId="mara" canReassign escalations={[open]} />);
+    expect(buttons()).not.toContain("Claim");
+  });
+
+  it("confirms first, then makes the Manager the Claimer at once", async () => {
+    vi.mocked(takeOver).mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    render(<TicketDetailView ticket={ticket} viewerId="mara" viewerName="Mara" canReassign />);
+
+    await user.click(screen.getByRole("button", { name: "Claim" }));
+    expect(takeOver).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("alertdialog");
+    expect(within(dialog).getByText("Claim TKT-208 from Liza?")).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Claim" }));
+
+    expect(takeOver).toHaveBeenCalledWith(208, "liza", expect.any(String));
+    expect(screen.getByText(/Claimed by Mara/)).toBeTruthy();
+  });
+
+  it("rolls a refused claim back to the old Claimer, with the reason", async () => {
+    vi.mocked(takeOver).mockResolvedValue({ ok: false, reason: "claimer-changed" });
+    const user = userEvent.setup();
+    render(<TicketDetailView ticket={ticket} viewerId="mara" viewerName="Mara" canReassign />);
+
+    await user.click(screen.getByRole("button", { name: "Claim" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Claim" }));
+
+    await waitFor(() => expect(screen.getByText(/Claimed by Liza/)).toBeTruthy());
+    expect(toast.error).toHaveBeenCalledWith("Someone else changed who holds this Ticket first. Reload to see who has it now.");
   });
 });

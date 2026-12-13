@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { someServiceLevel } from "./service-level-fixture";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { assignTicket, suggestTicketAssignee } from "@/features/tickets/reassign-actions";
+import { takeOver } from "@/features/tickets/escalate-actions";
 import { resetAssignSuggestions } from "@/features/tickets/assign-suggestion";
 import { TicketListView } from "@/features/tickets/ticket-list";
 import type { TicketList, TicketRow } from "@/features/tickets/tickets";
@@ -11,7 +12,7 @@ import type { TicketList, TicketRow } from "@/features/tickets/tickets";
 
 vi.mock("@/features/tickets/reassign-actions", () => ({ assignTicket: vi.fn(), suggestTicketAssignee: vi.fn() }));
 vi.mock("@/features/tickets/actions", () => ({ claim: vi.fn(), release: vi.fn(), reply: vi.fn(), resolve: vi.fn(), addNote: vi.fn(), listTicketNotes: vi.fn().mockResolvedValue({ ok: true, notes: [{ id: 1, authorName: "Bea", body: "Called the courier", at: "2026-10-20T01:00:00Z" }] }) }));
-vi.mock("@/features/tickets/escalate-actions", () => ({ escalate: vi.fn(), sendBack: vi.fn(), takeEscalated: vi.fn() }));
+vi.mock("@/features/tickets/escalate-actions", () => ({ escalate: vi.fn(), sendBack: vi.fn(), takeEscalated: vi.fn(), takeOver: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 afterEach(() => {
@@ -184,6 +185,29 @@ describe("the Tickets list as designed", () => {
     expect(screen.getByText(/Request approval/)).toBeTruthy();
     // Someone else's Ticket is not Staff's to read.
     expect(screen.queryByRole("link", { name: "Open conversation" })).toBeNull();
+  });
+
+  it("lets a Manager claim or escalate someone else's Ticket from the drawer, and Staff neither", async () => {
+    vi.mocked(takeOver).mockReturnValue(new Promise(() => {}));
+    const held = row({ id: 207, claimedById: "staff-2", claimedByName: "Bea" });
+    const list = { rows: [held], counts: { open: 0, waiting: 0, on_hold: 0, resolved: 0, completed: 0, all: 0, mine: 0, staffs: 1 }, totalOpen: 1, overdue: 0, page: 1, pageSize: 25, totalPages: 1 };
+
+    render(<TicketListView list={list} params={{ tab: "all", page: 1 }} viewer={{ id: "s", name: "S", role: "staff" }} staffs={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open TKT-207" }));
+    expect(screen.queryByRole("button", { name: "Claim" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Escalate" })).toBeNull();
+    cleanup();
+
+    render(<TicketListView list={list} params={{ tab: "all", page: 1 }} viewer={{ id: "ada", name: "Ada", role: "manager" }} staffs={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open TKT-207" }));
+    const card = screen.getByRole("region", { name: "Assignment" });
+    expect(within(card).getByRole("button", { name: "Escalate" })).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: "Claim" }));
+    expect(takeOver).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Claim" }));
+
+    expect(takeOver).toHaveBeenCalledWith(207, "staff-2", expect.any(String));
+    expect(within(card).getByText("Ada")).toBeTruthy();
   });
 
   it("confirms before assigning from the drawer, and rolls back with the reason when refused", async () => {
