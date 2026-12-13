@@ -831,3 +831,14 @@ describe("Order detail for a Deleted Customer", () => {
     expect(screen.getByRole("button", { name: "Pack order" })).toBeTruthy();
   });
 });
+
+describe("Select mode on the Delivery board (owner's request, 2026-12-13)", () => {
+  it("ticks an out-for-delivery card by clicking it, offers Mark delivered, and Done stops selecting", () => {
+    board({ dispatched: [card({ id: 7, status: "dispatched", courier: { name: "Grab", trackingUrl: "https://share.grab.com/7", rider: null } })] });
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    fireEvent.click(within(cardFor(7)).getByRole("button", { name: "Select Order #7" }));
+    expect(screen.getByRole("button", { name: "Mark 1 Order delivered" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("checkbox", { name: "Select all" })).toBeNull();
+  });
+});

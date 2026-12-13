@@ -18,7 +18,7 @@ import { updatedAt, useDeliveryFilter } from "./delivery-filters";
 import { bookingLabel, DELIVERY_COLUMNS, deliveryHref } from "./delivery-layout";
 import type { MoveStatus } from "./fulfilment-moves";
 import { StatusMoveButton } from "./status-move";
-import { BulkCheckbox, BulkMoveBar, bulkOrder, useBulkSelection, type BulkSelection } from "./bulk-moves";
+import { BulkCheckbox, BulkMoveBar, bulkOrder, BulkSelectOverlay, useBulkSelection, type BulkSelection } from "./bulk-moves";
 
 const ROW = "flex w-full items-center justify-between gap-2";
 const CELL = "flex items-start overflow-clip text-sm leading-[normal] text-[#1f1a2e]";
@@ -32,7 +32,8 @@ function Row({ order, onMove, selection }: { order: FulfilmentOrder; onMove: (st
   return (
     <li data-delivery-row className={cn(ROW, TABLE_CLICKABLE_ROW, TABLE_ROW)}>
       <div className={cn(CELL, DELIVERY_COLUMNS[0].className, "items-center gap-1.5 font-medium text-[#5b2a86]")}>
-        {selection.selectable.length > 0 && <span className="flex w-4 shrink-0"><BulkCheckbox order={bulkOrder(order)} selection={selection} /></span>}
+        <BulkSelectOverlay order={bulkOrder(order)} selection={selection} />
+        {selection.active && <span className="flex w-4 shrink-0"><BulkCheckbox order={bulkOrder(order)} selection={selection} /></span>}
         <Link href={deliveryHref(order.id)} prefetch className="after:absolute after:inset-0" aria-label={`Delivery of Order #${order.id}`}>
           #{order.id}
         </Link>

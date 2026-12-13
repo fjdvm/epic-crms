@@ -19,7 +19,7 @@ import { PhaseChips } from "./phase-chips";
 import { FulfilmentMove, type MoveStatus } from "./fulfilment-moves";
 import { MoveRules } from "./move-rules";
 import { UnreachableBadge } from "./unreachable-badge";
-import { BulkContext, BulkMoveBar, bulkOrder, CardBulkCheckbox, useBulkSelection } from "./bulk-moves";
+import { BulkContext, BulkMoveBar, bulkOrder, CardBulkCheckbox, CardBulkOverlay, useBulkSelection } from "./bulk-moves";
 
 /** The columns a card may be dragged to from each column. A drop only opens the card's own next move (pack, dispatch or deliver) to confirm. */
 const DROPS: Record<string, string> = {
@@ -47,6 +47,7 @@ function FulfilmentCard({ order, moves, ref, ...drag }: { order: FulfilmentOrder
       className={`${CLICKABLE_ROW} flex flex-col gap-1.5 rounded-xl border border-[#e6e1ee] bg-white p-3.5 leading-[normal]`}
     >
       <div className="flex flex-wrap items-center gap-2">
+        <CardBulkOverlay order={order} />
         <CardBulkCheckbox order={order} />
         <RowLink href={`/delivery/${order.id}`} draggable={false} className="flex-1 text-sm font-semibold text-[#5b2a86]">
           #{order.id}

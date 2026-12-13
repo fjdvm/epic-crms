@@ -27,7 +27,7 @@ import { PHASE_LABELS, phaseOf, type OrderPhase } from "./order-phase";
 import { UnreachableBadge } from "./unreachable-badge";
 import { PaymentPill } from "./status-pill";
 import { StatusMoveButton } from "./status-move";
-import { BulkCheckbox, BulkMoveBar, useBulkSelection } from "./bulk-moves";
+import { BulkCheckbox, BulkMoveBar, BulkSelectOverlay, useBulkSelection } from "./bulk-moves";
 
 function itemsText(row: OrderRow): string {
   return row.lines.map((l) => `${l.product} ×${l.quantity}`).join(", ");
@@ -156,7 +156,8 @@ export function OrderTable({
                 className={cn(ROW, TABLE_CLICKABLE_ROW, TABLE_ROW)}
               >
                 <div className={cn(CELL, COLUMNS[0].className, "items-center gap-1.5 font-medium text-[#5b2a86]")}>
-                  {selection.selectable.length > 0 && (
+                  <BulkSelectOverlay order={row} selection={selection} />
+                  {selection.active && (
                     <span className="flex w-4 shrink-0"><BulkCheckbox order={row} selection={selection} /></span>
                   )}
                   <Link href={`/orders/${row.id}`} className="after:absolute after:inset-0">

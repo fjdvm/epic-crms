@@ -383,3 +383,18 @@ describe("withLiveStatus", () => {
     expect(withLiveStatus({ ...before, status: "delivered", completedAt: old }, "delivered").completedAt).toBe(old);
   });
 });
+
+describe("Select mode on the Orders board (owner's request, 2026-12-13)", () => {
+  it("ticks a card by clicking it while selecting, shows Select all, and stops with Esc", () => {
+    board([card({ id: 1 }), card({ id: 2 })]);
+    expect(screen.queryByRole("checkbox", { name: "Select all" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    expect(screen.getByRole("checkbox", { name: "Select all" })).toBeTruthy();
+    fireEvent.click(within(cardFor(1)).getByRole("button", { name: "Select Order #1" }));
+    expect(screen.getByText("1 Order selected")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pack 1 Order" })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("checkbox", { name: "Select all" })).toBeNull();
+    expect(within(cardFor(1)).queryByRole("button", { name: "Select Order #1" })).toBeNull();
+  });
+});
