@@ -29,10 +29,16 @@ import { RETURN_SORTS, STATUS_PILLS } from "./returns-table";
 const itemsText = (r: ReturnRow) => r.items.map((i) => `${i.product} ×${i.quantity}`).join(", ");
 /** Refund-only since 2026-12-06: an undecided Return reads Refund whatever an older request preferred. */
 const resolutionText = (r: ReturnRow) => orderLabel(r.finalResolution ?? "refund");
-const statusText = (r: ReturnRow) => returnDisplayLabel(r.status, r.goodsRequired, r.replacement);
+const statusText = (r: ReturnRow) => r.statusLabel ?? returnDisplayLabel(r.status, r.goodsRequired, r.replacement);
+/** What the refund request is for: a Return, or a paid Order cancelled before or after dispatch. */
+export const TYPE_LABELS = { return: "Return", "cancelled-order": "Cancelled order", "cancelled-delivery": "Cancelled delivery" } as const;
+const typeText = (r: ReturnRow) => TYPE_LABELS[r.kind ?? "return"];
+/** Where the row opens: a Return's own page, or the cancelled Order, where its cancellation is decided and settled. */
+const rowHref = (r: ReturnRow) => r.href ?? `/refund-requests/${r.id}`;
 
 const COLUMN_DEFS: ColumnDef<ReturnRow>[] = [
   { key: "return", label: "Return", sortValue: (r) => r.number, searchText: (r) => r.number },
+  { key: "type", label: "Type", sortValue: typeText, searchText: (r) => `${typeText(r)} ${r.reason ?? ""}`, filter: { label: "Type", value: typeText } },
   { key: "customer", label: "Customer", sortValue: (r) => r.customer.name, searchText: (r) => r.customer.name },
   { key: "order", label: "Order", sortValue: (r) => r.orderId, searchText: (r) => `#${r.orderId}` },
   {
@@ -111,29 +117,35 @@ export function ReturnTable({ rows, flags, tabs, empty, footer }: {
                 className={cn(CLICKABLE_ROW, ROW, TABLE_ROW, "scroll-mt-10")}
               >
                 <div className={cn(CELL, COLUMNS[0].className, "items-center gap-2 font-medium text-[#5b2a86]")}>
-                  <RowLink href={`/refund-requests/${row.id}`} className="hover:underline">
+                  <RowLink href={rowHref(row)} className="hover:underline">
                     {row.number}
                   </RowLink>
                   <div className={cn(ABOVE_ROW_LINK, "inline-flex")}>
                     <ReturnFlagNotes flags={flags?.get(row.id)} compact />
                   </div>
                 </div>
-                <div className={cn(CELL, COLUMNS[1].className)}>
-                  <span className="truncate pr-3">{row.customer.name}</span>
+                <div className={cn(CELL, COLUMNS[1].className, "flex-col")}>
+                  <span className="truncate pr-3">{typeText(row)}</span>
+                  {row.kind && row.kind !== "return" && (row.reasonLabel ?? row.reason) && (
+                    <span className="truncate pr-3 text-xs text-[#6e6680]" title={row.reason ?? undefined}>{row.reasonLabel ?? row.reason}</span>
+                  )}
                 </div>
                 <div className={cn(CELL, COLUMNS[2].className)}>
+                  <span className="truncate pr-3">{row.customer.name}</span>
+                </div>
+                <div className={cn(CELL, COLUMNS[3].className)}>
                   <Link href={`/orders/${row.orderId}`} className={cn(ABOVE_ROW_LINK, "text-[#5b2a86]")}>
                     #{row.orderId}
                   </Link>
                 </div>
-                <div className={cn(CELL, COLUMNS[3].className)}>
+                <div className={cn(CELL, COLUMNS[4].className)}>
                   <span className="truncate pr-3">{itemsText(row)}</span>
                 </div>
-                <div className={cn(CELL, COLUMNS[4].className)}>{resolutionText(row)}</div>
-                <div className={cn(CELL, COLUMNS[5].className)}>
+                <div className={cn(CELL, COLUMNS[5].className)}>{resolutionText(row)}</div>
+                <div className={cn(CELL, COLUMNS[6].className)}>
                   <Pill className={STATUS_PILLS[row.status]}>{statusText(row)}</Pill>
                 </div>
-                <div className={cn(CELL, COLUMNS[6].className)}>{formatDate(row.requestedAt)}</div>
+                <div className={cn(CELL, COLUMNS[7].className)}>{formatDate(row.requestedAt)}</div>
               </div>
             ))}
           </div>

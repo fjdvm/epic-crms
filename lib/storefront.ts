@@ -746,6 +746,25 @@ export async function changeDispatchedCancellation(id: number, input: { action: 
   } catch { return { ok: false, reason: uncertain }; }
 }
 
+/**
+ * Staff asked a Manager to cancel an Order before dispatch (owner's request, 2026-12-13): the storefront shows the Customer
+ * "Cancellation in review" with the reason, and hides it again when a Manager declines. It never changes the Order.
+ */
+export async function changeCancelReview(id: number, input: { action: "open"; requestId: string; reason: string } | { action: "close"; requestId: string }): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const origin = process.env.CREOMS_STOREFRONT_URL, secret = process.env.CREOMS_SERVICE_SECRET;
+  if (!origin || !secret || secret.length < 32) return { ok: false, reason: "Storefront is not configured." };
+  const uncertain = "Storefront could not show the Customer the cancellation review.";
+  try {
+    const response = await fetch(new URL(`/api/internal/orders/${id}/cancel-review`, origin), {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${credential(secret)}` },
+      body: JSON.stringify(input), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || body?.id !== id) return { ok: false, reason: upstream(body?.error, uncertain) };
+    return { ok: true };
+  } catch { return { ok: false, reason: uncertain }; }
+}
+
 /** What Staff or a Manager decided on a Customer's cancellation request (before payment or preparing). Approving cancels the Order; declining needs a reason. */
 export type CancelRequestDecision = { requestId: string; decision: "approved" } | { requestId: string; decision: "declined"; reason: string };
 

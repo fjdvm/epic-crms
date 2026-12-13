@@ -4,6 +4,7 @@ import { failedEmails } from "@/features/orders/orders";
 import { RETURN_REFUNDED_EMAIL, type FailedEmail } from "@/features/orders/status-emails";
 import { DELIVERY_FEE_REASONS } from "./refund-rules";
 import { REPLACEMENT_COLUMNS, replacementRef, type ReplacementRef } from "./outcome";
+import type { CancellationKind } from "./cancellation-refunds";
 import { DESTINATION_LOCKED_STATUSES, maskDestination, readDestination, type MaskedRefundDestination } from "./refund-destination";
 
 export const RETURN_STATUSES = ["requested", "approved", "goods received", "refunded", "replaced", "declined", "cancelled"] as const;
@@ -55,6 +56,15 @@ export interface ReturnRow {
   items: ReturnItem[];
   /** The ₱0 Replacement Order this Return sent, and its status; decides whether a Replaced Return is Completed. */
   replacement?: ReplacementRef | null;
+  /**
+   * What the refund request is for (owner's request, 2026-12-13): a Return, or a paid Order cancelled before or after
+   * dispatch. Absent means a Return. A cancellation's row opens its Order, says why, and names its own status.
+   */
+  kind?: "return" | CancellationKind;
+  href?: string;
+  reason?: string | null;
+  reasonLabel?: string | null;
+  statusLabel?: string;
 }
 export interface ReturnList {
   rows: ReturnRow[];
@@ -139,6 +149,27 @@ export async function loadReturns(connect: () => postgres.Sql, query: ReturnQuer
   } catch {
     return { ok: false };
   }
+}
+
+/**
+ * The Refund requests page: Returns, and on the first page every paid Order's cancellation in the same tab (owner's
+ * request, 2026-12-13). The tab counts include both. If the cancellations cannot be read, the Returns still show.
+ */
+export async function loadRefundRequests(connect: () => postgres.Sql, crms: () => postgres.Sql, query: ReturnQuery = {}): Promise<ReturnListResult> {
+  const [returns, cancellations] = await Promise.all([
+    loadReturns(connect, query),
+    import("./cancellation-refunds").then(({ loadCancellationRefunds }) => loadCancellationRefunds(connect(), crms())).catch((error: unknown) => {
+      console.error("Cancellation refund requests could not be read", error);
+      return [] as ReturnRow[];
+    }),
+  ]);
+  if (!returns.ok) return returns;
+  const counts = { ...returns.list.counts };
+  for (const row of cancellations) counts[row.status] = (counts[row.status] ?? 0) + 1;
+  const listed: readonly ReturnStatus[] = query.tab ? TAB_STATUSES[query.tab] : RETURN_STATUSES;
+  const shown = returns.list.page === 1 ? cancellations.filter((row) => listed.includes(row.status)) : [];
+  return { ok: true, list: { ...returns.list, rows: [...shown, ...returns.list.rows], counts,
+    total: returns.list.total + cancellations.filter((row) => listed.includes(row.status)).length } };
 }
 
 /** Most Returns a page that embeds them (an Order, a Customer Profile) shows; the Returns page itself pages. */

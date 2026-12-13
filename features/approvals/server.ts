@@ -36,6 +36,18 @@ async function settleCancel(request: ApprovalRequest) {
   await crmsDatabase()`update crms.approval_requests set status = 'completed', completed_at = now() where id = ${request.id} and status = 'approved'`;
 }
 
+/** Opens the Customer's "Cancellation in review" when Staff ask, and closes it when a Manager declines. */
+async function mirrorCancelReview(request: ApprovalRequest, audience: "manager" | "ceo" | "requester") {
+  const open = audience === "manager" && request.status === "waiting-manager";
+  const close = audience === "requester" && request.status === "declined";
+  if (!open && !close) return;
+  const { changeCancelReview } = await import("@/lib/storefront");
+  const result = await changeCancelReview(Number(request.target_id), open
+    ? { action: "open", requestId: request.id, reason: request.reason }
+    : { action: "close", requestId: request.id }).catch(() => ({ ok: false as const, reason: "Storefront unreachable." }));
+  if (!result.ok) console.error(`The cancellation review of Order #${request.target_id} could not be ${open ? "shown" : "closed"}: ${result.reason}`);
+}
+
 /**
  * A Manager decided a Customer's To ship cancel request on Approvals: the storefront cancels (refunding a paid Order through
  * Xendit, named after the Manager) or declines it with the Manager's reason. A request the Customer withdrew meanwhile is left alone.
@@ -89,6 +101,9 @@ export function approvals() {
     if (audience === "requester" && request.action === "product.price" && request.status === "approved") await settleProductPrice(request);
     if (audience === "requester" && request.action === "order.cancel-request" && ["approved", "declined"].includes(request.status)) await settleCancelRequest(request);
     if (audience === "requester" && CANCEL_ACTIONS.has(request.action) && request.status === "approved") await settleCancel(request);
+    // The Customer sees a Staff request to cancel as "Cancellation in review" until a Manager decides (owner's request,
+    // 2026-12-13). Showing it never blocks the notice: the request and its approval stand either way.
+    if (CANCEL_ACTIONS.has(request.action)) await mirrorCancelReview(request, audience);
     if (audience === "requester" && request.requester_id.startsWith("customer:")) return;
     const portal = portalGateway();
     const people = await portal.recipients();

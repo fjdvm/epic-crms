@@ -15,6 +15,7 @@ import { syncCancellationRequests } from "./cancellation-sync";
 import { changeDispatchedCancellation, type CancellationResult, type LossReason } from "@/lib/storefront";
 import { auditLossWriteOffs } from "./loss-write-offs";
 import { gatewayFileStorage } from "@/lib/gateway";
+import { validShopCancelReason } from "./cancel-reasons";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function requestDispatchedCancellation(id: number, reason: string, aiDrafted?: boolean): Promise<CancellationResult | ApprovalResult> {
@@ -25,6 +26,8 @@ export async function requestDispatchedCancellation(id: number, reason: string, 
   };
   if (!canWork(staff)) return refused({ ok: false, reason: READ_ONLY_REASON });
   if (!Number.isSafeInteger(id) || id < 1 || typeof reason !== "string" || !reason.trim() || reason.length > 1000 || hasRefusedCharacter(reason)) return refused({ ok: false, reason: "Enter a valid Order number and a plain-text reason." });
+  // Owner's request, 2026-12-13: the reason comes from the list (Other with a note), and the Customer is shown it.
+  if (!validShopCancelReason(reason)) return refused({ ok: false, reason: "Pick a reason from the list. Other needs a note." });
   try {
     const result = await changeDispatchedCancellation(id, { action: "request", reason: reason.trim() }, staff);
     if (!result.ok) return refused(result);
@@ -36,7 +39,7 @@ export async function requestDispatchedCancellation(id: number, reason: string, 
       await approvals().acceptAI(staff, FULFILMENT_MODULE, "cancel-reason:dispatched", `order:${id}`).catch(() => undefined);
     }
     await syncCancellationRequests();
-    revalidatePath("/approvals"); revalidatePath(`/orders/${id}`);
+    revalidatePath("/approvals"); revalidatePath(`/orders/${id}`); revalidatePath(`/delivery/${id}`); revalidatePath("/refund-requests");
     return { ok: false, reason: result.status === "approved" ? "Cancellation approved; settlement pending" : result.status === "declined" ? "Cancellation request declined" : "Waiting for approval", status: result.status, approvalId: result.requestId };
   } catch { return refused({ ok: false, reason: "Cancellation request is saved if the storefront confirmed it. Refresh before trying again." }); }
 }
@@ -107,7 +110,7 @@ export async function settleDispatchedCancellation(id: number, requestId: string
       if (changed.writeOffs?.length) await auditLossWriteOffs(id, staff, changed.writeOffs).catch(() => undefined);
       return changed;
     });
-    if (result.ok) { revalidatePath(`/orders/${id}`); revalidatePath("/orders"); revalidatePath("/delivery"); revalidatePath("/approvals"); return result; }
+    if (result.ok) { revalidatePath(`/orders/${id}`); revalidatePath("/orders"); revalidatePath("/delivery"); revalidatePath(`/delivery/${id}`); revalidatePath("/approvals"); revalidatePath("/refund-requests"); return result; }
     return refused(result);
   } catch { return refused({ ok: false, reason: "Cancellation could not be confirmed. Refresh the Order; do not repeat a refund." }); }
 }
