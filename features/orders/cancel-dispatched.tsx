@@ -25,7 +25,7 @@ const STEPS = [
   ["Decide what happens to the stock", "The result goes to the stock system"],
 ];
 
-interface Props { id: number; total: number; paymentMethod: string; role?: ShopRole | null; state: CancellationState | null }
+interface Props { id: number; total: number; paymentMethod: string; role?: ShopRole | null; state: CancellationState | null; fulfillmentMethod?: string | null }
 
 function Steps() {
   return (
@@ -192,7 +192,7 @@ function Settle({ id, state, paymentMethod, total }: { id: number; state: Cancel
 }
 
 /** The cancel-after-dispatch action and its status on a dispatched Order. */
-export function CancelDispatched({ id, total, paymentMethod, role, state }: Props) {
+export function CancelDispatched({ id, total, paymentMethod, role, state, fulfillmentMethod }: Props) {
   const manager = role === "manager";
   const can = manager || role === "staff";
   if (state?.status === "waiting-manager" || state?.status === "waiting-ceo") {
@@ -203,6 +203,8 @@ export function CancelDispatched({ id, total, paymentMethod, role, state }: Prop
     return manager ? <Settle id={id} state={state} paymentMethod={paymentMethod} total={total} /> : <span className={PILL}>Approved, a Manager settles it</span>;
   }
   if (state?.status === "declined") return null;
+  // A delivery that is out has no Cancel (owner's decision, 2026-12-13): Failed delivery opens its cancellation and refund.
+  if (fulfillmentMethod === "delivery") return null;
   return can ? <Request id={id} role={role} /> : null;
 }
 

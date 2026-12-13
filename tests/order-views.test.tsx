@@ -471,11 +471,16 @@ describe("the Orders Module's actions on an Order's detail", () => {
     expect(screen.getByText("A dispatched Order cannot be cancelled.")).toBeTruthy();
   });
 
-  it("drops the 'cannot be cancelled' text when the header offers Cancel order (Fulfilment held)", () => {
-    render(<OrderDetailView role="manager" order={detail({ status: "dispatched" })} modules={["Orders", "Fulfilment"]} />);
-
-    expect(screen.getByRole("button", { name: /Cancel order/ })).toBeTruthy();
+  it("a dispatched delivery offers Failed delivery, never Cancel order (2026-12-13); a pickup keeps Cancel order", () => {
+    const { unmount } = render(<OrderDetailView role="manager" order={detail({ status: "dispatched", fulfillmentMethod: "delivery" })} modules={["Orders", "Fulfilment"]} />);
+    expect(screen.getByRole("link", { name: "Failed delivery" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Cancel order/ })).toBeNull();
     expect(screen.queryByText("A dispatched Order cannot be cancelled.")).toBeNull();
+    unmount();
+
+    render(<OrderDetailView role="manager" order={detail({ status: "dispatched", fulfillmentMethod: "pickup" })} modules={["Orders", "Fulfilment"]} />);
+    expect(screen.getByRole("button", { name: /Cancel order/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Failed delivery" })).toBeNull();
   });
 
   it("offers nothing on a delivered or cancelled Order", () => {

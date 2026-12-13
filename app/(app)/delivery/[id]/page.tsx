@@ -105,7 +105,7 @@ export default async function DeliveryPage({ params }: PageProps<"/delivery/[id]
                   Failed delivery
                 </Link>
               )}
-              <CancelDispatched id={delivery.id} total={delivery.total} paymentMethod={delivery.paymentMethod} role={role} state={cancellation} />
+              <CancelDispatched id={delivery.id} total={delivery.total} paymentMethod={delivery.paymentMethod} role={role} state={cancellation} fulfillmentMethod={delivery.fulfillmentMethod} />
             </div>
           )}
         </div>
