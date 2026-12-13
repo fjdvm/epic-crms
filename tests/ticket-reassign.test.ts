@@ -53,6 +53,17 @@ describe("Manager reassign", () => {
     expect(await listReassignments(db.sql, id)).toMatchObject([{ fromName: "Liza", toName: "Rhea", reason: "Liza is off today", movedByName: "Mara" }]);
   });
 
+  for (const role of ["Admin", "CEO", "VP", "CREOMS Manager", "General Manager"]) {
+    it(`lets a ${role} reassign their own Ticket down to a Staff member`, async () => {
+      const boss: Mover = { id: "u-boss", name: "Bea", username: "bea", role };
+      const id = await ticket("bea", "Bea");
+
+      expect(await reassignTickets(deps(), boss, req([id], { fromId: "bea" }))).toEqual({ ok: true, moved: [id], skipped: [] });
+      expect((await getTicket(db.sql, id))?.claimerId).toBe("rhea");
+      expect(await listReassignments(db.sql, id)).toMatchObject([{ fromName: "Bea", toName: "Rhea", movedByName: "Bea" }]);
+    });
+  }
+
   it("writes an audit event with the reason", async () => {
     const id = await ticket();
     await reassignTickets(deps(), manager, req([id]));

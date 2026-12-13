@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Conversations } from "@/features/tickets/conversations";
 import { ConversationsView } from "@/features/tickets/conversations-view";
 import { takeOver } from "@/features/tickets/escalate-actions";
+import { assignTicket, reassignOptions } from "@/features/tickets/reassign-actions";
 import type { TicketDetail } from "@/features/tickets/ticket";
 
 vi.mock("@/features/tickets/actions", () => ({
@@ -16,6 +17,7 @@ vi.mock("@/features/tickets/actions", () => ({
   liveUrl: vi.fn(async () => null),
 }));
 vi.mock("@/features/tickets/escalate-actions", () => ({ escalate: vi.fn(), takeEscalated: vi.fn(), sendBack: vi.fn(), takeOver: vi.fn() }));
+vi.mock("@/features/tickets/reassign-actions", () => ({ assignTicket: vi.fn(), reassignAll: vi.fn(), reassignOptions: vi.fn(), absentTickets: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -197,12 +199,47 @@ describe("the Conversations page as designed", () => {
     expect(screen.getByRole("textbox", { name: "Write a reply" })).toBeTruthy();
   });
 
-  it("offers Staff neither Claim nor Escalate on a chat someone else holds", () => {
-    view(ticket(), "carlo");
+  it("offers Staff neither Claim, Escalate nor Reassign on a chat someone else holds, and no Reassign on their own", () => {
+    const other = view(ticket(), "carlo");
 
     expect(screen.queryByRole("button", { name: "Claim" })).toBeNull();
     openMore();
     expect(screen.queryByRole("menuitem", { name: "Escalate" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Reassign" })).toBeNull();
+    other.unmount();
+
+    view();
+    openMore();
+    expect(screen.queryByRole("menuitem", { name: "Reassign" })).toBeNull();
+  });
+
+  it("lets a Manager reassign a chat, their own included, down to a Staff member from More actions", async () => {
+    vi.mocked(reassignOptions).mockResolvedValue({ ok: true, teammates: [
+      { id: "rhea", name: "Rhea", role: "staff", open: 3 },
+      { id: "noel", name: "Noel", role: "manager", open: 1 },
+    ] });
+    vi.mocked(assignTicket).mockReturnValue(new Promise(() => {}));
+    view(ticket({ claimerId: "mark", claimerName: "Mark" }), "mark", [], true);
+    expect(screen.getByRole("textbox", { name: "Write a reply" })).toBeTruthy();
+
+    openMore();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Reassign" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reassign TKT-208" });
+    fireEvent.click(await within(dialog).findByLabelText(/Rhea/));
+    expect(within(dialog).queryByLabelText(/Noel/)).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: "Rhea knows this order" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reassign to Rhea" }));
+
+    expect(assignTicket).toHaveBeenCalledWith(208, "mark", "rhea", "Rhea knows this order", expect.any(String), null);
+    expect(screen.getByText(/Claimed by Rhea/)).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Write a reply" })).toBeNull();
+  });
+
+  it("offers a Manager Reassign on someone else's chat too", () => {
+    view(ticket(), "mark", [], true);
+    openMore();
+
+    expect(screen.getByRole("menuitem", { name: "Reassign" })).toBeTruthy();
   });
 
   it("opens an image full screen, steps through the chat's images and closes it", () => {

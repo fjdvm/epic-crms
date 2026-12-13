@@ -112,7 +112,8 @@ async function move(
   }
 
   try {
-    const to = (await directory()).find((p) => p.id === String(toId));
+    // Reassign goes down: only a Staff member receives a Ticket (owner's decision, 2026-12-13).
+    const to = (await directory()).find((p) => p.id === String(toId) && p.role === "staff");
     if (!to) {
       await denied("invalid-recipient");
       return { ok: false, reason: "invalid-recipient" as ReassignFailure };
@@ -192,7 +193,7 @@ export type AssignSuggestOutcome = { ok: true; suggestion: AssigneeSuggestion } 
 
 /**
  * On a Manager's request only: who should handle this Ticket, and why. Nothing on the Ticket changes; the Manager
- * assigns with their own click. Admin, CEO and VP are never suggested.
+ * assigns with their own click. Only Staff are suggested; Managers, Admin, CEO and VP never are.
  */
 export async function suggestTicketAssignee(ticketId: number, operationId: string = randomUUID()): Promise<AssignSuggestOutcome> {
   const caller = await requireModule(TICKETS_MODULE);
@@ -204,7 +205,8 @@ export async function suggestTicketAssignee(ticketId: number, operationId: strin
   if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, reason: "not-found" };
 
   try {
-    const candidates = await loadAssignableStaff(ticketsDatabase);
+    // Only Staff are suggested: Reassign goes down, and Managers go up through Escalate.
+    const candidates = (await loadAssignableStaff(ticketsDatabase)).filter((p) => p.role === "staff");
     return await suggestAssignee(
       { tickets: ticketsDatabase(), crms: crmsDatabase(), aiGate: aiGateFor(caller.id) },
       { id: caller.username, name: caller.name },

@@ -169,6 +169,19 @@ describe("the Tickets list as designed", () => {
     expect(screen.getByRole("link", { name: /Rhea/ }).getAttribute("href")).toBe("/tickets?tab=staffs&claimed=rhea");
   });
 
+  it("offers only Staff in the drawer's Assign picker, never a Manager", async () => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    const staffs = [{ id: "rhea", name: "Rhea", role: "staff" as const, open: 3 }, { id: "noel", name: "Noel", role: "manager" as const, open: 1 }];
+    const list = { rows: [row({ id: 207, claimedById: "m", claimedByName: "M" })], counts: { open: 1, waiting: 0, on_hold: 0, resolved: 0, completed: 0, all: 1, mine: 1, staffs: 0 }, totalOpen: 1, overdue: 0, page: 1, pageSize: 25, totalPages: 1 };
+
+    render(<TicketListView list={list} params={{ tab: "open", page: 1 }} viewer={{ id: "m", name: "M", role: "manager" }} staffs={staffs} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open TKT-207" }));
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Assign to" }), { key: "Enter" });
+
+    expect(await screen.findByRole("option", { name: /Rhea/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /Noel/ })).toBeNull();
+  });
+
   it("lets a Manager assign from the drawer, and tells Staff to request approval", () => {
     const staffs = [{ id: "rhea", name: "Rhea", role: "staff" as const, open: 3 }];
     const held = row({ id: 207, claimedById: "staff-2", claimedByName: "Bea" });

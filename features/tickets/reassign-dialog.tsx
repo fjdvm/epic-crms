@@ -109,10 +109,21 @@ function Reason({ value, onChange, tried, who }: { value: string; onChange: (v: 
   );
 }
 
-/** Manager only: move this Ticket to a named Staff member. The page shows the new Claimer at once. */
-export function ReassignTicketDialog({ ticketId }: { ticketId: number }) {
+/**
+ * Manager-level only, their own Ticket included: move this Ticket down to a named Staff member (Managers are reached
+ * by Escalate instead). The page shows the new Claimer at once. `controlled` opens it from a menu, with no button.
+ */
+export function ReassignTicketDialog({
+  ticketId,
+  controlled,
+}: {
+  ticketId: number;
+  controlled?: { open: boolean; onOpenChange: (open: boolean) => void };
+}) {
   const { claimer, reassign, pending } = useClaim();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlled ? controlled.open : ownOpen;
+  const setOpen = controlled ? controlled.onOpenChange : setOwnOpen;
   const [to, setTo] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [tried, setTried] = useState(false);
@@ -120,7 +131,7 @@ export function ReassignTicketDialog({ ticketId }: { ticketId: number }) {
 
   if (!claimer) return null;
 
-  const people = choices.state === "ready" ? choices.teammates.filter((p) => p.id !== claimer.id) : [];
+  const people = choices.state === "ready" ? choices.teammates.filter((p) => p.id !== claimer.id && p.role === "staff") : [];
   const chosen = people.find((p) => p.id === to);
 
   const submit = () => {
@@ -135,18 +146,23 @@ export function ReassignTicketDialog({ ticketId }: { ticketId: number }) {
 
   return (
     <>
-      <button type="button" className={OUTLINE} disabled={pending} onClick={() => setOpen(true)}>
-        Reassign
-      </button>
+      {!controlled && (
+        <button type="button" className={OUTLINE} disabled={pending} onClick={() => setOpen(true)}>
+          Reassign
+        </button>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] max-w-[520px] gap-4 overflow-y-auto">
           <DialogTitle className="text-lg font-semibold text-[#1f1a2e]">Reassign TKT-{ticketId}</DialogTitle>
           <DialogDescription className="text-[13px] text-[#6e6680]">
-            Manager only. Now held by {claimer.name}. Both people are told why.
+            Manager only. Now held by {claimer.name}. Reassign hands it to a Staff member; to ask the Managers, use Escalate. Both people are told why.
           </DialogDescription>
           <fieldset className="space-y-2">
             <legend className={`mb-1 text-[13px] font-medium text-[#1f1a2e] ${requiredMark}`}>Reassign to</legend>
             <PickList choices={choices} />
+            {choices.state === "ready" && people.length === 0 && (
+              <p className="text-sm text-[#6e6680]">No Staff member can take Tickets right now.</p>
+            )}
             {people.map((p) => (
               <Pick key={p.id} name="reassign-to" person={p} selected={to === p.id} onSelect={() => setTo(p.id)} />
             ))}
@@ -181,7 +197,8 @@ export function ReassignAllDialog() {
   const teammates = choices.state === "ready" ? choices.teammates : [];
   const absent = teammates.filter((p) => p.open > 0);
   const absentPerson = teammates.find((p) => p.id === from);
-  const target = teammates.find((p) => p.id === to && p.id !== from);
+  // Reassign goes down: only a Staff member takes the Tickets; anyone holding Tickets can be the absent teammate.
+  const target = teammates.find((p) => p.id === to && p.id !== from && p.role === "staff");
   const tickets = held && held.for === from && Array.isArray(held.tickets) ? held.tickets : null;
 
   const pickAbsent = (id: string) => {
@@ -266,7 +283,7 @@ export function ReassignAllDialog() {
           {from && (
             <fieldset className="space-y-2">
               <legend className={`mb-1 text-[13px] font-medium text-[#1f1a2e] ${requiredMark}`}>Move them to</legend>
-              {teammates.filter((p) => p.id !== from).map((p) => (
+              {teammates.filter((p) => p.id !== from && p.role === "staff").map((p) => (
                 <Pick key={p.id} name="target" person={p} selected={to === p.id} onSelect={() => setTo(p.id)} />
               ))}
               {target && tickets && (
