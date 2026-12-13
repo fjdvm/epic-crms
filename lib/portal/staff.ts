@@ -116,11 +116,15 @@ export async function getShell(): Promise<{ staff: Staff; permittedPages: string
 
 /** The Module pages plus AI insights, which is part of Overview rather than a Module of its own. */
 export function shellPages(modulePages: readonly string[], role: string): string[] {
-  const pages = [...modulePages];
+  // Refund requests are for Manager-level Roles only (owner's decision, 2026-12-13), whatever the Portal grants Staff.
+  const pages = modulePages.filter((page) => page !== REFUND_REQUESTS_PAGE || shopRole(role) === "manager");
   // AI Insights is part of the Overview (Dashboard) Module, for every shop Role holding it (owner's decision, 2026-11-30).
   if (modulePages.includes("/dashboard") && canSeeAiInsights(role)) pages.push(AI_INSIGHTS_PAGE);
   return pages;
 }
+
+/** The Refund requests page, shown only to Manager-level Roles (owner's decision, 2026-12-13). */
+export const REFUND_REQUESTS_PAGE = "/refund-requests";
 
 /** Staff and Manager-level Roles (Admin included) open AI insights alike (owner's decision, 2026-11-30); unknown Roles never. */
 export function canSeeAiInsights(role: string): boolean {
@@ -131,5 +135,7 @@ export function canSeeAiInsights(role: string): boolean {
 export async function homePage(): Promise<string> {
   const result = await proceed(await (await requestAccess()).overview());
 
-  return result.decision === "allowed" ? result.pages[0] : NO_ACCESS_PATH;
+  if (result.decision !== "allowed") return NO_ACCESS_PATH;
+  // The same pages the sidebar offers, so a page refused to this Role (Refund requests for Staff) is never home.
+  return shellPages(result.pages, result.staff.role)[0] ?? NO_ACCESS_PATH;
 }

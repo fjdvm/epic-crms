@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ReturnDetailView } from "@/features/returns/return-detail";
@@ -31,6 +31,8 @@ async function viewUrl(fileId: string): Promise<string | null> {
 export default async function ReturnPage({ params }: { params: Promise<{ id: string }> }) {
   const staff = await requireModule(RETURNS_MODULE);
   const role = shopRole(staff.role);
+  // Refund requests are for Manager-level Roles only (owner's decision, 2026-12-13).
+  if (role !== "manager") redirect("/");
 
   const { id } = await params;
   if (!/^\d{1,9}$/.test(id)) notFound();
@@ -83,9 +85,9 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
     return undefined;
   });
 
-  // Staff never see the AI-written explanation; a read failure just leaves it out.
+  // Only Manager-level Roles reach this page; a read failure just leaves the explanation out.
   const flagExplanations: Partial<Record<"frequent-returns" | "similar-photo", string>> = {};
-  if (role && role !== "staff") {
+  {
     for (const flag of flags ?? []) {
       const kept = await keptFlagExplanation(crmsDatabase(), detail.id, flag.rule).catch(() => null);
       if (kept) flagExplanations[flag.rule] = kept;
