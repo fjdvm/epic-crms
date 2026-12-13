@@ -14,7 +14,7 @@ import type { CancelRequestState } from "./cancel-request-state";
 
 const PILL = "rounded-full bg-[#fdf1d8] px-3 py-1 text-xs font-medium text-[#8a5a00]";
 
-/** A Manager decides. Approving cancels the Order, frees its stock, refunds a paid Order through Xendit and emails the Customer, so it waits for the server. */
+/** A Manager decides. Approving cancels the Order, frees its stock, opens a paid Order's refund (sent by hand since 2026-12-13) and emails the Customer, so it waits for the server. */
 function Decide({ id, state }: { id: number; state: CancelRequestState }) {
   const [decision, setDecision] = useState<"approve" | "decline">("approve");
   const [reason, setReason] = useState("");
@@ -28,14 +28,14 @@ function Decide({ id, state }: { id: number; state: CancelRequestState }) {
       keepLabel="Decide later"
       disabled={decision === "decline" && !reason.trim()}
       run={() => decision === "approve" ? approveCancelRequest(id, state.requestId) : declineCancelRequest(id, state.requestId, reason)}
-      successMessage={decision === "approve" ? (state.paid ? `Order #${id} is cancelled, its refund is on its way through Xendit, and the Customer is emailed.` : `Order #${id} is cancelled and the Customer is emailed.`) : "Declined. The Customer is emailed and the Order carries on."}
+      successMessage={decision === "approve" ? (state.paid ? `Order #${id} is cancelled and the Customer is emailed. Its refund is open: send it by hand, then mark it Refunded on the Order.` : `Order #${id} is cancelled and the Customer is emailed.`) : "Declined. The Customer is emailed and the Order carries on."}
     >
       <fieldset className="space-y-2">
         <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Your decision</legend>
         {(["approve", "decline"] as const).map((value) => (
           <label key={value} className="flex items-center gap-2 text-sm">
             <input type="radio" name={`cancel-request-${id}`} checked={decision === value} onChange={() => setDecision(value)} />
-            {value === "approve" ? (state.paid ? "Approve: cancel the Order, release its stock and refund the Customer through Xendit" : "Approve: cancel the Order and release its stock") : "Decline: the Order carries on"}
+            {value === "approve" ? (state.paid ? "Approve: cancel the Order, release its stock and open the Customer's refund" : "Approve: cancel the Order and release its stock") : "Decline: the Order carries on"}
           </label>
         ))}
       </fieldset>
