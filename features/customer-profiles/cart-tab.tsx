@@ -20,10 +20,10 @@ export function CartTab({ cart }: { cart: Cart }) {
         <Table className="min-w-max whitespace-nowrap">
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[40%]">Product</TableHead>
-              <TableHead className="w-[20%]">Size</TableHead>
-              <TableHead align="right" className="w-[15%]">Qty</TableHead>
-              <TableHead align="right" className="w-[25%] pr-0">Price</TableHead>
+              <TableHead>Product</TableHead>
+              <TableHead>Size</TableHead>
+              <TableHead align="right">Qty</TableHead>
+              <TableHead align="right" className="pr-0">Price</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

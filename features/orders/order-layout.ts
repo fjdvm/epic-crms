@@ -3,13 +3,13 @@
  * edge. Money sits on the right of its column and the last column ends flush with the card's padding.
  */
 export const COLUMNS: { key: string; header: string; className: string; align?: "right" }[] = [
-  { key: "order", header: "Order", className: "flex-[1_1_90px]" },
-  { key: "date", header: "Date", className: "flex-[1_1_110px]" },
-  { key: "customer", header: "Customer", className: "min-w-0 flex-[2_1_150px]" },
-  { key: "items", header: "Items", className: "min-w-0 flex-[3_1_220px]" },
-  { key: "total", header: "Total", className: "flex-[1_1_110px] justify-end pr-8", align: "right" },
-  { key: "payment", header: "Payment", className: "flex-[1_1_100px]" },
-  { key: "status", header: "Status", className: "flex-[1_1_130px] justify-end", align: "right" },
+  { key: "order", header: "Order", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "date", header: "Date", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "customer", header: "Customer", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "items", header: "Items", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "total", header: "Total", className: "min-w-0 flex-[1_1_0%] justify-end pr-8", align: "right" },
+  { key: "payment", header: "Payment", className: "min-w-0 flex-[1_1_0%]" },
+  { key: "status", header: "Status", className: "min-w-0 flex-[1_1_0%] justify-end", align: "right" },
 ];
 
 export const HEAD = "flex items-start overflow-clip";

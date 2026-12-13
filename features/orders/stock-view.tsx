@@ -32,7 +32,8 @@ import { LOW_STOCK_BELOW, rowLabel, shopLabel, type HoldingOrder, type StockPage
 type Tab = "in-store" | "all" | "low" | "sold-out";
 
 const GRID = "flex items-center gap-2 px-5";
-const COLUMN = { product: "min-w-[340px] flex-1", price: "w-[110px] shrink-0 text-right", stock: "w-[120px] shrink-0 text-right", reserved: "w-[160px] shrink-0 text-right", shows: "w-[170px] shrink-0 pl-6", edit: "w-8 shrink-0" };
+/** Every data column takes an equal share; only the edit button keeps its own narrow width. */
+const COLUMN = { product: "min-w-0 flex-[1_1_0%]", price: "min-w-0 flex-[1_1_0%] text-right", stock: "min-w-0 flex-[1_1_0%] text-right", reserved: "min-w-0 flex-[1_1_0%] text-right", shows: "min-w-0 flex-[1_1_0%] pl-6", edit: "w-8 shrink-0" };
 
 /** On the shop now: CREOMS gave it what the shop needs and the IMS still sells it. */
 const inStore = (row: StockRow) => row.marker === null;

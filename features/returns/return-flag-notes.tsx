@@ -100,7 +100,7 @@ export function ReturnFlagNotes({ flags, compact = false, explain }: {
         <Table>
           <TableHeader className="sticky top-0 z-10 bg-[#faf9fc]">
             <TableRow>
-              <TableHead className="w-28 pl-3">Return</TableHead>
+              <TableHead className="pl-3">Return</TableHead>
               <TableHead className="pr-3">Description</TableHead>
             </TableRow>
           </TableHeader>
