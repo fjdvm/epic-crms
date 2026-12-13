@@ -33,15 +33,6 @@ type Handlers = Pick<ContentProps, "onEscapeKeyDown" | "onPointerDownOutside" | 
   onClickCapture?: React.MouseEventHandler<HTMLElement>
 }
 
-export function mergeRefs<T>(...refs: (React.Ref<T> | undefined)[]): React.RefCallback<T> {
-  return (node) => {
-    for (const ref of refs) {
-      if (typeof ref === "function") ref(node)
-      else if (ref) (ref as React.MutableRefObject<T | null>).current = node
-    }
-  }
-}
-
 /**
  * The rule for every dialog and drawer (owner's request, 2026-12-13):
  * - with a Cancel button, a click outside never closes it: only its own buttons (or Esc) do; a drawer without one
@@ -51,7 +42,7 @@ export function mergeRefs<T>(...refs: (React.Ref<T> | undefined)[]): React.RefCa
  *   Keep editing goes back to the form untouched; Discard runs the button (or Esc) as before.
  * `closer` is a hidden close button of the dialog's own kind, pressed when Esc's discard is confirmed.
  */
-export function useDiscardGuard<T extends HTMLElement>(props: Handlers, forwarded: React.Ref<T>) {
+export function useDiscardGuard<T extends HTMLElement>(props: Handlers) {
   const node = React.useRef<T | null>(null)
   const typed = React.useRef(false)
   const passing = React.useRef(false)
@@ -146,5 +137,16 @@ export function useDiscardGuard<T extends HTMLElement>(props: Handlers, forwarde
     </AlertDialogPrimitive.Root>
   )
 
-  return { ref: mergeRefs(node, forwarded), handlers, confirm, closer }
+  // Callback refs only, so nothing reads a ref object while rendering.
+  const ref = React.useCallback((value: T | null) => { node.current = value }, [])
+  const closerRef = React.useCallback((value: HTMLButtonElement | null) => { closer.current = value }, [])
+
+  return { setNode: ref, handlers, confirm, setCloser: closerRef }
+}
+
+/** Hands a dialog's node to the guard and to the ref its caller forwarded. */
+export function attach<T>(node: T | null, own: (node: T | null) => void, forwarded: React.Ref<T>) {
+  own(node)
+  if (typeof forwarded === "function") forwarded(node)
+  else if (forwarded) (forwarded as React.MutableRefObject<T | null>).current = node
 }

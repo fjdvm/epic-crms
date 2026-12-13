@@ -1,10 +1,13 @@
 "use client"
 
+// The discard guard's handlers read refs only when an event fires; the rule cannot see through the hook.
+/* eslint-disable react-hooks/refs */
+
 import * as React from "react"
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 
 import { cn } from "@/lib/utils"
-import { useDiscardGuard } from "@/components/ui/discard-guard"
+import { attach, useDiscardGuard } from "@/components/ui/discard-guard"
 import { buttonVariants } from "@/components/ui/button"
 import { type VariantProps } from "class-variance-authority"
 
@@ -34,12 +37,12 @@ const AlertDialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
 >(({ className, children, onEscapeKeyDown, ...props }, ref) => {
   // An alert dialog never closes on a click outside; the guard only adds the discard confirm.
-  const guard = useDiscardGuard({ onEscapeKeyDown }, ref)
+  const guard = useDiscardGuard<HTMLDivElement>({ onEscapeKeyDown })
   return (
   <AlertDialogPortal>
     <AlertDialogOverlay />
     <AlertDialogPrimitive.Content
-      ref={guard.ref}
+      ref={(node) => attach(node, guard.setNode, ref)}
       onEscapeKeyDown={guard.handlers.onEscapeKeyDown}
       onInputCapture={guard.handlers.onInputCapture}
       onClickCapture={guard.handlers.onClickCapture}
@@ -50,7 +53,7 @@ const AlertDialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      <AlertDialogPrimitive.Cancel ref={guard.closer} hidden tabIndex={-1} aria-hidden />
+      <AlertDialogPrimitive.Cancel ref={guard.setCloser} hidden tabIndex={-1} aria-hidden />
       {guard.confirm}
     </AlertDialogPrimitive.Content>
   </AlertDialogPortal>

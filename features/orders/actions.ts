@@ -22,7 +22,7 @@ import { loadDispatchRecord } from "./dispatch-record-read";
 import { COD_CHOICES, COD_CHOICE_LABELS, type CodChoice } from "./cod-flags";
 import { accountFitsMethod } from "./payment-account-options";
 
-import { CANCELLABLE_STATUSES, failedEmails, loadOrder } from "./orders";
+import { CANCELLABLE_STATUSES, failedEmails } from "./orders";
 import { feeRefusal, freeDeliveryRule, type FreeDeliveryRule } from "./free-delivery";
 import { paymentRows, type PaymentsResult } from "./payments";
 import { CUSTOMER_ASKED_TO_CANCEL, loadFulfilmentBoard, type FulfilmentBoardResult, readyToPrepare } from "./fulfilment";

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/* eslint-disable react-hooks/refs, react-hooks/immutability -- the probe captures the guard's handlers to call them as an outside click would. */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -60,10 +61,10 @@ describe("leaving a dialog or drawer", () => {
   it("on a click outside: a drawer closes, a dialog with Cancel stays, and typed text asks first", () => {
     const seen: Record<string, ReturnType<typeof useDiscardGuard>["handlers"]> = {};
     function Probe({ name, cancel }: { name: string; cancel: boolean }) {
-      const guard = useDiscardGuard<HTMLDivElement>({}, null);
+      const guard = useDiscardGuard<HTMLDivElement>({});
       seen[name] = guard.handlers;
       return (
-        <div ref={guard.ref} onInput={guard.handlers.onInputCapture}>
+        <div ref={guard.setNode} onInput={guard.handlers.onInputCapture}>
           <textarea aria-label={name} defaultValue="" />
           {cancel && <button type="button">Cancel</button>}
           {guard.confirm}

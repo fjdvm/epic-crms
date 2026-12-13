@@ -1,11 +1,14 @@
 "use client";
 
+// The discard guard's handlers read refs only when an event fires; the rule cannot see through the hook.
+/* eslint-disable react-hooks/refs */
+
 import * as React from "react";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
-import { useDiscardGuard } from "@/components/ui/discard-guard";
+import { attach, useDiscardGuard } from "@/components/ui/discard-guard";
 
 const Sheet = SheetPrimitive.Root;
 
@@ -62,18 +65,18 @@ const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
 >(({ side = "right", className, children, onEscapeKeyDown, onPointerDownOutside, onInteractOutside, ...props }, ref) => {
-  const guard = useDiscardGuard({ onEscapeKeyDown, onPointerDownOutside, onInteractOutside }, ref);
+  const guard = useDiscardGuard<HTMLDivElement>({ onEscapeKeyDown, onPointerDownOutside, onInteractOutside });
   return (
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Content
-        ref={guard.ref}
+        ref={(node) => attach(node, guard.setNode, ref)}
         {...guard.handlers}
         className={cn(sheetVariants({ side }), className)}
         {...props}
       >
         {children}
-        <SheetPrimitive.Close ref={guard.closer} hidden tabIndex={-1} aria-hidden />
+        <SheetPrimitive.Close ref={guard.setCloser} hidden tabIndex={-1} aria-hidden />
         {guard.confirm}
       </SheetPrimitive.Content>
     </SheetPortal>
