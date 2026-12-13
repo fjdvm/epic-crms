@@ -5,12 +5,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 import type { Attention } from "./attention";
+import { DASHBOARD_CARD } from "./chart-colors";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CircleCheck } from "lucide-react";
 import { COD_ENABLED } from "@/features/orders/payment-methods";
 import { formatPesos } from "@/features/customer-profiles/format";
 
-const CARD = "flex min-w-0 flex-col gap-3 rounded-2xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]";
+const CARD = `${DASHBOARD_CARD} gap-3`;
 
 const HOUR = 60 * 60 * 1000;
 
@@ -39,10 +40,10 @@ interface Row {
 }
 
 const ROWS: Row[] = [
-  { key: "deliveryFees", icon: Tag, tone: "text-[#5b2a86]", title: "Delivery fees to quote", href: "/orders?tab=to-pay" },
+  { key: "deliveryFees", icon: Tag, tone: "text-[#1d4ed8]", title: "Delivery fees to quote", href: "/orders?tab=to-pay" },
   { key: "cancelRequests", icon: Ban, tone: "text-[#b45309]", title: "Cancel requests to decide", href: "/orders?tab=cancel-requests" },
   { key: "overdueOrders", icon: AlarmClock, tone: "text-[#b91c1c]", title: "Orders Overdue to confirm", href: "/orders?tab=to-pay" },
-  { key: "ordersToPack", icon: Package, tone: "text-[#5b2a86]", title: "Orders to pack", href: "/delivery" },
+  { key: "ordersToPack", icon: Package, tone: "text-[#1d4ed8]", title: "Orders to pack", href: "/delivery" },
   // Cash on Delivery is hidden while COD_ENABLED is off (on since 2026-12-08).
   ...(COD_ENABLED ? [{ key: "codToCollect", icon: Banknote, tone: "text-[#1d4ed8]", title: "COD to collect", href: "/delivery", extra: (q: { centavos: number }) => formatPesos(q.centavos) } satisfies Row] : []),
   { key: "openTickets", icon: Ticket, tone: "text-[#b91c1c]", title: "Open Tickets", href: "/tickets?tab=open", extra: (q) => `${q.overdue} Overdue` },
@@ -56,7 +57,7 @@ function Title() {
 
 function RowIcon({ icon: Icon }: { icon: LucideIcon }) {
   return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#f1edf6] text-[#5b2a86]">
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#f4f4f5] text-[#52525b]">
       <Icon className="size-4" aria-hidden />
     </span>
   );
@@ -68,7 +69,7 @@ function QueueRow({ row, queue, now }: { row: Row; queue: Exclude<Attention[keyo
   if (!queue.ok) {
     return (
       <li>
-        <Link href={row.href} className={cn(base, "hover:bg-[#f7f5fa]")}>
+        <Link href={row.href} className={cn(base, "hover:bg-[#fafafa]")}>
           <RowIcon icon={row.icon} />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium text-[#18181b]">{row.title}</span>
@@ -84,7 +85,7 @@ function QueueRow({ row, queue, now }: { row: Row; queue: Exclude<Attention[keyo
 
   return (
     <li data-empty={empty ? "true" : undefined} className={cn(empty && "opacity-50")}>
-      <Link href={row.href} className={cn(base, "hover:bg-[#f7f5fa]")}>
+      <Link href={row.href} className={cn(base, "hover:bg-[#fafafa]")}>
         <RowIcon icon={row.icon} />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-[#18181b]">{row.title}</span>

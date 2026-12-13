@@ -2,10 +2,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 import { buyersCounted, ordersNote } from "./count-notes";
+import { DASHBOARD_CARD } from "./chart-colors";
 import type { BuyersFigure, OrdersFigure, RatingFigure, Widget } from "./figures";
 
-const CARD =
-  "flex min-w-0 flex-col items-start gap-1.5 rounded-xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]";
+const CARD = `${DASHBOARD_CARD} items-start gap-1.5`;
 
 /** All time has no earlier period to compare with, so its tiles say so instead. */
 export const ALL_TIME_NOTE = "Since the shop opened";

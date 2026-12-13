@@ -14,7 +14,7 @@ export default function Loading() {
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Delivery</h1>
         <p className="text-sm leading-[normal] text-[#6e6680]">
-          Every delivery and where it is now. Open one for the map, the rider and the courier&apos;s own status. Lalamove deliveries are marked delivered as soon as Lalamove completes them.
+          Every delivery and where it is now
         </p>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-5">

@@ -91,7 +91,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1 space-y-1 leading-[normal]">
           <h1 className="text-2xl font-semibold text-[#18181b]">Summary</h1>
-          <p className="text-sm text-[#71717a]">How the business is doing, at a glance</p>
+          <p className="text-sm text-[#71717a]">Business at a glance</p>
         </div>
         <PeriodPicker />
       </div>

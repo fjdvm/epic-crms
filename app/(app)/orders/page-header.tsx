@@ -22,7 +22,7 @@ export function PageHeader({ count, links = { stock: false } }: { count?: number
       </div>
       <div className="flex items-center gap-1.5 text-sm leading-[normal] text-[#6e6680]">
         {count === undefined ? <Skeleton className="h-4 w-8" /> : count !== null && <span>{count}</span>}
-        <span>Orders · placed on the store, shown here as the store has them</span>
+        <span>Orders</span>
       </div>
     </div>
   );

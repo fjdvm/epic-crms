@@ -32,7 +32,7 @@ export default async function TicketReportsPage({ searchParams }: { searchParams
         <BackButton href="/tickets" label="Tickets" />
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold leading-[normal] text-[#18181b]">Ticket reports</h1>
-          <p className="text-sm leading-[normal] text-[#71717a]">How Tickets are handled: speed, the Service level, ratings and who carries the load.</p>
+          <p className="text-sm leading-[normal] text-[#71717a]">Speed, Service level, ratings and load</p>
         </div>
         <PeriodPicker />
         {result.ok ? (

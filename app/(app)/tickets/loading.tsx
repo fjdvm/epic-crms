@@ -15,9 +15,7 @@ export default function Loading() {
             Tickets
           </h1>
           <p className="text-sm leading-[normal] text-[#6e6680]">
-            Every Ticket, claimed or not, and who claimed it. Each links to a
-            customer, and to an order when it is about one. Click a row to see its
-            details and assign it.
+            Every Ticket and who has it
           </p>
         </div>
         <button

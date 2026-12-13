@@ -132,7 +132,7 @@ export default async function AiInsightsPage({ searchParams }: { searchParams: S
               <span className="inline-flex items-center gap-1 rounded-full bg-[#f5f0fa] px-2 py-0.5 text-xs font-medium text-[#5b2a86]"><AiMark size="xs" />Suggestions only</span>
             </div>
             <p className="text-sm text-[#71717a]">
-              What changed, where, and what to look at next. The AI only suggests. Nothing here changes an order, stock or a customer.
+              What changed and what to look at next
             </p>
           </div>
           <div className="flex flex-wrap items-start gap-2">

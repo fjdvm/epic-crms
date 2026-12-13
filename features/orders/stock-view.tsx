@@ -136,7 +136,7 @@ export function StockHeader() {
           <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Products</h1>
           <Pill className="bg-[#e1f5ee] text-[#0f6e56]"><Link2 className="mr-1 inline size-3" aria-hidden />From IMS</Pill>
         </div>
-        <p className="text-sm text-[#6e6680]">What the online shop can sell. Products and stock come live from the IMS. CREOMS sets the shop name, image and description, and Managers set the price; these stay in CREOMS. Reserved is what open Orders hold; Stocks is what is left after them.</p>
+        <p className="text-sm text-[#6e6680]">What the shop can sell · stock live from IMS</p>
       </div>
       <a href={IMS_FINISHED_PRODUCTS_URL} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-2 rounded-lg border border-[#e4e4e7] bg-white px-3.5 py-[9px] text-sm font-medium text-[#18181b]">
         <Link2 className="size-4" aria-hidden />

@@ -48,8 +48,7 @@ export default async function AssistantTickets() {
           Tickets
         </h1>
         <p className="text-sm text-[#6e6680]">
-          Every customer conversation starts as a ticket. The order assistant
-          answers simple questions and opens a ticket when a person is needed.
+          What the order assistant answered and handed over
         </p>
       </div>
       <div className="flex shrink-0 gap-4">

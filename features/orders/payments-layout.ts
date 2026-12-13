@@ -2,8 +2,8 @@ import { COD_ENABLED } from "./payment-methods";
 
 /** The page's subtitle, shared with the loading skeleton. */
 export const PAYMENTS_SUBTITLE = COD_ENABLED
-  ? "The shop's own log of payments, refunds, payouts and top-ups, and the Cash on Delivery collected, for the chosen period. Lines from Xendit and its balance are as of the last Sync with Xendit. Cash on Delivery still to collect shows as Pending."
-  : "The shop's own log of payments, refunds, payouts and top-ups for the chosen period. Lines from Xendit and its balance are as of the last Sync with Xendit.";
+  ? "Payments, refunds, payouts and Cash on Delivery · Xendit as of last Sync"
+  : "Payments, refunds and payouts · Xendit as of last Sync";
 
 /** The money cards, as the loading skeleton labels them. */
 export const MONEY_CARDS = ["Balance from Payment Gateway", "Online payments", ...(COD_ENABLED ? ["COD payments"] : []), "Total payments"];

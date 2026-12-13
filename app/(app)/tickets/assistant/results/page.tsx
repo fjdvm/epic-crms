@@ -52,8 +52,7 @@ export default async function ResultsPage() {
       <div>
         <h1 className="text-2xl font-semibold">Order assistant</h1>
         <p className="text-sm text-[#71717a]">
-          Results since Monday (Manila), computed only from stored chats. Read
-          only.
+          Results since Monday · read only
         </p>
       </div>
       <div className="min-h-0 space-y-4 overflow-auto">

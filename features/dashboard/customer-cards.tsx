@@ -3,14 +3,14 @@ import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { STAGE_LABELS } from "@/features/customer-profiles/rules";
 
+import { DASHBOARD_CARD } from "./chart-colors";
 import type { Breakdown } from "./breakdowns";
 import { NO_ORDERS_STAGE_LABEL, STAGES_NOTE } from "./count-notes";
 import type { CustomersByStage } from "./customers";
 import type { Widget } from "./figures";
 import { ALL_TIME_NOTE, PeriodComparison } from "./stat-tile";
 
-const CARD =
-  "flex min-w-0 flex-col gap-3 rounded-xl border border-[#e6e1ee] bg-white px-5 py-4 leading-[normal]";
+const CARD = `${DASHBOARD_CARD} gap-3`;
 const count = (value: number) => value.toLocaleString("en-PH");
 const SUMMARY_STAGE_LABELS = { ...STAGE_LABELS, new: NO_ORDERS_STAGE_LABEL };
 
@@ -33,7 +33,7 @@ export function CustomersByStageCard({ widget }: { widget: Breakdown<CustomersBy
               </li>
             ))}
           </ul>
-          <Link href="/customer-profiles?stage=at-risk" className="rounded-lg bg-[#f5f0fa] px-3 py-2 text-sm font-medium text-[#5b2a86] hover:underline">
+          <Link href="/customer-profiles?stage=at-risk" className="rounded-lg bg-[#fff7ed] px-3 py-2 text-sm font-medium text-[#b45309] hover:underline">
             {count(widget.counts["at-risk"])} At risk Customers · View Customers →
           </Link>
         </>
@@ -62,7 +62,7 @@ export function NewCustomersCard({ widget, leads, periodLabel, allTime = false }
             : <PeriodComparison current={widget.current} previous={widget.previous} absent="No Customers last period" />}
         </>
       ) : <p className="text-sm text-[#71717a]">Couldn&apos;t load</p>}
-      <p className="mt-auto border-t border-[#e6e1ee] pt-3 text-xs text-[#71717a]">
+      <p className="mt-auto border-t border-[#e4e4e7] pt-3 text-xs text-[#71717a]">
         Unverified Leads (as of today): {leads.ok ? count(leads.count) : "Couldn't load"}
       </p>
     </section>

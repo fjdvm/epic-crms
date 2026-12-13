@@ -21,7 +21,7 @@ export default async function ComplaintThemesPage({ searchParams }: { searchPara
       <div className="shrink-0 space-y-1">
         <BackButton href="/dashboard/ai-insights?category=feedback" label="AI insights" />
         <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Complaint themes <AiPill className="ml-1 align-middle text-[#5b2a86]">AI</AiPill></h1>
-        <p className="text-sm text-[#6e6680]">AI reads the period&apos;s tickets, returns and feedback and groups the same problems. Made when you open this page, not on a timer.</p>
+        <p className="text-sm text-[#6e6680]">Common problems in tickets, returns and feedback</p>
       </div>
       <DateRangeFilter key={`${from ?? ""}~${to ?? ""}`} path="/dashboard/ai-insights/complaint-themes" from={from} to={to} />
       <ComplaintThemesView from={from} to={to} canRefresh />

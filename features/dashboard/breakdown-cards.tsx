@@ -6,9 +6,9 @@ import {
 import { BUYERS_CARD_NOTE, PAYMENT_NOTE } from "./count-notes";
 import type { BestSellers, Breakdown, MonthlyBuyers, PaymentAndReceiving } from "./breakdowns";
 import { EmptyState } from "@/components/shared/empty-state";
+import { CHART, DASHBOARD_CARD, SERIES } from "./chart-colors";
 
-const CARD =
-  "flex min-w-0 flex-col items-start gap-4 rounded-2xl border border-[#e6e1ee] bg-white px-5 py-5 leading-[normal]";
+const CARD = `${DASHBOARD_CARD} items-start gap-4 py-5`;
 const TITLE = "text-[13px] font-medium text-[#71717a]";
 const MUTED = "text-sm text-[#71717a]";
 const EMPTY = "No Orders in this period";
@@ -18,10 +18,25 @@ const percent = (share: number | null) => (share === null ? "–" : `${Math.roun
 const shortMonth = (label: string) =>
   new Date(`${label}-01T00:00:00Z`).toLocaleString("en-PH", { month: "short", timeZone: "UTC" });
 
-function Bar({ share, soft }: { share: number; soft?: boolean }) {
+function Bar({ share, color = CHART.primary }: { share: number; color?: string }) {
   return (
-    <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#f1edf6]">
-      <div className={soft ? "h-full rounded-full bg-[#c9b3e0]" : "h-full rounded-full bg-[#5b2a86]"} style={{ width: `${Math.round(share * 100)}%` }} />
+    <div className="h-2 w-full overflow-hidden rounded-full" style={{ background: CHART.track }}>
+      <div className="h-full rounded-full" style={{ width: `${Math.round(share * 100)}%`, background: color }} />
+    </div>
+  );
+}
+
+function Dot({ color }: { color: string }) {
+  return <span className="inline-block size-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />;
+}
+
+/** New and returning Buyers side by side in one bar, a 2px gap between them. */
+function SplitBar({ first, second, soft }: { first: number; second: number; soft?: boolean }) {
+  const total = first + second;
+  return (
+    <div className={`flex h-2 w-full gap-0.5 overflow-hidden rounded-full ${soft ? "opacity-50" : ""}`} style={{ background: total === 0 ? CHART.track : undefined }}>
+      {first > 0 && <div className="h-full" style={{ flexGrow: first, background: CHART.primary }} />}
+      {second > 0 && <div className="h-full" style={{ flexGrow: second, background: CHART.secondary }} />}
     </div>
   );
 }
@@ -102,6 +117,10 @@ export function BuyersCard({ widget }: { widget: Breakdown<MonthlyBuyers> }) {
     <section className={CARD}>
       <h2 className="text-[15px] font-semibold leading-snug text-[#18181b]">{buyersHeadline(widget.months)}</h2>
       <p className="text-xs text-[#71717a]">{BUYERS_CARD_NOTE}</p>
+      <div className="flex gap-4 text-xs text-[#52525b]" aria-hidden>
+        <span className="flex items-center gap-1.5"><Dot color={CHART.primary} />Returning</span>
+        <span className="flex items-center gap-1.5"><Dot color={CHART.secondary} />New</span>
+      </div>
       <ol className="flex w-full flex-col gap-3">
         {widget.months.map((m) => {
           return (
@@ -113,7 +132,7 @@ export function BuyersCard({ widget }: { widget: Breakdown<MonthlyBuyers> }) {
                 </span>
                 <span className="text-xs text-[#71717a]">{m.share === null ? "No Buyers" : `${percent(m.share)} returning`}</span>
               </div>
-              <Bar share={m.share ?? 0} soft={m.soFar} />
+              <SplitBar first={m.returning} second={m.new} soft={m.soFar} />
               <span className="text-xs text-[#71717a]">{`${m.new} new · ${m.returning} returning`}</span>
             </li>
           );
@@ -138,20 +157,29 @@ function section(rows: PaymentAndReceiving["payment"], known: string[]) {
   });
 }
 
+/** One bar split by method, then a row per method with its colour, share and count. */
 function Section({ title, rows }: { title: string; rows: ReturnType<typeof section> }) {
+  const color = (i: number) => SERIES[i % SERIES.length];
   return (
-    <div className="flex w-full flex-col gap-2">
+    <div className="flex w-full flex-col gap-3">
       <h3 className="text-xs font-medium text-[#71717a]">{title}</h3>
-      {rows.map((r) => (
-        <div key={r.method} className="flex flex-col gap-1">
-          <div className="flex items-baseline justify-between gap-2 text-sm">
-            <span className="font-medium text-[#18181b]">{METHOD_LABELS[r.method] ?? r.method}</span>
-            <span className="text-xs font-medium text-[#71717a]">{percent(r.share)}</span>
-          </div>
-          <Bar share={r.share} />
-          <span className="text-xs text-[#71717a]">{`${r.orders} ${r.orders === 1 ? "Order" : "Orders"}`}</span>
-        </div>
-      ))}
+      <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full" style={{ background: CHART.track }} aria-hidden>
+        {rows.map((r, i) => r.orders > 0 && (
+          <div key={r.method} className="h-full" style={{ flexGrow: r.orders, background: color(i) }} />
+        ))}
+      </div>
+      <ul className="flex w-full flex-col gap-2">
+        {rows.map((r, i) => (
+          <li key={r.method} className="flex items-center gap-2 text-sm">
+            <Dot color={color(i)} />
+            <div className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
+              <span className="font-medium text-[#18181b]">{METHOD_LABELS[r.method] ?? r.method}</span>
+              <span className="text-xs font-medium tabular-nums text-[#52525b]">{percent(r.share)}</span>
+            </div>
+            <span className="w-16 shrink-0 text-right text-xs tabular-nums text-[#71717a]">{`${r.orders} ${r.orders === 1 ? "Order" : "Orders"}`}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -78,7 +78,7 @@ export function ApprovalsList({ requests, role, now, initialKind = "all" }: { re
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-7 sm:px-8">
       <div className="space-y-1 leading-[normal]">
         <h1 className="text-2xl font-semibold text-[#18181b]">Approvals</h1>
-        <p className="text-sm text-[#71717a]">Everything waiting for a person: escalated tickets, refunds, payments, cancellations, write-offs and returns.</p>
+        <p className="text-sm text-[#71717a]">Everything waiting for a decision</p>
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[["Waiting", String(stats.waiting), stats.oldest ? `Oldest ${stats.oldest.replace(" ago", "")}` : "Nothing waiting"],

@@ -19,7 +19,7 @@ export default function Loading() {
         <h1 className="text-2xl font-semibold leading-[normal] text-foreground">Customers</h1>
         <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Skeleton className="h-4 w-8" />
-          <span>customers · one profile per person, matched by email or phone at checkout</span>
+          <span>customers</span>
         </div>
       </div>
 
