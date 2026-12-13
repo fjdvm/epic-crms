@@ -44,13 +44,13 @@ describe("the cancel request on an Order", () => {
     expect(toast.success).toHaveBeenCalledWith("Order #7 is cancelled and the Customer is emailed.");
   });
 
-  it("approving a paid Order says its refund goes through Xendit", async () => {
+  it("approving a paid Order says its refund opens, to be sent by hand", async () => {
     vi.mocked(approveCancelRequest).mockResolvedValue({ ok: true, order: { id: 7, status: "cancelled", deliveryFeeInCentavos: null } });
     render(<CancelRequestAction id={7} state={{ ...request, paid: true }} role="manager" canDecide />);
     fireEvent.click(screen.getByRole("button", { name: /Review cancel request/ }));
-    expect(screen.getByLabelText(/refund the Customer through Xendit/)).toBeTruthy();
+    expect(screen.getByLabelText(/open the Customer's refund/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Approve and cancel" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Order #7 is cancelled, its refund is on its way through Xendit, and the Customer is emailed."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Order #7 is cancelled and the Customer is emailed. Its refund is open: send it by hand, then mark it Refunded on the Order."));
   });
 
   it("declining needs a reason the Customer will see", async () => {

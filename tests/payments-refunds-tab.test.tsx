@@ -74,7 +74,7 @@ it("joins Xendit's refund and payout lines to their refund, so a bank refund pai
   expect(within(row).getByRole("link", { name: "RMA-16" }).getAttribute("href")).toBe("/refund-requests/16");
 });
 
-it("lists a cancelled Order's refund with its status, and gives a Manager Check, Retry and Record sent by hand", () => {
+it("lists a cancelled Order's refund with its status, and gives a Manager Check and Retry on an older Xendit refund, and Refunded… on a refused one", () => {
   const cancelled: RefundRow = { refundId: "ref_a", source: "cancellation", status: "pending", failureReason: null, returnId: null, number: "Order #9 cancelled", orderId: 9,
     customer: "Jo Cruz", amountInCentavos: 35_500, method: "gcash", reference: "rfd_1", settledBy: "Mario Cruz", refundedAt: new Date("2026-11-21T03:00:00Z") };
   const failed: RefundRow = { ...cancelled, refundId: "ref_b", status: "failed", failureReason: "INSUFFICIENT_BALANCE", number: "Order #10 cancelled", orderId: 10 };
@@ -82,14 +82,24 @@ it("lists a cancelled Order's refund with its status, and gives a Manager Check,
   fireEvent.click(screen.getByRole("tab", { name: "Refund 2" }));
   const rows = refundRows();
   const pending = rows.find((row) => within(row).queryByText("Order #9 cancelled"))!;
-  expect(within(pending).getByText("On its way")).toBeTruthy();
+  expect(within(pending).getByText("Pending")).toBeTruthy();
   expect(within(pending).getByRole("button", { name: "Check with Xendit" })).toBeTruthy();
   expect(within(pending).getByRole("link", { name: "Order #9 cancelled" }).getAttribute("href")).toBe("/orders/9");
   const refused = rows.find((row) => within(row).queryByText("Order #10 cancelled"))!;
   expect(within(refused).getByText("Failed")).toBeTruthy();
   expect(within(refused).getByText("INSUFFICIENT_BALANCE")).toBeTruthy();
   expect(within(refused).getByRole("button", { name: "Retry" })).toBeTruthy();
-  expect(within(refused).getByRole("button", { name: "Record sent by hand" })).toBeTruthy();
+  expect(within(refused).getByRole("button", { name: "Refunded…" })).toBeTruthy();
+});
+
+it("a pending refund sent by hand offers only Refunded…, never Check with Xendit (2026-12-13)", () => {
+  const manual: RefundRow = { refundId: "ref_m", source: "cancellation", rail: "manual", status: "pending", failureReason: null, returnId: null, number: "Order #11 cancelled", orderId: 11,
+    customer: "Jo Cruz", amountInCentavos: 35_500, method: "gcash", reference: null, settledBy: null, refundedAt: new Date("2026-12-13T03:00:00Z") };
+  render(<TransactionsView ledger={ledger([manual])} canManage />);
+  fireEvent.click(screen.getByRole("tab", { name: "Refund 1" }));
+  const row = refundRows()[0];
+  expect(within(row).getByRole("button", { name: "Refunded…" })).toBeTruthy();
+  expect(within(row).queryByRole("button", { name: "Check with Xendit" })).toBeNull();
 });
 
 it("offers Pay to an account instead only on a failed GCash or Maya refund, and waits for the server (epic-crms#914)", async () => {
