@@ -5,7 +5,7 @@ import {
   resendStatusEmail, loadPackingSlip, startPreparing, dispatchOrder, updateDispatchRecord, deliverOrder, getFulfilmentBoard, reconcileDeliveryPhoto,
 } from "@/features/orders/actions";
 import { loadOrder, loadOrders } from "@/features/orders/orders";
-import { LINK_REQUIRED_REASON, RIDER_NAME_REQUIRED_REASON, RIDER_PLATE_REQUIRED_REASON } from "@/features/orders/dispatch-record";
+import { EXPECTED_DELIVERY_REASON, EXPECTED_DELIVERY_REQUIRED_REASON, LINK_REQUIRED_REASON, manilaLocalNow, RIDER_NAME_REQUIRED_REASON, RIDER_PLATE_REQUIRED_REASON } from "@/features/orders/dispatch-record";
 import { loadDispatchRecord } from "@/features/orders/dispatch-record-read";
 import { database } from "@/lib/db";
 import { revalidatePath } from "next/cache";
@@ -392,7 +392,8 @@ describe("Order actions", () => {
   });
 });
 
-const COURIER = { courier: "Lalamove", trackingUrl: "https://share.lalamove.com/abc", riderName: "Juan", riderPhone: "0917 123 4567", riderPlate: "ABC 123" };
+const ARRIVAL = manilaLocalNow(Date.now() + 3 * 3_600_000);
+const COURIER = { courier: "Lalamove", trackingUrl: "https://share.lalamove.com/abc", riderName: "Juan", riderPhone: "0917 123 4567", riderPlate: "ABC 123", expectedDelivery: ARRIVAL };
 const dispatch = (id: number) => dispatchOrder(id, COURIER);
 
 describe("Courier details at dispatch", () => {
@@ -410,8 +411,9 @@ describe("Courier details at dispatch", () => {
   it("sends the booking with the rider details and audits only the courier", async () => {
     const id = await order("delivery", "preparing");
     expect(await dispatchOrder(id, { ...COURIER, courier: "Grab", riderName: " Juan " })).toEqual({ ok: true, order: { id, status: "dispatched", deliveryFeeInCentavos: null } });
-    expect(storefront.couriers.get(id)).toEqual({ name: "Grab", trackingUrl: COURIER.trackingUrl, riderName: "Juan", riderPhone: "09171234567", riderPlate: "ABC 123" });
-    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "order.dispatched", metadata: { old: { courier: null, tracking_url: null }, new: { courier: "Grab", tracking_url: COURIER.trackingUrl } } }));
+    const arrival = `${ARRIVAL}:00+08:00`;
+    expect(storefront.couriers.get(id)).toEqual({ name: "Grab", trackingUrl: COURIER.trackingUrl, riderName: "Juan", riderPhone: "09171234567", riderPlate: "ABC 123", expectedDeliveryAt: arrival });
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "order.dispatched", metadata: { old: { courier: null, tracking_url: null }, new: { courier: "Grab", tracking_url: COURIER.trackingUrl, expected_delivery_at: arrival } } }));
     expect(JSON.stringify(audit.mock.calls)).not.toContain("0917");
     expect(JSON.stringify(audit.mock.calls)).not.toContain("Juan");
   });
@@ -419,6 +421,10 @@ describe("Courier details at dispatch", () => {
     const id = await order("delivery", "preparing");
     expect(await dispatchOrder(id, { courier: "Grab" })).toEqual({ ok: false, reason: LINK_REQUIRED_REASON });
     expect(await dispatchOrder(id, { ...COURIER, riderPlate: " " })).toEqual({ ok: false, reason: RIDER_PLATE_REQUIRED_REASON });
+    // When the Customer receives it is required (owner's decision, 2026-12-13), from now up to 30 days ahead.
+    expect(await dispatchOrder(id, { ...COURIER, expectedDelivery: undefined })).toEqual({ ok: false, reason: EXPECTED_DELIVERY_REQUIRED_REASON });
+    expect(await dispatchOrder(id, { ...COURIER, expectedDelivery: manilaLocalNow(Date.now() - 5 * 3_600_000) })).toEqual({ ok: false, reason: EXPECTED_DELIVERY_REASON });
+    expect(await dispatchOrder(id, { ...COURIER, expectedDelivery: manilaLocalNow(Date.now() + 31 * 86_400_000) })).toEqual({ ok: false, reason: EXPECTED_DELIVERY_REASON });
   });
 });
 
@@ -767,7 +773,7 @@ describe("Fulfilment Audit Events", () => {
         actor: { type: "user", id: "portal-user-123", display_name: "Ana" },
         target: { type: "order", id: String(id), display_name: `Order #${id}` },
         description: expect.stringMatching(new RegExp(`Ana.*Order #${id}`)),
-        ...(action === "order.dispatched" ? { metadata: { old: { courier: null, tracking_url: null }, new: { courier: "Lalamove", tracking_url: COURIER.trackingUrl } } } : {}),
+        ...(action === "order.dispatched" ? { metadata: { old: { courier: null, tracking_url: null }, new: { courier: "Lalamove", tracking_url: COURIER.trackingUrl, expected_delivery_at: `${ARRIVAL}:00+08:00` } } } : {}),
         ...(action === "order.delivered" ? { metadata: { proof_link: PROOF_LINK } } : {}),
         occurred_at: expect.any(String), operationId: `order:${id}:${action}`,
       });
