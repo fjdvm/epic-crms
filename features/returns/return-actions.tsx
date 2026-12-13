@@ -14,7 +14,9 @@ import { refundDestination } from "@/features/orders/payment-methods";
 import { requiredMark } from "@/lib/required";
 import type { ShopRole } from "@/lib/portal/roles";
 import { approveReturn, declineReturn, decideReturn, keepReturnRejected, markReturnGoodsReceived, reopenReturn, type ReturnOutcome } from "./actions";
-import { refundReturnThroughXendit } from "./xendit-refund-actions";
+import { refundReturnByHand } from "./refund-return-actions";
+import { MarkRefundedDialog } from "./mark-refunded";
+import type { RefundAccount } from "./refund-account-view";
 import { RequestApproval, RequestDecision, RequestLotCheckReview } from "./request-approval";
 import { NO_REJECT_CHOICE, RejectReason, rejectReasonText, type RejectChoice } from "./reject-reason";
 import type { ReturnResolution, ReturnStatus } from "./returns";
@@ -82,27 +84,32 @@ export interface RefundContext {
   customerName: string; amount: number; paymentMethod: string; items: { name: string; quantity: number }[];
   /** The Order's Delivery fee when a Manager may include it in this refund (wrong or defective item, not refunded yet); 0 otherwise. */
   deliveryFee?: number;
+  /** Where the Manager sends it by hand (2026-12-13), in full; null when unknown or for Staff. */
+  account?: RefundAccount | null;
 }
 
 /**
- * The refund itself: Xendit sends the money back to how the Customer paid. Money moves, so it waits for the server
- * (no optimistic update); the Return becomes Refunded when Xendit confirms.
+ * The refund itself (owner's decision, 2026-12-13): the Manager sends the money outside the system to the Customer's
+ * account, then marks it Refunded with the amount sent, the reference number and the screenshot. That also opens the IMS
+ * write-off for goods that do not come back, as before. Money moved, so it waits for the server (no optimistic update).
  */
-function RefundThroughXendit({ id, number, approvalId, context, canIncludeFee }: { id: number; number: string; approvalId?: string; context?: RefundContext; canIncludeFee?: boolean }) {
+function RefundByHand({ id, number, approvalId, context, canIncludeFee }: { id: number; number: string; approvalId?: string; context?: RefundContext; canIncludeFee?: boolean }) {
   const [includeFee, setIncludeFee] = useState(false);
   const [feeReason, setFeeReason] = useState("");
   const fee = canIncludeFee ? context?.deliveryFee ?? 0 : 0;
   const amount = (context?.amount ?? 0) + (includeFee ? fee : 0);
   return (
-    <OrderActionDialog
-      trigger="Refund through Xendit"
-      title={`Refund ${number} through Xendit?`}
-      description={`Xendit sends ${formatPesos(amount)} back to how the Customer paid. The Customer is emailed, and ${number} becomes Refunded once Xendit confirms the money arrived.`}
-      confirm={`Refund ${formatPesos(amount)}`}
-      busy="Refunding…"
-      disabled={includeFee && !feeReason.trim()}
-      run={() => refundReturnThroughXendit(id, includeFee ? feeReason : undefined, approvalId ? { approvalId } : {})}
-      successMessage={`${formatPesos(amount)} is on its way back to the Customer. Follow it in Transactions.`}
+    <MarkRefundedDialog
+      id={`return-${id}`}
+      title={`Mark ${number} Refunded?`}
+      approvedInCentavos={amount}
+      account={context?.account ?? null}
+      module="Returns"
+      run={async (input) => {
+        if (includeFee && !feeReason.trim()) return { ok: false as const, reason: "Say why the Delivery fee comes back." };
+        return refundReturnByHand(id, input, includeFee ? feeReason : undefined, approvalId ? { approvalId } : {});
+      }}
+      successMessage={`${number} is Refunded. The Customer is emailed with the reference number.`}
     >
       {fee > 0 && (
         <div className="space-y-2">
@@ -112,14 +119,14 @@ function RefundThroughXendit({ id, number, approvalId, context, canIncludeFee }:
           </label>
           {includeFee && (
             <div className="space-y-1.5">
-              <Label required htmlFor={`xendit-fee-reason-${id}`} className="text-[13px] font-medium text-foreground">Why the Delivery fee comes back</Label>
-              <Textarea id={`xendit-fee-reason-${id}`} aria-required value={feeReason} maxLength={500} rows={2} onChange={(event) => setFeeReason(event.target.value)} className="resize-none" />
+              <Label required htmlFor={`refund-fee-reason-${id}`} className="text-[13px] font-medium text-foreground">Why the Delivery fee comes back</Label>
+              <Textarea id={`refund-fee-reason-${id}`} aria-required value={feeReason} maxLength={500} rows={2} onChange={(event) => setFeeReason(event.target.value)} className="resize-none" />
               <CharCount value={feeReason} max={500} />
             </div>
           )}
         </div>
       )}
-    </OrderActionDialog>
+    </MarkRefundedDialog>
   );
 }
 
@@ -147,7 +154,7 @@ const OUTCOMES: [ReturnOutcome, string][] = [["reject", "Reject"], ["refund", "R
 
 /**
  * Figma "Decide return": the Manager picks one outcome. Reject needs a reason, picked from the list or written under
- * Other, which the Customer sees. Refund goes back through Xendit; nothing comes back and nothing is replaced (owner's
+ * Other, which the Customer sees. Refund is sent by hand (2026-12-13); nothing comes back and nothing is replaced (owner's
  * decisions, 2026-12-06). Never optimistic: a Manager's decision waits for the server.
  */
 function DecideReturn({ id, number, paymentMethod, request }: {
@@ -176,7 +183,7 @@ function DecideReturn({ id, number, paymentMethod, request }: {
         <legend className={`text-[13px] font-medium text-foreground ${requiredMark}`}>Decision</legend>
         {OUTCOMES.map(([value, label]) => {
           const hint = value === "reject" ? "Pick the reason the Customer will see."
-            : `Paid back through Xendit${destination ? ` by ${destination}` : " the way the Customer paid"}. Nothing needs to come back.`;
+            : `You send it by hand${destination ? ` (paid by ${destination})` : ""} to the Customer's account, then mark it Refunded. Nothing needs to come back.`;
           return (
             <label key={value} className="flex items-start gap-2 text-[#1f1a2e]">
               <input type="radio" className="mt-1" name={`outcome-${id}`} checked={outcome === value} onChange={() => setOutcome(value)} />
@@ -338,7 +345,8 @@ export function ReturnActions({
             <OrderActionDialog trigger="Mark goods received" title={`Mark goods received for ${number}?`} description="Confirm the returned goods have reached the store."
               confirm="Mark received" busy="Saving…" run={() => markReturnGoodsReceived(id)} successMessage={`${number} marked goods received.`} />
           )}
-          {finishable.includes("refund") && <RefundThroughXendit id={id} number={number} approvalId={ready("return.refund")} context={refund} />}
+          {/* Refunds are sent by hand by a Manager (2026-12-13); an approved Staff request waits for one. */}
+          {finishable.includes("refund") && <span className={PILL}>Approved · a Manager sends the refund</span>}
           {finishable.includes("approve") && <Approve id={id} number={number} approvalId={ready("return.approve")} />}
           {finishable.includes("decline") && <Decline id={id} number={number} approvalId={ready("return.decline")} />}
           {!waiting && gated.length > 0 && finishable.length === 0 && <RequestApproval id={id} number={number} steps={gated as ("approve" | "decline" | "refund")[]} />}
@@ -364,7 +372,7 @@ export function ReturnActions({
           successMessage={`${number} marked goods received.`}
         />
       )}
-      {steps.includes("refund") && <RefundThroughXendit id={id} number={number} approvalId={refundApproved} context={refund} canIncludeFee />}
+      {steps.includes("refund") && <RefundByHand id={id} number={number} approvalId={refundApproved} context={refund} canIncludeFee />}
     </div>
   );
 }

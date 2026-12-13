@@ -18,7 +18,7 @@ vi.mock("@/features/returns/return-lots-section", async () => {
   return { ReturnLotsSection: (props: Parameters<typeof ReturnLots>[0]) => <ReturnLots {...props} checks={undefined} /> };
 });
 vi.mock("@/features/returns/lot-actions", () => ({ retryReturnWriteOff: vi.fn() }));
-vi.mock("@/features/returns/xendit-refund-actions", () => ({ refundReturnThroughXendit: vi.fn() }));
+vi.mock("@/features/returns/refund-return-actions", () => ({ refundReturn: vi.fn(), refundReturnByHand: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
 beforeEach(() => vi.clearAllMocks());
@@ -45,18 +45,18 @@ describe("the Return's labels", () => {
   });
 });
 
-describe("the refund is sent through Xendit only (owner's decision, 2026-12-02)", () => {
-  it("offers Refund through Xendit as the one solid refund button, and no hand-refund steps", () => {
+describe("the refund is sent by hand and marked Refunded (owner's decision, 2026-12-13)", () => {
+  it("offers Refunded… as the one solid refund button, and no Xendit refund", () => {
     render(<ReturnDetailView detail={detail({ items: [{ orderLineId: 1, product: "Smooth tub", size: "250g", quantity: 2, price: 10_950, condition: "sellable" }] })} imageUrls={[]} role="manager" />);
-    expect(screen.getByRole("button", { name: "Refund through Xendit" }).className).toContain("bg-primary");
-    for (const name of ["Save refund proof", "Replace refund proof", "Mark refunded"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.getByRole("button", { name: "Refunded…" }).className).toContain("bg-primary");
+    for (const name of ["Refund through Xendit", "Save refund proof", "Replace refund proof"]) expect(screen.queryByRole("button", { name })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Refund proof" })).toBeNull();
   });
 
-  it("lets Staff carry out an approved refund through Xendit, with no proof to save", () => {
+  it("Staff never send a refund: an approved request waits for a Manager", () => {
     render(<ReturnDetailView detail={detail({ status: "approved", goodsRequired: false })} imageUrls={[]} role="staff" requests={[approvedRefund]} />);
-    expect(screen.getByRole("button", { name: "Refund through Xendit" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Save refund proof" })).toBeNull();
+    expect(screen.getByText("Approved · a Manager sends the refund")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Refunded…" })).toBeNull();
   });
 });
 

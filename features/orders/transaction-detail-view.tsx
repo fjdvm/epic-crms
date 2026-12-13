@@ -310,7 +310,7 @@ export function RefundTransactionView({ refund, order, canOpenReturns, canManage
         {canManage && refund.refundId && ACTIONABLE.includes(state) && (
           <section aria-label="Refund actions" className={DETAIL_CARD}>
             <h2 className="pb-1 text-[15px] font-semibold text-[#1f1a2e]">Refund actions</h2>
-            <RefundRowActions refundId={refund.refundId} status={state} rail={refund.rail} />
+            <RefundRowActions refund={refund} status={state} />
           </section>
         )}
       </div>

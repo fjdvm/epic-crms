@@ -1,3 +1,4 @@
+import type { RefundAccount } from "./refund-account-view";
 import { BackButton } from "@/components/shared/back-button";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -83,6 +84,7 @@ export function ReturnDetailView({
   deliveryPhotoUrl,
   videoUrl,
   refundProofUrl,
+  refundAccount = null,
   role,
   requests,
   destinationRequest,
@@ -97,6 +99,8 @@ export function ReturnDetailView({
   videoUrl?: string | null;
   /** The proof kept with a refund recorded by hand before Xendit; null when it exists but could not be reached. */
   refundProofUrl?: string | null;
+  /** Where a Manager sends the refund by hand, in full (2026-12-13); null for Staff. */
+  refundAccount?: RefundAccount | null;
   role?: ShopRole | null;
   requests?: ApprovalView[];
   /** The Staff request to change this Return's Refund destination, if any. */
@@ -140,7 +144,7 @@ export function ReturnDetailView({
             reasonLabel={orderLabel(detail.reason)}
             lotCheckRejected={lotCheckRejected(detail)}
             label={{ batchCode: detail.items.map((item) => item.lotCode).filter(Boolean).join(", ") || (detail.batchCode ?? null), expiryDate: detail.expiryDate ?? null }}
-            refund={{ customerName: detail.customer.name, amount: detail.amount, paymentMethod: detail.paymentMethod, deliveryFee: detail.deliveryFeeRefundable ? detail.orderDeliveryFee : 0, items: detail.items.map((item) => ({ name: `${item.product} · ${item.size}`, quantity: item.quantity })) }}
+            refund={{ customerName: detail.customer.name, amount: detail.amount, paymentMethod: detail.paymentMethod, deliveryFee: detail.deliveryFeeRefundable ? detail.orderDeliveryFee : 0, items: detail.items.map((item) => ({ name: `${item.product} · ${item.size}`, quantity: item.quantity })), account: refundAccount }}
           />
         </div>
       </div>

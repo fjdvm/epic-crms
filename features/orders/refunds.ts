@@ -5,13 +5,15 @@ import { customerNameSql } from "@/lib/deleted-customer";
 import { PAYMENTS_WINDOW_DAYS } from "./payments";
 
 import { listStorefrontRefunds, type StorefrontRefund } from "@/lib/storefront";
+import type { RefundAccount } from "@/features/returns/refund-account-view";
 
 /** Where a refund stands: what Xendit (or a Manager by hand) did with the money. */
 export type RefundState = StorefrontRefund["status"];
 
 /**
  * One refund, as the Transactions page lists it: for a Return, a cancelled Order or a cancellation after dispatch.
- * Xendit sends the money; the storefront records it. Older refunds recorded on a Return by hand are "manual-done".
+ * Since 2026-12-13 a Manager sends it by hand and marks it Refunded; older ones went through Xendit. Older refunds
+ * recorded on a Return by hand are "manual-done".
  */
 export interface RefundRow {
   /** The storefront's refund id; null on an older refund read from its Return. */
@@ -38,6 +40,8 @@ export interface RefundRow {
   refundedAt: Date;
   /** When the refund was made; the ledger lists it then, as Xendit does. Absent on refunds recorded on Returns only. */
   createdAt?: Date;
+  /** Where a Manager sends it by hand, in full; only Manager-level screens show it. */
+  account?: RefundAccount | null;
 }
 
 /** Refunds recorded on Returns, newest first, for those `where` picks. The storefront owns these rows; CREOMS only reads them. */
@@ -90,7 +94,8 @@ export async function loadRefundRows(sql: postgres.Sql, range: { from?: Date; to
       returnId: returnId !== null && Number.isSafeInteger(returnId) ? returnId : null,
       number: r.source === "return" ? `RMA-${r.sourceId}` : `Order #${r.orderId} ${SOURCE_LABEL[r.source]}`,
       orderId: r.orderId, customer: customer.get(r.orderId) ?? "–", amountInCentavos: r.amountInCentavos,
-      method: r.destinationMethod, reference: r.xenditId, settledBy: r.approvedByName,
+      method: r.destinationMethod, reference: r.manualReference ?? r.xenditId, settledBy: r.recordedByName ?? r.approvedByName,
+      account: r.destination ? { method: r.destination.method, accountName: r.destination.accountName, accountNumber: r.destination.accountNumber, bankName: r.destination.bankName, source: r.destination.source } : null,
       refundedAt: new Date(r.settledAt ?? r.createdAt), createdAt: new Date(r.createdAt),
     };
   });

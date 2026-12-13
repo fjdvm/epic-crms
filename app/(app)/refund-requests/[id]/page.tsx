@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ReturnDetailView } from "@/features/returns/return-detail";
 import { loadReturnDetail } from "@/features/returns/returns";
+import { pendingManualRefund, refundAccountFor } from "@/features/returns/refund-account";
 import { fetchReturnPhoto } from "@/features/returns/photo-bytes";
 import { keptFlagExplanation } from "@/features/returns/return-flag-explain";
 import { currentAutomaticChecks } from "@/features/settings/automatic-checks-server";
@@ -65,6 +66,12 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
     detail.refundProofFileId ? viewUrl(detail.refundProofFileId) : undefined,
   ]);
 
+  // Where a Manager sends the refund by hand (2026-12-13): the open refund's account, or the one the storefront will choose.
+  const refundAccount = role === "manager" && ["approved", "goods received"].includes(detail.status)
+    ? ((await pendingManualRefund(ticketsDatabase(), { kind: "return", returnId: detail.id }))?.account
+      ?? await refundAccountFor(ticketsDatabase(), { orderId: detail.orderId, returnId: detail.id }))
+    : null;
+
   // Photos not yet fingerprinted are done now; a failure here only means no flag, never an error page.
   const flags = await (async () => {
     await fingerprintReturnPhotos(ticketsDatabase(), crmsDatabase(), fetchReturnPhoto, [detail.id]);
@@ -95,6 +102,7 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
         deliveryPhotoUrl={deliveryPhotoUrl}
         videoUrl={videoUrl}
         refundProofUrl={refundProofUrl}
+        refundAccount={refundAccount}
         role={role}
         requests={returnRequests}
         destinationRequest={destinationRequest}

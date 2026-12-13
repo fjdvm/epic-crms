@@ -2,7 +2,7 @@ import type { RefundRow, RefundState } from "./refunds";
 
 /** Where a refund stands, in words and colour, as the Refund tab shows it. */
 export const REFUND_STATE_LABEL: Record<RefundState, string> = {
-  "waiting-destination": "Waiting for the Customer's account", pending: "On its way", succeeded: "Sent", failed: "Failed", "manual-done": "Sent by hand",
+  "waiting-destination": "Waiting for the Customer's account", pending: "Pending", succeeded: "Sent", failed: "Failed", "manual-done": "Sent by hand",
 };
 export const REFUND_STATE_TONE: Record<RefundState, string> = {
   "waiting-destination": "border-[#fde68a] bg-[#fffbeb] text-[#8a5a00]", pending: "border-[#c7d2fe] bg-[#eef2ff] text-[#3730a3]",

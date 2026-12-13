@@ -9,7 +9,7 @@ vi.mock("@/features/returns/actions", () => ({
   approveReturn: vi.fn(), declineReturn: vi.fn(), decideReturn: vi.fn(), requestReturnDecision: vi.fn(), markReturnGoodsReceived: vi.fn(),
   requestLotCheckReview: vi.fn(), reopenReturn: vi.fn(), keepReturnRejected: vi.fn(),
 }));
-vi.mock("@/features/returns/xendit-refund-actions", () => ({ refundReturnThroughXendit: vi.fn() }));
+vi.mock("@/features/returns/refund-return-actions", () => ({ refundReturn: vi.fn(), refundReturnByHand: vi.fn() }));
 
 import type { ApprovalView } from "@/features/approvals/view";
 import { ReturnActions } from "@/features/returns/return-actions";
