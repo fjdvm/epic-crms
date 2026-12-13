@@ -30,7 +30,7 @@ export default async function FulfilmentReportsPage({ searchParams }: { searchPa
         <BackButton href="/delivery" label="Delivery" />
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold leading-[normal] text-[#18181b]">Delivery reports</h1>
-          <p className="text-sm leading-[normal] text-[#71717a]">How fast and how reliably Orders reach Customers.</p>
+          <p className="text-sm leading-[normal] text-[#71717a]">Delivery speed and reliability</p>
         </div>
         <PeriodPicker />
         <DeliveryReportFigures />

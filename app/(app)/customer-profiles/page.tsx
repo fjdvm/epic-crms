@@ -69,7 +69,7 @@ async function CustomerProfilesData({ raw }: { raw: Awaited<SearchParams> }) {
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold leading-[normal] text-foreground">Customers</h1>
         <p className="text-sm text-muted-foreground">
-          {list.profileCount} customers · one profile per person, matched by email or phone at checkout
+          {list.profileCount} customers
         </p>
       </div>
       <CustomerListView list={list} params={{ search, stage, sort, direction, page: list.page }} />

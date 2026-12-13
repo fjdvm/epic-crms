@@ -25,8 +25,8 @@ export function SettingsFrame({ children }: { children?: React.ReactNode }) {
         <h1 className="text-2xl font-semibold leading-[normal] text-[#1f1a2e]">Settings</h1>
         <p className="text-sm leading-[normal] text-[#6e6680]">
           {opensShopSettings(permittedPages)
-            ? "The shop's rules for orders, tickets, working hours and automatic checks, printable reports, and your own email notifications."
-            : "Your own email notifications."}
+            ? "Shop rules, reports and your email notifications"
+            : "Your email notifications"}
         </p>
       </div>
       <div className="flex min-h-0 flex-1 gap-8">

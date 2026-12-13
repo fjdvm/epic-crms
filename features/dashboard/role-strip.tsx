@@ -3,7 +3,7 @@ import Link from "next/link";
 import { summarize, pesos, type ApprovalView, WAITING, APPROVED } from "@/features/approvals/view";
 import type { ShopRole } from "@/lib/portal/roles";
 
-const CARD = "rounded-xl border border-[#e6e1ee] bg-white px-4 py-4";
+const CARD = "rounded-2xl border border-[#e4e4e7] bg-white px-4 py-4";
 
 /** What each Role sees first on its Dashboard (Figma Staff, Manager and Admin dashboards; the CEO and VP see the Manager one). */
 export function RoleStrip({ role, requests, now }: { role: ShopRole | null; requests: ApprovalView[]; now: number }) {
@@ -22,12 +22,12 @@ export function RoleStrip({ role, requests, now }: { role: ShopRole | null; requ
     );
   }
   return (
-    <section aria-label="Approvals waiting" className="flex flex-wrap items-center gap-4 rounded-xl border border-[#a78bfa] bg-[#fbf8ff] px-4 py-4">
+    <section aria-label="Approvals waiting" className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#e4e4e7] border-l-4 border-l-[#257de0] bg-white px-4 py-4">
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-[#18181b]">{stats.waiting === 0 ? "No approvals waiting" : `${stats.waiting} approval${stats.waiting === 1 ? "" : "s"} waiting for you`}</p>
         <p className="text-xs text-[#71717a]">{stats.waiting > 0 ? `${pesos(stats.money)} at stake${stats.oldest ? ` · oldest ${stats.oldest.replace(" ago", "")}` : ""}` : "Staff requests appear here."} · {requests.filter(r => APPROVED.includes(r.status)).length} approved so far</p>
       </div>
-      <Link href="/approvals" prefetch className="rounded-lg bg-[#5b2a86] px-3.5 py-2 text-sm font-medium text-white">Open approvals</Link>
+      <Link href="/approvals" prefetch className="rounded-lg bg-[#18181b] px-3.5 py-2 text-sm font-medium text-white hover:bg-[#27272a]">Open approvals</Link>
     </section>
   );
 }
