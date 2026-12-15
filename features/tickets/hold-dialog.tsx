@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { notBefore } from "@/lib/manila-time";
 import { requiredMark } from "@/lib/required";
 
 import { useHold } from "./hold";
@@ -113,7 +114,7 @@ export function HoldDialog({ ticketId }: { ticketId: number }) {
               className={FIELD}
               min={localInput(new Date())}
               value={until}
-              onChange={(e) => setUntil(e.target.value)}
+              onChange={(e) => setUntil(notBefore(e.target.value, localInput(new Date())))}
               aria-invalid={tried && !!dateProblem}
             />
             {tried && dateProblem && (

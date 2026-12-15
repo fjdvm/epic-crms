@@ -94,3 +94,12 @@ export function describeOpening(opens: Date, now: Date): string {
   const day = days === 0 ? "today" : days === 1 ? "tomorrow" : WEEKDAYS[manilaParts(opens).weekday];
   return `${day} at ${clock.format(opens)}`;
 }
+
+/**
+ * A date (`YYYY-MM-DD`) or `datetime-local` value never earlier than `min`, for boxes that take only the future.
+ * `min` disables past days in the browser's calendar, but the time columns and typed digits still reach a past
+ * moment, so every change goes through this: a past pick snaps to `min`.
+ */
+export function notBefore(value: string, min: string): string {
+  return value && value < min ? min : value;
+}

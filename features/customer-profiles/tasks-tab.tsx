@@ -12,6 +12,7 @@ import { changeCustomerTaskDueDate, createCustomerTask, listTaskOwners, markCust
 import type { CustomerTask } from "./tasks";
 import { TabCard } from "./tab-card";
 import { EmptyState } from "@/components/shared/empty-state";
+import { notBefore } from "@/lib/manila-time";
 
 export type VisibleCustomerTask = CustomerTask & { saving?: boolean };
 export type TaskViewer = { id: string; name: string; role: "staff" | "manager" };
@@ -58,6 +59,7 @@ export function TasksTab({ customerId, tasks, viewer, now, onTaskChange }: {
     if (!description.trim()) return setFormError("Write a Task description.");
     if (Array.from(description.trim()).length > 200) return setFormError("A Task description can have at most 200 characters.");
     if (!dueDate) return setFormError("Choose a due date.");
+    if (dueDate < today) return setFormError("Choose today or a later date.");
     setFormError("");
     setPending({ kind: "create" });
   }
@@ -103,7 +105,7 @@ export function TasksTab({ customerId, tasks, viewer, now, onTaskChange }: {
     const action = pending;
     if (!viewer || !action) return setPending(null);
     // Keep the dialog open so a missing choice never throws the user back to the start.
-    if (action.kind === "due" && !newDate) return;
+    if (action.kind === "due" && (!newDate || newDate < today)) return;
     if (action.kind === "reassign" && !owners?.some(person => person.id === ownerId)) return;
     setPending(null);
     setError("");
@@ -158,7 +160,7 @@ export function TasksTab({ customerId, tasks, viewer, now, onTaskChange }: {
           </div>
           <div className="space-y-1">
             <Label required htmlFor={`${ids}-due`} className="text-xs text-muted-foreground">Due date</Label>
-            <Input id={`${ids}-due`} aria-label="Task due date" type="date" required value={dueDate} onChange={event => setDueDate(event.target.value)} className="w-auto" />
+            <Input id={`${ids}-due`} aria-label="Task due date" type="date" required min={today} value={dueDate} onChange={event => setDueDate(notBefore(event.target.value, today))} className="w-auto" />
           </div>
           <Button type="submit" variant="secondary" size="sm">Add task</Button>
         </div>
@@ -203,7 +205,7 @@ export function TasksTab({ customerId, tasks, viewer, now, onTaskChange }: {
             <AlertDialogHeader><AlertDialogTitle>{dialog.title}</AlertDialogTitle><AlertDialogDescription>{dialog.body}</AlertDialogDescription></AlertDialogHeader>
             {pending?.kind === "due" && <div className="space-y-1.5">
               <Label required htmlFor={`${ids}-new-due`} className="text-[13px]">New due date</Label>
-              <Input id={`${ids}-new-due`} type="date" required value={newDate} onChange={event => setNewDate(event.target.value)} />
+              <Input id={`${ids}-new-due`} type="date" required min={today} value={newDate} onChange={event => setNewDate(notBefore(event.target.value, today))} />
             </div>}
             {pending?.kind === "reassign" && <div className="space-y-1.5">
               <Label required htmlFor={`${ids}-owner`} className="text-[13px]">New owner</Label>

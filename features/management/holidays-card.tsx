@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { manilaParts, notBefore } from "@/lib/manila-time";
 
 import { SettingsCard } from "./settings-card";
 import { changeHolidays, refreshHolidayList } from "./settings-actions";
@@ -27,6 +28,7 @@ export function HolidaysCard({ holidays }: { holidays: Holiday[] | null }) {
   const [pending, start] = useTrackedTransition();
   const [busy, setBusy] = useState<string | null>(null);
   const [day, setDay] = useState("");
+  const today = manilaParts(new Date()).date;
   const [name, setName] = useState("");
 
   const act = (key: string, action: () => Promise<{ ok: boolean; reason?: string; added?: number }>, done: (r: { added?: number }) => string) => {
@@ -74,7 +76,7 @@ export function HolidaysCard({ holidays }: { holidays: Holiday[] | null }) {
         >
           <div className="space-y-1">
             <Label htmlFor="holiday-day">Date</Label>
-            <Input id="holiday-day" type="date" required value={day} onChange={(e) => setDay(e.target.value)} />
+            <Input id="holiday-day" type="date" required min={today} value={day} onChange={(e) => setDay(notBefore(e.target.value, today))} />
           </div>
           <div className="flex-1 space-y-1">
             <div className="flex items-center justify-between gap-2">
@@ -85,7 +87,7 @@ export function HolidaysCard({ holidays }: { holidays: Holiday[] | null }) {
           </div>
           <button
             type="submit"
-            disabled={pending || !day || !name.trim()}
+            disabled={pending || !day || day < today || !name.trim()}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#5b2a86] px-3 py-2 text-sm font-medium whitespace-nowrap text-white disabled:opacity-50"
           >
             {busy === "add" && <Loader2 aria-hidden className="size-3.5 animate-spin" />}

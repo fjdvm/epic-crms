@@ -13,7 +13,8 @@ import { OrderActionDialog } from "./action-dialog";
 import { LalamoveSteps } from "./lalamove-steps";
 import { deliverOrder, dispatchOrder, startPreparing } from "./actions";
 import { CourierFields, useCourierForm } from "./courier-fields";
-import { expectedDeliveryProblem, LINK_MAX, linkProblem, manilaLocalNow } from "./dispatch-record";
+import { notBefore } from "@/lib/manila-time";
+import { EXPECTED_DELIVERY_MAX_DAYS, expectedDeliveryProblem, LINK_MAX, linkProblem, manilaLocalNow } from "./dispatch-record";
 import { formatPesos } from "@/features/customer-profiles/format";
 import { readyToPrepare } from "./fulfilment";
 
@@ -147,8 +148,8 @@ function DispatchDelivery({ id, triggerClassName, triggerLabel, triggerVariant, 
       <CourierFields form={form} />
       <div className="space-y-1.5">
         <Label required htmlFor={`expected-delivery-${id}`} className="text-[13px] font-medium text-foreground">Customer receives it by</Label>
-        <Input id={`expected-delivery-${id}`} type="datetime-local" aria-required min={manilaLocalNow()} value={expected}
-          onChange={e => setExpected(e.target.value)} onBlur={() => setExpectedTouched(true)}
+        <Input id={`expected-delivery-${id}`} type="datetime-local" aria-required min={manilaLocalNow()} max={manilaLocalNow(Date.now() + EXPECTED_DELIVERY_MAX_DAYS * 86_400_000)} value={expected}
+          onChange={e => setExpected(notBefore(e.target.value, manilaLocalNow()))} onBlur={() => setExpectedTouched(true)}
           aria-invalid={expectedError ? true : undefined} aria-describedby={`expected-delivery-${id}-hint`} />
         {expectedError ? <p role="alert" className="text-xs text-[#dc2626]">{expectedError}</p>
           : <p id={`expected-delivery-${id}-hint`} className="text-xs text-[#71717a]">Philippine time. The Customer sees it on their Delivery and My orders pages.</p>}
