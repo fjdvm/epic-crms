@@ -109,23 +109,21 @@ it("changes the due date after confirming and rolls back on a thrown request", a
   actions.due.mockRejectedValue(new Error("offline"));
   render(<View initial={[task()]} />);
   fireEvent.click(screen.getByRole("button", { name: "Change due date" }));
-  fireEvent.change(screen.getByLabelText("New due date"), { target: { value: "2026-11-01" } });
+  fireEvent.change(screen.getByLabelText("New due date"), { target: { value: "2026-11-25" } });
   await act(async () => confirmDialog("Change due date"));
-  expect(actions.due).toHaveBeenCalledWith("c1", expect.any(String), "2026-11-01", expect.any(String));
+  expect(actions.due).toHaveBeenCalledWith("c1", expect.any(String), "2026-11-25", expect.any(String));
   expect(screen.getByText(/Due Nov 20, 2026/)).toBeTruthy();
   expect(screen.getByRole("alert").textContent).toContain("unavailable");
 });
 
-it("flags a Task overdue as soon as its due date moves into the past", async () => {
-  let finish!: (r: unknown) => void;
-  actions.due.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+it("never takes a past due date: the calendar starts today and a typed past day snaps to today", async () => {
   render(<View initial={[task()]} />);
   fireEvent.click(screen.getByRole("button", { name: "Change due date" }));
-  fireEvent.change(screen.getByLabelText("New due date"), { target: { value: "2026-11-01" } });
-  confirmDialog("Change due date");
-  expect(screen.getByRole("listitem").getAttribute("data-overdue")).toBe("true");
-  await act(async () => finish({ ok: true, task: task({ dueDate: "2026-11-01", overdue: true }) }));
-  expect(screen.getByRole("listitem").getAttribute("data-overdue")).toBe("true");
+  const box = screen.getByLabelText("New due date") as HTMLInputElement;
+  expect(box.min).toBe("2026-11-16");
+  fireEvent.change(box, { target: { value: "2026-11-01" } });
+  expect(box.value).toBe("2026-11-16");
+  expect((screen.getByLabelText("Task due date") as HTMLInputElement).min).toBe("2026-11-16");
 });
 
 it("lets a Manager reassign after confirming, and Staff only see Request approval", async () => {
